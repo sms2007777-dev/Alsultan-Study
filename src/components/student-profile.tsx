@@ -137,7 +137,19 @@ export function StudentProfileView() {
       </div>
       <section><h3 className="mb-3 font-bold">سجل الغياب</h3><DataTable headers={["التاريخ", "نوع العذر", "نوع الغياب", "الحصة", "درجة الحسم", "الملاحظات"]} rows={view.attendance.filter((r) => r.status !== "present").map((r) => [r.attendance_date, r.status === "excused" ? "بعذر" : "بدون عذر", (r.absence_type ?? "full_day") === "period" ? "حصة دراسية" : "يوم كامل", r.period_number ? `الحصة ${r.period_number}` : "—", r.deduction_points ?? 0, r.reason ?? "—"])} /></section>
       <section><h3 className="mb-3 font-bold">سجل التأخر</h3><DataTable headers={["التاريخ", "نوع العذر", "نوع التأخر", "الحصة", "مدة التأخر", "درجة الحسم", "الملاحظات"]} rows={view.lateness.map((r) => [r.late_date, r.excused ? "بعذر" : "بدون عذر", r.late_type === "class" ? "عن حصة" : "عن الطابور", r.period_number ? `الحصة ${r.period_number}` : "—", duration(r.minutes_late), r.deduction_points ?? 0, r.reason ?? "—"])} /></section>
-      <section><h3 className="mb-3 font-bold">السلوك الإيجابي</h3><DataTable headers={["التاريخ", "السلوك", "النقاط"]} rows={view.positives.map((r) => [r.awarded_at.slice(0, 10), r.category, r.points])} /></section>
+      <section>
+        <h3 className="mb-3 font-bold">سجل السلوك الإيجابي والتحفيز</h3>
+        {data!.ranking && <div className="mb-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+          {([["نقاط التحفيز الكلية", data!.ranking.points], ["حسم المخالفات", data!.ranking.deduction], ["الرصيد الصافي", data!.ranking.net], ["الترتيب على المدرسة", data!.ranking.schoolNet.rank ? `${data!.ranking.schoolNet.rank} من ${data!.ranking.schoolNet.total}` : "—"], ["الترتيب على الفصل", data!.ranking.classroom.rank ? `${data!.ranking.classroom.rank} من ${data!.ranking.classroom.total}` : "—"]] as [string, string | number][]).map(([label, value]) => (
+            <div key={label} className="rounded-lg border bg-card p-4"><p className="text-sm text-muted-foreground">{label}</p><p className="mt-1 text-2xl font-bold">{value}</p></div>
+          ))}
+        </div>}
+        <DataTable headers={["التاريخ", "السلوك", "الحصة", "النقاط", "رسالة التحفيز", "مرفق"]} rows={view.positives.map((r) => [
+          r.occurred_on ?? r.awarded_at.slice(0, 10), r.category, r.period_number ? `الحصة ${r.period_number}` : "—", r.points,
+          r.encouragement_message ?? "—",
+          r.attachment_path ? <Button key="f" size="sm" variant="outline" onClick={() => openAttachment(r.attachment_path!)}>عرض المرفق</Button> : "—",
+        ])} />
+      </section>
       <section><h3 className="mb-3 font-bold">المخالفات</h3><DataTable headers={["التاريخ", "المخالفة", "الدرجة", "درجة الحسم", "الحالة"]} rows={view.violations.map((r) => [r.occurred_at.slice(0, 10), r.category, `الدرجة ${r.violation_degree ?? 1}`, r.deduction_points != null ? `${r.deduction_points}` : "بدون حسم", r.status === "open" ? "مفتوحة" : "تمت المعالجة"])} /></section>
       <section><h3 className="mb-3 font-bold">الإحالات</h3><DataTable headers={["التاريخ", "الموضوع", "الحالة"]} rows={data!.cases.map((c) => [c.created_at.slice(0, 10), c.title, c.status])} /></section>
       <section><h3 className="mb-3 font-bold">الإجراءات والتواصل الإرشادي</h3><DataTable headers={["التاريخ", "المنفذ", "الإجراء", "الملاحظات"]} rows={data!.caseActions.map((a) => [a.created_at.slice(0, 10), a.profiles?.full_name ?? "—", a.guidance_action || a.guardian_contact || a.treatment_plan || a.action_type, a.notes ?? "—"])} /></section>
