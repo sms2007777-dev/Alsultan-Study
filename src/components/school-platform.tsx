@@ -118,7 +118,7 @@ export function SchoolPlatform() {
 
 function Sidebar({ profileName, role, section, setSection, signOut }: { profileName: string | undefined; role: string; section: Section; setSection: (s: Section) => void; signOut: () => void }) {
   return <div className="flex h-full flex-col p-4">
-    <div className="flex items-center gap-3 px-2 py-3"><div className="grid size-11 place-items-center rounded-md bg-primary text-primary-foreground"><GraduationCap /></div><div><p className="font-black">مدرستي</p><p className="text-xs text-muted-foreground">نظام الإدارة المدرسية</p></div></div>
+    <div className="flex items-center gap-3 px-2 py-3"><div className="grid size-11 place-items-center rounded-md bg-primary text-primary-foreground"><GraduationCap /></div><div><p className="font-black">منصة السلطان الذكية</p><p className="text-xs text-muted-foreground">نظام الإدارة المدرسية</p></div></div>
     <nav className="mt-7 space-y-1">{navigation.map((item) => <Button key={item.id} variant={section === item.id ? "secondary" : "ghost"} className="w-full justify-start gap-3" onClick={() => setSection(item.id)}><item.icon className="size-4" />{item.label}</Button>)}</nav>
     <div className="mt-auto border-t pt-4"><div className="mb-3 px-2"><p className="truncate text-sm font-semibold">{profileName ?? "المستخدم"}</p><p className="text-xs text-muted-foreground">{role}</p></div><Button variant="outline" className="w-full" onClick={signOut}>تسجيل الخروج</Button></div>
   </div>;
