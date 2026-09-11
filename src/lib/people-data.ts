@@ -218,6 +218,7 @@ export async function routeCase(input: { caseId: string; assigneeId: string; act
   if (error) throw error;
   const { error: actionError } = await supabase.from("case_actions").insert({ case_id: input.caseId, actor_id: input.actorId, action_type: "routed", from_status: current.status, to_status: "referred", notes: input.notes || "تم تحويل الإحالة" });
   if (actionError) throw actionError;
+  await notifyUser({ recipientId: input.assigneeId, senderId: input.actorId, title: "إحالة جديدة بانتظارك", body: input.notes || "تم تحويل إحالة جديدة إليك، يرجى تأكيد الاستلام." });
 }
 
 export async function recordClassLateness(input: { studentId: string; classId: string; minutes: number; lateType: "morning" | "class"; period?: number; reason?: string; userId: string }) {
@@ -253,4 +254,35 @@ export async function getStudentProfile(studentId: string) {
     violations: violations.data ?? [],
     cases: cases.data ?? [],
   };
+}
+
+export async function notifyUser(input: { recipientId: string; studentId?: string | null; title: string; body: string; senderId?: string }) {
+  const { error } = await supabase.from("notifications").insert({
+    recipient_id: input.recipientId, student_id: input.studentId ?? null, channel: "in_app",
+    title: input.title, body: input.body, status: "sent", sent_by: input.senderId ?? null, sent_at: new Date().toISOString(),
+  });
+  if (error) throw error;
+}
+
+export async function acknowledgeCase(input: { caseId: string; actorId: string; actorName: string }) {
+  const { data: current, error: readError } = await supabase.from("cases").select("status,referred_by,student_id,title").eq("id", input.caseId).single();
+  if (readError) throw readError;
+  const { error } = await supabase.from("cases").update({ status: "in_progress" }).eq("id", input.caseId);
+  if (error) throw error;
+  await supabase.from("case_actions").insert({ case_id: input.caseId, actor_id: input.actorId, action_type: "acknowledged", from_status: current.status, to_status: "in_progress", notes: "تم تأكيد استلام الإحالة" });
+  if (current.referred_by) {
+    await notifyUser({ recipientId: current.referred_by, studentId: current.student_id, senderId: input.actorId,
+      title: "تم استلام الإحالة", body: `أكد ${input.actorName} استلام الإحالة: ${current.title}` });
+  }
+}
+
+export async function getMyNotifications(userId: string) {
+  const { data, error } = await supabase.from("notifications").select("id,title,body,created_at,read_at").eq("recipient_id", userId).eq("channel", "in_app").order("created_at", { ascending: false }).limit(50);
+  if (error) throw error;
+  return data;
+}
+
+export async function markNotificationRead(id: string) {
+  const { error } = await supabase.from("notifications").update({ read_at: new Date().toISOString() }).eq("id", id);
+  if (error) throw error;
 }
