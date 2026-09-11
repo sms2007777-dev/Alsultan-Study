@@ -6,7 +6,7 @@ import {
   Activity, AlertTriangle, Award, Bell, BookOpenCheck, CheckCircle2, ChevronLeft, ClipboardCheck,
   Clock3, FileDown, FileSpreadsheet, FolderKanban, GraduationCap, Menu, MessageCircle,
   Moon, Plus, Settings, ShieldCheck, Sparkles, Sun, Upload, UserRoundCheck, Users, Send, Download,
-  Undo2,
+  Undo2, Trophy,
 } from "lucide-react";
 import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { toast } from "sonner";
@@ -29,6 +29,7 @@ import { ViolationsView, BoardsView, BehaviorRulesView } from "@/components/beha
 import { CancelledRecordsView } from "@/components/cancelled-records";
 import { PositiveModule } from "@/components/positive-behavior";
 import { TeacherWorkspace } from "@/components/teacher-workspace";
+import { MotivationBoardView } from "@/components/motivation-board";
 import { DetailedReportsView } from "@/components/reports-view";
 import { StudentProfileView } from "@/components/student-profile";
 import { ReferralsView } from "@/components/referrals-view";
@@ -36,7 +37,7 @@ import { AttendanceModule } from "@/components/attendance-views";
 import { applyPrimaryColor, colorPresets, fontOptions, fontScales, useAppearance } from "@/lib/appearance";
 import { primaryRole, getStaffList, routeCase, acknowledgeCase, getMyNotifications, markNotificationRead } from "@/lib/people-data";
 
-type Section = "dashboard" | "teacher" | "students" | "teachers" | "staff" | "classes" | "attendance" | "positive" | "violations" | "boards" | "cases" | "communications" | "reports" | "student-file" | "rules" | "settings" | "audit" | "cancelled";
+type Section = "dashboard" | "teacher" | "students" | "teachers" | "staff" | "classes" | "attendance" | "positive" | "violations" | "boards" | "motivation" | "cases" | "communications" | "reports" | "student-file" | "rules" | "settings" | "audit" | "cancelled";
 const navigation = [
   { id: "dashboard" as const, label: "نظرة عامة", icon: Activity },
   { id: "teacher" as const, label: "صفحة المعلم", icon: UserRoundCheck },
@@ -48,6 +49,7 @@ const navigation = [
   { id: "positive" as const, label: "السلوكيات الإيجابية", icon: Sparkles },
   { id: "violations" as const, label: "المخالفات", icon: AlertTriangle },
   { id: "boards" as const, label: "لوحات التميز", icon: Award },
+  { id: "motivation" as const, label: "لوحة التحفيز", icon: Trophy },
   { id: "cases" as const, label: "الحالات والإحالات", icon: FolderKanban },
   { id: "communications" as const, label: "تواصل أولياء الأمور", icon: MessageCircle },
   { id: "reports" as const, label: "التقارير", icon: FileSpreadsheet },
@@ -117,6 +119,7 @@ export function SchoolPlatform() {
           {section === "positive" && <PositiveModule userId={profile?.id} roles={roles} canManage={roles.includes("main_admin") || roles.includes("principal")} />}
           {section === "violations" && <ViolationsView userId={profile?.id} roles={roles} canManage={roles.includes("main_admin") || roles.includes("principal")} />}
           {section === "boards" && <BoardsView canSeeViolations={!roles.includes("student") || roles.length > 1} />}
+          {section === "motivation" && <MotivationBoardView />}
           {section === "cases" && <ReferralsView {...(profile?.id ? { userId: profile.id } : {})} {...(role ? { role } : {})} roles={roles} />}
           {section === "communications" && <CommunicationsView data={data} />}
           {section === "reports" && roles.some((r) => ["main_admin","principal","vice_principal","counselor","administrative_staff"].includes(r)) && <DetailedReportsView />}
@@ -135,9 +138,9 @@ export function SchoolPlatform() {
 function Sidebar({ profileName, role, roleCode, roles, section, setSection, signOut }: { profileName: string | undefined; role: string; roleCode: string | undefined; roles?: string[]; section: Section; setSection: (s: Section) => void; signOut: () => void }) {
   const codes = roles && roles.length ? roles : roleCode ? [roleCode] : [];
   const allowed=(code:string,item:typeof navigation[number])=>{
-    if(code==="student")return ["dashboard","boards"].includes(item.id);
+    if(code==="student")return ["dashboard","boards","motivation"].includes(item.id);
     if(item.id==="rules")return code!=="student";
-    if(code==="teacher")return ["dashboard","teacher","attendance","positive","violations","boards","cases","student-file","rules"].includes(item.id);
+    if(code==="teacher")return ["dashboard","teacher","attendance","positive","violations","boards","motivation","cases","student-file","rules"].includes(item.id);
     if(item.id==="audit"||item.id==="cancelled")return code==="main_admin"||code==="principal";
     if(item.id==="settings"||item.id==="staff"||item.id==="teachers")return code==="main_admin";
     return true;
