@@ -6,6 +6,7 @@ import {
   Activity, AlertTriangle, Award, Bell, BookOpenCheck, CheckCircle2, ChevronLeft, ClipboardCheck,
   Clock3, FileDown, FileSpreadsheet, FolderKanban, GraduationCap, Menu, MessageCircle,
   Moon, Plus, Settings, ShieldCheck, Sparkles, Sun, Upload, UserRoundCheck, Users, Send, Download,
+  Undo2,
 } from "lucide-react";
 import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { toast } from "sonner";
@@ -122,7 +123,7 @@ export function SchoolPlatform() {
           {section === "student-file" && <StudentProfileView />}
           {section === "rules" && <BehaviorRulesView canManage={roles.includes("main_admin")} />}
           {section === "settings" && <SettingsView school={data?.school} canManageTheme={roles.includes("main_admin")} onSaved={()=>queryClient.invalidateQueries({queryKey:["dashboard"]})} />}
-          {section === "cancelled" && <CancelledRecordsView roles={roles} userId={profile?.id} />}
+          {section === "cancelled" && <CancelledRecordsView userId={profile?.id} canManage={roles.includes("main_admin")} />}
           {section === "audit" && <AuditView />}
         </>}
       </main>
