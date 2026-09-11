@@ -6,6 +6,12 @@ import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { DataTable, Loading, Module } from "@/components/shared-ui";
 import { getStudentList, getStudentProfile } from "@/lib/people-data";
+import { getExcuseUrl } from "@/lib/school-data";
+import { toast } from "sonner";
+
+async function openAttachment(path: string) {
+  try { window.open(await getExcuseUrl(path), "_blank", "noopener"); } catch { toast.error("تعذر فتح المرفق"); }
+}
 
 const terms = {
   all: { label: "كل العام الدراسي", from: "01-01", to: "12-31" },
