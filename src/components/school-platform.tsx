@@ -111,8 +111,8 @@ export function SchoolPlatform() {
           {section === "teachers" && <TeachersView />}
           {section === "staff" && <StaffView />}
           {section === "classes" && <ClassesView />}
-          {section === "positive" && <PositiveModule userId={profile?.id} canManage={roles.includes("main_admin") || roles.includes("principal")} />}
-          {section === "violations" && <ViolationsView userId={profile?.id} canManage={roles.includes("main_admin") || roles.includes("principal")} />}
+          {section === "positive" && <PositiveModule userId={profile?.id} roles={roles} canManage={roles.includes("main_admin") || roles.includes("principal")} />}
+          {section === "violations" && <ViolationsView userId={profile?.id} roles={roles} canManage={roles.includes("main_admin") || roles.includes("principal")} />}
           {section === "boards" && <BoardsView canSeeViolations={!roles.includes("student") || roles.length > 1} />}
           {section === "cases" && <ReferralsView {...(profile?.id ? { userId: profile.id } : {})} {...(role ? { role } : {})} roles={roles} />}
           {section === "communications" && <CommunicationsView data={data} />}

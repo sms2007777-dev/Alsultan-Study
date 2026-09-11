@@ -121,9 +121,14 @@ export type Database = {
           absence_type: string
           attachment_path: string | null
           attendance_date: string
+          cancel_reason: string | null
+          cancelled_at: string | null
+          cancelled_by: string | null
           class_id: string
           deduction_points: number
+          edit_reason: string | null
           id: string
+          is_cancelled: boolean
           period_number: number | null
           reason: string | null
           recorded_at: string
@@ -137,9 +142,14 @@ export type Database = {
           absence_type?: string
           attachment_path?: string | null
           attendance_date?: string
+          cancel_reason?: string | null
+          cancelled_at?: string | null
+          cancelled_by?: string | null
           class_id: string
           deduction_points?: number
+          edit_reason?: string | null
           id?: string
+          is_cancelled?: boolean
           period_number?: number | null
           reason?: string | null
           recorded_at?: string
@@ -153,9 +163,14 @@ export type Database = {
           absence_type?: string
           attachment_path?: string | null
           attendance_date?: string
+          cancel_reason?: string | null
+          cancelled_at?: string | null
+          cancelled_by?: string | null
           class_id?: string
           deduction_points?: number
+          edit_reason?: string | null
           id?: string
+          is_cancelled?: boolean
           period_number?: number | null
           reason?: string | null
           recorded_at?: string
@@ -166,6 +181,13 @@ export type Database = {
           updated_by?: string | null
         }
         Relationships: [
+          {
+            foreignKeyName: "attendance_cancelled_by_fkey"
+            columns: ["cancelled_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
           {
             foreignKeyName: "attendance_class_id_fkey"
             columns: ["class_id"]
@@ -307,12 +329,17 @@ export type Database = {
         Row: {
           assigned_to: string | null
           behavior_type_id: string | null
+          cancel_reason: string | null
+          cancelled_at: string | null
+          cancelled_by: string | null
           category: string
           created_at: string
           deduction_points: number | null
           description: string
+          edit_reason: string | null
           guide_category: string | null
           id: string
+          is_cancelled: boolean
           location: string | null
           occurred_at: string
           reported_by: string
@@ -321,17 +348,23 @@ export type Database = {
           status: string
           student_id: string
           updated_at: string
+          updated_by: string | null
           violation_degree: number | null
         }
         Insert: {
           assigned_to?: string | null
           behavior_type_id?: string | null
+          cancel_reason?: string | null
+          cancelled_at?: string | null
+          cancelled_by?: string | null
           category: string
           created_at?: string
           deduction_points?: number | null
           description: string
+          edit_reason?: string | null
           guide_category?: string | null
           id?: string
+          is_cancelled?: boolean
           location?: string | null
           occurred_at?: string
           reported_by: string
@@ -340,17 +373,23 @@ export type Database = {
           status?: string
           student_id: string
           updated_at?: string
+          updated_by?: string | null
           violation_degree?: number | null
         }
         Update: {
           assigned_to?: string | null
           behavior_type_id?: string | null
+          cancel_reason?: string | null
+          cancelled_at?: string | null
+          cancelled_by?: string | null
           category?: string
           created_at?: string
           deduction_points?: number | null
           description?: string
+          edit_reason?: string | null
           guide_category?: string | null
           id?: string
+          is_cancelled?: boolean
           location?: string | null
           occurred_at?: string
           reported_by?: string
@@ -359,6 +398,7 @@ export type Database = {
           status?: string
           student_id?: string
           updated_at?: string
+          updated_by?: string | null
           violation_degree?: number | null
         }
         Relationships: [
@@ -377,6 +417,13 @@ export type Database = {
             referencedColumns: ["id"]
           },
           {
+            foreignKeyName: "behavior_violations_cancelled_by_fkey"
+            columns: ["cancelled_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
             foreignKeyName: "behavior_violations_reported_by_fkey"
             columns: ["reported_by"]
             isOneToOne: false
@@ -388,6 +435,13 @@ export type Database = {
             columns: ["student_id"]
             isOneToOne: false
             referencedRelation: "students"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "behavior_violations_updated_by_fkey"
+            columns: ["updated_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
             referencedColumns: ["id"]
           },
         ]
@@ -729,11 +783,16 @@ export type Database = {
       lateness: {
         Row: {
           attachment_path: string | null
+          cancel_reason: string | null
+          cancelled_at: string | null
+          cancelled_by: string | null
           class_id: string
           created_at: string
           deduction_points: number
+          edit_reason: string | null
           excused: boolean
           id: string
+          is_cancelled: boolean
           late_date: string
           late_type: string
           minutes_late: number
@@ -746,11 +805,16 @@ export type Database = {
         }
         Insert: {
           attachment_path?: string | null
+          cancel_reason?: string | null
+          cancelled_at?: string | null
+          cancelled_by?: string | null
           class_id: string
           created_at?: string
           deduction_points?: number
+          edit_reason?: string | null
           excused?: boolean
           id?: string
+          is_cancelled?: boolean
           late_date?: string
           late_type?: string
           minutes_late: number
@@ -763,11 +827,16 @@ export type Database = {
         }
         Update: {
           attachment_path?: string | null
+          cancel_reason?: string | null
+          cancelled_at?: string | null
+          cancelled_by?: string | null
           class_id?: string
           created_at?: string
           deduction_points?: number
+          edit_reason?: string | null
           excused?: boolean
           id?: string
+          is_cancelled?: boolean
           late_date?: string
           late_type?: string
           minutes_late?: number
@@ -779,6 +848,13 @@ export type Database = {
           updated_by?: string | null
         }
         Relationships: [
+          {
+            foreignKeyName: "lateness_cancelled_by_fkey"
+            columns: ["cancelled_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
           {
             foreignKeyName: "lateness_class_id_fkey"
             columns: ["class_id"]
@@ -1002,11 +1078,16 @@ export type Database = {
           awarded_at: string
           awarded_by: string
           behavior_type_id: string | null
+          cancel_reason: string | null
+          cancelled_at: string | null
+          cancelled_by: string | null
           category: string
           created_at: string
           description: string
+          edit_reason: string | null
           encouragement_message: string | null
           id: string
+          is_cancelled: boolean
           occurred_on: string
           period_number: number | null
           points: number
@@ -1019,11 +1100,16 @@ export type Database = {
           awarded_at?: string
           awarded_by: string
           behavior_type_id?: string | null
+          cancel_reason?: string | null
+          cancelled_at?: string | null
+          cancelled_by?: string | null
           category: string
           created_at?: string
           description: string
+          edit_reason?: string | null
           encouragement_message?: string | null
           id?: string
+          is_cancelled?: boolean
           occurred_on?: string
           period_number?: number | null
           points: number
@@ -1036,11 +1122,16 @@ export type Database = {
           awarded_at?: string
           awarded_by?: string
           behavior_type_id?: string | null
+          cancel_reason?: string | null
+          cancelled_at?: string | null
+          cancelled_by?: string | null
           category?: string
           created_at?: string
           description?: string
+          edit_reason?: string | null
           encouragement_message?: string | null
           id?: string
+          is_cancelled?: boolean
           occurred_on?: string
           period_number?: number | null
           points?: number
@@ -1061,6 +1152,13 @@ export type Database = {
             columns: ["behavior_type_id"]
             isOneToOne: false
             referencedRelation: "behavior_types"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "positive_behaviors_cancelled_by_fkey"
+            columns: ["cancelled_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
             referencedColumns: ["id"]
           },
           {
@@ -1134,6 +1232,57 @@ export type Database = {
             columns: ["school_id"]
             isOneToOne: false
             referencedRelation: "schools"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      record_edit_settings: {
+        Row: {
+          allow_admin_override: boolean
+          allow_cancel: boolean
+          allow_edit: boolean
+          created_at: string
+          edit_window_hours: number
+          id: string
+          school_id: string
+          updated_at: string
+          updated_by: string | null
+        }
+        Insert: {
+          allow_admin_override?: boolean
+          allow_cancel?: boolean
+          allow_edit?: boolean
+          created_at?: string
+          edit_window_hours?: number
+          id?: string
+          school_id: string
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Update: {
+          allow_admin_override?: boolean
+          allow_cancel?: boolean
+          allow_edit?: boolean
+          created_at?: string
+          edit_window_hours?: number
+          id?: string
+          school_id?: string
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "record_edit_settings_school_id_fkey"
+            columns: ["school_id"]
+            isOneToOne: true
+            referencedRelation: "schools"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "record_edit_settings_updated_by_fkey"
+            columns: ["updated_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
             referencedColumns: ["id"]
           },
         ]
@@ -1397,6 +1546,11 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      can_edit_record: {
+        Args: { _created: string; _owner: string }
+        Returns: boolean
+      }
+      can_manage_records: { Args: { _user_id: string }; Returns: boolean }
       has_role: {
         Args: {
           _role: Database["public"]["Enums"]["app_role"]
@@ -1446,6 +1600,15 @@ export type Database = {
           isOneToOne: true
           isSetofReturn: false
         }
+      }
+      set_record_cancelled: {
+        Args: {
+          _cancel: boolean
+          _entity: string
+          _id: string
+          _reason?: string
+        }
+        Returns: undefined
       }
     }
     Enums: {

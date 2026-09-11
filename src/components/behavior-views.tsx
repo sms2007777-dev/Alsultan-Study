@@ -22,7 +22,7 @@ function useStudents() {
   return useQuery({ queryKey: ["student-list"], queryFn: getStudentList });
 }
 
-export function ViolationsView({ userId, canManage = false }: { userId: string | undefined; canManage?: boolean }) {
+export function ViolationsView({ userId, canManage = false, roles = [] }: { userId: string | undefined; canManage?: boolean; roles?: string[] }) {
   const qc = useQueryClient();
   const students = useStudents();
   const types = useQuery({ queryKey: ["behavior-types"], queryFn: getBehaviorTypes });
@@ -32,6 +32,9 @@ export function ViolationsView({ userId, canManage = false }: { userId: string |
   const [editId, setEditId] = useState<string | null>(null);
   const [form, setForm] = useState<{ studentId: string; category: string; description: string; severity: Severity; status: string; degree: number; deduction: number | null }>({ studentId: "", category: "", description: "", severity: "medium", status: "open", degree: 1, deduction: null });
 
+  const policy = useRecordPolicy(roles, userId);
+  const [editReason, setEditReason] = useState("");
+  const [showCancelled, setShowCancelled] = useState(false);
   const violationTypes = (types.data ?? []).filter((t) => t.kind === "violation" && t.is_active);
   const studentName = (id: string) => students.data?.find((s) => s.id === id)?.full_name ?? "طالب";
 
@@ -41,9 +44,13 @@ export function ViolationsView({ userId, canManage = false }: { userId: string |
     if (!editId && !form.studentId) { toast.error("اختر الطالب"); return; }
     if (!form.category.trim()) { toast.error("اختر نوع المخالفة"); return; }
     try {
-      if (editId) await updateViolationRecord(editId, { category: form.category, description: form.description, severity: form.severity, status: form.status, degree: form.degree, deduction: form.deduction });
+      if (editId) {
+        if (!editReason.trim()) { toast.error("يرجى كتابة سبب التعديل"); return; }
+        if (!window.confirm("هل أنت متأكد من تعديل هذا السجل؟ سيتم تحديث البيانات والإحصائيات المرتبطة به.")) return;
+        await updateViolationRecord(editId, { category: form.category, description: form.description, severity: form.severity, status: form.status, degree: form.degree, deduction: form.deduction, ...(userId ? { userId } : {}), editReason });
+      }
       else { const selected = violationTypes.find((type) => type.name === form.category); await addViolation({ studentId: form.studentId, category: form.category, description: form.description || form.category, severity: form.severity, userId, degree: form.degree, deduction: form.deduction, ...(selected ? { behaviorTypeId: selected.id, guideCategory: selected.guide_category } : {}) }); }
-      toast.success("تم حفظ المخالفة"); setOpen(false);
+      toast.success("تم حفظ المخالفة"); setOpen(false); setEditReason("");
       qc.invalidateQueries({ queryKey: ["violation-records"] }); qc.invalidateQueries({ queryKey: ["dashboard"] }); qc.invalidateQueries({ queryKey: ["boards"] });
     } catch { toast.error("تعذر الحفظ"); }
   }
@@ -57,13 +64,19 @@ export function ViolationsView({ userId, canManage = false }: { userId: string |
     <Tabs defaultValue="records" dir="rtl">
       <TabsList><TabsTrigger value="records">السجلات</TabsTrigger><TabsTrigger value="types">أنواع المخالفات</TabsTrigger></TabsList>
       <TabsContent value="records">
-        <DataTable headers={["درجة المخالفة", "المخالفة", "درجة الحسم", "الطالب", "الخطورة", "الحالة", "التاريخ", "إجراءات"]} rows={(records.data ?? []).map((r) => [
+        <div className="mb-3 flex justify-end"><Button variant={showCancelled ? "secondary" : "outline"} size="sm" onClick={() => setShowCancelled(!showCancelled)}>{showCancelled ? "إخفاء الملغاة" : "عرض السجلات الملغاة"}</Button></div>
+        <DataTable headers={["درجة المخالفة", "المخالفة", "درجة الحسم", "الطالب", "الخطورة", "الحالة", "التاريخ", "الاعتماد", "إجراءات"]} rows={(records.data ?? []).filter((r) => showCancelled || !r.is_cancelled).map((r) => [
           `الدرجة ${r.violation_degree ?? 1}`, r.category, r.deduction_points != null ? `حسم ${r.deduction_points} درجة` : "بدون حسم",
           studentName(r.student_id), <Badge key="s" variant={r.severity === "critical" || r.severity === "high" ? "destructive" : "outline"}>{severityLabels[r.severity]}</Badge>,
           r.status === "open" ? "مفتوحة" : "تمت المعالجة", formatDate(r.occurred_at),
-          canManage
-            ? <div key="a" className="flex gap-1"><Button size="icon" variant="ghost" aria-label="تعديل" onClick={() => { setEditId(r.id); setForm({ studentId: r.student_id, category: r.category, description: r.description, severity: r.severity, status: r.status, degree: r.violation_degree ?? 1, deduction: r.deduction_points }); setOpen(true); }}><Pencil className="size-4" /></Button><Button size="icon" variant="ghost" aria-label="حذف" onClick={() => remove(r.id)}><Trash2 className="size-4 text-destructive" /></Button></div>
-            : "—",
+          r.is_cancelled ? <CancelledBadge key="c" reason={r.cancel_reason} /> : <Badge key="c" variant="secondary">معتمد</Badge>,
+          <div key="a" className="flex gap-1">
+            {!r.is_cancelled && policy.canEdit(r.reported_by, r.created_at) && <Button size="icon" variant="ghost" aria-label="تعديل" title="تعديل" onClick={() => { setEditId(r.id); setEditReason(""); setForm({ studentId: r.student_id, category: r.category, description: r.description, severity: r.severity, status: r.status, degree: r.violation_degree ?? 1, deduction: r.deduction_points }); setOpen(true); }}><Pencil className="size-4" /></Button>}
+            <RecordActions entity="behavior_violations" id={r.id} isCancelled={r.is_cancelled}
+              canCancel={policy.canCancel(r.reported_by, r.created_at)} canRestore={policy.isAdmin}
+              invalidate={[["violation-records"], ["dashboard"], ["boards"], ["student-profile"], ["cancelled-records"]]} />
+            {policy.isAdmin && canManage && <Button size="icon" variant="ghost" aria-label="حذف نهائي" title="حذف نهائي" onClick={() => remove(r.id)}><Trash2 className="size-4 text-destructive" /></Button>}
+          </div>,
         ])} />
       </TabsContent>
       <TabsContent value="types"><TypesManager kind="violation" schoolId={context.data?.school?.id} canManage={canManage} /></TabsContent>
@@ -78,6 +91,7 @@ export function ViolationsView({ userId, canManage = false }: { userId: string |
         <div><Label>درجة الخطورة</Label><Select value={form.severity} onValueChange={(v) => setForm({ ...form, severity: v as Severity })}><SelectTrigger className="mt-2"><SelectValue /></SelectTrigger><SelectContent>{Object.entries(severityLabels).map(([value, label]) => <SelectItem key={value} value={value}>{label}</SelectItem>)}</SelectContent></Select></div>
         {editId && <div><Label>الحالة</Label><Select value={form.status} onValueChange={(v) => setForm({ ...form, status: v })}><SelectTrigger className="mt-2"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="open">مفتوحة</SelectItem><SelectItem value="resolved">تمت المعالجة</SelectItem></SelectContent></Select></div>}
         <div><Label>الوصف</Label><Textarea className="mt-2" value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} /></div>
+        {editId && <div><Label>سبب التعديل</Label><Textarea className="mt-2" value={editReason} onChange={(e) => setEditReason(e.target.value)} placeholder="مثال: تصحيح نوع المخالفة" /></div>}
         <Button className="w-full" onClick={save}>حفظ</Button>
       </div>
     </DialogContent></Dialog>

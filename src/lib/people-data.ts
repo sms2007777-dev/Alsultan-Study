@@ -162,7 +162,7 @@ export async function deleteBehaviorType(id: string) {
 }
 
 const positiveSelect =
-  "id,student_id,category,description,points,awarded_at,occurred_on,period_number,attachment_path,encouragement_message,behavior_type_id,awarded_by,updated_by,updated_at,students(full_name,student_number,class_id,classes(name,grade_id,grades(name)))";
+  "id,student_id,category,description,points,awarded_at,occurred_on,period_number,attachment_path,encouragement_message,behavior_type_id,awarded_by,updated_by,updated_at,created_at,is_cancelled,cancel_reason,cancelled_at,cancelled_by,edit_reason,students(full_name,student_number,class_id,classes(name,grade_id,grades(name)))";
 
 export async function getPositiveRecords() {
   const { data, error } = await supabase.from("positive_behaviors").select(positiveSelect).order("occurred_on", { ascending: false }).limit(2000);
@@ -175,7 +175,7 @@ export type PositiveRecord = Awaited<ReturnType<typeof getPositiveRecords>>[numb
 export type PositiveInput = {
   studentId: string; category: string; description: string; points: number; userId: string;
   occurredOn: string; periodNumber?: number | null; behaviorTypeId?: string | null;
-  attachmentPath?: string | null; encouragement?: string | null;
+  attachmentPath?: string | null; encouragement?: string | null; editReason?: string | null;
 };
 
 export async function savePositiveRecord(input: PositiveInput) {
@@ -199,6 +199,7 @@ export async function updatePositiveRecord(id: string, input: Partial<PositiveIn
     ...(input.encouragement !== undefined ? { encouragement_message: input.encouragement } : {}),
     updated_by: input.userId,
     updated_at: new Date().toISOString(),
+    edit_reason: input.editReason?.trim() || null,
   }).eq("id", id);
   if (error) throw error;
 }
@@ -239,13 +240,20 @@ export async function saveMotivationSettings(input: { schoolId: string; dailyLim
 
 
 export async function getViolationRecords() {
-  const { data, error } = await supabase.from("behavior_violations").select("id,student_id,category,description,severity,status,occurred_at,violation_degree,guide_category,behavior_type_id,deduction_points").order("occurred_at", { ascending: false }).limit(300);
+  const { data, error } = await supabase.from("behavior_violations").select("id,student_id,category,description,severity,status,occurred_at,violation_degree,guide_category,behavior_type_id,deduction_points,reported_by,updated_by,updated_at,created_at,is_cancelled,cancel_reason,cancelled_at,cancelled_by,edit_reason,students(full_name,student_number,class_id,classes(name,grades(name)))").order("occurred_at", { ascending: false }).limit(300);
   if (error) throw error;
   return data;
 }
 
-export async function updateViolationRecord(id: string, input: { category: string; description: string; severity: Severity; status: string; degree?: number | null; deduction?: number | null }) {
-  const { error } = await supabase.from("behavior_violations").update({ category: input.category, description: input.description, severity: input.severity, status: input.status, violation_degree: input.degree ?? null, deduction_points: input.deduction ?? null }).eq("id", id);
+export async function updateViolationRecord(id: string, input: { category: string; description: string; severity: Severity; status: string; degree?: number | null; deduction?: number | null; occurredAt?: string; userId?: string; editReason?: string | null }) {
+  const { error } = await supabase.from("behavior_violations").update({
+    category: input.category, description: input.description, severity: input.severity, status: input.status,
+    violation_degree: input.degree ?? null, deduction_points: input.deduction ?? null,
+    ...(input.occurredAt ? { occurred_at: new Date(input.occurredAt).toISOString() } : {}),
+    ...(input.userId ? { updated_by: input.userId } : {}),
+    edit_reason: input.editReason?.trim() || null,
+    updated_at: new Date().toISOString(),
+  }).eq("id", id);
   if (error) throw error;
 }
 
@@ -257,10 +265,10 @@ export async function deleteViolationRecord(id: string) {
 export async function getBoardsData() {
   const [students, attendance, lateness, positives, violations, classes] = await Promise.all([
     supabase.from("students").select("id,full_name,class_id").eq("status", "active"),
-    supabase.from("attendance").select("student_id,status"),
-    supabase.from("lateness").select("student_id"),
-    supabase.from("positive_behaviors").select("student_id,points"),
-    supabase.from("behavior_violations").select("student_id,severity"),
+    supabase.from("attendance").select("student_id,status").eq("is_cancelled", false),
+    supabase.from("lateness").select("student_id").eq("is_cancelled", false),
+    supabase.from("positive_behaviors").select("student_id,points").eq("is_cancelled", false),
+    supabase.from("behavior_violations").select("student_id,severity").eq("is_cancelled", false),
     supabase.from("classes").select("id,name"),
   ]);
   const error = [students, attendance, lateness, positives, violations, classes].find((r) => r.error)?.error;
@@ -275,10 +283,10 @@ export async function getReportsData() {
   const [students, classes, attendance, lateness, positives, violations, cases, profiles] = await Promise.all([
     supabase.from("students").select("id,full_name,student_number,class_id,classes(name,grade_id,grades(name,school_stages(name)))").eq("status", "active"),
     supabase.from("classes").select("id,name,grade_id,grades(name,school_stages(name))"),
-    supabase.from("attendance").select("id,student_id,class_id,status,attendance_date,recorded_by,absence_type,period_number,deduction_points,reason"),
-    supabase.from("lateness").select("id,student_id,class_id,late_date,late_type,period_number,minutes_late,recorded_by,excused,deduction_points,reason"),
-    supabase.from("positive_behaviors").select("id,student_id,category,points,awarded_at,awarded_by"),
-    supabase.from("behavior_violations").select("id,student_id,category,severity,status,occurred_at,reported_by,violation_degree,guide_category,deduction_points"),
+    supabase.from("attendance").select("id,student_id,class_id,status,attendance_date,recorded_by,absence_type,period_number,deduction_points,reason").eq("is_cancelled", false),
+    supabase.from("lateness").select("id,student_id,class_id,late_date,late_type,period_number,minutes_late,recorded_by,excused,deduction_points,reason").eq("is_cancelled", false),
+    supabase.from("positive_behaviors").select("id,student_id,category,points,awarded_at,awarded_by").eq("is_cancelled", false),
+    supabase.from("behavior_violations").select("id,student_id,category,severity,status,occurred_at,reported_by,violation_degree,guide_category,deduction_points").eq("is_cancelled", false),
     supabase.from("cases").select("id,student_id,title,status,priority,created_at,referred_by,assigned_to,referral_reason,case_type,occurred_at,final_action,profiles!cases_referred_by_fkey(full_name)"),
     supabase.from("profiles").select("id,full_name"),
   ]);
@@ -356,10 +364,10 @@ export async function setBehaviorTypeActive(id: string, isActive: boolean) {
 export async function getStudentProfile(studentId: string) {
   const [student, attendance, lateness, positives, violations, cases, caseActions] = await Promise.all([
     supabase.from("students").select("id,full_name,student_number,national_id,phone,class_id,classes(name,grades(name))").eq("id", studentId).single(),
-    supabase.from("attendance").select("id,attendance_date,status,reason,absence_type,period_number,deduction_points").eq("student_id", studentId).order("attendance_date", { ascending: false }),
-    supabase.from("lateness").select("id,late_date,minutes_late,late_type,period_number,reason,excused,deduction_points").eq("student_id", studentId).order("late_date", { ascending: false }),
-    supabase.from("positive_behaviors").select("id,category,description,points,awarded_at").eq("student_id", studentId).order("awarded_at", { ascending: false }),
-    supabase.from("behavior_violations").select("id,category,severity,status,occurred_at,violation_degree,deduction_points").eq("student_id", studentId).order("occurred_at", { ascending: false }),
+    supabase.from("attendance").select("id,attendance_date,status,reason,absence_type,period_number,deduction_points").eq("is_cancelled", false).eq("student_id", studentId).order("attendance_date", { ascending: false }),
+    supabase.from("lateness").select("id,late_date,minutes_late,late_type,period_number,reason,excused,deduction_points").eq("is_cancelled", false).eq("student_id", studentId).order("late_date", { ascending: false }),
+    supabase.from("positive_behaviors").select("id,category,description,points,awarded_at").eq("is_cancelled", false).eq("student_id", studentId).order("awarded_at", { ascending: false }),
+    supabase.from("behavior_violations").select("id,category,severity,status,occurred_at,violation_degree,deduction_points").eq("is_cancelled", false).eq("student_id", studentId).order("occurred_at", { ascending: false }),
     supabase.from("cases").select("id,title,status,priority,case_type,created_at,resolved_at,final_action").eq("student_id", studentId).order("created_at", { ascending: false }),
     supabase.from("case_actions").select("id,case_id,action_type,notes,guidance_action,guardian_contact,treatment_plan,created_at,profiles!case_actions_actor_id_fkey(full_name),cases!inner(student_id)").eq("cases.student_id", studentId).order("created_at", { ascending: false }),
   ]);
@@ -405,4 +413,74 @@ export async function getMyNotifications(userId: string) {
 export async function markNotificationRead(id: string) {
   const { error } = await supabase.from("notifications").update({ read_at: new Date().toISOString() }).eq("id", id);
   if (error) throw error;
+}
+
+// ============ التعديل والتراجع وسجل العمليات ============
+
+export type RecordEntity = "attendance" | "lateness" | "positive_behaviors" | "behavior_violations";
+
+export const entityLabels: Record<RecordEntity, string> = {
+  attendance: "الغياب",
+  lateness: "التأخر",
+  positive_behaviors: "السلوك الإيجابي",
+  behavior_violations: "المخالفات السلوكية",
+};
+
+export async function setRecordCancelled(entity: RecordEntity, id: string, cancel: boolean, reason?: string) {
+  const trimmed = reason?.trim();
+  const { error } = await supabase.rpc("set_record_cancelled", {
+    _entity: entity, _id: id, _cancel: cancel, ...(trimmed ? { _reason: trimmed } : {}),
+  });
+  if (error) throw error;
+}
+
+export async function getEditSettings() {
+  const { data, error } = await supabase.from("record_edit_settings").select("*").limit(1).maybeSingle();
+  if (error) throw error;
+  return data;
+}
+
+export async function saveEditSettings(input: { schoolId: string; allowEdit: boolean; allowCancel: boolean; windowHours: number; allowOverride: boolean; userId: string }) {
+  const { error } = await supabase.from("record_edit_settings").upsert({
+    school_id: input.schoolId, allow_edit: input.allowEdit, allow_cancel: input.allowCancel,
+    edit_window_hours: input.windowHours, allow_admin_override: input.allowOverride, updated_by: input.userId,
+  }, { onConflict: "school_id" });
+  if (error) throw error;
+}
+
+const cancelledSelect = "id,student_id,cancel_reason,cancelled_at,cancelled_by,students(full_name,student_number,classes(name,grades(name)))";
+
+export async function getCancelledRecords() {
+  const [attendance, lateness, positives, violations, profiles] = await Promise.all([
+    supabase.from("attendance").select(`${cancelledSelect},attendance_date,status,absence_type,period_number,deduction_points`).eq("is_cancelled", true).order("cancelled_at", { ascending: false }),
+    supabase.from("lateness").select(`${cancelledSelect},late_date,late_type,minutes_late,period_number,deduction_points`).eq("is_cancelled", true).order("cancelled_at", { ascending: false }),
+    supabase.from("positive_behaviors").select(`${cancelledSelect},occurred_on,category,points`).eq("is_cancelled", true).order("cancelled_at", { ascending: false }),
+    supabase.from("behavior_violations").select(`${cancelledSelect},occurred_at,category,severity,violation_degree,deduction_points`).eq("is_cancelled", true).order("cancelled_at", { ascending: false }),
+    supabase.from("profiles").select("id,full_name"),
+  ]);
+  const error = [attendance, lateness, positives, violations, profiles].find((r) => r.error)?.error;
+  if (error) throw error;
+  const nameOf = (id: string | null) => (profiles.data ?? []).find((p) => p.id === id)?.full_name ?? "—";
+  const rows = [
+    ...(attendance.data ?? []).map((r) => ({ entity: "attendance" as RecordEntity, id: r.id, student: r.students?.full_name ?? "طالب", details: `${r.attendance_date} — ${r.status === "absent" ? "غياب" : r.status === "excused" ? "غياب بعذر" : "حضور"}`, reason: r.cancel_reason ?? "—", by: nameOf(r.cancelled_by), at: r.cancelled_at })),
+    ...(lateness.data ?? []).map((r) => ({ entity: "lateness" as RecordEntity, id: r.id, student: r.students?.full_name ?? "طالب", details: `${r.late_date} — ${r.minutes_late} دقيقة`, reason: r.cancel_reason ?? "—", by: nameOf(r.cancelled_by), at: r.cancelled_at })),
+    ...(positives.data ?? []).map((r) => ({ entity: "positive_behaviors" as RecordEntity, id: r.id, student: r.students?.full_name ?? "طالب", details: `${r.occurred_on} — ${r.category} (+${r.points})`, reason: r.cancel_reason ?? "—", by: nameOf(r.cancelled_by), at: r.cancelled_at })),
+    ...(violations.data ?? []).map((r) => ({ entity: "behavior_violations" as RecordEntity, id: r.id, student: r.students?.full_name ?? "طالب", details: `${(r.occurred_at ?? "").slice(0, 10)} — ${r.category}`, reason: r.cancel_reason ?? "—", by: nameOf(r.cancelled_by), at: r.cancelled_at })),
+  ];
+  return rows.sort((a, b) => (b.at ?? "").localeCompare(a.at ?? ""));
+}
+
+export async function getRecordHistory(entity: RecordEntity, id: string) {
+  const { data, error } = await supabase.from("audit_logs")
+    .select("id,action,details,created_at,profiles(full_name)")
+    .eq("entity_type", entity).eq("entity_id", id).order("created_at", { ascending: true });
+  if (error) throw error;
+  return data;
+}
+
+export function canEditRecord(input: { ownerId: string | null; createdAt: string | null; userId: string | undefined; isAdmin: boolean; allowEdit: boolean; windowHours: number }) {
+  if (input.isAdmin) return true;
+  if (!input.allowEdit || !input.userId || input.ownerId !== input.userId) return false;
+  if (!input.createdAt) return false;
+  return Date.now() - new Date(input.createdAt).getTime() <= input.windowHours * 3600 * 1000;
 }
