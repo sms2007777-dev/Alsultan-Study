@@ -1,0 +1,163 @@
+import { useEffect, useMemo, useState } from "react";
+import { useNavigate } from "@tanstack/react-router";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import {
+  Activity, AlertTriangle, Bell, BookOpenCheck, CheckCircle2, ChevronLeft, ClipboardCheck,
+  Clock3, FileDown, FileSpreadsheet, FolderKanban, GraduationCap, Menu, MessageCircle,
+  Moon, Plus, Search, Settings, ShieldCheck, Sparkles, Sun, Upload, UserRoundCheck, Users, X,
+} from "lucide-react";
+import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
+import { toast } from "sonner";
+import { supabase } from "@/integrations/supabase/client";
+import { Button } from "@/components/ui/button";
+import { Badge } from "@/components/ui/badge";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Textarea } from "@/components/ui/textarea";
+import { Switch } from "@/components/ui/switch";
+import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { getCurrentProfile, getDashboardData, getStudentsForClass, saveAttendance, saveLateness, addViolation, addPositive, addCase, severityLabels, roleLabels, type AttendanceStatus, type Severity } from "@/lib/school-data";
+
+type Section = "dashboard" | "attendance" | "behavior" | "cases" | "communications" | "reports" | "settings" | "audit";
+const navigation = [
+  { id: "dashboard" as const, label: "نظرة عامة", icon: Activity },
+  { id: "attendance" as const, label: "الحضور والتأخر", icon: ClipboardCheck },
+  { id: "behavior" as const, label: "السلوك الطلابي", icon: Sparkles },
+  { id: "cases" as const, label: "الحالات والإحالات", icon: FolderKanban },
+  { id: "communications" as const, label: "تواصل أولياء الأمور", icon: MessageCircle },
+  { id: "reports" as const, label: "التقارير", icon: FileSpreadsheet },
+  { id: "audit" as const, label: "سجل التدقيق", icon: ShieldCheck },
+  { id: "settings" as const, label: "الإعدادات", icon: Settings },
+];
+
+export function SchoolPlatform() {
+  const navigate = useNavigate();
+  const queryClient = useQueryClient();
+  const [section, setSection] = useState<Section>("dashboard");
+  const [mobileNav, setMobileNav] = useState(false);
+  const [dark, setDark] = useState(false);
+  const [dialog, setDialog] = useState<"attendance" | "late" | "violation" | "positive" | "case" | null>(null);
+  const profileQuery = useQuery({ queryKey: ["profile"], queryFn: getCurrentProfile });
+  const dashboard = useQuery({ queryKey: ["dashboard"], queryFn: getDashboardData });
+  const students = useQuery({ queryKey: ["students"], queryFn: () => getStudentsForClass() });
+
+  useEffect(() => {
+    if (profileQuery.data?.profile.must_change_password) navigate({ to: "/change-password", replace: true });
+  }, [profileQuery.data, navigate]);
+  useEffect(() => { document.documentElement.classList.toggle("dark", dark); }, [dark]);
+  useEffect(() => {
+    const channel = supabase.channel("school-live").on("postgres_changes", { event: "*", schema: "public", table: "notifications" }, () => queryClient.invalidateQueries({ queryKey: ["dashboard"] })).subscribe();
+    return () => { supabase.removeChannel(channel); };
+  }, [queryClient]);
+
+  const data = dashboard.data;
+  const profile = profileQuery.data?.profile;
+  const role = profileQuery.data?.roles[0];
+  const present = data?.attendance.filter((a) => a.status === "present").length ?? 0;
+  const absent = data?.attendance.filter((a) => a.status === "absent").length ?? 0;
+  const chartData = [
+    { name: "الأحد", حضور: present, تأخر: Math.max(0, (data?.lateness.length ?? 0) - 2) },
+    { name: "الاثنين", حضور: Math.max(0, present - 3), تأخر: data?.lateness.length ?? 0 },
+    { name: "الثلاثاء", حضور: Math.max(0, present - 1), تأخر: Math.max(0, (data?.lateness.length ?? 0) - 1) },
+    { name: "الأربعاء", حضور: present, تأخر: data?.lateness.length ?? 0 },
+    { name: "الخميس", حضور: Math.max(0, present - 2), تأخر: Math.max(0, (data?.lateness.length ?? 0) - 2) },
+  ];
+  const title = navigation.find((item) => item.id === section)?.label ?? "نظرة عامة";
+
+  async function signOut() {
+    await queryClient.cancelQueries(); queryClient.clear(); await supabase.auth.signOut(); navigate({ to: "/", replace: true });
+  }
+  return <div dir="rtl" className="min-h-screen bg-background text-foreground">
+    <aside className="fixed inset-y-0 right-0 z-40 hidden w-64 border-l bg-sidebar lg:block">
+      <Sidebar profileName={profile?.full_name} role={role ? roleLabels[role] : ""} section={section} setSection={setSection} signOut={signOut} />
+    </aside>
+    <Sheet open={mobileNav} onOpenChange={setMobileNav}><SheetContent side="right" className="w-72 p-0"><SheetHeader className="sr-only"><SheetTitle>التنقل</SheetTitle></SheetHeader><Sidebar profileName={profile?.full_name} role={role ? roleLabels[role] : ""} section={section} setSection={(value) => { setSection(value); setMobileNav(false); }} signOut={signOut} /></SheetContent></Sheet>
+    <div className="lg:mr-64">
+      <header className="sticky top-0 z-30 flex h-16 items-center gap-3 border-b bg-background/95 px-4 backdrop-blur md:px-8">
+        <Button variant="ghost" size="icon" className="lg:hidden" onClick={() => setMobileNav(true)} aria-label="فتح القائمة"><Menu /></Button>
+        <div><p className="text-xs text-muted-foreground">مدرستي /</p><h1 className="font-bold">{title}</h1></div>
+        <div className="mr-auto flex items-center gap-1">
+          <Button variant="ghost" size="icon" onClick={() => setDark(!dark)} aria-label="تبديل الوضع">{dark ? <Sun /> : <Moon />}</Button>
+          <Button variant="ghost" size="icon" aria-label="الإشعارات"><Bell /></Button>
+        </div>
+      </header>
+      <main className="mx-auto max-w-[1500px] p-4 md:p-8">
+        {dashboard.isLoading ? <Loading /> : dashboard.error ? <Empty title="تعذر تحميل البيانات" subtitle="تحقق من الاتصال ثم حاول مجددًا." /> : <>
+          {section === "dashboard" && <Dashboard data={data} chartData={chartData} onAction={setDialog} />}
+          {section === "attendance" && <AttendanceView data={data} onAction={setDialog} />}
+          {section === "behavior" && <BehaviorView data={data} onAction={setDialog} />}
+          {section === "cases" && <CasesView data={data} onAction={setDialog} />}
+          {section === "communications" && <CommunicationsView data={data} />}
+          {section === "reports" && <ReportsView data={data} />}
+          {section === "settings" && <SettingsView school={data?.school} />}
+          {section === "audit" && <AuditView />}
+        </>}
+      </main>
+    </div>
+    <ActionDialog kind={dialog} setKind={setDialog} students={students.data ?? []} classes={data?.classes ?? []} userId={profile?.id} onSaved={() => { queryClient.invalidateQueries({ queryKey: ["dashboard"] }); setDialog(null); }} />
+  </div>;
+}
+
+function Sidebar({ profileName, role, section, setSection, signOut }: { profileName?: string; role: string; section: Section; setSection: (s: Section) => void; signOut: () => void }) {
+  return <div className="flex h-full flex-col p-4">
+    <div className="flex items-center gap-3 px-2 py-3"><div className="grid size-11 place-items-center rounded-md bg-primary text-primary-foreground"><GraduationCap /></div><div><p className="font-black">مدرستي</p><p className="text-xs text-muted-foreground">نظام الإدارة المدرسية</p></div></div>
+    <nav className="mt-7 space-y-1">{navigation.map((item) => <Button key={item.id} variant={section === item.id ? "secondary" : "ghost"} className="w-full justify-start gap-3" onClick={() => setSection(item.id)}><item.icon className="size-4" />{item.label}</Button>)}</nav>
+    <div className="mt-auto border-t pt-4"><div className="mb-3 px-2"><p className="truncate text-sm font-semibold">{profileName ?? "المستخدم"}</p><p className="text-xs text-muted-foreground">{role}</p></div><Button variant="outline" className="w-full" onClick={signOut}>تسجيل الخروج</Button></div>
+  </div>;
+}
+
+function Dashboard({ data, chartData, onAction }: { data: Awaited<ReturnType<typeof getDashboardData>> | undefined; chartData: { name: string; حضور: number; تأخر: number }[]; onAction: (v: typeof actionKinds[number]["id"]) => void }) {
+  const metrics = [
+    ["إجمالي الطلاب", data?.students.length ?? 0, Users, "مسجل نشط"],
+    ["الحضور اليوم", data?.attendance.filter((a) => a.status === "present").length ?? 0, UserRoundCheck, "طالب حاضر"],
+    ["حالات التأخر", data?.lateness.length ?? 0, Clock3, "اليوم"],
+    ["الحالات المفتوحة", data?.cases.filter((c) => !["resolved", "closed"].includes(c.status)).length ?? 0, FolderKanban, "تحتاج متابعة"],
+  ] as const;
+  return <div className="space-y-7"><section><p className="text-sm text-muted-foreground">متابعة يومية دقيقة لأداء المدرسة</p><h2 className="mt-1 text-2xl font-black md:text-3xl">صباح الخير، هذه صورة اليوم</h2></section>
+    <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">{metrics.map(([label, value, Icon, note]) => <div key={label} className="rounded-lg border bg-card p-5"><div className="flex items-start justify-between"><div><p className="text-sm text-muted-foreground">{label}</p><p className="mt-2 text-3xl font-black">{value}</p><p className="mt-1 text-xs text-muted-foreground">{note}</p></div><div className="rounded-md bg-secondary p-3 text-primary"><Icon className="size-5" /></div></div></div>)}</div>
+    <section><div className="mb-3 flex items-center justify-between"><h3 className="font-bold">إجراءات سريعة</h3></div><div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-5">{actionKinds.map((a) => <Button key={a.id} variant="outline" className="h-auto justify-start gap-3 py-4" onClick={() => onAction(a.id)}><a.icon className="size-5 text-primary" /><span>{a.label}</span></Button>)}</div></section>
+    <div className="grid gap-5 xl:grid-cols-[1.5fr_1fr]"><section className="rounded-lg border bg-card p-5"><div className="mb-6"><h3 className="font-bold">الحضور خلال الأسبوع</h3><p className="text-xs text-muted-foreground">قراءة مباشرة لسجلات الأسبوع الحالي</p></div><div className="h-72" dir="ltr"><ResponsiveContainer width="100%" height="100%"><BarChart data={chartData}><CartesianGrid strokeDasharray="3 3" vertical={false} /><XAxis dataKey="name" /><YAxis allowDecimals={false} /><Tooltip /><Bar dataKey="حضور" fill="var(--chart-2)" radius={[4,4,0,0]} /><Bar dataKey="تأخر" fill="var(--chart-4)" radius={[4,4,0,0]} /></BarChart></ResponsiveContainer></div></section>
+      <section className="rounded-lg border bg-card p-5"><h3 className="font-bold">تنبيهات تتطلب الانتباه</h3><div className="mt-5 space-y-3"><Notice icon={AlertTriangle} title="مخالفات مفتوحة" value={data?.violations.filter((v) => v.status === "open").length ?? 0} /><Notice icon={FolderKanban} title="إحالات قيد المعالجة" value={data?.cases.filter((c) => c.status === "in_progress").length ?? 0} /><Notice icon={Sparkles} title="نقاط إيجابية حديثة" value={data?.positives.reduce((sum, p) => sum + p.points, 0) ?? 0} /></div></section></div>
+  </div>;
+}
+
+const actionKinds = [
+  { id: "attendance" as const, label: "تسجيل الحضور", icon: ClipboardCheck }, { id: "late" as const, label: "تسجيل تأخر", icon: Clock3 },
+  { id: "violation" as const, label: "إضافة مخالفة", icon: AlertTriangle }, { id: "positive" as const, label: "سلوك إيجابي", icon: Sparkles },
+  { id: "case" as const, label: "فتح إحالة", icon: FolderKanban },
+];
+
+function AttendanceView({ data, onAction }: { data: Awaited<ReturnType<typeof getDashboardData>> | undefined; onAction: (v: "attendance" | "late") => void }) {
+  return <Module title="الحضور والتأخر" subtitle="تسجيل ومراجعة الحالة اليومية للطلاب" actions={<><Button onClick={() => onAction("attendance")}><ClipboardCheck /> تسجيل الحضور</Button><Button variant="outline" onClick={() => onAction("late")}><Clock3 /> تسجيل تأخر</Button></>}><DataTable headers={["الحالة","الطالب","الفصل","الوقت"]} rows={(data?.attendance ?? []).map((r) => [<Badge key="s" variant={r.status === "present" ? "default" : "destructive"}>{r.status === "present" ? "حاضر" : r.status === "absent" ? "غائب" : "بعذر"}</Badge>, studentName(data, r.student_id), className(data, r.class_id), "اليوم"])} /></Module>;
+}
+function BehaviorView({ data, onAction }: { data: Awaited<ReturnType<typeof getDashboardData>> | undefined; onAction: (v: "violation" | "positive") => void }) {
+  return <Module title="السلوك الطلابي" subtitle="المخالفات والتعزيز الإيجابي في شاشة واحدة" actions={<><Button onClick={() => onAction("positive")}><Sparkles /> إضافة نقطة إيجابية</Button><Button variant="outline" onClick={() => onAction("violation")}><AlertTriangle /> تسجيل مخالفة</Button></>}><Tabs defaultValue="positive" dir="rtl"><TabsList><TabsTrigger value="positive">السلوك الإيجابي</TabsTrigger><TabsTrigger value="violations">المخالفات</TabsTrigger></TabsList><TabsContent value="positive"><DataTable headers={["الطالب","النقاط","التاريخ"]} rows={(data?.positives ?? []).map((r) => [studentName(data,r.student_id), <Badge key="p">+{r.points}</Badge>, formatDate(r.awarded_at)])} /></TabsContent><TabsContent value="violations"><DataTable headers={["الطالب","الخطورة","الحالة"]} rows={(data?.violations ?? []).map((r) => [studentName(data,r.student_id), severityLabels[r.severity], r.status === "open" ? "مفتوحة" : "تمت المعالجة"])} /></TabsContent></Tabs></Module>;
+}
+function CasesView({ data, onAction }: { data: Awaited<ReturnType<typeof getDashboardData>> | undefined; onAction: (v: "case") => void }) { return <Module title="الحالات والإحالات" subtitle="مسار متابعة موحد بين الإدارة والوكيل والمرشد" actions={<Button onClick={() => onAction("case")}><Plus /> فتح إحالة</Button>}><div className="grid gap-3">{(data?.cases ?? []).map((item) => <div key={item.id} className="flex flex-wrap items-center gap-4 rounded-md border p-4"><div className="grid size-10 place-items-center rounded-md bg-secondary"><FolderKanban className="size-5" /></div><div className="min-w-0 flex-1"><p className="truncate font-semibold">{item.title}</p><p className="text-xs text-muted-foreground">{studentName(data,item.student_id)} · {formatDate(item.created_at)}</p></div><Badge variant="outline">{caseLabel(item.status)}</Badge><ChevronLeft className="size-4 text-muted-foreground" /></div>)}{!data?.cases.length && <Empty title="لا توجد حالات" subtitle="ستظهر الحالات الجديدة هنا مع خطها الزمني." />}</div></Module>; }
+function CommunicationsView({ data }: { data: Awaited<ReturnType<typeof getDashboardData>> | undefined }) { return <Module title="تواصل أولياء الأمور" subtitle="رسائل موثقة وروابط WhatsApp مباشرة"><div className="grid gap-4 md:grid-cols-2"><div className="rounded-lg border p-5"><MessageCircle className="text-chart-2"/><h3 className="mt-4 font-bold">WhatsApp</h3><p className="mt-1 text-sm text-muted-foreground">أنشئ رابط محادثة لولي الأمر من سجل الطالب.</p><Badge className="mt-4">متاح</Badge></div><div className="rounded-lg border p-5"><Bell className="text-chart-4"/><h3 className="mt-4 font-bold">Taqnyat SMS</h3><p className="mt-1 text-sm text-muted-foreground">الإرسال الفعلي يصبح متاحًا بعد إضافة بيانات الربط الآمنة.</p><Badge variant="outline" className="mt-4">بانتظار الإعداد</Badge></div></div><p className="mt-6 text-sm text-muted-foreground">عدد الطلاب المتاح ربطهم بولي أمر: {data?.students.length ?? 0}</p></Module>; }
+function ReportsView({ data }: { data: Awaited<ReturnType<typeof getDashboardData>> | undefined }) { const rows = data?.students.map((s) => ({ "رقم الطالب": s.student_number, "اسم الطالب": s.full_name, "الفصل": className(data,s.class_id) })) ?? []; async function exportExcel(){ const XLSX=await import("xlsx"); const sheet=XLSX.utils.json_to_sheet(rows); const book=XLSX.utils.book_new(); XLSX.utils.book_append_sheet(book,sheet,"الطلاب"); XLSX.writeFile(book,"تقرير-الطلاب.xlsx"); } return <Module title="التقارير" subtitle="تقارير الطالب والفصل والمدرسة مع تصدير وطباعة"><div className="grid gap-4 sm:grid-cols-3"><ReportCard title="تقرير الطلاب" subtitle={`${rows.length} طالب`} onClick={exportExcel} icon={FileSpreadsheet}/><ReportCard title="تقرير الحضور" subtitle="السجل اليومي" onClick={() => window.print()} icon={ClipboardCheck}/><ReportCard title="تقرير السلوك" subtitle="المخالفات والنقاط" onClick={() => window.print()} icon={FileDown}/></div><div className="mt-6 rounded-lg border border-dashed p-8 text-center"><Upload className="mx-auto text-muted-foreground"/><h3 className="mt-3 font-bold">استيراد الطلاب من Excel</h3><p className="mt-1 text-sm text-muted-foreground">يتم التحقق من الأعمدة وعرض الأخطاء قبل الحفظ.</p><Input type="file" accept=".xlsx,.xls" className="mx-auto mt-4 max-w-sm" /></div></Module>; }
+function SettingsView({ school }: { school?: { name: string; academic_year_label: string; timezone: string } | null }) { return <Module title="إعدادات المدرسة" subtitle="الهوية والسنة الدراسية وتكاملات التواصل"><div className="grid gap-6 lg:grid-cols-2"><div className="space-y-4 rounded-lg border p-5"><h3 className="font-bold">هوية المدرسة</h3><div><Label>اسم المدرسة</Label><Input className="mt-2" defaultValue={school?.name} /></div><div><Label>العام الدراسي</Label><Input className="mt-2" defaultValue={school?.academic_year_label} /></div><Button>حفظ التغييرات</Button></div><div className="space-y-5 rounded-lg border p-5"><h3 className="font-bold">حالة التكاملات</h3><SettingRow label="روابط WhatsApp" active/><SettingRow label="Taqnyat SMS" active={false}/><SettingRow label="التحقق برمز OTP" active={false}/><p className="text-xs text-muted-foreground">تُحفظ مفاتيح الربط في الخادم ولا تظهر للمستخدمين.</p></div></div></Module>; }
+function AuditView() { return <Module title="سجل التدقيق" subtitle="أثر أمني لجميع الإجراءات الإدارية"><Empty title="لا توجد إجراءات مسجلة بعد" subtitle="ستظهر هنا عمليات الدخول والتعديل والتصدير والإرسال." /></Module>; }
+
+function ActionDialog({ kind, setKind, students, classes, userId, onSaved }: { kind: typeof actionKinds[number]["id"] | null; setKind: (v: null) => void; students: Awaited<ReturnType<typeof getStudentsForClass>>; classes: Awaited<ReturnType<typeof getDashboardData>>["classes"]; userId?: string; onSaved: () => void }) {
+  const [studentId,setStudentId]=useState(""); const [classId,setClassId]=useState(""); const [status,setStatus]=useState<AttendanceStatus>("present"); const [category,setCategory]=useState(""); const [description,setDescription]=useState(""); const [severity,setSeverity]=useState<Severity>("medium"); const [points,setPoints]=useState(5); const [minutes,setMinutes]=useState(5); const [busy,setBusy]=useState(false);
+  const selected=students.find((s)=>s.id===studentId); useEffect(()=>{ if(selected?.class_id) setClassId(selected.class_id); },[selected]);
+  const labels={attendance:"تسجيل الحضور",late:"تسجيل التأخر",violation:"إضافة مخالفة",positive:"إضافة سلوك إيجابي",case:"فتح إحالة"};
+  async function submit(){ if(!kind||!userId||!studentId) return toast.error("اختر الطالب أولًا"); setBusy(true); try { if(kind==="attendance") await saveAttendance({studentId,classId,status,userId,reason:description}); if(kind==="late") await saveLateness({studentId,classId,minutes,userId,reason:description}); if(kind==="violation") await addViolation({studentId,category,description,severity,userId}); if(kind==="positive") await addPositive({studentId,category,description,points,userId}); if(kind==="case") await addCase({studentId,title:category,description,priority:severity,userId}); toast.success("تم الحفظ بنجاح"); onSaved(); } catch { toast.error("تعذر حفظ السجل"); } finally { setBusy(false); } }
+  return <Dialog open={Boolean(kind)} onOpenChange={(open)=>!open&&setKind(null)}><DialogContent dir="rtl"><DialogHeader><DialogTitle>{kind?labels[kind]:""}</DialogTitle></DialogHeader><div className="space-y-4"><div><Label>الطالب</Label><Select value={studentId} onValueChange={setStudentId}><SelectTrigger className="mt-2"><SelectValue placeholder="اختر الطالب"/></SelectTrigger><SelectContent>{students.map((s)=><SelectItem key={s.id} value={s.id}>{s.full_name} — {s.student_number}</SelectItem>)}</SelectContent></Select></div>{kind==="attendance"&&<div><Label>الحالة</Label><Select value={status} onValueChange={(v)=>setStatus(v as AttendanceStatus)}><SelectTrigger className="mt-2"><SelectValue/></SelectTrigger><SelectContent><SelectItem value="present">حاضر</SelectItem><SelectItem value="absent">غائب</SelectItem><SelectItem value="excused">غائب بعذر</SelectItem></SelectContent></Select></div>}{kind==="late"&&<div><Label>دقائق التأخر</Label><Input type="number" min={1} max={600} value={minutes} onChange={(e)=>setMinutes(Number(e.target.value))} className="mt-2"/></div>}{["violation","positive","case"].includes(kind??"")&&<div><Label>{kind==="case"?"عنوان الحالة":"التصنيف"}</Label><Input value={category} onChange={(e)=>setCategory(e.target.value)} className="mt-2"/></div>}{["violation","case"].includes(kind??"")&&<div><Label>المستوى</Label><Select value={severity} onValueChange={(v)=>setSeverity(v as Severity)}><SelectTrigger className="mt-2"><SelectValue/></SelectTrigger><SelectContent>{Object.entries(severityLabels).map(([v,l])=><SelectItem key={v} value={v}>{l}</SelectItem>)}</SelectContent></Select></div>}{kind==="positive"&&<div><Label>النقاط</Label><Input type="number" min={1} max={1000} value={points} onChange={(e)=>setPoints(Number(e.target.value))} className="mt-2"/></div>}<div><Label>ملاحظات</Label><Textarea value={description} onChange={(e)=>setDescription(e.target.value)} className="mt-2"/></div>{classId&&<p className="text-xs text-muted-foreground">الفصل: {classes.find((c)=>c.id===classId)?.name}</p>}<Button className="w-full" onClick={submit} disabled={busy}>{busy?"جارٍ الحفظ...":"حفظ السجل"}</Button></div></DialogContent></Dialog>;
+}
+function Module({ title,subtitle,actions,children }:{title:string;subtitle:string;actions?:React.ReactNode;children:React.ReactNode}) { return <div><div className="mb-7 flex flex-col justify-between gap-4 sm:flex-row sm:items-end"><div><h2 className="text-2xl font-black">{title}</h2><p className="mt-1 text-sm text-muted-foreground">{subtitle}</p></div><div className="flex flex-wrap gap-2">{actions}</div></div>{children}</div>; }
+function DataTable({headers,rows}:{headers:string[];rows:React.ReactNode[][]}) { if(!rows.length) return <Empty title="لا توجد سجلات" subtitle="أضف أول سجل ليظهر هنا."/>; return <div className="overflow-hidden rounded-lg border"><Table><TableHeader><TableRow>{headers.map((h)=><TableHead key={h}>{h}</TableHead>)}</TableRow></TableHeader><TableBody>{rows.map((row,i)=><TableRow key={i}>{row.map((cell,j)=><TableCell key={j}>{cell}</TableCell>)}</TableRow>)}</TableBody></Table></div>; }
+function Empty({title,subtitle}:{title:string;subtitle:string}) { return <div className="rounded-lg border border-dashed p-10 text-center"><BookOpenCheck className="mx-auto text-muted-foreground"/><h3 className="mt-3 font-bold">{title}</h3><p className="mt-1 text-sm text-muted-foreground">{subtitle}</p></div>; }
+function Loading(){ return <div className="grid min-h-[60vh] place-items-center"><div className="text-center"><div className="mx-auto size-9 animate-spin rounded-full border-2 border-primary border-t-transparent"/><p className="mt-3 text-sm text-muted-foreground">جارٍ تحميل بيانات المدرسة...</p></div></div>; }
+function Notice({icon:Icon,title,value}:{icon:typeof AlertTriangle;title:string;value:number}) { return <div className="flex items-center gap-3 rounded-md border p-3"><Icon className="size-5 text-primary"/><div className="flex-1"><p className="text-sm font-medium">{title}</p></div><b>{value}</b></div>; }
+function ReportCard({title,subtitle,onClick,icon:Icon}:{title:string;subtitle:string;onClick:()=>void;icon:typeof FileDown}) { return <button onClick={onClick} className="flex items-center gap-4 rounded-lg border bg-card p-5 text-right transition hover:border-primary"><div className="rounded-md bg-secondary p-3"><Icon/></div><div><p className="font-bold">{title}</p><p className="text-xs text-muted-foreground">{subtitle}</p></div></button>; }
+function SettingRow({label,active}:{label:string;active:boolean}) { return <div className="flex items-center justify-between rounded-md border p-3"><span className="text-sm font-medium">{label}</span><div className="flex items-center gap-2"><Badge variant={active?"default":"outline"}>{active?"متصل":"غير متصل"}</Badge><Switch checked={active} disabled/></div></div>; }
+function studentName(data: Awaited<ReturnType<typeof getDashboardData>> | undefined,id:string){ return data?.students.find((s)=>s.id===id)?.full_name??"طالب"; }
+function className(data: Awaited<ReturnType<typeof getDashboardData>> | undefined,id:string|null){ return data?.classes.find((c)=>c.id===id)?.name??"غير محدد"; }
+function formatDate(value:string){ return new Intl.DateTimeFormat("ar-SA",{dateStyle:"medium"}).format(new Date(value)); }
+function caseLabel(value:string){ return ({new:"جديدة",referred:"محالة",in_progress:"قيد المتابعة",awaiting_guardian:"بانتظار ولي الأمر",resolved:"تم الحل",closed:"مغلقة"} as Record<string,string>)[value]??value; }

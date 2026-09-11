@@ -84,7 +84,7 @@ export async function saveLateness(input: { studentId: string; classId: string; 
 }
 
 export async function addViolation(input: { studentId: string; category: string; description: string; severity: Severity; userId: string }) {
-  const { error } = await supabase.from("behavior_violations").insert({ ...input, student_id: input.studentId, reported_by: input.userId });
+  const { error } = await supabase.from("behavior_violations").insert({ student_id: input.studentId, category: input.category, description: input.description, severity: input.severity, reported_by: input.userId });
   if (error) throw error;
 }
 
