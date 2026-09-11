@@ -65,6 +65,9 @@ export function StudentProfileView() {
       [],
       ["المخالفات", "التاريخ", "المخالفة", "الدرجة", "الحسم"],
       ...view.violations.map((r) => ["", r.occurred_at.slice(0, 10), r.category, r.violation_degree ?? "", r.deduction_points ?? 0]),
+      [],
+      ["الإحالات", "التاريخ", "الموضوع", "الحالة", "الإجراء النهائي"],
+      ...data!.cases.map((r) => ["", r.created_at.slice(0, 10), r.title, r.status, r.final_action ?? ""]),
     ];
   };
 
@@ -107,7 +110,7 @@ export function StudentProfileView() {
     {studentId && profile.isLoading && <Loading />}
     {studentId && view && <div className="space-y-6">
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-        {[["مجموع الغياب", view.absences], ["مرات التأخر", view.lateness.length], ["دقائق التأخر", view.minutes], ["نقاط السلوك الإيجابي", view.points], ["عدد المخالفات", view.violations.length], ["مجموع درجات الحسم", view.deductions]].map(([label, value]) => (
+        {[["مجموع الغياب", view.absences], ["مرات التأخر", view.lateness.length], ["نقاط السلوك الإيجابي", view.points], ["عدد المخالفات", view.violations.length], ["الإحالات المفتوحة", data!.cases.filter(c => !["resolved", "closed"].includes(c.status)).length], ["الإحالات المغلقة", data!.cases.filter(c => c.status === "closed").length]].map(([label, value]) => (
           <div key={String(label)} className="rounded-lg border bg-card p-4"><p className="text-sm text-muted-foreground">{label}</p><p className="mt-1 text-2xl font-bold">{value}</p></div>
         ))}
       </div>
@@ -121,6 +124,7 @@ export function StudentProfileView() {
       <section><h3 className="mb-3 font-bold">السلوك الإيجابي</h3><DataTable headers={["التاريخ", "السلوك", "النقاط"]} rows={view.positives.map((r) => [r.awarded_at.slice(0, 10), r.category, r.points])} /></section>
       <section><h3 className="mb-3 font-bold">المخالفات</h3><DataTable headers={["التاريخ", "المخالفة", "الدرجة", "درجة الحسم", "الحالة"]} rows={view.violations.map((r) => [r.occurred_at.slice(0, 10), r.category, `الدرجة ${r.violation_degree ?? 1}`, r.deduction_points != null ? `${r.deduction_points}` : "بدون حسم", r.status === "open" ? "مفتوحة" : "تمت المعالجة"])} /></section>
       <section><h3 className="mb-3 font-bold">الإحالات</h3><DataTable headers={["التاريخ", "الموضوع", "الحالة"]} rows={data!.cases.map((c) => [c.created_at.slice(0, 10), c.title, c.status])} /></section>
+      <section><h3 className="mb-3 font-bold">الإجراءات والتواصل الإرشادي</h3><DataTable headers={["التاريخ", "المنفذ", "الإجراء", "الملاحظات"]} rows={data!.caseActions.map((a) => [a.created_at.slice(0, 10), a.profiles?.full_name ?? "—", a.guidance_action || a.guardian_contact || a.treatment_plan || a.action_type, a.notes ?? "—"])} /></section>
     </div>}
   </Module>;
 }
