@@ -112,19 +112,24 @@ export function ViolationsView({ userId, canManage = false }: { userId: string |
     <Tabs defaultValue="records" dir="rtl">
       <TabsList><TabsTrigger value="records">السجلات</TabsTrigger><TabsTrigger value="types">أنواع المخالفات</TabsTrigger></TabsList>
       <TabsContent value="records">
-        <DataTable headers={["الطالب", "المخالفة", "الدرجة", "الفئة", "الخطورة", "الحالة", "التاريخ", "إجراءات"]} rows={(records.data ?? []).map((r) => [
-          studentName(r.student_id), r.category, r.violation_degree ? `الدرجة ${r.violation_degree}` : "—", r.guide_category ?? "—", <Badge key="s" variant={r.severity === "critical" || r.severity === "high" ? "destructive" : "outline"}>{severityLabels[r.severity]}</Badge>,
+        <DataTable headers={["درجة المخالفة", "المخالفة", "درجة الحسم", "الطالب", "الخطورة", "الحالة", "التاريخ", "إجراءات"]} rows={(records.data ?? []).map((r) => [
+          `الدرجة ${r.violation_degree ?? 1}`, r.category, r.deduction_points != null ? `حسم ${r.deduction_points} درجة` : "بدون حسم",
+          studentName(r.student_id), <Badge key="s" variant={r.severity === "critical" || r.severity === "high" ? "destructive" : "outline"}>{severityLabels[r.severity]}</Badge>,
           r.status === "open" ? "مفتوحة" : "تمت المعالجة", formatDate(r.occurred_at),
-          <div key="a" className="flex gap-1"><Button size="icon" variant="ghost" aria-label="تعديل" onClick={() => { setEditId(r.id); setForm({ studentId: r.student_id, category: r.category, description: r.description, severity: r.severity, status: r.status }); setOpen(true); }}><Pencil className="size-4" /></Button><Button size="icon" variant="ghost" aria-label="حذف" onClick={() => remove(r.id)}><Trash2 className="size-4 text-destructive" /></Button></div>,
+          canManage
+            ? <div key="a" className="flex gap-1"><Button size="icon" variant="ghost" aria-label="تعديل" onClick={() => { setEditId(r.id); setForm({ studentId: r.student_id, category: r.category, description: r.description, severity: r.severity, status: r.status, degree: r.violation_degree ?? 1, deduction: r.deduction_points }); setOpen(true); }}><Pencil className="size-4" /></Button><Button size="icon" variant="ghost" aria-label="حذف" onClick={() => remove(r.id)}><Trash2 className="size-4 text-destructive" /></Button></div>
+            : "—",
         ])} />
       </TabsContent>
-      <TabsContent value="types"><TypesManager kind="violation" schoolId={context.data?.school?.id} /></TabsContent>
+      <TabsContent value="types"><TypesManager kind="violation" schoolId={context.data?.school?.id} canManage={canManage} /></TabsContent>
     </Tabs>
 
     <Dialog open={open} onOpenChange={setOpen}><DialogContent dir="rtl"><DialogHeader><DialogTitle>{editId ? "تعديل مخالفة" : "تسجيل مخالفة"}</DialogTitle></DialogHeader>
       <div className="space-y-4">
         {!editId && <div><Label>الطالب</Label><Select value={form.studentId} onValueChange={(v) => setForm({ ...form, studentId: v })}><SelectTrigger className="mt-2"><SelectValue placeholder="اختر الطالب" /></SelectTrigger><SelectContent>{(students.data ?? []).map((s) => <SelectItem key={s.id} value={s.id}>{s.full_name}</SelectItem>)}</SelectContent></Select></div>}
-        <div><Label>نوع المخالفة</Label><Select value={form.category} onValueChange={(v) => setForm({ ...form, category: v, severity: violationTypes.find((t) => t.name === v)?.severity ?? form.severity })}><SelectTrigger className="mt-2"><SelectValue placeholder="اختر المخالفة" /></SelectTrigger><SelectContent>{violationTypes.map((t) => <SelectItem key={t.id} value={t.name}>{t.name}</SelectItem>)}</SelectContent></Select></div>
+        <div><Label>درجة المخالفة</Label><Select value={String(form.degree)} onValueChange={(v) => setForm({ ...form, degree: Number(v) })}><SelectTrigger className="mt-2"><SelectValue /></SelectTrigger><SelectContent>{[1,2,3,4,5].map((d) => <SelectItem key={d} value={String(d)}>الدرجة {d}</SelectItem>)}</SelectContent></Select></div>
+        <div><Label>المخالفة</Label><Select value={form.category} onValueChange={(v) => { const t = violationTypes.find((x) => x.name === v); setForm({ ...form, category: v, severity: t?.severity ?? form.severity, degree: t?.violation_degree ?? form.degree, deduction: t?.deduction_points ?? null }); }}><SelectTrigger className="mt-2"><SelectValue placeholder="اختر المخالفة" /></SelectTrigger><SelectContent>{violationTypes.filter((t) => (t.violation_degree ?? 1) === form.degree).map((t) => <SelectItem key={t.id} value={t.name}>{t.name}</SelectItem>)}</SelectContent></Select></div>
+        <div className="grid grid-cols-2 gap-3 rounded-md border p-3"><div className="flex items-center gap-2"><input id="rec-deduction" type="checkbox" className="size-4" checked={form.deduction != null} onChange={(e) => setForm({ ...form, deduction: e.target.checked ? 1 : null })} /><Label htmlFor="rec-deduction">عليها حسم</Label></div>{form.deduction != null && <Input type="number" min={1} max={100} value={form.deduction} onChange={(e) => setForm({ ...form, deduction: Number(e.target.value) })} />}</div>
         <div><Label>درجة الخطورة</Label><Select value={form.severity} onValueChange={(v) => setForm({ ...form, severity: v as Severity })}><SelectTrigger className="mt-2"><SelectValue /></SelectTrigger><SelectContent>{Object.entries(severityLabels).map(([value, label]) => <SelectItem key={value} value={value}>{label}</SelectItem>)}</SelectContent></Select></div>
         {editId && <div><Label>الحالة</Label><Select value={form.status} onValueChange={(v) => setForm({ ...form, status: v })}><SelectTrigger className="mt-2"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="open">مفتوحة</SelectItem><SelectItem value="resolved">تمت المعالجة</SelectItem></SelectContent></Select></div>}
         <div><Label>الوصف</Label><Textarea className="mt-2" value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} /></div>
