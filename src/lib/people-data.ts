@@ -2,6 +2,7 @@ import { supabase } from "@/integrations/supabase/client";
 import type { Database } from "@/integrations/supabase/types";
 
 export type Severity = Database["public"]["Enums"]["severity_level"];
+type AppRole = Database["public"]["Enums"]["app_role"];
 
 export async function getSchoolContext() {
   const [school, year, grades] = await Promise.all([
