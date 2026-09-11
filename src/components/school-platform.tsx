@@ -23,12 +23,22 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { getCurrentProfile, getDashboardData, getStudentsForClass, getGuardianCommunications, getAuditLogs, getCaseActions, updateCaseStatus, saveSchoolSettings, importStudents, saveAttendance, saveLateness, addViolation, addPositive, addCase, severityLabels, roleLabels, type AttendanceStatus, type Severity, type CaseStatus } from "@/lib/school-data";
 import { sendTaqnyatSms } from "@/lib/admin.functions";
+import { StudentsView, TeachersView, ClassesView } from "@/components/people-views";
+import { PositiveView, ViolationsView, BoardsView } from "@/components/behavior-views";
+import { TeacherWorkspace } from "@/components/teacher-workspace";
+import { fontOptions, fontScales, useAppearance } from "@/lib/appearance";
 
-type Section = "dashboard" | "attendance" | "behavior" | "cases" | "communications" | "reports" | "settings" | "audit";
+type Section = "dashboard" | "teacher" | "students" | "teachers" | "classes" | "attendance" | "positive" | "violations" | "boards" | "cases" | "communications" | "reports" | "settings" | "audit";
 const navigation = [
   { id: "dashboard" as const, label: "نظرة عامة", icon: Activity },
+  { id: "teacher" as const, label: "صفحة المعلم", icon: UserRoundCheck },
+  { id: "students" as const, label: "الطلاب", icon: Users },
+  { id: "teachers" as const, label: "المعلمون", icon: GraduationCap },
+  { id: "classes" as const, label: "الفصول", icon: BookOpenCheck },
   { id: "attendance" as const, label: "الحضور والتأخر", icon: ClipboardCheck },
-  { id: "behavior" as const, label: "السلوك الطلابي", icon: Sparkles },
+  { id: "positive" as const, label: "السلوكيات الإيجابية", icon: Sparkles },
+  { id: "violations" as const, label: "المخالفات", icon: AlertTriangle },
+  { id: "boards" as const, label: "لوحات التميز", icon: Award },
   { id: "cases" as const, label: "الحالات والإحالات", icon: FolderKanban },
   { id: "communications" as const, label: "تواصل أولياء الأمور", icon: MessageCircle },
   { id: "reports" as const, label: "التقارير", icon: FileSpreadsheet },
