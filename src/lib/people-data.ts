@@ -221,11 +221,11 @@ export async function performCaseAction(input: { caseId: string; actionType: str
   const { error } = await supabase.rpc("perform_case_action", {
     _case_id: input.caseId,
     _action_type: input.actionType,
-    _notes: input.notes?.trim() || undefined,
-    _assignee_id: input.assigneeId || undefined,
-    _guidance_action: input.guidanceAction?.trim() || undefined,
-    _guardian_contact: input.guardianContact?.trim() || undefined,
-    _treatment_plan: input.treatmentPlan?.trim() || undefined,
+    ...(input.notes?.trim() ? { _notes: input.notes.trim() } : {}),
+    ...(input.assigneeId ? { _assignee_id: input.assigneeId } : {}),
+    ...(input.guidanceAction?.trim() ? { _guidance_action: input.guidanceAction.trim() } : {}),
+    ...(input.guardianContact?.trim() ? { _guardian_contact: input.guardianContact.trim() } : {}),
+    ...(input.treatmentPlan?.trim() ? { _treatment_plan: input.treatmentPlan.trim() } : {}),
   });
   if (error) throw error;
 }
