@@ -203,12 +203,52 @@ export async function getReportsData() {
     supabase.from("lateness").select("id,student_id,class_id,late_date,late_type,period_number,minutes_late,recorded_by"),
     supabase.from("positive_behaviors").select("id,student_id,category,points,awarded_at,awarded_by"),
     supabase.from("behavior_violations").select("id,student_id,category,severity,status,occurred_at,reported_by,violation_degree,guide_category"),
-    supabase.from("cases").select("id,student_id,title,status,priority,created_at,referred_by,assigned_to,referral_reason"),
+    supabase.from("cases").select("id,student_id,title,status,priority,created_at,referred_by,assigned_to,referral_reason,case_type,occurred_at,final_action,profiles!cases_referred_by_fkey(full_name)"),
     supabase.from("profiles").select("id,full_name"),
   ]);
   const error = [students, classes, attendance, lateness, positives, violations, cases, profiles].find((result) => result.error)?.error;
   if (error) throw error;
   return { students: students.data ?? [], classes: classes.data ?? [], attendance: attendance.data ?? [], lateness: lateness.data ?? [], positives: positives.data ?? [], violations: violations.data ?? [], cases: cases.data ?? [], profiles: profiles.data ?? [] };
+}
+
+export async function getReferralCases() {
+  const { data, error } = await supabase.from("cases").select("id,student_id,title,description,priority,status,referred_by,assigned_to,due_at,resolved_at,created_at,updated_at,referral_reason,problem_details,referrer_action,routed_at,case_type,occurred_at,final_action,final_approved_at,students(full_name,class_id,classes(name,grades(name,school_stages(name)))),referrer:profiles!cases_referred_by_fkey(full_name),assignee:profiles!cases_assigned_to_fkey(full_name)").order("created_at", { ascending: false });
+  if (error) throw error;
+  return data;
+}
+
+export async function performCaseAction(input: { caseId: string; actionType: string; notes?: string; assigneeId?: string; guidanceAction?: string; guardianContact?: string; treatmentPlan?: string }) {
+  const { error } = await supabase.rpc("perform_case_action", {
+    _case_id: input.caseId,
+    _action_type: input.actionType,
+    _notes: input.notes?.trim() || undefined,
+    _assignee_id: input.assigneeId || undefined,
+    _guidance_action: input.guidanceAction?.trim() || undefined,
+    _guardian_contact: input.guardianContact?.trim() || undefined,
+    _treatment_plan: input.treatmentPlan?.trim() || undefined,
+  });
+  if (error) throw error;
+}
+
+export async function getCaseAttachments(caseId: string) {
+  const { data, error } = await supabase.from("attachments").select("id,file_name,mime_type,size_bytes,storage_path,created_at").eq("case_id", caseId).order("created_at");
+  if (error) throw error;
+  return data;
+}
+
+export async function uploadCaseAttachment(input: { caseId: string; studentId: string; ownerId: string; file: File }) {
+  const safeName = input.file.name.replace(/[^a-zA-Z0-9._-]/g, "_");
+  const path = `cases/${input.caseId}/${crypto.randomUUID()}-${safeName}`;
+  const upload = await supabase.storage.from("school-attachments").upload(path, input.file, { contentType: input.file.type, upsert: false });
+  if (upload.error) throw upload.error;
+  const { error } = await supabase.from("attachments").insert({ owner_id: input.ownerId, student_id: input.studentId, case_id: input.caseId, bucket: "school-attachments", storage_path: path, file_name: input.file.name, mime_type: input.file.type || "application/octet-stream", size_bytes: input.file.size });
+  if (error) { await supabase.storage.from("school-attachments").remove([path]); throw error; }
+}
+
+export async function openCaseAttachment(path: string) {
+  const { data, error } = await supabase.storage.from("school-attachments").createSignedUrl(path, 120);
+  if (error) throw error;
+  window.open(data.signedUrl, "_blank", "noopener,noreferrer");
 }
 
 export async function routeCase(input: { caseId: string; assigneeId: string; actorId: string; notes: string }) {
@@ -236,15 +276,16 @@ export async function setBehaviorTypeActive(id: string, isActive: boolean) {
 }
 
 export async function getStudentProfile(studentId: string) {
-  const [student, attendance, lateness, positives, violations, cases] = await Promise.all([
+  const [student, attendance, lateness, positives, violations, cases, caseActions] = await Promise.all([
     supabase.from("students").select("id,full_name,student_number,national_id,phone,class_id,classes(name,grades(name))").eq("id", studentId).single(),
     supabase.from("attendance").select("id,attendance_date,status,reason").eq("student_id", studentId).order("attendance_date", { ascending: false }),
     supabase.from("lateness").select("id,late_date,minutes_late,late_type,period_number,reason,excused").eq("student_id", studentId).order("late_date", { ascending: false }),
     supabase.from("positive_behaviors").select("id,category,description,points,awarded_at").eq("student_id", studentId).order("awarded_at", { ascending: false }),
     supabase.from("behavior_violations").select("id,category,severity,status,occurred_at,violation_degree,deduction_points").eq("student_id", studentId).order("occurred_at", { ascending: false }),
-    supabase.from("cases").select("id,title,status,created_at").eq("student_id", studentId).order("created_at", { ascending: false }),
+    supabase.from("cases").select("id,title,status,priority,case_type,created_at,resolved_at,final_action").eq("student_id", studentId).order("created_at", { ascending: false }),
+    supabase.from("case_actions").select("id,case_id,action_type,notes,guidance_action,guardian_contact,treatment_plan,created_at,profiles!case_actions_actor_id_fkey(full_name),cases!inner(student_id)").eq("cases.student_id", studentId).order("created_at", { ascending: false }),
   ]);
-  const error = student.error ?? attendance.error ?? lateness.error ?? positives.error ?? violations.error ?? cases.error;
+  const error = student.error ?? attendance.error ?? lateness.error ?? positives.error ?? violations.error ?? cases.error ?? caseActions.error;
   if (error) throw error;
   return {
     student: student.data,
@@ -253,6 +294,7 @@ export async function getStudentProfile(studentId: string) {
     positives: positives.data ?? [],
     violations: violations.data ?? [],
     cases: cases.data ?? [],
+    caseActions: caseActions.data ?? [],
   };
 }
 
