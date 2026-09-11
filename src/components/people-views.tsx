@@ -12,7 +12,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/u
 import { DataTable, Empty, Loading, Module, downloadTemplate, readSheet } from "@/components/shared-ui";
 import {
   assignClass, bulkInsertStudents, createClassRow, createStudentRow, deleteClassRow, deleteStudentRow,
-  getClassList, getSchoolContext, getStudentList, getTeacherList, removeAssignment, updateClassRow, updateStudentRow,
+  getClassList, getSchoolContext, getStaffList, getStudentList, getTeacherList, removeAssignment, updateClassRow, updateStudentRow,
   type StudentInput,
 } from "@/lib/people-data";
 import { createTeacher, deleteTeacher } from "@/lib/admin.functions";
@@ -136,20 +136,22 @@ export function TeachersView() {
   const [form, setForm] = useState({ fullName: "", nationalId: "", phone: "", email: "" });
   const [busy, setBusy] = useState(false);
   const [assignFor, setAssignFor] = useState<{ id: string; name: string } | null>(null);
-  const [preview, setPreview] = useState<{ name: string; nationalId: string; phone: string; error: string | null }[]>([]);
+  const [preview, setPreview] = useState<{ name: string; nationalId: string; phone: string; email: string; error: string | null }[]>([]);
+  const [credentials, setCredentials] = useState<{ email: string; password: string } | null>(null);
 
   const classList = classes.data ?? [];
   const assignments = teachers.data?.assignments ?? [];
 
   async function save() {
-    if (!/^\d{10}$/.test(form.nationalId) || !/^05\d{8}$/.test(form.phone) || form.fullName.trim().length < 2) {
-      toast.error("تأكد من الاسم ورقم الهوية (10 أرقام) والجوال (يبدأ بـ 05)"); return;
+    if (!/^\d{10}$/.test(form.nationalId) || !/^05\d{8}$/.test(form.phone) || !form.email.includes("@") || form.fullName.trim().length < 2) {
+      toast.error("تأكد من الاسم والهوية والجوال والبريد الإلكتروني"); return;
     }
     setBusy(true);
     try {
-      const result = await addTeacher({ data: { fullName: form.fullName.trim(), nationalId: form.nationalId, phone: form.phone, ...(form.email.trim() ? { email: form.email.trim() } : {}) } });
+      const result = await addTeacher({ data: { fullName: form.fullName.trim(), nationalId: form.nationalId, phone: form.phone, email: form.email.trim(), role: "teacher" } });
       if (!result.ok) { toast.error(result.error); return; }
-      toast.success(`تم إنشاء حساب المعلم: ${result.email} — كلمة المرور المؤقتة 123456`);
+      setCredentials({ email: result.email, password: result.temporaryPassword });
+      toast.success("تم إنشاء حساب المعلم وكلمة مرور مؤقتة آمنة");
       setOpen(false); setForm({ fullName: "", nationalId: "", phone: "", email: "" });
       qc.invalidateQueries({ queryKey: ["teacher-list"] });
     } catch { toast.error("تعذر إضافة المعلم"); } finally { setBusy(false); }
@@ -166,8 +168,9 @@ export function TeachersView() {
       const name = String(row["الاسم"] ?? "").trim();
       const nationalId = String(row["رقم الهوية"] ?? "").trim();
       const phone = String(row["رقم الجوال"] ?? "").trim();
-      const error = !name ? "الاسم مطلوب" : !/^\d{10}$/.test(nationalId) ? "رقم هوية غير صحيح" : !/^05\d{8}$/.test(phone) ? "رقم جوال غير صحيح" : null;
-      return { name, nationalId, phone, error };
+      const email = String(row["البريد الإلكتروني"] ?? "").trim();
+      const error = !name ? "الاسم مطلوب" : !/^\d{10}$/.test(nationalId) ? "رقم هوية غير صحيح" : !/^05\d{8}$/.test(phone) ? "رقم جوال غير صحيح" : !email.includes("@") ? "البريد مطلوب" : null;
+      return { name, nationalId, phone, email, error };
     }));
   }
   async function saveImport() {
@@ -176,19 +179,19 @@ export function TeachersView() {
     let done = 0;
     for (const row of preview) {
       try {
-        const result = await addTeacher({ data: { fullName: row.name, nationalId: row.nationalId, phone: row.phone } });
+        const result = await addTeacher({ data: { fullName: row.name, nationalId: row.nationalId, phone: row.phone, email: row.email, role: "teacher" } });
         if (result.ok) done += 1;
       } catch { /* تجاهل الصف الفاشل ومتابعة البقية */ }
     }
     setBusy(false); setPreview([]);
-    toast.success(`تم إنشاء ${done} حساب معلم بكلمة مرور مؤقتة 123456`);
+    toast.success(`تم إنشاء ${done} حساب معلم بكلمات مرور مؤقتة آمنة`);
     qc.invalidateQueries({ queryKey: ["teacher-list"] });
   }
 
   if (teachers.isLoading) return <Loading />;
   return <Module title="المعلمون" subtitle="حسابات المعلمين وإسناد الفصول لهم" actions={<>
     <Button onClick={() => setOpen(true)}><Plus /> إضافة معلم</Button>
-    <Button variant="outline" onClick={() => downloadTemplate("نموذج-المعلمين.xlsx", ["الاسم", "رقم الهوية", "رقم الجوال"], { "الاسم": "", "رقم الهوية": "", "رقم الجوال": "" })}><Download /> نموذج Excel فارغ</Button>
+    <Button variant="outline" onClick={() => downloadTemplate("نموذج-المعلمين.xlsx", ["الاسم", "رقم الهوية", "رقم الجوال", "البريد الإلكتروني"], { "الاسم": "", "رقم الهوية": "", "رقم الجوال": "", "البريد الإلكتروني": "" })}><Download /> نموذج Excel فارغ</Button>
   </>}>
     <DataTable headers={["الاسم", "رقم الهوية", "رقم الجوال", "الفصول المسندة", "إجراءات"]} rows={(teachers.data?.teachers ?? []).map((t) => [
       t.full_name, t.national_id ?? "—", t.phone ?? "—",
@@ -199,11 +202,11 @@ export function TeachersView() {
     <div className="mt-6 rounded-lg border border-dashed p-8 text-center">
       <Upload className="mx-auto text-muted-foreground" />
       <h3 className="mt-3 font-bold">استيراد المعلمين من Excel</h3>
-      <p className="mt-1 text-sm text-muted-foreground">الأعمدة: الاسم، رقم الهوية، رقم الجوال.</p>
+      <p className="mt-1 text-sm text-muted-foreground">الأعمدة: الاسم، رقم الهوية، رقم الجوال، البريد الإلكتروني.</p>
       <Input type="file" accept=".xlsx,.xls" className="mx-auto mt-4 max-w-sm" onChange={onFile} />
     </div>
     {preview.length > 0 && <div className="mt-5">
-      <DataTable headers={["الاسم", "رقم الهوية", "رقم الجوال", "التحقق"]} rows={preview.map((r) => [r.name, r.nationalId, r.phone, r.error ? <Badge variant="destructive">{r.error}</Badge> : <Badge>صحيح</Badge>])} />
+      <DataTable headers={["الاسم", "رقم الهوية", "رقم الجوال", "البريد", "التحقق"]} rows={preview.map((r) => [r.name, r.nationalId, r.phone, r.email, r.error ? <Badge variant="destructive">{r.error}</Badge> : <Badge>صحيح</Badge>])} />
       <Button className="mt-4" onClick={saveImport} disabled={busy || preview.some((r) => Boolean(r.error))}>إنشاء {preview.length} حساب معلم</Button>
     </div>}
 
@@ -212,13 +215,34 @@ export function TeachersView() {
         <div><Label>الاسم</Label><Input className="mt-2" value={form.fullName} onChange={(e) => setForm({ ...form, fullName: e.target.value })} /></div>
         <div><Label>رقم الهوية</Label><Input className="mt-2" inputMode="numeric" value={form.nationalId} onChange={(e) => setForm({ ...form, nationalId: e.target.value })} /></div>
         <div><Label>رقم الجوال</Label><Input className="mt-2" inputMode="tel" placeholder="05xxxxxxxx" value={form.phone} onChange={(e) => setForm({ ...form, phone: e.target.value })} /></div>
-        <div><Label>البريد الإلكتروني (اختياري)</Label><Input className="mt-2" type="email" value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} /></div>
-        <p className="text-xs text-muted-foreground">يُنشأ حساب دخول بكلمة مرور مؤقتة 123456 مع تغيير إجباري عند أول دخول.</p>
+        <div><Label>البريد الإلكتروني</Label><Input className="mt-2" type="email" value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} /></div>
+        <p className="text-xs text-muted-foreground">تُولّد كلمة مرور عشوائية، ويلزم تغييرها عند أول دخول. الاستعادة تتم عبر رابط آمن للبريد.</p>
         <Button className="w-full" onClick={save} disabled={busy}>{busy ? "جارٍ الحفظ..." : "حفظ"}</Button>
       </div>
     </DialogContent></Dialog>
 
+    <Dialog open={Boolean(credentials)} onOpenChange={(value) => !value && setCredentials(null)}><DialogContent dir="rtl"><DialogHeader><DialogTitle>بيانات الدخول المؤقتة</DialogTitle></DialogHeader>{credentials&&<div className="space-y-3"><p className="text-sm text-muted-foreground">انسخ البيانات وسلّمها للمعلم بطريقة آمنة. لن تظهر كلمة المرور مرة أخرى.</p><div className="rounded-md bg-muted p-4 font-mono" dir="ltr"><p>{credentials.email}</p><p className="mt-2 font-bold">{credentials.password}</p></div><Button className="w-full" onClick={()=>navigator.clipboard.writeText(`${credentials.email}\n${credentials.password}`)}>نسخ بيانات الدخول</Button></div>}</DialogContent></Dialog>
+
     {assignFor && <AssignDialog teacher={assignFor} close={() => setAssignFor(null)} classList={classList} assignments={assignments} onChanged={() => qc.invalidateQueries({ queryKey: ["teacher-list"] })} />}
+  </Module>;
+}
+
+export function StaffView() {
+  const qc = useQueryClient();
+  const staff = useQuery({ queryKey: ["staff-list"], queryFn: getStaffList });
+  const create = useServerFn(createTeacher);
+  const remove = useServerFn(deleteTeacher);
+  const [open,setOpen]=useState(false);
+  const [busy,setBusy]=useState(false);
+  const [credentials,setCredentials]=useState<{email:string;password:string}|null>(null);
+  const [form,setForm]=useState({fullName:"",nationalId:"",phone:"",email:"",role:"vice_principal" as "vice_principal"|"counselor",specialty:"student_affairs" as "student_affairs"|"educational_affairs"|"school_affairs"|"student_guidance"});
+  const specialtyLabels: Record<string,string>={student_affairs:"شؤون الطلاب",educational_affairs:"الشؤون التعليمية",school_affairs:"الشؤون المدرسية",student_guidance:"التوجيه الطلابي"};
+  async function save(){if(!form.email.includes("@")||!/^\d{10}$/.test(form.nationalId)||!/^05\d{8}$/.test(form.phone)){toast.error("أكمل البيانات الصحيحة");return;}setBusy(true);try{const result=await create({data:{...form}});if(!result.ok){toast.error(result.error);return;}setCredentials({email:result.email,password:result.temporaryPassword});setOpen(false);qc.invalidateQueries({queryKey:["staff-list"]});toast.success("تم إنشاء الحساب");}catch{toast.error("تعذر إنشاء الحساب");}finally{setBusy(false)}}
+  async function drop(id:string){try{await remove({data:{teacherId:id}});qc.invalidateQueries({queryKey:["staff-list"]});toast.success("تم حذف الحساب");}catch{toast.error("تعذر حذف الحساب")}}
+  return <Module title="الوكلاء والموجهون الطلابيون" subtitle="إدارة حسابات الوكلاء بتخصصاتهم والموجهين الطلابيين" actions={<Button onClick={()=>setOpen(true)}><Plus/> إضافة حساب</Button>}>
+    <DataTable headers={["الاسم","الدور","التخصص","البريد","الجوال","إجراءات"]} rows={(staff.data??[]).map(item=>[item.full_name,item.role==="counselor"?"موجه طلابي":"وكيل مدرسة",specialtyLabels[item.staff_specialty??""]??"—",item.email,item.phone??"—",<Button key="d" size="icon" variant="ghost" onClick={()=>drop(item.id)}><Trash2 className="size-4 text-destructive"/></Button>])}/>
+    <Dialog open={open} onOpenChange={setOpen}><DialogContent dir="rtl"><DialogHeader><DialogTitle>إضافة وكيل أو موجه</DialogTitle></DialogHeader><div className="space-y-3"><div><Label>الدور</Label><Select value={form.role} onValueChange={v=>setForm({...form,role:v as typeof form.role,specialty:v==="counselor"?"student_guidance":"student_affairs"})}><SelectTrigger className="mt-2"><SelectValue/></SelectTrigger><SelectContent><SelectItem value="vice_principal">وكيل مدرسة</SelectItem><SelectItem value="counselor">موجه طلابي</SelectItem></SelectContent></Select></div><div><Label>التخصص</Label><Select value={form.specialty} onValueChange={v=>setForm({...form,specialty:v as typeof form.specialty})}><SelectTrigger className="mt-2"><SelectValue/></SelectTrigger><SelectContent>{(form.role==="counselor"?["student_guidance"]:["student_affairs","educational_affairs","school_affairs"]).map(v=><SelectItem key={v} value={v}>{specialtyLabels[v]}</SelectItem>)}</SelectContent></Select></div><div><Label>الاسم</Label><Input value={form.fullName} onChange={e=>setForm({...form,fullName:e.target.value})}/></div><div><Label>رقم الهوية</Label><Input value={form.nationalId} onChange={e=>setForm({...form,nationalId:e.target.value})}/></div><div><Label>الجوال</Label><Input value={form.phone} onChange={e=>setForm({...form,phone:e.target.value})}/></div><div><Label>البريد الإلكتروني</Label><Input type="email" value={form.email} onChange={e=>setForm({...form,email:e.target.value})}/></div><Button className="w-full" disabled={busy} onClick={save}>إنشاء الحساب</Button></div></DialogContent></Dialog>
+    <Dialog open={Boolean(credentials)} onOpenChange={v=>!v&&setCredentials(null)}><DialogContent dir="rtl"><DialogHeader><DialogTitle>بيانات الدخول المؤقتة</DialogTitle></DialogHeader>{credentials&&<div className="rounded-md bg-muted p-4 font-mono" dir="ltr">{credentials.email}<br/><b>{credentials.password}</b></div>}</DialogContent></Dialog>
   </Module>;
 }
 
@@ -289,9 +313,9 @@ export function ClassesView() {
   }
 
   if (classes.isLoading || context.isLoading) return <Loading />;
-  return <Module title="الفصول" subtitle="الصفوف من الأول إلى السادس وفصولها" actions={<Button onClick={openNew}><Plus /> إضافة فصل</Button>}>
+  return <Module title="الفصول" subtitle="فصول المراحل الابتدائية والمتوسطة والثانوية" actions={<Button onClick={openNew}><Plus /> إضافة فصل</Button>}>
     <div className="space-y-6">{grouped.map(({ grade, items }) => <section key={grade.id}>
-      <h3 className="mb-3 font-bold">{grade.name}</h3>
+      <h3 className="mb-3 font-bold">{grade.school_stages?.name ? `${grade.school_stages.name} · ` : ""}{grade.name}</h3>
       <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">{items.map((c) => <div key={c.id} className="rounded-lg border p-4">
         <div className="flex items-start justify-between gap-2">
           <div><p className="font-semibold">{c.name}</p><p className="mt-1 text-xs text-muted-foreground">{c.room ? `قاعة ${c.room} · ` : ""}{(students.data ?? []).filter((s) => s.class_id === c.id).length} طالب · {(teachers.data?.assignments ?? []).filter((a) => a.class_id === c.id).length} معلم</p></div>

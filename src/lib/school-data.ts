@@ -10,7 +10,7 @@ export const roleLabels: Record<AppRole, string> = {
   main_admin: "المدير العام",
   principal: "مدير المدرسة",
   vice_principal: "وكيل المدرسة",
-  counselor: "المرشد الطلابي",
+  counselor: "الموجه الطلابي",
   teacher: "معلم",
   administrative_staff: "إداري",
   student: "طالب",
@@ -38,23 +38,24 @@ export async function getCurrentProfile() {
 export async function getDashboardData() {
   const today = new Date().toISOString().slice(0, 10);
   const weekStart = new Date(); weekStart.setDate(weekStart.getDate() - 7);
-  const [students, attendance, lateness, violations, positives, cases, classes, school] =
+  const [students, attendance, lateness, violations, positives, cases, classes, school, profiles] =
     await Promise.all([
       supabase.from("students").select("id,full_name,student_number,class_id,status").eq("status", "active"),
-      supabase.from("attendance").select("id,status,student_id,class_id,attendance_date").gte("attendance_date", weekStart.toISOString().slice(0, 10)),
-      supabase.from("lateness").select("id,minutes_late,student_id,class_id,late_date").gte("late_date", weekStart.toISOString().slice(0, 10)),
-      supabase.from("behavior_violations").select("id,severity,status,created_at,student_id").order("created_at", { ascending: false }).limit(30),
-      supabase.from("positive_behaviors").select("id,points,awarded_at,student_id").order("awarded_at", { ascending: false }).limit(30),
-      supabase.from("cases").select("id,title,status,priority,student_id,created_at").order("created_at", { ascending: false }).limit(30),
+      supabase.from("attendance").select("id,status,student_id,class_id,attendance_date,recorded_by").gte("attendance_date", weekStart.toISOString().slice(0, 10)),
+      supabase.from("lateness").select("id,minutes_late,student_id,class_id,late_date,recorded_by").gte("late_date", weekStart.toISOString().slice(0, 10)),
+      supabase.from("behavior_violations").select("id,severity,status,created_at,student_id,reported_by").order("created_at", { ascending: false }).limit(300),
+      supabase.from("positive_behaviors").select("id,points,awarded_at,student_id,awarded_by").order("awarded_at", { ascending: false }).limit(300),
+      supabase.from("cases").select("id,title,status,priority,student_id,created_at,assigned_to,referred_by,referral_reason,problem_details,referrer_action").order("created_at", { ascending: false }).limit(30),
       supabase.from("classes").select("id,name,grade_id,grades(name)").order("name"),
       supabase.from("schools").select("*").limit(1).single(),
+      supabase.from("profiles").select("id,full_name"),
     ]);
-  const firstError = [students, attendance, lateness, violations, positives, cases, classes, school].find((result) => result.error)?.error;
+  const firstError = [students, attendance, lateness, violations, positives, cases, classes, school, profiles].find((result) => result.error)?.error;
   if (firstError) throw firstError;
   return {
     students: students.data ?? [], attendance: attendance.data ?? [], lateness: lateness.data ?? [],
     violations: violations.data ?? [], positives: positives.data ?? [], cases: cases.data ?? [],
-    classes: classes.data ?? [], school: school.data,
+    classes: classes.data ?? [], school: school.data, profiles: profiles.data ?? [],
   };
 }
 
@@ -88,8 +89,8 @@ export async function updateCaseStatus(input: { caseId: string; fromStatus: Case
   if (actionError) throw actionError;
 }
 
-export async function saveSchoolSettings(input: { schoolId: string; name: string; academicYear: string }) {
-  const { error } = await supabase.from("schools").update({ name: input.name.trim(), academic_year_label: input.academicYear.trim() }).eq("id", input.schoolId);
+export async function saveSchoolSettings(input: { schoolId: string; name: string; academicYear: string; primaryColor?: string }) {
+  const { error } = await supabase.from("schools").update({ name: input.name.trim(), academic_year_label: input.academicYear.trim(), ...(input.primaryColor ? { primary_color: input.primaryColor } : {}) }).eq("id", input.schoolId);
   if (error) throw error;
 }
 
@@ -124,8 +125,8 @@ export async function saveLateness(input: { studentId: string; classId: string; 
   if (error) throw error;
 }
 
-export async function addViolation(input: { studentId: string; category: string; description: string; severity: Severity; userId: string }) {
-  const { error } = await supabase.from("behavior_violations").insert({ student_id: input.studentId, category: input.category, description: input.description, severity: input.severity, reported_by: input.userId });
+export async function addViolation(input: { studentId: string; category: string; description: string; severity: Severity; userId: string; behaviorTypeId?: string; degree?: number | null; guideCategory?: string | null }) {
+  const { error } = await supabase.from("behavior_violations").insert({ student_id: input.studentId, category: input.category, description: input.description, severity: input.severity, reported_by: input.userId, behavior_type_id: input.behaviorTypeId ?? null, violation_degree: input.degree ?? null, guide_category: input.guideCategory ?? null });
   if (error) throw error;
 }
 
@@ -134,8 +135,8 @@ export async function addPositive(input: { studentId: string; category: string; 
   if (error) throw error;
 }
 
-export async function addCase(input: { studentId: string; title: string; description: string; priority: Severity; userId: string }) {
-  const { data, error } = await supabase.from("cases").insert({ student_id: input.studentId, title: input.title, description: input.description, priority: input.priority, referred_by: input.userId }).select("id").single();
+export async function addCase(input: { studentId: string; title: string; description: string; priority: Severity; userId: string; assignedTo?: string; reason?: string; referrerAction?: string }) {
+  const { data, error } = await supabase.from("cases").insert({ student_id: input.studentId, title: input.title, description: input.description, problem_details: input.description, priority: input.priority, referred_by: input.userId, assigned_to: input.assignedTo ?? null, referral_reason: input.reason ?? input.title, referrer_action: input.referrerAction ?? null, status: input.assignedTo ? "referred" : "new" }).select("id").single();
   if (error) throw error;
   await supabase.from("case_actions").insert({ case_id: data.id, actor_id: input.userId, action_type: "created", to_status: "new", notes: "تم فتح الحالة" });
 }

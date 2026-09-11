@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { AlertTriangle, CheckCircle2, Clock3, Sparkles, Timer, XCircle } from "lucide-react";
+import { AlertTriangle, CheckCircle2, Clock3, FolderKanban, Sparkles, Timer, XCircle } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -9,10 +9,10 @@ import { Textarea } from "@/components/ui/textarea";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Empty, Loading, Module } from "@/components/shared-ui";
-import { addPositive, addViolation, saveAttendance, severityLabels, type Severity } from "@/lib/school-data";
+import { addCase, addPositive, addViolation, saveAttendance, severityLabels, type Severity } from "@/lib/school-data";
 import { getBehaviorTypes, getMyAssignedClasses, getStudentList, recordClassLateness } from "@/lib/people-data";
 
-type Kind = "morning-late" | "class-late" | "positive" | "violation";
+type Kind = "morning-late" | "class-late" | "positive" | "violation" | "referral";
 
 export function TeacherWorkspace({ userId }: { userId: string | undefined }) {
   const qc = useQueryClient();
@@ -53,6 +53,7 @@ export function TeacherWorkspace({ userId }: { userId: string | undefined }) {
         <Button size="sm" variant="outline" onClick={() => setDialog({ kind: "class-late", studentId: s.id, name: s.full_name })}><Timer className="size-4" /> تأخر عن الحصة</Button>
         <Button size="sm" variant="outline" onClick={() => setDialog({ kind: "positive", studentId: s.id, name: s.full_name })}><Sparkles className="size-4 text-primary" /> سلوك إيجابي</Button>
         <Button size="sm" variant="outline" onClick={() => setDialog({ kind: "violation", studentId: s.id, name: s.full_name })}><AlertTriangle className="size-4 text-destructive" /> مخالفة</Button>
+        <Button size="sm" variant="outline" onClick={() => setDialog({ kind: "referral", studentId: s.id, name: s.full_name })}><FolderKanban className="size-4" /> إحالة</Button>
       </div>)}</div>}
 
     {dialog && <RecordDialog
@@ -78,7 +79,7 @@ function RecordDialog({ entry, classId, userId, types, close, onSaved }: {
   const [notes, setNotes] = useState("");
   const [busy, setBusy] = useState(false);
 
-  const titles: Record<Kind, string> = { "morning-late": "تأخر صباحي", "class-late": "تأخر عن دخول الحصة", positive: "سلوك إيجابي", violation: "مخالفة" };
+  const titles: Record<Kind, string> = { "morning-late": "تأخر صباحي", "class-late": "تأخر عن دخول الحصة", positive: "سلوك إيجابي", violation: "مخالفة", referral: "إحالة لوكيل شؤون الطلاب" };
 
   async function save() {
     if (!userId || !classId) return;
@@ -87,7 +88,8 @@ function RecordDialog({ entry, classId, userId, types, close, onSaved }: {
       if (entry.kind === "morning-late") await recordClassLateness({ studentId: entry.studentId, classId, minutes, lateType: "morning", reason: notes, userId });
       if (entry.kind === "class-late") await recordClassLateness({ studentId: entry.studentId, classId, minutes, lateType: "class", period, reason: notes, userId });
       if (entry.kind === "positive") await addPositive({ studentId: entry.studentId, category, description: notes || category, points, userId });
-      if (entry.kind === "violation") await addViolation({ studentId: entry.studentId, category, description: notes || category, severity, userId });
+      if (entry.kind === "violation") { const selected = violationTypes.find((type) => type.name === category); await addViolation({ studentId: entry.studentId, category, description: notes || category, severity, userId, ...(selected ? { behaviorTypeId: selected.id, degree: selected.violation_degree, guideCategory: selected.guide_category } : {}) }); }
+      if (entry.kind === "referral") await addCase({ studentId: entry.studentId, title: category || "إحالة طالب", reason: category || "إحالة طالب", description: notes, referrerAction: notes, priority: severity, userId });
       toast.success("تم حفظ السجل");
       onSaved();
     } catch { toast.error("تعذر حفظ السجل"); } finally { setBusy(false); }
@@ -105,6 +107,7 @@ function RecordDialog({ entry, classId, userId, types, close, onSaved }: {
         <div><Label>نوع المخالفة</Label><Select value={category} onValueChange={(v) => { setCategory(v); setSeverity(violationTypes.find((t) => t.name === v)?.severity ?? severity); }}><SelectTrigger className="mt-2"><SelectValue placeholder="اختر المخالفة" /></SelectTrigger><SelectContent>{violationTypes.map((t) => <SelectItem key={t.id} value={t.name}>{t.name}</SelectItem>)}</SelectContent></Select></div>
         <div><Label>درجة الخطورة</Label><Select value={severity} onValueChange={(v) => setSeverity(v as Severity)}><SelectTrigger className="mt-2"><SelectValue /></SelectTrigger><SelectContent>{Object.entries(severityLabels).map(([value, label]) => <SelectItem key={value} value={value}>{label}</SelectItem>)}</SelectContent></Select></div>
       </>}
+      {entry.kind === "referral" && <><div><Label>سبب التحويل</Label><Input className="mt-2" value={category} onChange={e=>setCategory(e.target.value)}/></div><div><Label>الأولوية</Label><Select value={severity} onValueChange={v=>setSeverity(v as Severity)}><SelectTrigger className="mt-2"><SelectValue/></SelectTrigger><SelectContent>{Object.entries(severityLabels).map(([v,l])=><SelectItem key={v} value={v}>{l}</SelectItem>)}</SelectContent></Select></div></>}
       <div><Label>ملاحظات</Label><Textarea className="mt-2" value={notes} onChange={(e) => setNotes(e.target.value)} /></div>
       <Button className="w-full" onClick={save} disabled={busy}>{busy ? "جارٍ الحفظ..." : "حفظ"}</Button>
     </div>

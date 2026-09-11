@@ -97,7 +97,7 @@ export function ViolationsView({ userId }: { userId: string | undefined }) {
     if (!form.category.trim()) { toast.error("اختر نوع المخالفة"); return; }
     try {
       if (editId) await updateViolationRecord(editId, { category: form.category, description: form.description, severity: form.severity, status: form.status });
-      else await addViolation({ studentId: form.studentId, category: form.category, description: form.description || form.category, severity: form.severity, userId });
+      else { const selected = violationTypes.find((type) => type.name === form.category); await addViolation({ studentId: form.studentId, category: form.category, description: form.description || form.category, severity: form.severity, userId, ...(selected ? { behaviorTypeId: selected.id, degree: selected.violation_degree, guideCategory: selected.guide_category } : {}) }); }
       toast.success("تم حفظ المخالفة"); setOpen(false);
       qc.invalidateQueries({ queryKey: ["violation-records"] }); qc.invalidateQueries({ queryKey: ["dashboard"] }); qc.invalidateQueries({ queryKey: ["boards"] });
     } catch { toast.error("تعذر الحفظ"); }
@@ -112,8 +112,8 @@ export function ViolationsView({ userId }: { userId: string | undefined }) {
     <Tabs defaultValue="records" dir="rtl">
       <TabsList><TabsTrigger value="records">السجلات</TabsTrigger><TabsTrigger value="types">أنواع المخالفات</TabsTrigger></TabsList>
       <TabsContent value="records">
-        <DataTable headers={["الطالب", "المخالفة", "الخطورة", "الحالة", "التاريخ", "إجراءات"]} rows={(records.data ?? []).map((r) => [
-          studentName(r.student_id), r.category, <Badge key="s" variant={r.severity === "critical" || r.severity === "high" ? "destructive" : "outline"}>{severityLabels[r.severity]}</Badge>,
+        <DataTable headers={["الطالب", "المخالفة", "الدرجة", "الفئة", "الخطورة", "الحالة", "التاريخ", "إجراءات"]} rows={(records.data ?? []).map((r) => [
+          studentName(r.student_id), r.category, r.violation_degree ? `الدرجة ${r.violation_degree}` : "—", r.guide_category ?? "—", <Badge key="s" variant={r.severity === "critical" || r.severity === "high" ? "destructive" : "outline"}>{severityLabels[r.severity]}</Badge>,
           r.status === "open" ? "مفتوحة" : "تمت المعالجة", formatDate(r.occurred_at),
           <div key="a" className="flex gap-1"><Button size="icon" variant="ghost" aria-label="تعديل" onClick={() => { setEditId(r.id); setForm({ studentId: r.student_id, category: r.category, description: r.description, severity: r.severity, status: r.status }); setOpen(true); }}><Pencil className="size-4" /></Button><Button size="icon" variant="ghost" aria-label="حذف" onClick={() => remove(r.id)}><Trash2 className="size-4 text-destructive" /></Button></div>,
         ])} />
@@ -137,14 +137,14 @@ export function ViolationsView({ userId }: { userId: string | undefined }) {
 function TypesManager({ kind, schoolId }: { kind: "positive" | "violation"; schoolId: string | undefined }) {
   const qc = useQueryClient();
   const types = useQuery({ queryKey: ["behavior-types"], queryFn: getBehaviorTypes });
-  const [form, setForm] = useState<{ id?: string; name: string; points: number; severity: Severity }>({ name: "", points: kind === "positive" ? 5 : 0, severity: "low" });
+  const [form, setForm] = useState<{ id?: string; name: string; points: number; severity: Severity; degree: number; guideCategory: string }>({ name: "", points: kind === "positive" ? 5 : 0, severity: "low", degree: 1, guideCategory: "مخالفات طلاب المرحلة الابتدائية" });
   const items = (types.data ?? []).filter((t) => t.kind === kind);
 
   async function save() {
     if (!schoolId || !form.name.trim()) { toast.error("أدخل اسم السلوك"); return; }
     try {
-      await saveBehaviorType({ ...(form.id ? { id: form.id } : {}), schoolId, kind, name: form.name, points: form.points, severity: form.severity });
-      toast.success("تم الحفظ"); setForm({ name: "", points: kind === "positive" ? 5 : 0, severity: "low" });
+      await saveBehaviorType({ ...(form.id ? { id: form.id } : {}), schoolId, kind, name: form.name, points: form.points, severity: form.severity, degree: kind === "violation" ? form.degree : null, guideCategory: kind === "violation" ? form.guideCategory : null });
+      toast.success("تم الحفظ"); setForm({ name: "", points: kind === "positive" ? 5 : 0, severity: "low", degree: 1, guideCategory: "مخالفات طلاب المرحلة الابتدائية" });
       qc.invalidateQueries({ queryKey: ["behavior-types"] });
     } catch { toast.error("تعذر الحفظ، الصلاحية للإدارة فقط"); }
   }
@@ -153,17 +153,17 @@ function TypesManager({ kind, schoolId }: { kind: "positive" | "violation"; scho
     catch { toast.error("تعذر الحذف"); }
   }
   return <div className="grid gap-5 lg:grid-cols-[1.4fr_1fr]">
-    <DataTable headers={["الاسم", kind === "positive" ? "النقاط" : "الخطورة", "إجراءات"]} rows={items.map((t) => [
-      t.name, kind === "positive" ? `+${t.points}` : severityLabels[t.severity],
-      <div key="a" className="flex gap-1"><Button size="icon" variant="ghost" aria-label="تعديل" onClick={() => setForm({ id: t.id, name: t.name, points: t.points, severity: t.severity })}><Pencil className="size-4" /></Button><Button size="icon" variant="ghost" aria-label="حذف" onClick={() => remove(t.id)}><Trash2 className="size-4 text-destructive" /></Button></div>,
+    <DataTable headers={["الاسم", kind === "positive" ? "النقاط" : "الدرجة", kind === "positive" ? "الحالة" : "الفئة", "إجراءات"]} rows={items.map((t) => [
+      t.name, kind === "positive" ? `+${t.points}` : t.violation_degree ? `الدرجة ${t.violation_degree}` : severityLabels[t.severity], kind === "positive" ? (t.is_active ? "نشط" : "متوقف") : (t.guide_category ?? "—"),
+      <div key="a" className="flex gap-1"><Button size="icon" variant="ghost" aria-label="تعديل" onClick={() => setForm({ id: t.id, name: t.name, points: t.points, severity: t.severity, degree: t.violation_degree ?? 1, guideCategory: t.guide_category ?? "مخالفات طلاب المرحلة الابتدائية" })}><Pencil className="size-4" /></Button>{t.is_active&&<Button size="icon" variant="ghost" aria-label="تعطيل" onClick={() => remove(t.id)}><Trash2 className="size-4 text-destructive" /></Button>}</div>,
     ])} />
     <div className="space-y-4 rounded-lg border p-5">
       <h3 className="font-bold">{form.id ? "تعديل النوع" : "إضافة نوع جديد"}</h3>
       <div><Label>الاسم</Label><Input className="mt-2" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} /></div>
       {kind === "positive"
         ? <div><Label>النقاط</Label><Input className="mt-2" type="number" min={1} max={100} value={form.points} onChange={(e) => setForm({ ...form, points: Number(e.target.value) })} /></div>
-        : <div><Label>درجة الخطورة</Label><Select value={form.severity} onValueChange={(v) => setForm({ ...form, severity: v as Severity })}><SelectTrigger className="mt-2"><SelectValue /></SelectTrigger><SelectContent>{Object.entries(severityLabels).map(([value, label]) => <SelectItem key={value} value={value}>{label}</SelectItem>)}</SelectContent></Select></div>}
-      <div className="flex gap-2"><Button onClick={save}>حفظ</Button>{form.id && <Button variant="outline" onClick={() => setForm({ name: "", points: kind === "positive" ? 5 : 0, severity: "low" })}>إلغاء</Button>}</div>
+        : <><div><Label>درجة المخالفة</Label><Select value={String(form.degree)} onValueChange={(v) => setForm({ ...form, degree: Number(v) })}><SelectTrigger className="mt-2"><SelectValue /></SelectTrigger><SelectContent>{[1,2,3,4,5].map((degree)=><SelectItem key={degree} value={String(degree)}>الدرجة {degree}</SelectItem>)}</SelectContent></Select></div><div><Label>فئة الدليل</Label><Select value={form.guideCategory} onValueChange={(v)=>setForm({...form,guideCategory:v})}><SelectTrigger className="mt-2"><SelectValue/></SelectTrigger><SelectContent><SelectItem value="مخالفات طلاب المرحلة الابتدائية">مخالفات طلاب المرحلة الابتدائية</SelectItem><SelectItem value="مخالفات تجاه الهيئة التعليمية والإدارية">تجاه الهيئة التعليمية والإدارية</SelectItem></SelectContent></Select></div><div><Label>درجة الخطورة</Label><Select value={form.severity} onValueChange={(v) => setForm({ ...form, severity: v as Severity })}><SelectTrigger className="mt-2"><SelectValue /></SelectTrigger><SelectContent>{Object.entries(severityLabels).map(([value, label]) => <SelectItem key={value} value={value}>{label}</SelectItem>)}</SelectContent></Select></div></>}
+      <div className="flex gap-2"><Button onClick={save}>حفظ</Button>{form.id && <Button variant="outline" onClick={() => setForm({ name: "", points: kind === "positive" ? 5 : 0, severity: "low", degree: 1, guideCategory: "مخالفات طلاب المرحلة الابتدائية" })}>إلغاء</Button>}</div>
     </div>
   </div>;
 }

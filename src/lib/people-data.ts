@@ -5,9 +5,9 @@ export type Severity = Database["public"]["Enums"]["severity_level"];
 
 export async function getSchoolContext() {
   const [school, year, grades] = await Promise.all([
-    supabase.from("schools").select("id,name,academic_year_label").limit(1).maybeSingle(),
+    supabase.from("schools").select("id,name,academic_year_label,primary_color").limit(1).maybeSingle(),
     supabase.from("academic_years").select("id,label,is_current").order("starts_on", { ascending: false }),
-    supabase.from("grades").select("id,name,level_number").order("level_number"),
+    supabase.from("grades").select("id,name,level_number,stage_id,school_stages(name,order_index)").order("level_number"),
   ]);
   const error = [school, year, grades].find((r) => r.error)?.error;
   if (error) throw error;
@@ -22,7 +22,7 @@ export async function getSchoolContext() {
 export async function getClassList() {
   const { data, error } = await supabase
     .from("classes")
-    .select("id,name,room,capacity,grade_id,academic_year_id,school_id,grades(name,level_number)")
+    .select("id,name,room,capacity,grade_id,academic_year_id,school_id,grades(name,level_number,stage_id,school_stages(name,order_index))")
     .order("name");
   if (error) throw error;
   return data;
@@ -98,6 +98,17 @@ export async function getTeacherList() {
   };
 }
 
+export async function getStaffList() {
+  const [profiles, roles] = await Promise.all([
+    supabase.from("profiles").select("id,full_name,phone,national_id,email,is_active,staff_specialty").order("full_name"),
+    supabase.from("user_roles").select("user_id,role"),
+  ]);
+  const error = profiles.error ?? roles.error;
+  if (error) throw error;
+  const roleByUser = new Map((roles.data ?? []).map((item) => [item.user_id, item.role]));
+  return (profiles.data ?? []).map((profile) => ({ ...profile, role: roleByUser.get(profile.id) })).filter((profile) => profile.role === "vice_principal" || profile.role === "counselor");
+}
+
 export async function assignClass(staffId: string, classId: string, isHomeroom: boolean) {
   const { error } = await supabase.from("staff_class_assignments").insert({ staff_id: staffId, class_id: classId, is_homeroom: isHomeroom });
   if (error) throw error;
@@ -120,8 +131,8 @@ export async function getBehaviorTypes() {
   return data;
 }
 
-export async function saveBehaviorType(input: { id?: string; schoolId: string; kind: "positive" | "violation"; name: string; points: number; severity: Severity }) {
-  const payload = { school_id: input.schoolId, kind: input.kind, name: input.name.trim(), points: input.points, severity: input.severity };
+export async function saveBehaviorType(input: { id?: string; schoolId: string; kind: "positive" | "violation"; name: string; points: number; severity: Severity; degree?: number | null; guideCategory?: string | null }) {
+  const payload = { school_id: input.schoolId, kind: input.kind, name: input.name.trim(), points: input.points, severity: input.severity, violation_degree: input.degree ?? null, guide_category: input.guideCategory?.trim() || null };
   const { error } = input.id
     ? await supabase.from("behavior_types").update(payload).eq("id", input.id)
     : await supabase.from("behavior_types").insert(payload);
@@ -129,7 +140,7 @@ export async function saveBehaviorType(input: { id?: string; schoolId: string; k
 }
 
 export async function deleteBehaviorType(id: string) {
-  const { error } = await supabase.from("behavior_types").delete().eq("id", id);
+  const { error } = await supabase.from("behavior_types").update({ is_active: false }).eq("id", id);
   if (error) throw error;
 }
 
@@ -150,7 +161,7 @@ export async function deletePositiveRecord(id: string) {
 }
 
 export async function getViolationRecords() {
-  const { data, error } = await supabase.from("behavior_violations").select("id,student_id,category,description,severity,status,occurred_at").order("occurred_at", { ascending: false }).limit(300);
+  const { data, error } = await supabase.from("behavior_violations").select("id,student_id,category,description,severity,status,occurred_at,violation_degree,guide_category,behavior_type_id").order("occurred_at", { ascending: false }).limit(300);
   if (error) throw error;
   return data;
 }
@@ -180,6 +191,31 @@ export async function getBoardsData() {
     students: students.data ?? [], attendance: attendance.data ?? [], lateness: lateness.data ?? [],
     positives: positives.data ?? [], violations: violations.data ?? [], classes: classes.data ?? [],
   };
+}
+
+export async function getReportsData() {
+  const [students, classes, attendance, lateness, positives, violations, cases, profiles] = await Promise.all([
+    supabase.from("students").select("id,full_name,student_number,class_id,classes(name,grade_id,grades(name,school_stages(name)))").eq("status", "active"),
+    supabase.from("classes").select("id,name,grade_id,grades(name,school_stages(name))"),
+    supabase.from("attendance").select("id,student_id,class_id,status,attendance_date,recorded_by"),
+    supabase.from("lateness").select("id,student_id,class_id,late_date,late_type,period_number,minutes_late,recorded_by"),
+    supabase.from("positive_behaviors").select("id,student_id,category,points,awarded_at,awarded_by"),
+    supabase.from("behavior_violations").select("id,student_id,category,severity,status,occurred_at,reported_by,violation_degree,guide_category"),
+    supabase.from("cases").select("id,student_id,title,status,priority,created_at,referred_by,assigned_to,referral_reason"),
+    supabase.from("profiles").select("id,full_name"),
+  ]);
+  const error = [students, classes, attendance, lateness, positives, violations, cases, profiles].find((result) => result.error)?.error;
+  if (error) throw error;
+  return { students: students.data ?? [], classes: classes.data ?? [], attendance: attendance.data ?? [], lateness: lateness.data ?? [], positives: positives.data ?? [], violations: violations.data ?? [], cases: cases.data ?? [], profiles: profiles.data ?? [] };
+}
+
+export async function routeCase(input: { caseId: string; assigneeId: string; actorId: string; notes: string }) {
+  const { data: current, error: readError } = await supabase.from("cases").select("status").eq("id", input.caseId).single();
+  if (readError) throw readError;
+  const { error } = await supabase.from("cases").update({ assigned_to: input.assigneeId, routed_by: input.actorId, routed_at: new Date().toISOString(), status: "referred" }).eq("id", input.caseId);
+  if (error) throw error;
+  const { error: actionError } = await supabase.from("case_actions").insert({ case_id: input.caseId, actor_id: input.actorId, action_type: "routed", from_status: current.status, to_status: "referred", notes: input.notes || "تم تحويل الإحالة" });
+  if (actionError) throw actionError;
 }
 
 export async function recordClassLateness(input: { studentId: string; classId: string; minutes: number; lateType: "morning" | "class"; period?: number; reason?: string; userId: string }) {

@@ -231,6 +231,7 @@ export type Database = {
       behavior_types: {
         Row: {
           created_at: string
+          guide_category: string | null
           id: string
           is_active: boolean
           kind: string
@@ -239,9 +240,11 @@ export type Database = {
           school_id: string
           severity: Database["public"]["Enums"]["severity_level"]
           updated_at: string
+          violation_degree: number | null
         }
         Insert: {
           created_at?: string
+          guide_category?: string | null
           id?: string
           is_active?: boolean
           kind: string
@@ -250,9 +253,11 @@ export type Database = {
           school_id: string
           severity?: Database["public"]["Enums"]["severity_level"]
           updated_at?: string
+          violation_degree?: number | null
         }
         Update: {
           created_at?: string
+          guide_category?: string | null
           id?: string
           is_active?: boolean
           kind?: string
@@ -261,6 +266,7 @@ export type Database = {
           school_id?: string
           severity?: Database["public"]["Enums"]["severity_level"]
           updated_at?: string
+          violation_degree?: number | null
         }
         Relationships: [
           {
@@ -275,9 +281,11 @@ export type Database = {
       behavior_violations: {
         Row: {
           assigned_to: string | null
+          behavior_type_id: string | null
           category: string
           created_at: string
           description: string
+          guide_category: string | null
           id: string
           location: string | null
           occurred_at: string
@@ -287,12 +295,15 @@ export type Database = {
           status: string
           student_id: string
           updated_at: string
+          violation_degree: number | null
         }
         Insert: {
           assigned_to?: string | null
+          behavior_type_id?: string | null
           category: string
           created_at?: string
           description: string
+          guide_category?: string | null
           id?: string
           location?: string | null
           occurred_at?: string
@@ -302,12 +313,15 @@ export type Database = {
           status?: string
           student_id: string
           updated_at?: string
+          violation_degree?: number | null
         }
         Update: {
           assigned_to?: string | null
+          behavior_type_id?: string | null
           category?: string
           created_at?: string
           description?: string
+          guide_category?: string | null
           id?: string
           location?: string | null
           occurred_at?: string
@@ -317,6 +331,7 @@ export type Database = {
           status?: string
           student_id?: string
           updated_at?: string
+          violation_degree?: number | null
         }
         Relationships: [
           {
@@ -324,6 +339,13 @@ export type Database = {
             columns: ["assigned_to"]
             isOneToOne: false
             referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "behavior_violations_behavior_type_id_fkey"
+            columns: ["behavior_type_id"]
+            isOneToOne: false
+            referencedRelation: "behavior_types"
             referencedColumns: ["id"]
           },
           {
@@ -398,8 +420,13 @@ export type Database = {
           due_at: string | null
           id: string
           priority: Database["public"]["Enums"]["severity_level"]
+          problem_details: string | null
+          referral_reason: string | null
           referred_by: string
+          referrer_action: string | null
           resolved_at: string | null
+          routed_at: string | null
+          routed_by: string | null
           status: Database["public"]["Enums"]["case_status"]
           student_id: string
           title: string
@@ -412,8 +439,13 @@ export type Database = {
           due_at?: string | null
           id?: string
           priority?: Database["public"]["Enums"]["severity_level"]
+          problem_details?: string | null
+          referral_reason?: string | null
           referred_by: string
+          referrer_action?: string | null
           resolved_at?: string | null
+          routed_at?: string | null
+          routed_by?: string | null
           status?: Database["public"]["Enums"]["case_status"]
           student_id: string
           title: string
@@ -426,8 +458,13 @@ export type Database = {
           due_at?: string | null
           id?: string
           priority?: Database["public"]["Enums"]["severity_level"]
+          problem_details?: string | null
+          referral_reason?: string | null
           referred_by?: string
+          referrer_action?: string | null
           resolved_at?: string | null
+          routed_at?: string | null
+          routed_by?: string | null
           status?: Database["public"]["Enums"]["case_status"]
           student_id?: string
           title?: string
@@ -444,6 +481,13 @@ export type Database = {
           {
             foreignKeyName: "cases_referred_by_fkey"
             columns: ["referred_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "cases_routed_by_fkey"
+            columns: ["routed_by"]
             isOneToOne: false
             referencedRelation: "profiles"
             referencedColumns: ["id"]
@@ -579,6 +623,7 @@ export type Database = {
           level_number: number
           name: string
           school_id: string
+          stage_id: string
           updated_at: string
         }
         Insert: {
@@ -587,6 +632,7 @@ export type Database = {
           level_number: number
           name: string
           school_id: string
+          stage_id: string
           updated_at?: string
         }
         Update: {
@@ -595,6 +641,7 @@ export type Database = {
           level_number?: number
           name?: string
           school_id?: string
+          stage_id?: string
           updated_at?: string
         }
         Relationships: [
@@ -603,6 +650,13 @@ export type Database = {
             columns: ["school_id"]
             isOneToOne: false
             referencedRelation: "schools"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "grades_stage_id_fkey"
+            columns: ["stage_id"]
+            isOneToOne: false
+            referencedRelation: "school_stages"
             referencedColumns: ["id"]
           },
         ]
@@ -868,6 +922,7 @@ export type Database = {
           phone: string | null
           preferences: Json
           school_id: string | null
+          staff_specialty: string | null
           updated_at: string
           username: string
         }
@@ -883,6 +938,7 @@ export type Database = {
           phone?: string | null
           preferences?: Json
           school_id?: string | null
+          staff_specialty?: string | null
           updated_at?: string
           username: string
         }
@@ -898,12 +954,48 @@ export type Database = {
           phone?: string | null
           preferences?: Json
           school_id?: string | null
+          staff_specialty?: string | null
           updated_at?: string
           username?: string
         }
         Relationships: [
           {
             foreignKeyName: "profiles_school_id_fkey"
+            columns: ["school_id"]
+            isOneToOne: false
+            referencedRelation: "schools"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      school_stages: {
+        Row: {
+          created_at: string
+          id: string
+          name: string
+          order_index: number
+          school_id: string
+          updated_at: string
+        }
+        Insert: {
+          created_at?: string
+          id?: string
+          name: string
+          order_index: number
+          school_id: string
+          updated_at?: string
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          name?: string
+          order_index?: number
+          school_id?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "school_stages_school_id_fkey"
             columns: ["school_id"]
             isOneToOne: false
             referencedRelation: "schools"
@@ -920,6 +1012,7 @@ export type Database = {
           logo_path: string | null
           name: string
           phone: string | null
+          primary_color: string
           timezone: string
           updated_at: string
         }
@@ -931,6 +1024,7 @@ export type Database = {
           logo_path?: string | null
           name?: string
           phone?: string | null
+          primary_color?: string
           timezone?: string
           updated_at?: string
         }
@@ -942,6 +1036,7 @@ export type Database = {
           logo_path?: string | null
           name?: string
           phone?: string | null
+          primary_color?: string
           timezone?: string
           updated_at?: string
         }
