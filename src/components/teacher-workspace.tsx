@@ -87,7 +87,7 @@ function RecordDialog({ entry, classId, userId, types, close, onSaved }: {
       if (entry.kind === "morning-late") await recordClassLateness({ studentId: entry.studentId, classId, minutes, lateType: "morning", reason: notes, userId });
       if (entry.kind === "class-late") await recordClassLateness({ studentId: entry.studentId, classId, minutes, lateType: "class", period, reason: notes, userId });
       if (entry.kind === "positive") await addPositive({ studentId: entry.studentId, category, description: notes || category, points, userId });
-      if (entry.kind === "violation") await addViolation({ studentId: entry.studentId, category, description: notes || category, severity, userId });
+      if (entry.kind === "violation") { const selected = violationTypes.find((type) => type.name === category); await addViolation({ studentId: entry.studentId, category, description: notes || category, severity, userId, behaviorTypeId: selected?.id, degree: selected?.violation_degree, guideCategory: selected?.guide_category }); }
       toast.success("تم حفظ السجل");
       onSaved();
     } catch { toast.error("تعذر حفظ السجل"); } finally { setBusy(false); }
