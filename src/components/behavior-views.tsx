@@ -13,7 +13,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { DataTable, Empty, Loading, Module, formatDate } from "@/components/shared-ui";
 import { addPositive, addViolation, severityLabels, type Severity } from "@/lib/school-data";
 import {
-  deleteBehaviorType, deletePositiveRecord, deleteViolationRecord, getBehaviorTypes, getBoardsData,
+  deleteBehaviorType, setBehaviorTypeActive, deletePositiveRecord, deleteViolationRecord, getBehaviorTypes, getBoardsData,
   getPositiveRecords, getSchoolContext, getStudentList, getViolationRecords, saveBehaviorType,
   updatePositiveRecord, updateViolationRecord,
 } from "@/lib/people-data";
@@ -248,3 +248,37 @@ function Board({ title, subtitle, icon: Icon, children }: { title: string; subti
 }
 
 export const behaviorIcons = { positive: Sparkles, violation: AlertTriangle };
+
+export function BehaviorRulesView({ canManage }: { canManage: boolean }) {
+  const qc = useQueryClient();
+  const types = useQuery({ queryKey: ["behavior-types"], queryFn: getBehaviorTypes });
+  const context = useQuery({ queryKey: ["school-context"], queryFn: getSchoolContext });
+  const [category, setCategory] = useState("all");
+  const [degree, setDegree] = useState("all");
+
+  const violations = (types.data ?? []).filter((t) => t.kind === "violation");
+  const categories = [...new Set(violations.map((t) => t.guide_category ?? "غير مصنفة"))];
+  const filtered = violations.filter((t) =>
+    (category === "all" || (t.guide_category ?? "غير مصنفة") === category) &&
+    (degree === "all" || String(t.violation_degree ?? 1) === degree));
+
+  async function toggle(id: string, value: boolean) {
+    try { await setBehaviorTypeActive(id, value); qc.invalidateQueries({ queryKey: ["behavior-types"] }); toast.success(value ? "تم تفعيل البند" : "تم تعطيل البند"); }
+    catch { toast.error("تعذر تحديث البند"); }
+  }
+
+  if (types.isLoading) return <Loading />;
+  return <Module title="قواعد السلوك والمواظبة" subtitle="بنود المخالفات لكل مرحلة ودرجة، مع التفعيل والتعطيل والتعديل">
+    <div className="mb-5 grid gap-3 sm:grid-cols-2 lg:w-2/3">
+      <div><Label>المرحلة / الفئة</Label><Select value={category} onValueChange={setCategory}><SelectTrigger className="mt-2"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="all">كل الفئات</SelectItem>{categories.map((c) => <SelectItem key={c} value={c}>{c}</SelectItem>)}</SelectContent></Select></div>
+      <div><Label>الدرجة</Label><Select value={degree} onValueChange={setDegree}><SelectTrigger className="mt-2"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="all">كل الدرجات</SelectItem>{[1,2,3,4,5].map((d) => <SelectItem key={d} value={String(d)}>الدرجة {d}</SelectItem>)}</SelectContent></Select></div>
+    </div>
+    <DataTable headers={["درجة المخالفة", "المخالفة", "درجة الحسم", "الفئة", "الحالة"]} rows={filtered.map((t) => [
+      `الدرجة ${t.violation_degree ?? 1}`, t.name, t.deduction_points != null ? `حسم ${t.deduction_points} درجة` : "بدون حسم", t.guide_category ?? "—",
+      canManage
+        ? <label key="s" className="flex items-center gap-2 text-sm"><input type="checkbox" className="size-4" checked={t.is_active} onChange={(e) => toggle(t.id, e.target.checked)} />{t.is_active ? "مفعّل" : "معطّل"}</label>
+        : (t.is_active ? "مفعّل" : "معطّل"),
+    ])} />
+    {canManage && <div className="mt-7"><h3 className="mb-4 font-bold">تعديل البنود وإضافة بند جديد</h3><TypesManager kind="violation" schoolId={context.data?.school?.id} canManage /></div>}
+  </Module>;
+}
