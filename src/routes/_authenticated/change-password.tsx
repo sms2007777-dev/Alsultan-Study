@@ -8,10 +8,10 @@ import { Label } from "@/components/ui/label";
 
 export const Route = createFileRoute("/_authenticated/change-password")({
   head: () => ({ meta: [
-    { title: "تغيير كلمة المرور | مدرستي" },
-    { name: "description", content: "تحديث كلمة مرور حساب منصة مدرستي بأمان." },
-    { property: "og:title", content: "تغيير كلمة المرور | مدرستي" },
-    { property: "og:description", content: "تحديث كلمة مرور حساب منصة مدرستي بأمان." },
+    { title: "تغيير كلمة المرور | منصة السلطان الذكية" },
+    { name: "description", content: "تحديث كلمة مرور حساب منصة السلطان الذكية بأمان." },
+    { property: "og:title", content: "تغيير كلمة المرور | منصة السلطان الذكية" },
+    { property: "og:description", content: "تحديث كلمة مرور حساب منصة السلطان الذكية بأمان." },
     { property: "og:type", content: "website" },
     { name: "twitter:card", content: "summary" },
   ] }),
