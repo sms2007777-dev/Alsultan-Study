@@ -233,3 +233,24 @@ export async function setBehaviorTypeActive(id: string, isActive: boolean) {
   const { error } = await supabase.from("behavior_types").update({ is_active: isActive }).eq("id", id);
   if (error) throw error;
 }
+
+export async function getStudentProfile(studentId: string) {
+  const [student, attendance, lateness, positives, violations, cases] = await Promise.all([
+    supabase.from("students").select("id,full_name,student_number,national_id,phone,class_id,classes(name,grades(name))").eq("id", studentId).single(),
+    supabase.from("attendance").select("id,attendance_date,status,reason").eq("student_id", studentId).order("attendance_date", { ascending: false }),
+    supabase.from("lateness").select("id,late_date,minutes_late,late_type,period_number,reason,excused").eq("student_id", studentId).order("late_date", { ascending: false }),
+    supabase.from("positive_behaviors").select("id,category,description,points,awarded_at").eq("student_id", studentId).order("awarded_at", { ascending: false }),
+    supabase.from("behavior_violations").select("id,category,severity,status,occurred_at,violation_degree,deduction_points").eq("student_id", studentId).order("occurred_at", { ascending: false }),
+    supabase.from("cases").select("id,title,status,created_at").eq("student_id", studentId).order("created_at", { ascending: false }),
+  ]);
+  const error = student.error ?? attendance.error ?? lateness.error ?? positives.error ?? violations.error ?? cases.error;
+  if (error) throw error;
+  return {
+    student: student.data,
+    attendance: attendance.data ?? [],
+    lateness: lateness.data ?? [],
+    positives: positives.data ?? [],
+    violations: violations.data ?? [],
+    cases: cases.data ?? [],
+  };
+}
