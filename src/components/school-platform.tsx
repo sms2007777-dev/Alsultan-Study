@@ -52,6 +52,7 @@ export function SchoolPlatform() {
   const [section, setSection] = useState<Section>("dashboard");
   const [mobileNav, setMobileNav] = useState(false);
   const [dark, setDark] = useState(false);
+  const { step } = useAppearance();
   const [dialog, setDialog] = useState<"attendance" | "late" | "violation" | "positive" | "case" | null>(null);
   const profileQuery = useQuery({ queryKey: ["profile"], queryFn: getCurrentProfile });
   const dashboard = useQuery({ queryKey: ["dashboard"], queryFn: getDashboardData });
