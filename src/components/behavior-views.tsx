@@ -77,7 +77,7 @@ export function PositiveView({ userId }: { userId: string | undefined }) {
   </Module>;
 }
 
-export function ViolationsView({ userId }: { userId: string | undefined }) {
+export function ViolationsView({ userId, canManage = false }: { userId: string | undefined; canManage?: boolean }) {
   const qc = useQueryClient();
   const students = useStudents();
   const types = useQuery({ queryKey: ["behavior-types"], queryFn: getBehaviorTypes });
@@ -85,19 +85,19 @@ export function ViolationsView({ userId }: { userId: string | undefined }) {
   const context = useQuery({ queryKey: ["school-context"], queryFn: getSchoolContext });
   const [open, setOpen] = useState(false);
   const [editId, setEditId] = useState<string | null>(null);
-  const [form, setForm] = useState<{ studentId: string; category: string; description: string; severity: Severity; status: string }>({ studentId: "", category: "", description: "", severity: "medium", status: "open" });
+  const [form, setForm] = useState<{ studentId: string; category: string; description: string; severity: Severity; status: string; degree: number; deduction: number | null }>({ studentId: "", category: "", description: "", severity: "medium", status: "open", degree: 1, deduction: null });
 
   const violationTypes = (types.data ?? []).filter((t) => t.kind === "violation" && t.is_active);
   const studentName = (id: string) => students.data?.find((s) => s.id === id)?.full_name ?? "طالب";
 
-  function openNew() { setEditId(null); setForm({ studentId: "", category: violationTypes[0]?.name ?? "", description: "", severity: violationTypes[0]?.severity ?? "medium", status: "open" }); setOpen(true); }
+  function openNew() { const first = violationTypes[0]; setEditId(null); setForm({ studentId: "", category: first?.name ?? "", description: "", severity: first?.severity ?? "medium", status: "open", degree: first?.violation_degree ?? 1, deduction: first?.deduction_points ?? null }); setOpen(true); }
   async function save() {
     if (!userId) return;
     if (!editId && !form.studentId) { toast.error("اختر الطالب"); return; }
     if (!form.category.trim()) { toast.error("اختر نوع المخالفة"); return; }
     try {
-      if (editId) await updateViolationRecord(editId, { category: form.category, description: form.description, severity: form.severity, status: form.status });
-      else { const selected = violationTypes.find((type) => type.name === form.category); await addViolation({ studentId: form.studentId, category: form.category, description: form.description || form.category, severity: form.severity, userId, ...(selected ? { behaviorTypeId: selected.id, degree: selected.violation_degree, guideCategory: selected.guide_category } : {}) }); }
+      if (editId) await updateViolationRecord(editId, { category: form.category, description: form.description, severity: form.severity, status: form.status, degree: form.degree, deduction: form.deduction });
+      else { const selected = violationTypes.find((type) => type.name === form.category); await addViolation({ studentId: form.studentId, category: form.category, description: form.description || form.category, severity: form.severity, userId, degree: form.degree, deduction: form.deduction, ...(selected ? { behaviorTypeId: selected.id, guideCategory: selected.guide_category } : {}) }); }
       toast.success("تم حفظ المخالفة"); setOpen(false);
       qc.invalidateQueries({ queryKey: ["violation-records"] }); qc.invalidateQueries({ queryKey: ["dashboard"] }); qc.invalidateQueries({ queryKey: ["boards"] });
     } catch { toast.error("تعذر الحفظ"); }
