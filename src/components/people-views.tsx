@@ -371,3 +371,46 @@ function PasswordDialog({ target, close }: { target: { id: string; name: string 
     </div>
   </DialogContent></Dialog>;
 }
+
+const assignableRoles: { value: "teacher" | "vice_principal" | "counselor" | "administrative_staff"; label: string }[] = [
+  { value: "teacher", label: "معلم" },
+  { value: "vice_principal", label: "وكيل مدرسة" },
+  { value: "counselor", label: "موجه طلابي" },
+  { value: "administrative_staff", label: "إداري" },
+];
+const specialtyOptions: { value: "student_affairs" | "educational_affairs" | "school_affairs" | "student_guidance"; label: string }[] = [
+  { value: "student_affairs", label: "شؤون الطلاب" },
+  { value: "educational_affairs", label: "الشؤون التعليمية" },
+  { value: "school_affairs", label: "الشؤون المدرسية" },
+  { value: "student_guidance", label: "التوجيه الطلابي" },
+];
+
+export function RolesDialog({ target, close, onChanged }: { target: { id: string; name: string; roles: string[]; specialty: string | null }; close: () => void; onChanged: () => void }) {
+  const apply = useServerFn(setStaffRoles);
+  const [roles, setRoles] = useState<string[]>(target.roles.filter((r) => assignableRoles.some((a) => a.value === r)));
+  const [specialty, setSpecialty] = useState<string>(target.specialty ?? "none");
+  const [busy, setBusy] = useState(false);
+  function toggle(value: string) { setRoles((prev) => prev.includes(value) ? prev.filter((r) => r !== value) : [...prev, value]); }
+  async function save() {
+    if (!roles.length) { toast.error("اختر تكليفًا واحدًا على الأقل"); return; }
+    setBusy(true);
+    try {
+      const response = await apply({ data: { staffId: target.id, roles: roles as ("teacher" | "vice_principal" | "counselor" | "administrative_staff")[], specialty: specialty === "none" ? null : specialty as "student_affairs" | "educational_affairs" | "school_affairs" | "student_guidance" } });
+      if (!response.ok) { toast.error(response.error); return; }
+      toast.success("تم حفظ التكليفات، تظهر الصلاحيات عند دخول صاحب الحساب");
+      onChanged(); close();
+    } catch { toast.error("تعذر حفظ التكليفات"); }
+    finally { setBusy(false); }
+  }
+  return <Dialog open onOpenChange={(v) => !v && close()}><DialogContent dir="rtl">
+    <DialogHeader><DialogTitle>تكليفات: {target.name}</DialogTitle></DialogHeader>
+    <div className="space-y-4">
+      <p className="text-sm text-muted-foreground">يمكن الجمع بين أكثر من تكليف، مثل معلم ووكيل شؤون طلاب، وتفتح له كل الخصائص عند الدخول.</p>
+      <div className="space-y-2">{assignableRoles.map((item) => <label key={item.value} className="flex items-center gap-3 rounded-md border p-3 text-sm">
+        <Checkbox checked={roles.includes(item.value)} onCheckedChange={() => toggle(item.value)} />{item.label}
+      </label>)}</div>
+      <div><Label>التخصص</Label><Select value={specialty} onValueChange={setSpecialty}><SelectTrigger className="mt-2"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="none">بدون تخصص</SelectItem>{specialtyOptions.map((s) => <SelectItem key={s.value} value={s.value}>{s.label}</SelectItem>)}</SelectContent></Select></div>
+      <Button className="w-full" disabled={busy} onClick={save}>{busy ? "جارٍ الحفظ..." : "حفظ التكليفات"}</Button>
+    </div>
+  </DialogContent></Dialog>;
+}
