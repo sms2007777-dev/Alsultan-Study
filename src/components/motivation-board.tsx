@@ -39,7 +39,7 @@ export function useMotivationStats() {
       const completed = classChallengeMilestones.filter((m) => points >= m).length;
       const next = classChallengeMilestones.find((m) => points < m) ?? null;
       return {
-        id: c.id, name: `${c.grades?.name ?? ""} / ${c.name}`.trim(), points, members: members.length,
+        id: c.id, name: c.name.includes(c.grades?.name ?? "\u0000") ? c.name : `${c.grades?.name ?? ""} / ${c.name}`.trim(), points, members: members.length,
         participants, rate: members.length ? Math.round((participants / members.length) * 100) : 0,
         completed, next, progress: next ? Math.round((points / next) * 100) : 100,
       };
