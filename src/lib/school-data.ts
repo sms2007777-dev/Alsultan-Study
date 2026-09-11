@@ -107,16 +107,20 @@ export async function getStudentsForClass(classId?: string) {
   return data;
 }
 
-export async function saveAttendance(input: {
+export type AttendanceInput = {
   studentId: string; classId: string; status: AttendanceStatus; reason?: string; userId: string;
   date?: string; absenceType?: "full_day" | "period"; periodNumber?: number | null; deduction?: number;
-}) {
+  attachmentPath?: string | null;
+};
+
+export async function saveAttendance(input: AttendanceInput) {
   const row = {
     student_id: input.studentId, class_id: input.classId, status: input.status,
     reason: input.reason || null, recorded_by: input.userId,
     absence_type: input.absenceType ?? "full_day",
     period_number: input.absenceType === "period" ? input.periodNumber ?? null : null,
     deduction_points: input.deduction ?? 0,
+    attachment_path: input.attachmentPath ?? null,
     ...(input.date ? { attendance_date: input.date } : {}),
   };
   const { error } = input.absenceType === "period"
@@ -125,10 +129,13 @@ export async function saveAttendance(input: {
   if (error) throw error;
 }
 
-export async function saveLateness(input: {
+export type LatenessInput = {
   studentId: string; classId: string; minutes: number; reason?: string; userId: string;
   date?: string; lateType?: "morning" | "class"; periodNumber?: number | null; excused?: boolean; deduction?: number;
-}) {
+  attachmentPath?: string | null;
+};
+
+export async function saveLateness(input: LatenessInput) {
   const { error } = await supabase.from("lateness").insert({
     student_id: input.studentId, class_id: input.classId, minutes_late: input.minutes,
     reason: input.reason || null, recorded_by: input.userId,
@@ -136,9 +143,104 @@ export async function saveLateness(input: {
     period_number: input.lateType === "class" ? input.periodNumber ?? null : null,
     excused: input.excused ?? false,
     deduction_points: input.deduction ?? 0,
+    attachment_path: input.attachmentPath ?? null,
     ...(input.date ? { late_date: input.date } : {}),
   });
   if (error) throw error;
+}
+
+const attendanceSelect =
+  "id,student_id,class_id,attendance_date,status,absence_type,period_number,deduction_points,reason,attachment_path,recorded_by,updated_by,updated_at,students(full_name,student_number,class_id,classes(name,grades(name)))";
+const latenessSelect =
+  "id,student_id,class_id,late_date,minutes_late,late_type,period_number,excused,deduction_points,reason,attachment_path,recorded_by,updated_by,updated_at,students(full_name,student_number,class_id,classes(name,grades(name)))";
+
+export async function listAttendanceRecords() {
+  const { data, error } = await supabase.from("attendance").select(attendanceSelect).order("attendance_date", { ascending: false }).limit(2000);
+  if (error) throw error;
+  return data;
+}
+
+export async function listLatenessRecords() {
+  const { data, error } = await supabase.from("lateness").select(latenessSelect).order("late_date", { ascending: false }).limit(2000);
+  if (error) throw error;
+  return data;
+}
+
+export type AttendanceRecord = Awaited<ReturnType<typeof listAttendanceRecords>>[number];
+export type LatenessRecord = Awaited<ReturnType<typeof listLatenessRecords>>[number];
+
+export async function findDuplicateAttendance(input: { studentId: string; date: string; absenceType: "full_day" | "period"; periodNumber: number | null; ignoreId?: string }) {
+  let query = supabase.from("attendance").select("id").eq("student_id", input.studentId).eq("attendance_date", input.date).eq("absence_type", input.absenceType);
+  query = input.absenceType === "period" ? query.eq("period_number", input.periodNumber ?? 0) : query;
+  if (input.ignoreId) query = query.neq("id", input.ignoreId);
+  const { data, error } = await query.limit(1);
+  if (error) throw error;
+  return (data ?? []).length > 0;
+}
+
+export async function findDuplicateLateness(input: { studentId: string; date: string; lateType: "morning" | "class"; periodNumber: number | null; ignoreId?: string }) {
+  let query = supabase.from("lateness").select("id").eq("student_id", input.studentId).eq("late_date", input.date).eq("late_type", input.lateType);
+  query = input.lateType === "class" ? query.eq("period_number", input.periodNumber ?? 0) : query;
+  if (input.ignoreId) query = query.neq("id", input.ignoreId);
+  const { data, error } = await query.limit(1);
+  if (error) throw error;
+  return (data ?? []).length > 0;
+}
+
+export async function updateAttendanceRecord(id: string, input: AttendanceInput) {
+  const { error } = await supabase.from("attendance").update({
+    student_id: input.studentId, class_id: input.classId, status: input.status,
+    absence_type: input.absenceType ?? "full_day",
+    period_number: input.absenceType === "period" ? input.periodNumber ?? null : null,
+    deduction_points: input.deduction ?? 0,
+    reason: input.reason || null,
+    attachment_path: input.attachmentPath ?? null,
+    updated_by: input.userId,
+    updated_at: new Date().toISOString(),
+    ...(input.date ? { attendance_date: input.date } : {}),
+  }).eq("id", id);
+  if (error) throw error;
+}
+
+export async function updateLatenessRecord(id: string, input: LatenessInput) {
+  const { error } = await supabase.from("lateness").update({
+    student_id: input.studentId, class_id: input.classId, minutes_late: input.minutes,
+    late_type: input.lateType ?? "morning",
+    period_number: input.lateType === "class" ? input.periodNumber ?? null : null,
+    excused: input.excused ?? false,
+    deduction_points: input.deduction ?? 0,
+    reason: input.reason || null,
+    attachment_path: input.attachmentPath ?? null,
+    updated_by: input.userId,
+    updated_at: new Date().toISOString(),
+    ...(input.date ? { late_date: input.date } : {}),
+  }).eq("id", id);
+  if (error) throw error;
+}
+
+export async function deleteAttendanceRecord(id: string) {
+  const { error } = await supabase.from("attendance").delete().eq("id", id);
+  if (error) throw error;
+}
+
+export async function deleteLatenessRecord(id: string) {
+  const { error } = await supabase.from("lateness").delete().eq("id", id);
+  if (error) throw error;
+}
+
+export async function uploadExcuseFile(file: File, userId: string) {
+  if (file.size > 10 * 1024 * 1024) throw new Error("حجم الملف يجب أن يكون أقل من 10 ميجابايت");
+  const safeName = file.name.replace(/[^\w.\-\u0600-\u06FF]/g, "_");
+  const path = `${userId}/excuses/${Date.now()}-${safeName}`;
+  const { error } = await supabase.storage.from("school-attachments").upload(path, file);
+  if (error) throw error;
+  return path;
+}
+
+export async function getExcuseUrl(path: string) {
+  const { data, error } = await supabase.storage.from("school-attachments").createSignedUrl(path, 60 * 10);
+  if (error) throw error;
+  return data.signedUrl;
 }
 
 export async function addViolation(input: { studentId: string; category: string; description: string; severity: Severity; userId: string; behaviorTypeId?: string; degree?: number | null; guideCategory?: string | null; deduction?: number | null }) {
