@@ -238,6 +238,26 @@ export async function saveMotivationSettings(input: { schoolId: string; dailyLim
   if (error) throw error;
 }
 
+export const classChallengeMilestones = [100, 250, 500, 1000, 2000];
+
+export async function getMotivationBoard() {
+  const [students, classes, positives, violations, settings] = await Promise.all([
+    supabase.from("students").select("id,full_name,class_id").eq("status", "active"),
+    supabase.from("classes").select("id,name,grades(name)"),
+    supabase.from("positive_behaviors").select("student_id,points,category,occurred_on,awarded_by,attachment_path").eq("is_cancelled", false),
+    supabase.from("behavior_violations").select("student_id,deduction_points").eq("is_cancelled", false),
+    supabase.from("motivation_settings").select("*").limit(1).maybeSingle(),
+  ]);
+  const error = [students, classes, positives, violations, settings].find((r) => r.error)?.error;
+  if (error) throw error;
+  return {
+    students: students.data ?? [], classes: classes.data ?? [], positives: positives.data ?? [],
+    violations: violations.data ?? [], settings: settings.data,
+  };
+}
+
+
+
 
 export async function getViolationRecords() {
   const { data, error } = await supabase.from("behavior_violations").select("id,student_id,category,description,severity,status,occurred_at,violation_degree,guide_category,behavior_type_id,deduction_points,reported_by,updated_by,updated_at,created_at,is_cancelled,cancel_reason,cancelled_at,cancelled_by,edit_reason,students(full_name,student_number,class_id,classes(name,grades(name)))").order("occurred_at", { ascending: false }).limit(300);
