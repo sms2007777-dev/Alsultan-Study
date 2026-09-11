@@ -29,6 +29,7 @@ import { TeacherWorkspace } from "@/components/teacher-workspace";
 import { DetailedReportsView } from "@/components/reports-view";
 import { StudentProfileView } from "@/components/student-profile";
 import { ReferralsView } from "@/components/referrals-view";
+import { AttendanceModule } from "@/components/attendance-views";
 import { applyPrimaryColor, colorPresets, fontOptions, fontScales, useAppearance } from "@/lib/appearance";
 import { getStaffList, routeCase, acknowledgeCase, getMyNotifications, markNotificationRead } from "@/lib/people-data";
 
@@ -102,7 +103,7 @@ export function SchoolPlatform() {
       <main className="mx-auto max-w-[1500px] p-4 md:p-8">
         {dashboard.isLoading ? <Loading /> : dashboard.error ? <Empty title="تعذر تحميل البيانات" subtitle="تحقق من الاتصال ثم حاول مجددًا." /> : <>
           {section === "dashboard" && <Dashboard data={data} chartData={chartData} onAction={setDialog} navigate={setSection} {...(profile?.id ? { userId: profile.id } : {})} {...(role ? { role } : {})} />}
-          {section === "attendance" && <AttendanceView data={data} onAction={setDialog} />}
+          {section === "attendance" && <AttendanceModule {...(profile?.id ? { userId: profile.id } : {})} {...(role ? { role } : {})} />}
           {section === "teacher" && <TeacherWorkspace userId={profile?.id} />}
           {section === "students" && <StudentsView />}
           {section === "teachers" && <TeachersView />}
