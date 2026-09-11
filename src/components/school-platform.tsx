@@ -75,7 +75,8 @@ export function SchoolPlatform() {
 
   const data = dashboard.data;
   const profile = profileQuery.data?.profile;
-  const role = profileQuery.data?.roles[0];
+  const roles = profileQuery.data?.roles ?? [];
+  const role = primaryRole(roles);
   useEffect(() => { if (data?.school?.primary_color) applyPrimaryColor(data.school.primary_color); }, [data?.school?.primary_color]);
   const today = new Date().toISOString().slice(0,10);
   const chartData = Array.from({length:5},(_,offset)=>{ const date=new Date(); date.setDate(date.getDate()-(4-offset)); const key=date.toISOString().slice(0,10); return { name:new Intl.DateTimeFormat("ar-SA",{weekday:"short"}).format(date), حضور:data?.attendance.filter((a)=>a.attendance_date===key&&a.status==="present").length??0, تأخر:data?.lateness.filter((l)=>l.late_date===key).length??0 }; });
@@ -86,9 +87,9 @@ export function SchoolPlatform() {
   }
   return <div dir="rtl" className="min-h-screen bg-background text-foreground">
     <aside className="fixed inset-y-0 right-0 z-40 hidden w-64 border-l bg-sidebar lg:block">
-      <Sidebar profileName={profile?.full_name} role={role ? roleLabels[role] : ""} roleCode={role} section={section} setSection={setSection} signOut={signOut} />
+      <Sidebar profileName={profile?.full_name} role={role ? roleLabels[role] : ""} roleCode={role} roles={roles} section={section} setSection={setSection} signOut={signOut} />
     </aside>
-    <Sheet open={mobileNav} onOpenChange={setMobileNav}><SheetContent side="right" className="w-72 p-0"><SheetHeader className="sr-only"><SheetTitle>التنقل</SheetTitle></SheetHeader><Sidebar profileName={profile?.full_name} role={role ? roleLabels[role] : ""} roleCode={role} section={section} setSection={(value) => { setSection(value); setMobileNav(false); }} signOut={signOut} /></SheetContent></Sheet>
+    <Sheet open={mobileNav} onOpenChange={setMobileNav}><SheetContent side="right" className="w-72 p-0"><SheetHeader className="sr-only"><SheetTitle>التنقل</SheetTitle></SheetHeader><Sidebar profileName={profile?.full_name} role={role ? roleLabels[role] : ""} roleCode={role} roles={roles} section={section} setSection={(value) => { setSection(value); setMobileNav(false); }} signOut={signOut} /></SheetContent></Sheet>
     <div className="lg:mr-64">
       <header className="sticky top-0 z-30 flex h-16 items-center gap-3 border-b bg-background/95 px-4 backdrop-blur md:px-8">
         <Button variant="ghost" size="icon" className="lg:hidden" onClick={() => setMobileNav(true)} aria-label="فتح القائمة"><Menu /></Button>
@@ -109,15 +110,15 @@ export function SchoolPlatform() {
           {section === "teachers" && <TeachersView />}
           {section === "staff" && <StaffView />}
           {section === "classes" && <ClassesView />}
-          {section === "positive" && <PositiveView userId={profile?.id} canManage={role === "main_admin" || role === "principal"} />}
-          {section === "violations" && <ViolationsView userId={profile?.id} canManage={role === "main_admin" || role === "principal"} />}
-          {section === "boards" && <BoardsView canSeeViolations={role !== "student"} />}
-          {section === "cases" && <ReferralsView {...(profile?.id ? { userId: profile.id } : {})} {...(role ? { role } : {})} />}
+          {section === "positive" && <PositiveView userId={profile?.id} canManage={roles.includes("main_admin") || roles.includes("principal")} />}
+          {section === "violations" && <ViolationsView userId={profile?.id} canManage={roles.includes("main_admin") || roles.includes("principal")} />}
+          {section === "boards" && <BoardsView canSeeViolations={!roles.includes("student") || roles.length > 1} />}
+          {section === "cases" && <ReferralsView {...(profile?.id ? { userId: profile.id } : {})} {...(role ? { role } : {})} roles={roles} />}
           {section === "communications" && <CommunicationsView data={data} />}
           {section === "reports" && <DetailedReportsView />}
           {section === "student-file" && <StudentProfileView />}
-          {section === "rules" && <BehaviorRulesView canManage={role === "main_admin"} />}
-          {section === "settings" && <SettingsView school={data?.school} canManageTheme={role === "main_admin"} onSaved={()=>queryClient.invalidateQueries({queryKey:["dashboard"]})} />}
+          {section === "rules" && <BehaviorRulesView canManage={roles.includes("main_admin")} />}
+          {section === "settings" && <SettingsView school={data?.school} canManageTheme={roles.includes("main_admin")} onSaved={()=>queryClient.invalidateQueries({queryKey:["dashboard"]})} />}
           {section === "audit" && <AuditView />}
         </>}
       </main>
@@ -126,15 +127,17 @@ export function SchoolPlatform() {
   </div>;
 }
 
-function Sidebar({ profileName, role, roleCode, section, setSection, signOut }: { profileName: string | undefined; role: string; roleCode: string | undefined; section: Section; setSection: (s: Section) => void; signOut: () => void }) {
-  const visible=navigation.filter(item=>{
-    if(roleCode==="student")return ["dashboard","boards"].includes(item.id);
-    if(item.id==="rules")return roleCode!=="student";
-    if(roleCode==="teacher")return ["dashboard","teacher","attendance","positive","violations","boards","cases","reports","student-file","rules"].includes(item.id);
-    if(item.id==="audit")return roleCode==="main_admin"||roleCode==="principal";
-    if(item.id==="settings"||item.id==="staff"||item.id==="teachers")return roleCode==="main_admin";
+function Sidebar({ profileName, role, roleCode, roles, section, setSection, signOut }: { profileName: string | undefined; role: string; roleCode: string | undefined; roles?: string[]; section: Section; setSection: (s: Section) => void; signOut: () => void }) {
+  const codes = roles && roles.length ? roles : roleCode ? [roleCode] : [];
+  const allowed=(code:string,item:typeof navigation[number])=>{
+    if(code==="student")return ["dashboard","boards"].includes(item.id);
+    if(item.id==="rules")return code!=="student";
+    if(code==="teacher")return ["dashboard","teacher","attendance","positive","violations","boards","cases","reports","student-file","rules"].includes(item.id);
+    if(item.id==="audit")return code==="main_admin"||code==="principal";
+    if(item.id==="settings"||item.id==="staff"||item.id==="teachers")return code==="main_admin";
     return true;
-  });
+  };
+  const visible=navigation.filter(item=>codes.some(code=>allowed(code,item)));
   return <div className="flex h-full flex-col p-4">
     <div className="flex items-center gap-3 px-2 py-3"><div className="grid size-11 place-items-center rounded-md bg-primary text-primary-foreground"><GraduationCap /></div><div><p className="font-black">منصة السلطان الذكية</p><p className="text-xs text-muted-foreground">نظام الإدارة المدرسية</p></div></div>
     <nav className="mt-7 space-y-1 overflow-y-auto">{visible.map((item) => <Button key={item.id} variant={section === item.id ? "secondary" : "ghost"} className="w-full justify-start gap-3" onClick={() => setSection(item.id)}><item.icon className="size-4" />{item.label}</Button>)}</nav>
