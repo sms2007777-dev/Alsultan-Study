@@ -228,6 +228,50 @@ export type Database = {
           },
         ]
       }
+      behavior_types: {
+        Row: {
+          created_at: string
+          id: string
+          is_active: boolean
+          kind: string
+          name: string
+          points: number
+          school_id: string
+          severity: Database["public"]["Enums"]["severity_level"]
+          updated_at: string
+        }
+        Insert: {
+          created_at?: string
+          id?: string
+          is_active?: boolean
+          kind: string
+          name: string
+          points?: number
+          school_id: string
+          severity?: Database["public"]["Enums"]["severity_level"]
+          updated_at?: string
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          is_active?: boolean
+          kind?: string
+          name?: string
+          points?: number
+          school_id?: string
+          severity?: Database["public"]["Enums"]["severity_level"]
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "behavior_types_school_id_fkey"
+            columns: ["school_id"]
+            isOneToOne: false
+            referencedRelation: "schools"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       behavior_violations: {
         Row: {
           assigned_to: string | null
@@ -570,7 +614,9 @@ export type Database = {
           excused: boolean
           id: string
           late_date: string
+          late_type: string
           minutes_late: number
+          period_number: number | null
           reason: string | null
           recorded_by: string
           student_id: string
@@ -582,7 +628,9 @@ export type Database = {
           excused?: boolean
           id?: string
           late_date?: string
+          late_type?: string
           minutes_late: number
+          period_number?: number | null
           reason?: string | null
           recorded_by: string
           student_id: string
@@ -594,7 +642,9 @@ export type Database = {
           excused?: boolean
           id?: string
           late_date?: string
+          late_type?: string
           minutes_late?: number
+          period_number?: number | null
           reason?: string | null
           recorded_by?: string
           student_id?: string
@@ -814,6 +864,7 @@ export type Database = {
           id: string
           is_active: boolean
           must_change_password: boolean
+          national_id: string | null
           phone: string | null
           preferences: Json
           school_id: string | null
@@ -828,6 +879,7 @@ export type Database = {
           id: string
           is_active?: boolean
           must_change_password?: boolean
+          national_id?: string | null
           phone?: string | null
           preferences?: Json
           school_id?: string | null
@@ -842,6 +894,7 @@ export type Database = {
           id?: string
           is_active?: boolean
           must_change_password?: boolean
+          national_id?: string | null
           phone?: string | null
           preferences?: Json
           school_id?: string | null
@@ -982,7 +1035,9 @@ export type Database = {
           date_of_birth: string | null
           full_name: string
           id: string
+          national_id: string | null
           notes: string | null
+          phone: string | null
           profile_id: string | null
           school_id: string
           status: string
@@ -995,7 +1050,9 @@ export type Database = {
           date_of_birth?: string | null
           full_name: string
           id?: string
+          national_id?: string | null
           notes?: string | null
+          phone?: string | null
           profile_id?: string | null
           school_id: string
           status?: string
@@ -1008,7 +1065,9 @@ export type Database = {
           date_of_birth?: string | null
           full_name?: string
           id?: string
+          national_id?: string | null
           notes?: string | null
+          phone?: string | null
           profile_id?: string | null
           school_id?: string
           status?: string
