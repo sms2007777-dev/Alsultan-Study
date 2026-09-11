@@ -261,11 +261,13 @@ export async function routeCase(input: { caseId: string; assigneeId: string; act
   await notifyUser({ recipientId: input.assigneeId, senderId: input.actorId, title: "إحالة جديدة بانتظارك", body: input.notes || "تم تحويل إحالة جديدة إليك، يرجى تأكيد الاستلام." });
 }
 
-export async function recordClassLateness(input: { studentId: string; classId: string; minutes: number; lateType: "morning" | "class"; period?: number; reason?: string; userId: string }) {
+export async function recordClassLateness(input: { studentId: string; classId: string; minutes: number; lateType: "morning" | "class"; period?: number; reason?: string; userId: string; date?: string; excused?: boolean; deduction?: number }) {
   const { error } = await supabase.from("lateness").insert({
     student_id: input.studentId, class_id: input.classId, minutes_late: input.minutes,
     late_type: input.lateType, period_number: input.lateType === "class" ? input.period ?? null : null,
     reason: input.reason?.trim() || null, recorded_by: input.userId,
+    excused: input.excused ?? false, deduction_points: input.deduction ?? 0,
+    ...(input.date ? { late_date: input.date } : {}),
   });
   if (error) throw error;
 }

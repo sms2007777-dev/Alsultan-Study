@@ -109,18 +109,34 @@ export async function getStudentsForClass(classId?: string) {
 
 export async function saveAttendance(input: {
   studentId: string; classId: string; status: AttendanceStatus; reason?: string; userId: string;
+  date?: string; absenceType?: "full_day" | "period"; periodNumber?: number | null; deduction?: number;
 }) {
-  const { error } = await supabase.from("attendance").upsert({
+  const row = {
     student_id: input.studentId, class_id: input.classId, status: input.status,
     reason: input.reason || null, recorded_by: input.userId,
-  }, { onConflict: "student_id,attendance_date" });
+    absence_type: input.absenceType ?? "full_day",
+    period_number: input.absenceType === "period" ? input.periodNumber ?? null : null,
+    deduction_points: input.deduction ?? 0,
+    ...(input.date ? { attendance_date: input.date } : {}),
+  };
+  const { error } = input.absenceType === "period"
+    ? await supabase.from("attendance").insert(row)
+    : await supabase.from("attendance").upsert(row, { onConflict: "student_id,attendance_date" });
   if (error) throw error;
 }
 
-export async function saveLateness(input: { studentId: string; classId: string; minutes: number; reason?: string; userId: string }) {
+export async function saveLateness(input: {
+  studentId: string; classId: string; minutes: number; reason?: string; userId: string;
+  date?: string; lateType?: "morning" | "class"; periodNumber?: number | null; excused?: boolean; deduction?: number;
+}) {
   const { error } = await supabase.from("lateness").insert({
     student_id: input.studentId, class_id: input.classId, minutes_late: input.minutes,
     reason: input.reason || null, recorded_by: input.userId,
+    late_type: input.lateType ?? "morning",
+    period_number: input.lateType === "class" ? input.periodNumber ?? null : null,
+    excused: input.excused ?? false,
+    deduction_points: input.deduction ?? 0,
+    ...(input.date ? { late_date: input.date } : {}),
   });
   if (error) throw error;
 }
