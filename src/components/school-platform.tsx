@@ -121,7 +121,7 @@ export function SchoolPlatform() {
   </div>;
 }
 
-function Sidebar({ profileName, role, roleCode, section, setSection, signOut }: { profileName: string | undefined; role: string; roleCode?: string; section: Section; setSection: (s: Section) => void; signOut: () => void }) {
+function Sidebar({ profileName, role, roleCode, section, setSection, signOut }: { profileName: string | undefined; role: string; roleCode: string | undefined; section: Section; setSection: (s: Section) => void; signOut: () => void }) {
   const visible=navigation.filter(item=>{
     if(roleCode==="student")return ["dashboard","boards"].includes(item.id);
     if(roleCode==="teacher")return ["dashboard","teacher","attendance","positive","violations","boards","cases","reports"].includes(item.id);
