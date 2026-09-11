@@ -84,7 +84,7 @@ export function SchoolPlatform() {
     <div className="lg:mr-64">
       <header className="sticky top-0 z-30 flex h-16 items-center gap-3 border-b bg-background/95 px-4 backdrop-blur md:px-8">
         <Button variant="ghost" size="icon" className="lg:hidden" onClick={() => setMobileNav(true)} aria-label="فتح القائمة"><Menu /></Button>
-        <div><p className="text-xs text-muted-foreground">مدرستي /</p><h1 className="font-bold">{title}</h1></div>
+        <div><p className="text-xs text-muted-foreground">منصة السلطان الذكية /</p><h1 className="font-bold">{title}</h1></div>
         <div className="mr-auto flex items-center gap-1">
           <Button variant="ghost" size="icon" onClick={() => setDark(!dark)} aria-label="تبديل الوضع">{dark ? <Sun /> : <Moon />}</Button>
           <Button variant="ghost" size="icon" aria-label="الإشعارات"><Bell /></Button>
