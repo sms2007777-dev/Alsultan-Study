@@ -238,7 +238,7 @@ export async function getCaseAttachments(caseId: string) {
 
 export async function uploadCaseAttachment(input: { caseId: string; studentId: string; ownerId: string; file: File }) {
   const safeName = input.file.name.replace(/[^a-zA-Z0-9._-]/g, "_");
-  const path = `cases/${input.caseId}/${crypto.randomUUID()}-${safeName}`;
+  const path = `${input.ownerId}/cases/${input.caseId}/${crypto.randomUUID()}-${safeName}`;
   const upload = await supabase.storage.from("school-attachments").upload(path, input.file, { contentType: input.file.type, upsert: false });
   if (upload.error) throw upload.error;
   const { error } = await supabase.from("attachments").insert({ owner_id: input.ownerId, student_id: input.studentId, case_id: input.caseId, bucket: "school-attachments", storage_path: path, file_name: input.file.name, mime_type: input.file.type || "application/octet-stream", size_bytes: input.file.size });
