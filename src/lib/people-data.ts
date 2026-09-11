@@ -199,10 +199,10 @@ export async function getReportsData() {
   const [students, classes, attendance, lateness, positives, violations, cases, profiles] = await Promise.all([
     supabase.from("students").select("id,full_name,student_number,class_id,classes(name,grade_id,grades(name,school_stages(name)))").eq("status", "active"),
     supabase.from("classes").select("id,name,grade_id,grades(name,school_stages(name))"),
-    supabase.from("attendance").select("id,student_id,class_id,status,attendance_date,recorded_by"),
-    supabase.from("lateness").select("id,student_id,class_id,late_date,late_type,period_number,minutes_late,recorded_by"),
+    supabase.from("attendance").select("id,student_id,class_id,status,attendance_date,recorded_by,absence_type,period_number,deduction_points,reason"),
+    supabase.from("lateness").select("id,student_id,class_id,late_date,late_type,period_number,minutes_late,recorded_by,excused,deduction_points,reason"),
     supabase.from("positive_behaviors").select("id,student_id,category,points,awarded_at,awarded_by"),
-    supabase.from("behavior_violations").select("id,student_id,category,severity,status,occurred_at,reported_by,violation_degree,guide_category"),
+    supabase.from("behavior_violations").select("id,student_id,category,severity,status,occurred_at,reported_by,violation_degree,guide_category,deduction_points"),
     supabase.from("cases").select("id,student_id,title,status,priority,created_at,referred_by,assigned_to,referral_reason,case_type,occurred_at,final_action,profiles!cases_referred_by_fkey(full_name)"),
     supabase.from("profiles").select("id,full_name"),
   ]);
@@ -280,8 +280,8 @@ export async function setBehaviorTypeActive(id: string, isActive: boolean) {
 export async function getStudentProfile(studentId: string) {
   const [student, attendance, lateness, positives, violations, cases, caseActions] = await Promise.all([
     supabase.from("students").select("id,full_name,student_number,national_id,phone,class_id,classes(name,grades(name))").eq("id", studentId).single(),
-    supabase.from("attendance").select("id,attendance_date,status,reason").eq("student_id", studentId).order("attendance_date", { ascending: false }),
-    supabase.from("lateness").select("id,late_date,minutes_late,late_type,period_number,reason,excused").eq("student_id", studentId).order("late_date", { ascending: false }),
+    supabase.from("attendance").select("id,attendance_date,status,reason,absence_type,period_number,deduction_points").eq("student_id", studentId).order("attendance_date", { ascending: false }),
+    supabase.from("lateness").select("id,late_date,minutes_late,late_type,period_number,reason,excused,deduction_points").eq("student_id", studentId).order("late_date", { ascending: false }),
     supabase.from("positive_behaviors").select("id,category,description,points,awarded_at").eq("student_id", studentId).order("awarded_at", { ascending: false }),
     supabase.from("behavior_violations").select("id,category,severity,status,occurred_at,violation_degree,deduction_points").eq("student_id", studentId).order("occurred_at", { ascending: false }),
     supabase.from("cases").select("id,title,status,priority,case_type,created_at,resolved_at,final_action").eq("student_id", studentId).order("created_at", { ascending: false }),

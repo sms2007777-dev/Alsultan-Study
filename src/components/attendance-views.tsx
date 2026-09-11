@@ -1,0 +1,514 @@
+import { useMemo, useState } from "react";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { CalendarDays, Clock3, FileDown, FileSpreadsheet, Paperclip, Pencil, Plus, Printer, Search, Trash2 } from "lucide-react";
+import { toast } from "sonner";
+import { Button } from "@/components/ui/button";
+import { Badge } from "@/components/ui/badge";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Textarea } from "@/components/ui/textarea";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { DataTable, Loading, Module } from "@/components/shared-ui";
+import { getStudentList, getClassList } from "@/lib/people-data";
+import {
+  listAttendanceRecords, listLatenessRecords, saveAttendance, saveLateness,
+  updateAttendanceRecord, updateLatenessRecord, deleteAttendanceRecord, deleteLatenessRecord,
+  findDuplicateAttendance, findDuplicateLateness, uploadExcuseFile, getExcuseUrl,
+  type AttendanceRecord, type LatenessRecord,
+} from "@/lib/school-data";
+
+const periods = [1, 2, 3, 4, 5, 6, 7];
+const periodLabels: Record<number, string> = { 1: "الحصة الأولى", 2: "الحصة الثانية", 3: "الحصة الثالثة", 4: "الحصة الرابعة", 5: "الحصة الخامسة", 6: "الحصة السادسة", 7: "الحصة السابعة" };
+const managementRoles = ["main_admin", "principal", "vice_principal", "counselor", "administrative_staff"];
+const today = () => new Date().toISOString().slice(0, 10);
+
+function minutesLabel(total: number) {
+  const hours = Math.floor(total / 60);
+  const mins = total % 60;
+  return hours ? `${hours} ساعة و${mins} دقيقة` : `${mins} دقيقة`;
+}
+
+type FormState = {
+  id?: string;
+  gradeId: string; classId: string; studentId: string;
+  date: string; excused: boolean;
+  absenceType: "full_day" | "period"; lateType: "morning" | "class";
+  period: number; hours: number; minutes: number;
+  deduction: number; notes: string;
+  attachmentPath: string | null;
+};
+
+const emptyForm = (): FormState => ({
+  gradeId: "", classId: "", studentId: "", date: today(), excused: false,
+  absenceType: "full_day", lateType: "morning", period: 1, hours: 0, minutes: 15,
+  deduction: 0, notes: "", attachmentPath: null,
+});
+
+export function AttendanceModule({ userId, role }: { userId?: string | undefined; role?: string | undefined }) {
+  const queryClient = useQueryClient();
+  const [tab, setTab] = useState("absence");
+  const [dialogKind, setDialogKind] = useState<"absence" | "late" | null>(null);
+  const [form, setForm] = useState<FormState>(emptyForm());
+
+  const students = useQuery({ queryKey: ["student-list"], queryFn: getStudentList });
+  const classes = useQuery({ queryKey: ["class-list"], queryFn: getClassList });
+  const attendance = useQuery({ queryKey: ["attendance-records"], queryFn: listAttendanceRecords });
+  const lateness = useQuery({ queryKey: ["lateness-records"], queryFn: listLatenessRecords });
+
+  const isManagement = Boolean(role && managementRoles.includes(role));
+  const canModify = (recordedBy: string) => isManagement || recordedBy === userId;
+
+  const grades = useMemo(() => {
+    const map = new Map<string, string>();
+    (classes.data ?? []).forEach((c) => { if (c.grade_id && c.grades?.name) map.set(c.grade_id, c.grades.name); });
+    return [...map.entries()].map(([id, name]) => ({ id, name }));
+  }, [classes.data]);
+
+  const formClasses = (classes.data ?? []).filter((c) => !form.gradeId || c.grade_id === form.gradeId);
+  const formStudents = (students.data ?? []).filter((s) => (!form.classId || s.class_id === form.classId) && s.status === "active");
+  const selectedStudent = (students.data ?? []).find((s) => s.id === form.studentId);
+
+  function openCreate(kind: "absence" | "late") {
+    setForm(emptyForm());
+    setDialogKind(kind);
+  }
+
+  function openEditAttendance(record: AttendanceRecord) {
+    const student = (students.data ?? []).find((s) => s.id === record.student_id);
+    setForm({
+      id: record.id,
+      gradeId: student?.classes?.grade_id ?? "",
+      classId: record.class_id,
+      studentId: record.student_id,
+      date: record.attendance_date,
+      excused: record.status === "excused",
+      absenceType: (record.absence_type as "full_day" | "period") ?? "full_day",
+      lateType: "morning",
+      period: record.period_number ?? 1,
+      hours: 0, minutes: 0,
+      deduction: record.deduction_points ?? 0,
+      notes: record.reason ?? "",
+      attachmentPath: record.attachment_path,
+    });
+    setDialogKind("absence");
+  }
+
+  function openEditLateness(record: LatenessRecord) {
+    const student = (students.data ?? []).find((s) => s.id === record.student_id);
+    setForm({
+      id: record.id,
+      gradeId: student?.classes?.grade_id ?? "",
+      classId: record.class_id,
+      studentId: record.student_id,
+      date: record.late_date,
+      excused: record.excused,
+      absenceType: "full_day",
+      lateType: (record.late_type as "morning" | "class") ?? "morning",
+      period: record.period_number ?? 1,
+      hours: Math.floor(record.minutes_late / 60),
+      minutes: record.minutes_late % 60,
+      deduction: record.deduction_points ?? 0,
+      notes: record.reason ?? "",
+      attachmentPath: record.attachment_path,
+    });
+    setDialogKind("late");
+  }
+
+  const refresh = () => {
+    queryClient.invalidateQueries({ queryKey: ["attendance-records"] });
+    queryClient.invalidateQueries({ queryKey: ["lateness-records"] });
+    queryClient.invalidateQueries({ queryKey: ["dashboard"] });
+    queryClient.invalidateQueries({ queryKey: ["student-profile"] });
+  };
+
+  async function removeRecord(kind: "absence" | "late", id: string) {
+    if (!window.confirm("هل تريد حذف هذا السجل نهائيًا؟")) return;
+    try {
+      if (kind === "absence") await deleteAttendanceRecord(id); else await deleteLatenessRecord(id);
+      toast.success("تم حذف السجل");
+      refresh();
+    } catch (error) { toast.error(error instanceof Error ? error.message : "تعذر حذف السجل"); }
+  }
+
+  async function openAttachment(path: string) {
+    try { window.open(await getExcuseUrl(path), "_blank", "noopener"); }
+    catch { toast.error("تعذر فتح المرفق"); }
+  }
+
+  if (students.isLoading || classes.isLoading) return <Loading />;
+
+  return <Module title="الغياب والتأخر" subtitle="تسجيل ومتابعة سجلات الغياب والتأخر وربطها بملف الطالب">
+    <Tabs value={tab} onValueChange={setTab}>
+      <TabsList className="mb-5">
+        <TabsTrigger value="absence"><CalendarDays className="ml-1 size-4" /> الغياب</TabsTrigger>
+        <TabsTrigger value="late"><Clock3 className="ml-1 size-4" /> التأخر</TabsTrigger>
+        <TabsTrigger value="stats">الإحصائيات</TabsTrigger>
+      </TabsList>
+
+      <TabsContent value="absence">
+        <AbsenceTab
+          records={attendance.data ?? []} loading={attendance.isLoading}
+          onCreate={() => openCreate("absence")} onEdit={openEditAttendance}
+          onDelete={(id) => removeRecord("absence", id)} canModify={canModify}
+          onAttachment={openAttachment}
+        />
+      </TabsContent>
+
+      <TabsContent value="late">
+        <LatenessTab
+          records={lateness.data ?? []} loading={lateness.isLoading}
+          onCreate={() => openCreate("late")} onEdit={openEditLateness}
+          onDelete={(id) => removeRecord("late", id)} canModify={canModify}
+          onAttachment={openAttachment}
+        />
+      </TabsContent>
+
+      <TabsContent value="stats">
+        <StatsTab attendance={attendance.data ?? []} lateness={lateness.data ?? []} classes={classes.data ?? []} />
+      </TabsContent>
+    </Tabs>
+
+    <RecordDialog
+      kind={dialogKind} form={form} setForm={setForm} onClose={() => setDialogKind(null)}
+      grades={grades} classes={formClasses} students={formStudents} studentNumber={selectedStudent?.student_number ?? ""}
+      userId={userId} onSaved={() => { setDialogKind(null); refresh(); }}
+      periodOptions={periods}
+    />
+  </Module>;
+}
+
+function Toolbar({ search, setSearch, filters, onCreate, createLabel }: { search: string; setSearch: (v: string) => void; filters: React.ReactNode; onCreate: () => void; createLabel: string }) {
+  return <div className="mb-4 grid gap-3 rounded-lg border bg-card p-4 md:grid-cols-[1fr_auto]">
+    <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+      <div className="relative"><Search className="absolute right-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" /><Input className="pr-9" placeholder="بحث بالاسم أو الفصل أو التاريخ" value={search} onChange={(e) => setSearch(e.target.value)} /></div>
+      {filters}
+    </div>
+    <Button onClick={onCreate}><Plus className="size-4" /> {createLabel}</Button>
+  </div>;
+}
+
+function studentText(record: { students: { full_name: string; student_number: string; classes: { name: string; grades: { name: string } | null } | null } | null }) {
+  return {
+    name: record.students?.full_name ?? "—",
+    number: record.students?.student_number ?? "—",
+    className: record.students?.classes?.name ?? "—",
+    grade: record.students?.classes?.grades?.name ?? "—",
+  };
+}
+
+function AbsenceTab({ records, loading, onCreate, onEdit, onDelete, canModify, onAttachment }: {
+  records: AttendanceRecord[]; loading: boolean; onCreate: () => void;
+  onEdit: (r: AttendanceRecord) => void; onDelete: (id: string) => void;
+  canModify: (recordedBy: string) => boolean; onAttachment: (path: string) => void;
+}) {
+  const [search, setSearch] = useState("");
+  const [excuse, setExcuse] = useState("all");
+  const [type, setType] = useState("all");
+
+  const rows = useMemo(() => records.filter((r) => {
+    if (r.status === "present") return false;
+    const info = studentText(r);
+    const text = `${info.name} ${info.number} ${info.className} ${info.grade} ${r.attendance_date}`;
+    if (search && !text.includes(search.trim())) return false;
+    if (excuse === "excused" && r.status !== "excused") return false;
+    if (excuse === "unexcused" && r.status !== "absent") return false;
+    if (type !== "all" && (r.absence_type ?? "full_day") !== type) return false;
+    return true;
+  }), [records, search, excuse, type]);
+
+  if (loading) return <Loading />;
+
+  return <div>
+    <Toolbar search={search} setSearch={setSearch} onCreate={onCreate} createLabel="تسجيل غياب" filters={<>
+      <Select value={excuse} onValueChange={setExcuse}><SelectTrigger><SelectValue /></SelectTrigger><SelectContent><SelectItem value="all">كل حالات العذر</SelectItem><SelectItem value="excused">غياب بعذر</SelectItem><SelectItem value="unexcused">غياب بدون عذر</SelectItem></SelectContent></Select>
+      <Select value={type} onValueChange={setType}><SelectTrigger><SelectValue /></SelectTrigger><SelectContent><SelectItem value="all">كل الأنواع</SelectItem><SelectItem value="full_day">يوم كامل</SelectItem><SelectItem value="period">حصة دراسية</SelectItem></SelectContent></Select>
+    </>} />
+    <div className="mb-4 grid gap-3 sm:grid-cols-3">
+      <Stat label="عدد السجلات" value={rows.length} />
+      <Stat label="بعذر / بدون عذر" value={`${rows.filter((r) => r.status === "excused").length} / ${rows.filter((r) => r.status === "absent").length}`} />
+      <Stat label="مجموع درجات الحسم" value={rows.reduce((s, r) => s + (r.deduction_points ?? 0), 0)} />
+    </div>
+    <DataTable
+      headers={["الطالب", "الصف/الفصل", "التاريخ", "نوع العذر", "نوع الغياب", "الحصة", "درجة الحسم", "الملاحظات", "آخر تعديل", "الإجراءات"]}
+      rows={rows.map((r) => {
+        const info = studentText(r);
+        return [
+          <span key="n"><span className="font-medium">{info.name}</span><span className="block text-xs text-muted-foreground">{info.number}</span></span>,
+          `${info.grade} / ${info.className}`,
+          r.attendance_date,
+          <Badge key="e" variant={r.status === "excused" ? "secondary" : "destructive"}>{r.status === "excused" ? "بعذر" : "بدون عذر"}</Badge>,
+          (r.absence_type ?? "full_day") === "period" ? "حصة دراسية" : "يوم كامل",
+          r.period_number ? periodLabels[r.period_number] : "يوم كامل",
+          r.deduction_points ?? 0,
+          <span key="r" className="flex items-center gap-2">{r.reason || "—"}{r.attachment_path && <button type="button" onClick={() => onAttachment(r.attachment_path!)} className="text-primary"><Paperclip className="size-4" /></button>}</span>,
+          r.updated_by ? new Date(r.updated_at).toLocaleString("ar-SA") : "—",
+          <span key="a" className="flex gap-1">
+            {canModify(r.recorded_by) && <Button size="icon" variant="ghost" onClick={() => onEdit(r)} aria-label="تعديل"><Pencil className="size-4" /></Button>}
+            {canModify(r.recorded_by) && <Button size="icon" variant="ghost" onClick={() => onDelete(r.id)} aria-label="حذف"><Trash2 className="size-4 text-destructive" /></Button>}
+          </span>,
+        ];
+      })}
+    />
+  </div>;
+}
+
+function LatenessTab({ records, loading, onCreate, onEdit, onDelete, canModify, onAttachment }: {
+  records: LatenessRecord[]; loading: boolean; onCreate: () => void;
+  onEdit: (r: LatenessRecord) => void; onDelete: (id: string) => void;
+  canModify: (recordedBy: string) => boolean; onAttachment: (path: string) => void;
+}) {
+  const [search, setSearch] = useState("");
+  const [excuse, setExcuse] = useState("all");
+  const [type, setType] = useState("all");
+
+  const rows = useMemo(() => records.filter((r) => {
+    const info = studentText(r);
+    const text = `${info.name} ${info.number} ${info.className} ${info.grade} ${r.late_date}`;
+    if (search && !text.includes(search.trim())) return false;
+    if (excuse === "excused" && !r.excused) return false;
+    if (excuse === "unexcused" && r.excused) return false;
+    if (type !== "all" && (r.late_type ?? "morning") !== type) return false;
+    return true;
+  }), [records, search, excuse, type]);
+
+  if (loading) return <Loading />;
+
+  return <div>
+    <Toolbar search={search} setSearch={setSearch} onCreate={onCreate} createLabel="تسجيل تأخر" filters={<>
+      <Select value={excuse} onValueChange={setExcuse}><SelectTrigger><SelectValue /></SelectTrigger><SelectContent><SelectItem value="all">كل حالات العذر</SelectItem><SelectItem value="excused">بعذر</SelectItem><SelectItem value="unexcused">بدون عذر</SelectItem></SelectContent></Select>
+      <Select value={type} onValueChange={setType}><SelectTrigger><SelectValue /></SelectTrigger><SelectContent><SelectItem value="all">كل الأنواع</SelectItem><SelectItem value="morning">تأخر عن الطابور</SelectItem><SelectItem value="class">تأخر عن حصة</SelectItem></SelectContent></Select>
+    </>} />
+    <div className="mb-4 grid gap-3 sm:grid-cols-3">
+      <Stat label="عدد السجلات" value={rows.length} />
+      <Stat label="إجمالي مدة التأخر" value={minutesLabel(rows.reduce((s, r) => s + r.minutes_late, 0))} />
+      <Stat label="مجموع درجات الحسم" value={rows.reduce((s, r) => s + (r.deduction_points ?? 0), 0)} />
+    </div>
+    <DataTable
+      headers={["الطالب", "الصف/الفصل", "التاريخ", "نوع العذر", "نوع التأخر", "الحصة", "مدة التأخر", "درجة الحسم", "الملاحظات", "آخر تعديل", "الإجراءات"]}
+      rows={rows.map((r) => {
+        const info = studentText(r);
+        return [
+          <span key="n"><span className="font-medium">{info.name}</span><span className="block text-xs text-muted-foreground">{info.number}</span></span>,
+          `${info.grade} / ${info.className}`,
+          r.late_date,
+          <Badge key="e" variant={r.excused ? "secondary" : "destructive"}>{r.excused ? "بعذر" : "بدون عذر"}</Badge>,
+          (r.late_type ?? "morning") === "class" ? "تأخر عن حصة" : "تأخر عن الطابور",
+          r.period_number ? periodLabels[r.period_number] : "—",
+          minutesLabel(r.minutes_late),
+          r.deduction_points ?? 0,
+          <span key="r" className="flex items-center gap-2">{r.reason || "—"}{r.attachment_path && <button type="button" onClick={() => onAttachment(r.attachment_path!)} className="text-primary"><Paperclip className="size-4" /></button>}</span>,
+          r.updated_by ? new Date(r.updated_at).toLocaleString("ar-SA") : "—",
+          <span key="a" className="flex gap-1">
+            {canModify(r.recorded_by) && <Button size="icon" variant="ghost" onClick={() => onEdit(r)} aria-label="تعديل"><Pencil className="size-4" /></Button>}
+            {canModify(r.recorded_by) && <Button size="icon" variant="ghost" onClick={() => onDelete(r.id)} aria-label="حذف"><Trash2 className="size-4 text-destructive" /></Button>}
+          </span>,
+        ];
+      })}
+    />
+  </div>;
+}
+
+function Stat({ label, value }: { label: string; value: string | number }) {
+  return <div className="rounded-lg border bg-card p-4"><p className="text-sm text-muted-foreground">{label}</p><p className="mt-1 text-xl font-black">{value}</p></div>;
+}
+
+function StatsTab({ attendance, lateness, classes }: { attendance: AttendanceRecord[]; lateness: LatenessRecord[]; classes: Awaited<ReturnType<typeof getClassList>> }) {
+  const [classId, setClassId] = useState("all");
+  const [from, setFrom] = useState("");
+  const [to, setTo] = useState("");
+
+  const inRange = (date: string) => (!from || date >= from) && (!to || date <= to);
+  const absences = attendance.filter((r) => r.status !== "present" && inRange(r.attendance_date) && (classId === "all" || r.class_id === classId));
+  const lates = lateness.filter((r) => inRange(r.late_date) && (classId === "all" || r.class_id === classId));
+
+  const topBy = <T,>(items: T[], key: (item: T) => string, name: (item: T) => string) => {
+    const map = new Map<string, { name: string; count: number }>();
+    items.forEach((item) => {
+      const id = key(item);
+      const current = map.get(id) ?? { name: name(item), count: 0 };
+      current.count += 1;
+      map.set(id, current);
+    });
+    return [...map.values()].sort((a, b) => b.count - a.count).slice(0, 8);
+  };
+
+  const topAbsent = topBy(absences, (r) => r.student_id, (r) => studentText(r).name);
+  const topLate = topBy(lates, (r) => r.student_id, (r) => studentText(r).name);
+  const deductions = absences.reduce((s, r) => s + (r.deduction_points ?? 0), 0) + lates.reduce((s, r) => s + (r.deduction_points ?? 0), 0);
+
+  async function exportExcel() {
+    const XLSX = await import("xlsx");
+    const rows: (string | number)[][] = [
+      ["إحصائيات الغياب والتأخر"],
+      [],
+      ["البند", "القيمة"],
+      ["إجمالي الغياب", absences.length],
+      ["غياب بعذر", absences.filter((r) => r.status === "excused").length],
+      ["غياب بدون عذر", absences.filter((r) => r.status === "absent").length],
+      ["إجمالي التأخر", lates.length],
+      ["تأخر بعذر", lates.filter((r) => r.excused).length],
+      ["تأخر بدون عذر", lates.filter((r) => !r.excused).length],
+      ["إجمالي مدة التأخر", minutesLabel(lates.reduce((s, r) => s + r.minutes_late, 0))],
+      ["إجمالي درجات الحسم", deductions],
+      [],
+      ["أكثر الطلاب غيابًا", "عدد المرات"],
+      ...topAbsent.map((s) => [s.name, s.count]),
+      [],
+      ["أكثر الطلاب تأخرًا", "عدد المرات"],
+      ...topLate.map((s) => [s.name, s.count]),
+    ];
+    const wb = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(rows), "الإحصائيات");
+    XLSX.writeFile(wb, "احصائيات-الغياب-والتأخر.xlsx");
+  }
+
+  async function exportPdf() {
+    const { jsPDF } = await import("jspdf");
+    const autoTable = (await import("jspdf-autotable")).default;
+    const doc = new jsPDF();
+    const bytes = new Uint8Array(await (await fetch("/fonts/Tajawal-Regular.woff2")).arrayBuffer());
+    let binary = ""; bytes.forEach((b) => (binary += String.fromCharCode(b)));
+    doc.addFileToVFS("Tajawal.woff2", btoa(binary));
+    doc.addFont("Tajawal.woff2", "Tajawal", "normal");
+    doc.setFont("Tajawal");
+    doc.text("تقرير الغياب والتأخر", 195, 14, { align: "right" });
+    autoTable(doc, {
+      head: [["البند", "القيمة"]],
+      body: [
+        ["إجمالي الغياب", String(absences.length)],
+        ["غياب بعذر", String(absences.filter((r) => r.status === "excused").length)],
+        ["غياب بدون عذر", String(absences.filter((r) => r.status === "absent").length)],
+        ["إجمالي التأخر", String(lates.length)],
+        ["تأخر بعذر", String(lates.filter((r) => r.excused).length)],
+        ["تأخر بدون عذر", String(lates.filter((r) => !r.excused).length)],
+        ["إجمالي مدة التأخر", minutesLabel(lates.reduce((s, r) => s + r.minutes_late, 0))],
+        ["إجمالي درجات الحسم", String(deductions)],
+      ],
+      styles: { font: "Tajawal", halign: "right" },
+    });
+    doc.save("تقرير-الغياب-والتأخر.pdf");
+  }
+
+  return <div className="space-y-5">
+    <div className="grid gap-3 rounded-lg border bg-card p-4 md:grid-cols-4">
+      <div><Label>الفصل</Label><Select value={classId} onValueChange={setClassId}><SelectTrigger className="mt-2"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="all">كل الفصول</SelectItem>{classes.map((c) => <SelectItem key={c.id} value={c.id}>{c.grades?.name} / {c.name}</SelectItem>)}</SelectContent></Select></div>
+      <div><Label>من تاريخ</Label><Input className="mt-2" type="date" value={from} onChange={(e) => setFrom(e.target.value)} /></div>
+      <div><Label>إلى تاريخ</Label><Input className="mt-2" type="date" value={to} onChange={(e) => setTo(e.target.value)} /></div>
+      <div className="flex items-end gap-2">
+        <Button variant="outline" onClick={exportExcel}><FileSpreadsheet className="size-4" /> Excel</Button>
+        <Button variant="outline" onClick={exportPdf}><FileDown className="size-4" /> PDF</Button>
+        <Button variant="outline" onClick={() => window.print()}><Printer className="size-4" /></Button>
+      </div>
+    </div>
+    <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+      <Stat label="إجمالي الغياب" value={absences.length} />
+      <Stat label="غياب بعذر" value={absences.filter((r) => r.status === "excused").length} />
+      <Stat label="غياب بدون عذر" value={absences.filter((r) => r.status === "absent").length} />
+      <Stat label="إجمالي التأخر" value={lates.length} />
+      <Stat label="تأخر بعذر" value={lates.filter((r) => r.excused).length} />
+      <Stat label="تأخر بدون عذر" value={lates.filter((r) => !r.excused).length} />
+      <Stat label="إجمالي مدة التأخر" value={minutesLabel(lates.reduce((s, r) => s + r.minutes_late, 0))} />
+      <Stat label="إجمالي درجات الحسم" value={deductions} />
+    </div>
+    <div className="grid gap-5 lg:grid-cols-2">
+      <section className="rounded-lg border bg-card p-5"><h3 className="mb-3 font-bold">أكثر الطلاب غيابًا</h3><DataTable headers={["الطالب", "عدد مرات الغياب"]} rows={topAbsent.map((s) => [s.name, s.count])} /></section>
+      <section className="rounded-lg border bg-card p-5"><h3 className="mb-3 font-bold">أكثر الطلاب تأخرًا</h3><DataTable headers={["الطالب", "عدد مرات التأخر"]} rows={topLate.map((s) => [s.name, s.count])} /></section>
+    </div>
+  </div>;
+}
+
+function RecordDialog({ kind, form, setForm, onClose, grades, classes, students, studentNumber, userId, onSaved, periodOptions }: {
+  kind: "absence" | "late" | null;
+  form: FormState; setForm: (updater: (prev: FormState) => FormState) => void;
+  onClose: () => void;
+  grades: { id: string; name: string }[];
+  classes: Awaited<ReturnType<typeof getClassList>>;
+  students: Awaited<ReturnType<typeof getStudentList>>;
+  studentNumber: string;
+  userId?: string | undefined;
+  onSaved: () => void;
+  periodOptions: number[];
+}) {
+  const [busy, setBusy] = useState(false);
+  const [file, setFile] = useState<File | null>(null);
+  const set = <K extends keyof FormState>(key: K, value: FormState[K]) => setForm((prev) => ({ ...prev, [key]: value }));
+
+  async function submit() {
+    if (!kind || !userId) return;
+    if (!form.studentId || !form.classId || !form.date) { toast.error("اختر الصف والفصل والطالب والتاريخ"); return; }
+    const totalMinutes = form.hours * 60 + form.minutes;
+    if (kind === "late" && (totalMinutes <= 0 || totalMinutes > 600 || form.minutes > 59 || form.minutes < 0 || form.hours < 0)) {
+      toast.error("أدخل مدة تأخر صحيحة (الدقائق من 0 إلى 59)"); return;
+    }
+    if (form.deduction < 0) { toast.error("درجة الحسم يجب ألا تكون سالبة"); return; }
+    setBusy(true);
+    try {
+      const duplicate = kind === "absence"
+        ? await findDuplicateAttendance({ studentId: form.studentId, date: form.date, absenceType: form.absenceType, periodNumber: form.absenceType === "period" ? form.period : null, ...(form.id ? { ignoreId: form.id } : {}) })
+        : await findDuplicateLateness({ studentId: form.studentId, date: form.date, lateType: form.lateType, periodNumber: form.lateType === "class" ? form.period : null, ...(form.id ? { ignoreId: form.id } : {}) });
+      if (duplicate && !window.confirm("يوجد سجل مطابق لنفس الطالب والتاريخ. هل تريد المتابعة؟")) { setBusy(false); return; }
+
+      let attachmentPath = form.attachmentPath;
+      if (file) attachmentPath = await uploadExcuseFile(file, userId);
+
+      if (kind === "absence") {
+        const payload = {
+          studentId: form.studentId, classId: form.classId, userId,
+          status: (form.excused ? "excused" : "absent") as "excused" | "absent",
+          date: form.date, absenceType: form.absenceType,
+          periodNumber: form.absenceType === "period" ? form.period : null,
+          deduction: form.deduction, reason: form.notes, attachmentPath,
+        };
+        if (form.id) await updateAttendanceRecord(form.id, payload); else await saveAttendance(payload);
+      } else {
+        const payload = {
+          studentId: form.studentId, classId: form.classId, userId,
+          minutes: totalMinutes, date: form.date, lateType: form.lateType,
+          periodNumber: form.lateType === "class" ? form.period : null,
+          excused: form.excused, deduction: form.deduction, reason: form.notes, attachmentPath,
+        };
+        if (form.id) await updateLatenessRecord(form.id, payload); else await saveLateness(payload);
+      }
+      toast.success(form.id ? "تم تحديث السجل بنجاح" : "تم حفظ السجل بنجاح");
+      setFile(null);
+      onSaved();
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "تعذر حفظ السجل");
+    } finally { setBusy(false); }
+  }
+
+  return <Dialog open={Boolean(kind)} onOpenChange={(open) => !open && onClose()}>
+    <DialogContent dir="rtl" className="max-h-[90vh] overflow-y-auto sm:max-w-2xl">
+      <DialogHeader><DialogTitle>{kind === "late" ? (form.id ? "تعديل سجل تأخر" : "تسجيل تأخر جديد") : (form.id ? "تعديل سجل غياب" : "تسجيل غياب جديد")}</DialogTitle></DialogHeader>
+      <div className="grid gap-4 sm:grid-cols-2">
+        <div><Label>الصف</Label><Select value={form.gradeId} onValueChange={(v) => setForm((prev) => ({ ...prev, gradeId: v, classId: "", studentId: "" }))}><SelectTrigger className="mt-2"><SelectValue placeholder="اختر الصف" /></SelectTrigger><SelectContent>{grades.map((g) => <SelectItem key={g.id} value={g.id}>{g.name}</SelectItem>)}</SelectContent></Select></div>
+        <div><Label>الفصل</Label><Select value={form.classId} onValueChange={(v) => setForm((prev) => ({ ...prev, classId: v, studentId: "" }))}><SelectTrigger className="mt-2"><SelectValue placeholder="اختر الفصل" /></SelectTrigger><SelectContent>{classes.map((c) => <SelectItem key={c.id} value={c.id}>{c.name}</SelectItem>)}</SelectContent></Select></div>
+        <div><Label>الطالب</Label><Select value={form.studentId} onValueChange={(v) => set("studentId", v)}><SelectTrigger className="mt-2"><SelectValue placeholder="اختر الطالب" /></SelectTrigger><SelectContent>{students.map((s) => <SelectItem key={s.id} value={s.id}>{s.full_name}</SelectItem>)}</SelectContent></Select></div>
+        <div><Label>رقم الطالب</Label><Input className="mt-2" value={studentNumber} readOnly /></div>
+        <div><Label>التاريخ</Label><Input className="mt-2" type="date" value={form.date} onChange={(e) => set("date", e.target.value)} /></div>
+        <div><Label>نوع العذر</Label><Select value={form.excused ? "excused" : "unexcused"} onValueChange={(v) => set("excused", v === "excused")}><SelectTrigger className="mt-2"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="excused">{kind === "late" ? "تأخر بعذر" : "غياب بعذر"}</SelectItem><SelectItem value="unexcused">{kind === "late" ? "تأخر بدون عذر" : "غياب بدون عذر"}</SelectItem></SelectContent></Select></div>
+
+        {kind === "absence" && <div><Label>نوع الغياب</Label><Select value={form.absenceType} onValueChange={(v) => set("absenceType", v as FormState["absenceType"])}><SelectTrigger className="mt-2"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="full_day">يوم دراسي كامل</SelectItem><SelectItem value="period">حصة دراسية محددة</SelectItem></SelectContent></Select></div>}
+        {kind === "late" && <div><Label>نوع التأخر</Label><Select value={form.lateType} onValueChange={(v) => set("lateType", v as FormState["lateType"])}><SelectTrigger className="mt-2"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="morning">تأخر عن الطابور الصباحي</SelectItem><SelectItem value="class">تأخر عن حصة دراسية</SelectItem></SelectContent></Select></div>}
+
+        {((kind === "absence" && form.absenceType === "period") || (kind === "late" && form.lateType === "class")) &&
+          <div><Label>رقم الحصة</Label><Select value={String(form.period)} onValueChange={(v) => set("period", Number(v))}><SelectTrigger className="mt-2"><SelectValue /></SelectTrigger><SelectContent>{periodOptions.map((p) => <SelectItem key={p} value={String(p)}>{periodLabels[p]}</SelectItem>)}</SelectContent></Select></div>}
+
+        {kind === "late" && <>
+          <div><Label>عدد الساعات</Label><Input className="mt-2" type="number" min={0} max={10} value={form.hours} onChange={(e) => set("hours", Number(e.target.value))} /></div>
+          <div><Label>عدد الدقائق</Label><Input className="mt-2" type="number" min={0} max={59} value={form.minutes} onChange={(e) => set("minutes", Number(e.target.value))} /></div>
+        </>}
+
+        <div><Label>درجة الخصم</Label><Input className="mt-2" type="number" min={0} step="0.5" value={form.deduction} onChange={(e) => set("deduction", Number(e.target.value))} /></div>
+        <div><Label>مرفق العذر (اختياري)</Label><Input className="mt-2" type="file" accept="image/*,application/pdf" onChange={(e) => setFile(e.target.files?.[0] ?? null)} /></div>
+        <div className="sm:col-span-2"><Label>ملاحظات (اختياري)</Label><Textarea className="mt-2" value={form.notes} onChange={(e) => set("notes", e.target.value)} rows={3} /></div>
+      </div>
+      <DialogFooter className="gap-2">
+        <Button variant="outline" onClick={onClose}>إلغاء</Button>
+        <Button onClick={submit} disabled={busy}>{busy ? "جارٍ الحفظ..." : "حفظ"}</Button>
+      </DialogFooter>
+    </DialogContent>
+  </Dialog>;
+}

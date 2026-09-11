@@ -29,6 +29,7 @@ import { TeacherWorkspace } from "@/components/teacher-workspace";
 import { DetailedReportsView } from "@/components/reports-view";
 import { StudentProfileView } from "@/components/student-profile";
 import { ReferralsView } from "@/components/referrals-view";
+import { AttendanceModule } from "@/components/attendance-views";
 import { applyPrimaryColor, colorPresets, fontOptions, fontScales, useAppearance } from "@/lib/appearance";
 import { getStaffList, routeCase, acknowledgeCase, getMyNotifications, markNotificationRead } from "@/lib/people-data";
 
@@ -102,7 +103,7 @@ export function SchoolPlatform() {
       <main className="mx-auto max-w-[1500px] p-4 md:p-8">
         {dashboard.isLoading ? <Loading /> : dashboard.error ? <Empty title="تعذر تحميل البيانات" subtitle="تحقق من الاتصال ثم حاول مجددًا." /> : <>
           {section === "dashboard" && <Dashboard data={data} chartData={chartData} onAction={setDialog} navigate={setSection} {...(profile?.id ? { userId: profile.id } : {})} {...(role ? { role } : {})} />}
-          {section === "attendance" && <AttendanceView data={data} onAction={setDialog} />}
+          {section === "attendance" && <AttendanceModule {...(profile?.id ? { userId: profile.id } : {})} {...(role ? { role } : {})} />}
           {section === "teacher" && <TeacherWorkspace userId={profile?.id} />}
           {section === "students" && <StudentsView />}
           {section === "teachers" && <TeachersView />}
@@ -171,9 +172,6 @@ const actionKinds = [
   { id: "case" as const, label: "فتح إحالة", icon: FolderKanban },
 ];
 
-function AttendanceView({ data, onAction }: { data: Awaited<ReturnType<typeof getDashboardData>> | undefined; onAction: (v: "attendance" | "late") => void }) {
-  return <Module title="الحضور والتأخر" subtitle="تسجيل ومراجعة الحالة اليومية للطلاب" actions={<><Button onClick={() => onAction("attendance")}><ClipboardCheck /> تسجيل الحضور</Button><Button variant="outline" onClick={() => onAction("late")}><Clock3 /> تسجيل تأخر</Button></>}><DataTable headers={["الحالة","الطالب","الفصل","التاريخ"]} rows={(data?.attendance ?? []).map((r) => [<Badge key="s" variant={r.status === "present" ? "default" : "destructive"}>{r.status === "present" ? "حاضر" : r.status === "absent" ? "غائب" : "بعذر"}</Badge>, studentName(data, r.student_id), className(data, r.class_id), formatDate(r.attendance_date)])} /></Module>;
-}
 function BehaviorView({ data, onAction }: { data: Awaited<ReturnType<typeof getDashboardData>> | undefined; onAction: (v: "violation" | "positive") => void }) {
   return <Module title="السلوك الطلابي" subtitle="المخالفات والتعزيز الإيجابي في شاشة واحدة" actions={<><Button onClick={() => onAction("positive")}><Sparkles /> إضافة نقطة إيجابية</Button><Button variant="outline" onClick={() => onAction("violation")}><AlertTriangle /> تسجيل مخالفة</Button></>}><Tabs defaultValue="positive" dir="rtl"><TabsList><TabsTrigger value="positive">السلوك الإيجابي</TabsTrigger><TabsTrigger value="violations">المخالفات</TabsTrigger></TabsList><TabsContent value="positive"><DataTable headers={["الطالب","النقاط","التاريخ"]} rows={(data?.positives ?? []).map((r) => [studentName(data,r.student_id), <Badge key="p">+{r.points}</Badge>, formatDate(r.awarded_at)])} /></TabsContent><TabsContent value="violations"><DataTable headers={["الطالب","الخطورة","الحالة"]} rows={(data?.violations ?? []).map((r) => [studentName(data,r.student_id), severityLabels[r.severity], r.status === "open" ? "مفتوحة" : "تمت المعالجة"])} /></TabsContent></Tabs></Module>;
 }
