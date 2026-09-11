@@ -15,7 +15,9 @@ import {
   getClassList, getSchoolContext, getStaffList, getStudentList, getTeacherList, removeAssignment, updateClassRow, updateStudentRow,
   type StudentInput,
 } from "@/lib/people-data";
-import { createTeacher, deleteTeacher, setStaffPassword } from "@/lib/admin.functions";
+import { roleLabels } from "@/lib/school-data";
+import { Checkbox } from "@/components/ui/checkbox";
+import { createTeacher, deleteTeacher, setStaffPassword, setStaffRoles } from "@/lib/admin.functions";
 
 const emptyStudent: StudentInput = { fullName: "", nationalId: "", phone: "", classId: null };
 
@@ -137,6 +139,7 @@ export function TeachersView() {
   const [busy, setBusy] = useState(false);
   const [assignFor, setAssignFor] = useState<{ id: string; name: string } | null>(null);
   const [passwordFor, setPasswordFor] = useState<{ id: string; name: string } | null>(null);
+  const [rolesFor, setRolesFor] = useState<{ id: string; name: string; roles: string[]; specialty: string | null } | null>(null);
   const [preview, setPreview] = useState<{ name: string; nationalId: string; phone: string; email: string; error: string | null }[]>([]);
   const [credentials, setCredentials] = useState<{ email: string; password: string } | null>(null);
 
@@ -194,10 +197,10 @@ export function TeachersView() {
     <Button onClick={() => setOpen(true)}><Plus /> إضافة معلم</Button>
     <Button variant="outline" onClick={() => downloadTemplate("نموذج-المعلمين.xlsx", ["الاسم", "رقم الهوية", "رقم الجوال", "البريد الإلكتروني"], { "الاسم": "", "رقم الهوية": "", "رقم الجوال": "", "البريد الإلكتروني": "" })}><Download /> نموذج Excel فارغ</Button>
   </>}>
-    <DataTable headers={["الاسم", "رقم الهوية", "رقم الجوال", "الفصول المسندة", "إجراءات"]} rows={(teachers.data?.teachers ?? []).map((t) => [
-      t.full_name, t.national_id ?? "—", t.phone ?? "—",
+    <DataTable headers={["الاسم", "رقم الهوية", "التكليفات", "الفصول المسندة", "إجراءات"]} rows={(teachers.data?.teachers ?? []).map((t) => [
+      t.full_name, t.national_id ?? "—", t.roles.map((r) => roleLabels[r] ?? r).join("، "),
       assignments.filter((a) => a.staff_id === t.id).map((a) => classList.find((c) => c.id === a.class_id)?.name).filter(Boolean).join("، ") || "لا يوجد",
-      <div key="a" className="flex gap-1"><Button size="sm" variant="outline" onClick={() => setAssignFor({ id: t.id, name: t.full_name })}>إسناد فصول</Button><Button size="sm" variant="outline" onClick={() => setPasswordFor({ id: t.id, name: t.full_name })}>كلمة المرور</Button><Button size="icon" variant="ghost" aria-label="حذف" onClick={() => remove(t.id)}><Trash2 className="size-4 text-destructive" /></Button></div>,
+      <div key="a" className="flex gap-1"><Button size="sm" variant="outline" onClick={() => setAssignFor({ id: t.id, name: t.full_name })}>إسناد فصول</Button><Button size="sm" variant="outline" onClick={() => setRolesFor({ id: t.id, name: t.full_name, roles: t.roles, specialty: t.staff_specialty })}>التكليفات</Button><Button size="sm" variant="outline" onClick={() => setPasswordFor({ id: t.id, name: t.full_name })}>كلمة المرور</Button><Button size="icon" variant="ghost" aria-label="حذف" onClick={() => remove(t.id)}><Trash2 className="size-4 text-destructive" /></Button></div>,
     ])} />
 
     <div className="mt-6 rounded-lg border border-dashed p-8 text-center">
@@ -225,6 +228,7 @@ export function TeachersView() {
     <Dialog open={Boolean(credentials)} onOpenChange={(value) => !value && setCredentials(null)}><DialogContent dir="rtl"><DialogHeader><DialogTitle>بيانات الدخول</DialogTitle></DialogHeader>{credentials&&<div className="space-y-3"><p className="text-sm text-muted-foreground">انسخ البيانات وسلّمها للمعلم بطريقة آمنة. يمكنه الدخول بها مباشرة.</p><div className="rounded-md bg-muted p-4 font-mono" dir="ltr"><p>{credentials.email}</p><p className="mt-2 font-bold">{credentials.password}</p></div><Button className="w-full" onClick={()=>navigator.clipboard.writeText(`${credentials.email}\n${credentials.password}`)}>نسخ بيانات الدخول</Button></div>}</DialogContent></Dialog>
 
     {passwordFor && <PasswordDialog target={passwordFor} close={() => setPasswordFor(null)} />}
+    {rolesFor && <RolesDialog target={rolesFor} close={() => setRolesFor(null)} onChanged={() => qc.invalidateQueries({ queryKey: ["teacher-list"] })} />}
     {assignFor && <AssignDialog teacher={assignFor} close={() => setAssignFor(null)} classList={classList} assignments={assignments} onChanged={() => qc.invalidateQueries({ queryKey: ["teacher-list"] })} />}
   </Module>;
 }
@@ -238,13 +242,15 @@ export function StaffView() {
   const [busy,setBusy]=useState(false);
   const [credentials,setCredentials]=useState<{email:string;password:string}|null>(null);
   const [passwordFor,setPasswordFor]=useState<{id:string;name:string}|null>(null);
+  const [rolesFor,setRolesFor]=useState<{id:string;name:string;roles:string[];specialty:string|null}|null>(null);
   const [form,setForm]=useState({fullName:"",nationalId:"",phone:"",email:"",role:"vice_principal" as "vice_principal"|"counselor",specialty:"student_affairs" as "student_affairs"|"educational_affairs"|"school_affairs"|"student_guidance"});
   const specialtyLabels: Record<string,string>={student_affairs:"شؤون الطلاب",educational_affairs:"الشؤون التعليمية",school_affairs:"الشؤون المدرسية",student_guidance:"التوجيه الطلابي"};
   async function save(){if(!form.email.includes("@")||!/^\d{10}$/.test(form.nationalId)||!/^05\d{8}$/.test(form.phone)){toast.error("أكمل البيانات الصحيحة");return;}setBusy(true);try{const result=await create({data:{...form}});if(!result.ok){toast.error(result.error);return;}setCredentials({email:result.email,password:result.temporaryPassword});setOpen(false);qc.invalidateQueries({queryKey:["staff-list"]});toast.success("تم إنشاء الحساب");}catch{toast.error("تعذر إنشاء الحساب");}finally{setBusy(false)}}
   async function drop(id:string){try{await remove({data:{teacherId:id}});qc.invalidateQueries({queryKey:["staff-list"]});toast.success("تم حذف الحساب");}catch{toast.error("تعذر حذف الحساب")}}
   return <Module title="الوكلاء والموجهون الطلابيون" subtitle="إدارة حسابات الوكلاء بتخصصاتهم والموجهين الطلابيين" actions={<Button onClick={()=>setOpen(true)}><Plus/> إضافة حساب</Button>}>
-    <DataTable headers={["الاسم","الدور","التخصص","البريد","الجوال","إجراءات"]} rows={(staff.data??[]).map(item=>[item.full_name,item.role==="counselor"?"موجه طلابي":"وكيل مدرسة",specialtyLabels[item.staff_specialty??""]??"—",item.email,item.phone??"—",<div key="d" className="flex gap-1"><Button size="sm" variant="outline" onClick={()=>setPasswordFor({id:item.id,name:item.full_name})}>كلمة المرور</Button><Button size="icon" variant="ghost" aria-label="حذف" onClick={()=>drop(item.id)}><Trash2 className="size-4 text-destructive"/></Button></div>])}/>
+    <DataTable headers={["الاسم","الدور","التخصص","البريد","الجوال","إجراءات"]} rows={(staff.data??[]).map(item=>[item.full_name,item.roles.map(r=>roleLabels[r]??r).join("، "),specialtyLabels[item.staff_specialty??""]??"—",item.email,item.phone??"—",<div key="d" className="flex gap-1"><Button size="sm" variant="outline" onClick={()=>setRolesFor({id:item.id,name:item.full_name,roles:item.roles,specialty:item.staff_specialty})}>التكليفات</Button><Button size="sm" variant="outline" onClick={()=>setPasswordFor({id:item.id,name:item.full_name})}>كلمة المرور</Button><Button size="icon" variant="ghost" aria-label="حذف" onClick={()=>drop(item.id)}><Trash2 className="size-4 text-destructive"/></Button></div>])}/>
     {passwordFor && <PasswordDialog target={passwordFor} close={()=>setPasswordFor(null)} />}
+    {rolesFor && <RolesDialog target={rolesFor} close={()=>setRolesFor(null)} onChanged={()=>qc.invalidateQueries({queryKey:["staff-list"]})} />}
     <Dialog open={open} onOpenChange={setOpen}><DialogContent dir="rtl"><DialogHeader><DialogTitle>إضافة وكيل أو موجه</DialogTitle></DialogHeader><div className="space-y-3"><div><Label>الدور</Label><Select value={form.role} onValueChange={v=>setForm({...form,role:v as typeof form.role,specialty:v==="counselor"?"student_guidance":"student_affairs"})}><SelectTrigger className="mt-2"><SelectValue/></SelectTrigger><SelectContent><SelectItem value="vice_principal">وكيل مدرسة</SelectItem><SelectItem value="counselor">موجه طلابي</SelectItem></SelectContent></Select></div><div><Label>التخصص</Label><Select value={form.specialty} onValueChange={v=>setForm({...form,specialty:v as typeof form.specialty})}><SelectTrigger className="mt-2"><SelectValue/></SelectTrigger><SelectContent>{(form.role==="counselor"?["student_guidance"]:["student_affairs","educational_affairs","school_affairs"]).map(v=><SelectItem key={v} value={v}>{specialtyLabels[v]}</SelectItem>)}</SelectContent></Select></div><div><Label>الاسم</Label><Input value={form.fullName} onChange={e=>setForm({...form,fullName:e.target.value})}/></div><div><Label>رقم الهوية</Label><Input value={form.nationalId} onChange={e=>setForm({...form,nationalId:e.target.value})}/></div><div><Label>الجوال</Label><Input value={form.phone} onChange={e=>setForm({...form,phone:e.target.value})}/></div><div><Label>البريد الإلكتروني</Label><Input type="email" value={form.email} onChange={e=>setForm({...form,email:e.target.value})}/></div><Button className="w-full" disabled={busy} onClick={save}>إنشاء الحساب</Button></div></DialogContent></Dialog>
     <Dialog open={Boolean(credentials)} onOpenChange={v=>!v&&setCredentials(null)}><DialogContent dir="rtl"><DialogHeader><DialogTitle>بيانات الدخول المباشر</DialogTitle></DialogHeader>{credentials&&<div className="rounded-md bg-muted p-4 font-mono" dir="ltr">{credentials.email}<br/><b>{credentials.password}</b></div>}</DialogContent></Dialog>
   </Module>;
@@ -368,6 +374,49 @@ function PasswordDialog({ target, close }: { target: { id: string; name: string 
       <div className="flex gap-2"><Button disabled={busy} onClick={() => run(true)}>تعيين كلمة المرور</Button><Button variant="outline" disabled={busy} onClick={() => run(false)}>توليد كلمة مرور</Button></div>
       {result && <div className="rounded-md bg-muted p-4 font-mono" dir="ltr">{result}</div>}
       {result && <p className="text-xs text-muted-foreground">انسخها وسلّمها لصاحب الحساب بطريقة آمنة؛ يستطيع الدخول بها مباشرة.</p>}
+    </div>
+  </DialogContent></Dialog>;
+}
+
+const assignableRoles: { value: "teacher" | "vice_principal" | "counselor" | "administrative_staff"; label: string }[] = [
+  { value: "teacher", label: "معلم" },
+  { value: "vice_principal", label: "وكيل مدرسة" },
+  { value: "counselor", label: "موجه طلابي" },
+  { value: "administrative_staff", label: "إداري" },
+];
+const specialtyOptions: { value: "student_affairs" | "educational_affairs" | "school_affairs" | "student_guidance"; label: string }[] = [
+  { value: "student_affairs", label: "شؤون الطلاب" },
+  { value: "educational_affairs", label: "الشؤون التعليمية" },
+  { value: "school_affairs", label: "الشؤون المدرسية" },
+  { value: "student_guidance", label: "التوجيه الطلابي" },
+];
+
+export function RolesDialog({ target, close, onChanged }: { target: { id: string; name: string; roles: string[]; specialty: string | null }; close: () => void; onChanged: () => void }) {
+  const apply = useServerFn(setStaffRoles);
+  const [roles, setRoles] = useState<string[]>(target.roles.filter((r) => assignableRoles.some((a) => a.value === r)));
+  const [specialty, setSpecialty] = useState<string>(target.specialty ?? "none");
+  const [busy, setBusy] = useState(false);
+  function toggle(value: string) { setRoles((prev) => prev.includes(value) ? prev.filter((r) => r !== value) : [...prev, value]); }
+  async function save() {
+    if (!roles.length) { toast.error("اختر تكليفًا واحدًا على الأقل"); return; }
+    setBusy(true);
+    try {
+      const response = await apply({ data: { staffId: target.id, roles: roles as ("teacher" | "vice_principal" | "counselor" | "administrative_staff")[], specialty: specialty === "none" ? null : specialty as "student_affairs" | "educational_affairs" | "school_affairs" | "student_guidance" } });
+      if (!response.ok) { toast.error(response.error); return; }
+      toast.success("تم حفظ التكليفات، تظهر الصلاحيات عند دخول صاحب الحساب");
+      onChanged(); close();
+    } catch { toast.error("تعذر حفظ التكليفات"); }
+    finally { setBusy(false); }
+  }
+  return <Dialog open onOpenChange={(v) => !v && close()}><DialogContent dir="rtl">
+    <DialogHeader><DialogTitle>تكليفات: {target.name}</DialogTitle></DialogHeader>
+    <div className="space-y-4">
+      <p className="text-sm text-muted-foreground">يمكن الجمع بين أكثر من تكليف، مثل معلم ووكيل شؤون طلاب، وتفتح له كل الخصائص عند الدخول.</p>
+      <div className="space-y-2">{assignableRoles.map((item) => <label key={item.value} className="flex items-center gap-3 rounded-md border p-3 text-sm">
+        <Checkbox checked={roles.includes(item.value)} onCheckedChange={() => toggle(item.value)} />{item.label}
+      </label>)}</div>
+      <div><Label>التخصص</Label><Select value={specialty} onValueChange={setSpecialty}><SelectTrigger className="mt-2"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="none">بدون تخصص</SelectItem>{specialtyOptions.map((s) => <SelectItem key={s.value} value={s.value}>{s.label}</SelectItem>)}</SelectContent></Select></div>
+      <Button className="w-full" disabled={busy} onClick={save}>{busy ? "جارٍ الحفظ..." : "حفظ التكليفات"}</Button>
     </div>
   </DialogContent></Dialog>;
 }
