@@ -126,7 +126,7 @@ function Sidebar({ profileName, role, roleCode, section, setSection, signOut }: 
     if(roleCode==="student")return ["dashboard","boards"].includes(item.id);
     if(roleCode==="teacher")return ["dashboard","teacher","attendance","positive","violations","boards","cases","reports"].includes(item.id);
     if(item.id==="audit")return roleCode==="main_admin"||roleCode==="principal";
-    if(item.id==="settings"||item.id==="staff")return roleCode==="main_admin"||roleCode==="principal";
+    if(item.id==="settings"||item.id==="staff"||item.id==="teachers")return roleCode==="main_admin";
     return true;
   });
   return <div className="flex h-full flex-col p-4">

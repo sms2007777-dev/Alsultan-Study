@@ -56,8 +56,8 @@ export const createTeacher = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((input) => teacherSchema.parse(input))
   .handler(async ({ data, context }) => {
-    const { data: allowed } = await context.supabase.rpc("is_management", { _user_id: context.userId });
-    if (!allowed) throw new Error("غير مصرح بإضافة المعلمين");
+    const { data: allowed } = await context.supabase.rpc("has_role", { _user_id: context.userId, _role: "main_admin" });
+    if (!allowed) throw new Error("إنشاء حسابات الموظفين متاح للمدير الرئيسي فقط");
     const { data: school } = await context.supabase.from("schools").select("id").limit(1).maybeSingle();
     if (!school) return { ok: false as const, error: "لم يتم إعداد بيانات المدرسة" };
 
@@ -92,8 +92,8 @@ export const deleteTeacher = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((input) => z.object({ teacherId: z.string().uuid() }).parse(input))
   .handler(async ({ data, context }) => {
-    const { data: allowed } = await context.supabase.rpc("is_management", { _user_id: context.userId });
-    if (!allowed) throw new Error("غير مصرح بحذف المعلمين");
+    const { data: allowed } = await context.supabase.rpc("has_role", { _user_id: context.userId, _role: "main_admin" });
+    if (!allowed) throw new Error("حذف حسابات الموظفين متاح للمدير الرئيسي فقط");
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     await supabaseAdmin.from("staff_class_assignments").delete().eq("staff_id", data.teacherId);
     await supabaseAdmin.from("user_roles").delete().eq("user_id", data.teacherId);
