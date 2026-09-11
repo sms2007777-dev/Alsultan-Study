@@ -65,9 +65,6 @@ export function SchoolPlatform() {
   const dashboard = useQuery({ queryKey: ["dashboard"], queryFn: getDashboardData });
   const students = useQuery({ queryKey: ["students"], queryFn: () => getStudentsForClass() });
 
-  useEffect(() => {
-    if (profileQuery.data?.profile.must_change_password) navigate({ to: "/change-password", replace: true });
-  }, [profileQuery.data, navigate]);
   useEffect(() => { document.documentElement.classList.toggle("dark", dark); }, [dark]);
   useEffect(() => {
     const refresh = () => { queryClient.invalidateQueries({ queryKey: ["dashboard"] }); queryClient.invalidateQueries({ queryKey: ["referrals"] }); queryClient.invalidateQueries({ queryKey: ["notifications"] }); };
@@ -212,27 +209,25 @@ function AccountCard(){
   const [currentPassword,setCurrentPassword]=useState("");
   const [email,setEmail]=useState("");
   const [username,setUsername]=useState("");
-  const [newPassword,setNewPassword]=useState("");
   const [busy,setBusy]=useState(false);
   async function save(){
     if(!currentPassword){toast.error("أدخل كلمة المرور الحالية");return;}
-    if(!email.trim()&&!username.trim()&&!newPassword){toast.error("لا يوجد تغيير للحفظ");return;}
+    if(!email.trim()&&!username.trim()){toast.error("لا يوجد تغيير للحفظ");return;}
     setBusy(true);
     try{
-      const result=await update({data:{currentPassword,...(email.trim()?{email:email.trim()}:{}),...(username.trim()?{username:username.trim()}:{}),...(newPassword?{newPassword}:{})}});
+      const result=await update({data:{currentPassword,...(email.trim()?{email:email.trim()}:{}),...(username.trim()?{username:username.trim()}: {})}});
       if(!result.ok){toast.error(result.error);return;}
       toast.success("تم تحديث بيانات الحساب على جميع الأجهزة");
-      setCurrentPassword("");setNewPassword("");
+      setCurrentPassword("");
     }catch{toast.error("تعذر تحديث الحساب");}
     finally{setBusy(false);}
   }
   return <div className="space-y-4 rounded-lg border p-5">
     <h3 className="font-bold">حساب المدير</h3>
-    <p className="text-xs text-muted-foreground">تعديل اسم المستخدم والبريد وكلمة المرور بشكل فعلي على جميع الأجهزة.</p>
+    <p className="text-xs text-muted-foreground">تعديل اسم المستخدم والبريد. كلمات مرور الموظفين يديرها المدير الرئيسي من صفحات الحسابات.</p>
     <div><Label>كلمة المرور الحالية</Label><Input type="password" className="mt-2" value={currentPassword} onChange={e=>setCurrentPassword(e.target.value)} /></div>
     <div><Label>اسم المستخدم الجديد</Label><Input className="mt-2" value={username} onChange={e=>setUsername(e.target.value)} placeholder="اختياري" /></div>
     <div><Label>البريد الجديد (للدخول)</Label><Input type="email" className="mt-2" value={email} onChange={e=>setEmail(e.target.value)} placeholder="اختياري" /></div>
-    <div><Label>كلمة المرور الجديدة</Label><Input type="password" className="mt-2" value={newPassword} onChange={e=>setNewPassword(e.target.value)} placeholder="8 أحرف فأكثر" /></div>
     <Button onClick={save} disabled={busy}>حفظ بيانات الحساب</Button>
   </div>;
 }
