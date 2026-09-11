@@ -427,7 +427,7 @@ function RecordDialog({ kind, form, setForm, onClose, grades, classes, students,
   classes: Awaited<ReturnType<typeof getClassList>>;
   students: Awaited<ReturnType<typeof getStudentList>>;
   studentNumber: string;
-  userId?: string;
+  userId?: string | undefined;
   onSaved: () => void;
   periodOptions: number[];
 }) {
