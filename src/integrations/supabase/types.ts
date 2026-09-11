@@ -809,6 +809,63 @@ export type Database = {
           },
         ]
       }
+      motivation_settings: {
+        Row: {
+          created_at: string
+          daily_entry_limit: number
+          encouragement_enabled: boolean
+          id: string
+          school_id: string
+          season_ends_on: string | null
+          season_label: string
+          season_starts_on: string | null
+          updated_at: string
+          updated_by: string | null
+          weekly_points_cap: number | null
+        }
+        Insert: {
+          created_at?: string
+          daily_entry_limit?: number
+          encouragement_enabled?: boolean
+          id?: string
+          school_id: string
+          season_ends_on?: string | null
+          season_label?: string
+          season_starts_on?: string | null
+          updated_at?: string
+          updated_by?: string | null
+          weekly_points_cap?: number | null
+        }
+        Update: {
+          created_at?: string
+          daily_entry_limit?: number
+          encouragement_enabled?: boolean
+          id?: string
+          school_id?: string
+          season_ends_on?: string | null
+          season_label?: string
+          season_starts_on?: string | null
+          updated_at?: string
+          updated_by?: string | null
+          weekly_points_cap?: number | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "motivation_settings_school_id_fkey"
+            columns: ["school_id"]
+            isOneToOne: true
+            referencedRelation: "schools"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "motivation_settings_updated_by_fkey"
+            columns: ["updated_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       notifications: {
         Row: {
           body: string
@@ -941,37 +998,55 @@ export type Database = {
       }
       positive_behaviors: {
         Row: {
+          attachment_path: string | null
           awarded_at: string
           awarded_by: string
+          behavior_type_id: string | null
           category: string
           created_at: string
           description: string
+          encouragement_message: string | null
           id: string
+          occurred_on: string
+          period_number: number | null
           points: number
           student_id: string
           updated_at: string
+          updated_by: string | null
         }
         Insert: {
+          attachment_path?: string | null
           awarded_at?: string
           awarded_by: string
+          behavior_type_id?: string | null
           category: string
           created_at?: string
           description: string
+          encouragement_message?: string | null
           id?: string
+          occurred_on?: string
+          period_number?: number | null
           points: number
           student_id: string
           updated_at?: string
+          updated_by?: string | null
         }
         Update: {
+          attachment_path?: string | null
           awarded_at?: string
           awarded_by?: string
+          behavior_type_id?: string | null
           category?: string
           created_at?: string
           description?: string
+          encouragement_message?: string | null
           id?: string
+          occurred_on?: string
+          period_number?: number | null
           points?: number
           student_id?: string
           updated_at?: string
+          updated_by?: string | null
         }
         Relationships: [
           {
@@ -982,10 +1057,24 @@ export type Database = {
             referencedColumns: ["id"]
           },
           {
+            foreignKeyName: "positive_behaviors_behavior_type_id_fkey"
+            columns: ["behavior_type_id"]
+            isOneToOne: false
+            referencedRelation: "behavior_types"
+            referencedColumns: ["id"]
+          },
+          {
             foreignKeyName: "positive_behaviors_student_id_fkey"
             columns: ["student_id"]
             isOneToOne: false
             referencedRelation: "students"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "positive_behaviors_updated_by_fkey"
+            columns: ["updated_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
             referencedColumns: ["id"]
           },
         ]

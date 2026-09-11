@@ -161,14 +161,45 @@ export async function deleteBehaviorType(id: string) {
   if (disableError) throw disableError;
 }
 
+const positiveSelect =
+  "id,student_id,category,description,points,awarded_at,occurred_on,period_number,attachment_path,encouragement_message,behavior_type_id,awarded_by,updated_by,updated_at,students(full_name,student_number,class_id,classes(name,grade_id,grades(name)))";
+
 export async function getPositiveRecords() {
-  const { data, error } = await supabase.from("positive_behaviors").select("id,student_id,category,description,points,awarded_at").order("awarded_at", { ascending: false }).limit(300);
+  const { data, error } = await supabase.from("positive_behaviors").select(positiveSelect).order("occurred_on", { ascending: false }).limit(2000);
   if (error) throw error;
   return data;
 }
 
-export async function updatePositiveRecord(id: string, input: { category: string; description: string; points: number }) {
-  const { error } = await supabase.from("positive_behaviors").update({ category: input.category, description: input.description, points: input.points }).eq("id", id);
+export type PositiveRecord = Awaited<ReturnType<typeof getPositiveRecords>>[number];
+
+export type PositiveInput = {
+  studentId: string; category: string; description: string; points: number; userId: string;
+  occurredOn: string; periodNumber?: number | null; behaviorTypeId?: string | null;
+  attachmentPath?: string | null; encouragement?: string | null;
+};
+
+export async function savePositiveRecord(input: PositiveInput) {
+  const { error } = await supabase.from("positive_behaviors").insert({
+    student_id: input.studentId, category: input.category, description: input.description,
+    points: input.points, awarded_by: input.userId, occurred_on: input.occurredOn,
+    period_number: input.periodNumber ?? null, behavior_type_id: input.behaviorTypeId ?? null,
+    attachment_path: input.attachmentPath ?? null, encouragement_message: input.encouragement ?? null,
+  });
+  if (error) throw error;
+}
+
+export async function updatePositiveRecord(id: string, input: Partial<PositiveInput> & { userId: string }) {
+  const { error } = await supabase.from("positive_behaviors").update({
+    ...(input.category ? { category: input.category } : {}),
+    ...(input.description !== undefined ? { description: input.description } : {}),
+    ...(input.points !== undefined ? { points: input.points } : {}),
+    ...(input.occurredOn ? { occurred_on: input.occurredOn } : {}),
+    period_number: input.periodNumber ?? null,
+    attachment_path: input.attachmentPath ?? null,
+    ...(input.encouragement !== undefined ? { encouragement_message: input.encouragement } : {}),
+    updated_by: input.userId,
+    updated_at: new Date().toISOString(),
+  }).eq("id", id);
   if (error) throw error;
 }
 
@@ -176,6 +207,36 @@ export async function deletePositiveRecord(id: string) {
   const { error } = await supabase.from("positive_behaviors").delete().eq("id", id);
   if (error) throw error;
 }
+
+export async function findDuplicatePositive(input: { studentId: string; category: string; date: string }) {
+  const { data, error } = await supabase.from("positive_behaviors").select("id")
+    .eq("student_id", input.studentId).eq("category", input.category).eq("occurred_on", input.date).limit(1);
+  if (error) throw error;
+  return (data ?? []).length > 0;
+}
+
+export async function countTeacherEntriesForDay(userId: string, date: string) {
+  const { count, error } = await supabase.from("positive_behaviors")
+    .select("id", { count: "exact", head: true }).eq("awarded_by", userId).eq("occurred_on", date);
+  if (error) throw error;
+  return count ?? 0;
+}
+
+export async function getMotivationSettings() {
+  const { data, error } = await supabase.from("motivation_settings").select("*").limit(1).maybeSingle();
+  if (error) throw error;
+  return data;
+}
+
+export async function saveMotivationSettings(input: { schoolId: string; dailyLimit: number; encouragementEnabled: boolean; seasonLabel: string; userId: string }) {
+  const { error } = await supabase.from("motivation_settings").upsert({
+    school_id: input.schoolId, daily_entry_limit: input.dailyLimit,
+    encouragement_enabled: input.encouragementEnabled, season_label: input.seasonLabel.trim() || "الفصل الدراسي الحالي",
+    updated_by: input.userId,
+  }, { onConflict: "school_id" });
+  if (error) throw error;
+}
+
 
 export async function getViolationRecords() {
   const { data, error } = await supabase.from("behavior_violations").select("id,student_id,category,description,severity,status,occurred_at,violation_degree,guide_category,behavior_type_id,deduction_points").order("occurred_at", { ascending: false }).limit(300);
