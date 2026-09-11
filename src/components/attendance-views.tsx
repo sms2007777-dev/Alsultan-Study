@@ -46,7 +46,7 @@ const emptyForm = (): FormState => ({
   deduction: 0, notes: "", attachmentPath: null,
 });
 
-export function AttendanceModule({ userId, role }: { userId?: string; role?: string }) {
+export function AttendanceModule({ userId, role }: { userId?: string | undefined; role?: string | undefined }) {
   const queryClient = useQueryClient();
   const [tab, setTab] = useState("absence");
   const [dialogKind, setDialogKind] = useState<"absence" | "late" | null>(null);
