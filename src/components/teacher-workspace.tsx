@@ -77,6 +77,8 @@ function RecordDialog({ entry, classId, userId, types, close, onSaved }: {
   const [points, setPoints] = useState(positiveTypes[0]?.points ?? 5);
   const [severity, setSeverity] = useState<Severity>(violationTypes[0]?.severity ?? "medium");
   const [notes, setNotes] = useState("");
+  const [caseType, setCaseType] = useState("other");
+  const [occurredAt, setOccurredAt] = useState(() => new Date().toISOString().slice(0, 16));
   const [busy, setBusy] = useState(false);
 
   const titles: Record<Kind, string> = { "morning-late": "تأخر صباحي", "class-late": "تأخر عن دخول الحصة", positive: "سلوك إيجابي", violation: "مخالفة", referral: "إحالة لوكيل شؤون الطلاب" };
@@ -89,7 +91,7 @@ function RecordDialog({ entry, classId, userId, types, close, onSaved }: {
       if (entry.kind === "class-late") await recordClassLateness({ studentId: entry.studentId, classId, minutes, lateType: "class", period, reason: notes, userId });
       if (entry.kind === "positive") await addPositive({ studentId: entry.studentId, category, description: notes || category, points, userId });
       if (entry.kind === "violation") { const selected = violationTypes.find((type) => type.name === category); await addViolation({ studentId: entry.studentId, category, description: notes || category, severity, userId, ...(selected ? { behaviorTypeId: selected.id, degree: selected.violation_degree, guideCategory: selected.guide_category } : {}) }); }
-      if (entry.kind === "referral") await addCase({ studentId: entry.studentId, title: category || "إحالة طالب", reason: category || "إحالة طالب", description: notes, referrerAction: notes, priority: severity, userId });
+      if (entry.kind === "referral") await addCase({ studentId: entry.studentId, title: category || "إحالة طالب", reason: category || "إحالة طالب", description: notes, referrerAction: notes, priority: severity, userId, caseType, occurredAt: new Date(occurredAt).toISOString() });
       toast.success("تم حفظ السجل");
       onSaved();
     } catch { toast.error("تعذر حفظ السجل"); } finally { setBusy(false); }
@@ -107,7 +109,7 @@ function RecordDialog({ entry, classId, userId, types, close, onSaved }: {
         <div><Label>نوع المخالفة</Label><Select value={category} onValueChange={(v) => { setCategory(v); setSeverity(violationTypes.find((t) => t.name === v)?.severity ?? severity); }}><SelectTrigger className="mt-2"><SelectValue placeholder="اختر المخالفة" /></SelectTrigger><SelectContent>{violationTypes.map((t) => <SelectItem key={t.id} value={t.name}>{t.name}</SelectItem>)}</SelectContent></Select></div>
         <div><Label>درجة الخطورة</Label><Select value={severity} onValueChange={(v) => setSeverity(v as Severity)}><SelectTrigger className="mt-2"><SelectValue /></SelectTrigger><SelectContent>{Object.entries(severityLabels).map(([value, label]) => <SelectItem key={value} value={value}>{label}</SelectItem>)}</SelectContent></Select></div>
       </>}
-      {entry.kind === "referral" && <><div><Label>سبب التحويل</Label><Input className="mt-2" value={category} onChange={e=>setCategory(e.target.value)}/></div><div><Label>الأولوية</Label><Select value={severity} onValueChange={v=>setSeverity(v as Severity)}><SelectTrigger className="mt-2"><SelectValue/></SelectTrigger><SelectContent>{Object.entries(severityLabels).map(([v,l])=><SelectItem key={v} value={v}>{l}</SelectItem>)}</SelectContent></Select></div></>}
+      {entry.kind === "referral" && <><div><Label>نوع الحالة</Label><Select value={caseType} onValueChange={setCaseType}><SelectTrigger className="mt-2"><SelectValue/></SelectTrigger><SelectContent><SelectItem value="absence">غياب</SelectItem><SelectItem value="morning_lateness">تأخر صباحي</SelectItem><SelectItem value="class_lateness">تأخر عن الحصة</SelectItem><SelectItem value="behavior_violation">مخالفة سلوكية</SelectItem><SelectItem value="other">مخالفة أخرى</SelectItem></SelectContent></Select></div><div><Label>التاريخ والوقت</Label><Input className="mt-2" type="datetime-local" value={occurredAt} onChange={e=>setOccurredAt(e.target.value)}/></div><div><Label>سبب التحويل</Label><Input className="mt-2" value={category} onChange={e=>setCategory(e.target.value)}/></div><div><Label>الأولوية</Label><Select value={severity} onValueChange={v=>setSeverity(v as Severity)}><SelectTrigger className="mt-2"><SelectValue/></SelectTrigger><SelectContent>{Object.entries(severityLabels).map(([v,l])=><SelectItem key={v} value={v}>{l}</SelectItem>)}</SelectContent></Select></div></>}
       <div><Label>ملاحظات</Label><Textarea className="mt-2" value={notes} onChange={(e) => setNotes(e.target.value)} /></div>
       <Button className="w-full" onClick={save} disabled={busy}>{busy ? "جارٍ الحفظ..." : "حفظ"}</Button>
     </div>

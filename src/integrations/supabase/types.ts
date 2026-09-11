@@ -374,32 +374,47 @@ export type Database = {
         Row: {
           action_type: string
           actor_id: string
+          approved_at: string | null
           case_id: string
           created_at: string
           from_status: Database["public"]["Enums"]["case_status"] | null
+          guardian_contact: string | null
+          guidance_action: string | null
           id: string
+          is_final: boolean
           notes: string | null
           to_status: Database["public"]["Enums"]["case_status"] | null
+          treatment_plan: string | null
         }
         Insert: {
           action_type: string
           actor_id: string
+          approved_at?: string | null
           case_id: string
           created_at?: string
           from_status?: Database["public"]["Enums"]["case_status"] | null
+          guardian_contact?: string | null
+          guidance_action?: string | null
           id?: string
+          is_final?: boolean
           notes?: string | null
           to_status?: Database["public"]["Enums"]["case_status"] | null
+          treatment_plan?: string | null
         }
         Update: {
           action_type?: string
           actor_id?: string
+          approved_at?: string | null
           case_id?: string
           created_at?: string
           from_status?: Database["public"]["Enums"]["case_status"] | null
+          guardian_contact?: string | null
+          guidance_action?: string | null
           id?: string
+          is_final?: boolean
           notes?: string | null
           to_status?: Database["public"]["Enums"]["case_status"] | null
+          treatment_plan?: string | null
         }
         Relationships: [
           {
@@ -421,10 +436,15 @@ export type Database = {
       cases: {
         Row: {
           assigned_to: string | null
+          case_type: string
           created_at: string
           description: string
           due_at: string | null
+          final_action: string | null
+          final_approved_at: string | null
+          final_approved_by: string | null
           id: string
+          occurred_at: string
           priority: Database["public"]["Enums"]["severity_level"]
           problem_details: string | null
           referral_reason: string | null
@@ -440,10 +460,15 @@ export type Database = {
         }
         Insert: {
           assigned_to?: string | null
+          case_type?: string
           created_at?: string
           description: string
           due_at?: string | null
+          final_action?: string | null
+          final_approved_at?: string | null
+          final_approved_by?: string | null
           id?: string
+          occurred_at?: string
           priority?: Database["public"]["Enums"]["severity_level"]
           problem_details?: string | null
           referral_reason?: string | null
@@ -459,10 +484,15 @@ export type Database = {
         }
         Update: {
           assigned_to?: string | null
+          case_type?: string
           created_at?: string
           description?: string
           due_at?: string | null
+          final_action?: string | null
+          final_approved_at?: string | null
+          final_approved_by?: string | null
           id?: string
+          occurred_at?: string
           priority?: Database["public"]["Enums"]["severity_level"]
           problem_details?: string | null
           referral_reason?: string | null
@@ -480,6 +510,13 @@ export type Database = {
           {
             foreignKeyName: "cases_assigned_to_fkey"
             columns: ["assigned_to"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "cases_final_approved_by_fkey"
+            columns: ["final_approved_by"]
             isOneToOne: false
             referencedRelation: "profiles"
             referencedColumns: ["id"]
@@ -1242,6 +1279,47 @@ export type Database = {
       }
       is_management: { Args: { _user_id: string }; Returns: boolean }
       is_school_staff: { Args: { _user_id: string }; Returns: boolean }
+      perform_case_action: {
+        Args: {
+          _action_type: string
+          _assignee_id?: string
+          _case_id: string
+          _guardian_contact?: string
+          _guidance_action?: string
+          _notes?: string
+          _treatment_plan?: string
+        }
+        Returns: {
+          assigned_to: string | null
+          case_type: string
+          created_at: string
+          description: string
+          due_at: string | null
+          final_action: string | null
+          final_approved_at: string | null
+          final_approved_by: string | null
+          id: string
+          occurred_at: string
+          priority: Database["public"]["Enums"]["severity_level"]
+          problem_details: string | null
+          referral_reason: string | null
+          referred_by: string
+          referrer_action: string | null
+          resolved_at: string | null
+          routed_at: string | null
+          routed_by: string | null
+          status: Database["public"]["Enums"]["case_status"]
+          student_id: string
+          title: string
+          updated_at: string
+        }
+        SetofOptions: {
+          from: "*"
+          to: "cases"
+          isOneToOne: true
+          isSetofReturn: false
+        }
+      }
     }
     Enums: {
       app_role:
@@ -1260,6 +1338,10 @@ export type Database = {
         | "awaiting_guardian"
         | "resolved"
         | "closed"
+        | "with_vice_principal"
+        | "returned_for_completion"
+        | "with_counselor"
+        | "follow_up"
       notification_channel: "in_app" | "sms" | "whatsapp"
       severity_level: "low" | "medium" | "high" | "critical"
     }
@@ -1406,6 +1488,10 @@ export const Constants = {
         "awaiting_guardian",
         "resolved",
         "closed",
+        "with_vice_principal",
+        "returned_for_completion",
+        "with_counselor",
+        "follow_up",
       ],
       notification_channel: ["in_app", "sms", "whatsapp"],
       severity_level: ["low", "medium", "high", "critical"],

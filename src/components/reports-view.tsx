@@ -7,8 +7,8 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { DataTable, Loading, Module } from "@/components/shared-ui";
 import { getReportsData } from "@/lib/people-data";
 
-type ReportKind = "attendance" | "lateness" | "positive" | "violations" | "student";
-const labels: Record<ReportKind,string>={attendance:"تقرير الغياب",lateness:"تقرير التأخر",positive:"تقرير السلوك الإيجابي",violations:"تقرير المخالفات",student:"التقرير الشامل للطالب"};
+type ReportKind = "attendance" | "lateness" | "positive" | "violations" | "cases" | "student";
+const labels: Record<ReportKind,string>={attendance:"تقرير الغياب",lateness:"تقرير التأخر",positive:"تقرير السلوك الإيجابي",violations:"تقرير المخالفات",cases:"تقرير الإحالات",student:"التقرير الشامل للطالب"};
 
 export function DetailedReportsView(){
   const query=useQuery({queryKey:["detailed-reports"],queryFn:getReportsData});
@@ -26,6 +26,7 @@ export function DetailedReportsView(){
     if(kind==="lateness"){const items=data.lateness.filter(r=>include(r.student_id));return{headers:["الطالب","الفصل","النوع","الدقائق","التاريخ"],rows:items.map(r=>[studentName(r.student_id),className(r.class_id),r.late_type==="class"?`عن الحصة ${r.period_number??""}`:"صباحي",r.minutes_late,r.late_date]),total:`إجمالي التأخر: ${items.length} · مجموع الدقائق: ${items.reduce((s,r)=>s+r.minutes_late,0)}`};}
     if(kind==="positive"){const items=data.positives.filter(r=>include(r.student_id));return{headers:["الطالب","السلوك","النقاط","التاريخ"],rows:items.map(r=>[studentName(r.student_id),r.category,r.points,r.awarded_at.slice(0,10)]),total:`عدد السجلات: ${items.length} · مجموع النقاط: ${items.reduce((s,r)=>s+r.points,0)}`};}
     if(kind==="violations"){const items=data.violations.filter(r=>include(r.student_id));return{headers:["الطالب","المخالفة","الدرجة","الحالة","التاريخ"],rows:items.map(r=>[studentName(r.student_id),r.category,r.violation_degree??"—",r.status,r.occurred_at.slice(0,10)]),total:`إجمالي المخالفات: ${items.length}`};}
+    if(kind==="cases"){const items=data.cases.filter(r=>include(r.student_id));return{headers:["الطالب","نوع الحالة","سبب الإحالة","المعلم المحيل","الحالة","التاريخ"],rows:items.map(r=>[studentName(r.student_id),r.case_type,r.referral_reason??r.title,r.profiles?.full_name??"—",r.status,r.occurred_at.slice(0,10)]),total:`إجمالي الإحالات: ${items.length} · المفتوحة: ${items.filter(r=>!["resolved","closed"].includes(r.status)).length}`};}
     const selected=students.filter(s=>studentId==="all"||s.id===studentId);return{headers:["الطالب","الفصل","الغياب","التأخر","النقاط الإيجابية","المخالفات"],rows:selected.map(s=>[s.full_name,className(s.class_id),data.attendance.filter(r=>r.student_id===s.id&&r.status!=="present").length,data.lateness.filter(r=>r.student_id===s.id).length,data.positives.filter(r=>r.student_id===s.id).reduce((sum,r)=>sum+r.points,0),data.violations.filter(r=>r.student_id===s.id).length]),total:`عدد الطلاب: ${selected.length}`};
   },[data,kind,studentId,students]);
   async function excel(){const XLSX=await import("xlsx");const sheet=XLSX.utils.aoa_to_sheet([report.headers,...report.rows]);const book=XLSX.utils.book_new();XLSX.utils.book_append_sheet(book,sheet,"التقرير");XLSX.writeFile(book,`${labels[kind]}.xlsx`);}
