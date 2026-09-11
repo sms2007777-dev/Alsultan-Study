@@ -94,7 +94,13 @@ export function SchoolPlatform() {
         {dashboard.isLoading ? <Loading /> : dashboard.error ? <Empty title="تعذر تحميل البيانات" subtitle="تحقق من الاتصال ثم حاول مجددًا." /> : <>
           {section === "dashboard" && <Dashboard data={data} chartData={chartData} onAction={setDialog} />}
           {section === "attendance" && <AttendanceView data={data} onAction={setDialog} />}
-          {section === "behavior" && <BehaviorView data={data} onAction={setDialog} />}
+          {section === "teacher" && <TeacherWorkspace userId={profile?.id} />}
+          {section === "students" && <StudentsView />}
+          {section === "teachers" && <TeachersView />}
+          {section === "classes" && <ClassesView />}
+          {section === "positive" && <PositiveView userId={profile?.id} />}
+          {section === "violations" && <ViolationsView userId={profile?.id} />}
+          {section === "boards" && <BoardsView canSeeViolations={role !== "student"} />}
           {section === "cases" && <CasesView data={data} onAction={setDialog} />}
           {section === "communications" && <CommunicationsView data={data} />}
           {section === "reports" && <ReportsView data={data} />}
