@@ -38,7 +38,7 @@ export async function getCurrentProfile() {
 export async function getDashboardData() {
   const today = new Date().toISOString().slice(0, 10);
   const weekStart = new Date(); weekStart.setDate(weekStart.getDate() - 7);
-  const [students, attendance, lateness, violations, positives, cases, classes, school] =
+  const [students, attendance, lateness, violations, positives, cases, classes, school, profiles] =
     await Promise.all([
       supabase.from("students").select("id,full_name,student_number,class_id,status").eq("status", "active"),
       supabase.from("attendance").select("id,status,student_id,class_id,attendance_date,recorded_by").gte("attendance_date", weekStart.toISOString().slice(0, 10)),
@@ -48,13 +48,14 @@ export async function getDashboardData() {
       supabase.from("cases").select("id,title,status,priority,student_id,created_at").order("created_at", { ascending: false }).limit(30),
       supabase.from("classes").select("id,name,grade_id,grades(name)").order("name"),
       supabase.from("schools").select("*").limit(1).single(),
+      supabase.from("profiles").select("id,full_name"),
     ]);
-  const firstError = [students, attendance, lateness, violations, positives, cases, classes, school].find((result) => result.error)?.error;
+  const firstError = [students, attendance, lateness, violations, positives, cases, classes, school, profiles].find((result) => result.error)?.error;
   if (firstError) throw firstError;
   return {
     students: students.data ?? [], attendance: attendance.data ?? [], lateness: lateness.data ?? [],
     violations: violations.data ?? [], positives: positives.data ?? [], cases: cases.data ?? [],
-    classes: classes.data ?? [], school: school.data,
+    classes: classes.data ?? [], school: school.data, profiles: profiles.data ?? [],
   };
 }
 

@@ -23,17 +23,19 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { getCurrentProfile, getDashboardData, getStudentsForClass, getGuardianCommunications, getAuditLogs, getCaseActions, updateCaseStatus, saveSchoolSettings, importStudents, saveAttendance, saveLateness, addViolation, addPositive, addCase, severityLabels, roleLabels, type AttendanceStatus, type Severity, type CaseStatus } from "@/lib/school-data";
 import { sendTaqnyatSms } from "@/lib/admin.functions";
-import { StudentsView, TeachersView, ClassesView } from "@/components/people-views";
+import { StudentsView, TeachersView, ClassesView, StaffView } from "@/components/people-views";
 import { PositiveView, ViolationsView, BoardsView } from "@/components/behavior-views";
 import { TeacherWorkspace } from "@/components/teacher-workspace";
-import { fontOptions, fontScales, useAppearance } from "@/lib/appearance";
+import { DetailedReportsView } from "@/components/reports-view";
+import { applyPrimaryColor, colorPresets, fontOptions, fontScales, useAppearance } from "@/lib/appearance";
 
-type Section = "dashboard" | "teacher" | "students" | "teachers" | "classes" | "attendance" | "positive" | "violations" | "boards" | "cases" | "communications" | "reports" | "settings" | "audit";
+type Section = "dashboard" | "teacher" | "students" | "teachers" | "staff" | "classes" | "attendance" | "positive" | "violations" | "boards" | "cases" | "communications" | "reports" | "settings" | "audit";
 const navigation = [
   { id: "dashboard" as const, label: "نظرة عامة", icon: Activity },
   { id: "teacher" as const, label: "صفحة المعلم", icon: UserRoundCheck },
   { id: "students" as const, label: "الطلاب", icon: Users },
   { id: "teachers" as const, label: "المعلمون", icon: GraduationCap },
+  { id: "staff" as const, label: "الوكلاء والموجهون", icon: ShieldCheck },
   { id: "classes" as const, label: "الفصول", icon: BookOpenCheck },
   { id: "attendance" as const, label: "الحضور والتأخر", icon: ClipboardCheck },
   { id: "positive" as const, label: "السلوكيات الإيجابية", icon: Sparkles },
@@ -62,6 +64,7 @@ export function SchoolPlatform() {
     if (profileQuery.data?.profile.must_change_password) navigate({ to: "/change-password", replace: true });
   }, [profileQuery.data, navigate]);
   useEffect(() => { document.documentElement.classList.toggle("dark", dark); }, [dark]);
+  useEffect(() => { if (data?.school.primary_color) applyPrimaryColor(data.school.primary_color); }, [data?.school.primary_color]);
   useEffect(() => {
     const channel = supabase.channel("school-live").on("postgres_changes", { event: "*", schema: "public", table: "notifications" }, () => queryClient.invalidateQueries({ queryKey: ["dashboard"] })).subscribe();
     return () => { supabase.removeChannel(channel); };
@@ -95,19 +98,20 @@ export function SchoolPlatform() {
       </header>
       <main className="mx-auto max-w-[1500px] p-4 md:p-8">
         {dashboard.isLoading ? <Loading /> : dashboard.error ? <Empty title="تعذر تحميل البيانات" subtitle="تحقق من الاتصال ثم حاول مجددًا." /> : <>
-          {section === "dashboard" && <Dashboard data={data} chartData={chartData} onAction={setDialog} />}
+          {section === "dashboard" && <Dashboard data={data} chartData={chartData} onAction={setDialog} navigate={setSection} userId={profile?.id} role={role} />}
           {section === "attendance" && <AttendanceView data={data} onAction={setDialog} />}
           {section === "teacher" && <TeacherWorkspace userId={profile?.id} />}
           {section === "students" && <StudentsView />}
           {section === "teachers" && <TeachersView />}
+          {section === "staff" && <StaffView />}
           {section === "classes" && <ClassesView />}
           {section === "positive" && <PositiveView userId={profile?.id} />}
           {section === "violations" && <ViolationsView userId={profile?.id} />}
           {section === "boards" && <BoardsView canSeeViolations={role !== "student"} />}
           {section === "cases" && <CasesView data={data} onAction={setDialog} />}
           {section === "communications" && <CommunicationsView data={data} />}
-          {section === "reports" && <ReportsView data={data} />}
-          {section === "settings" && <SettingsView school={data?.school} onSaved={()=>queryClient.invalidateQueries({queryKey:["dashboard"]})} />}
+          {section === "reports" && <DetailedReportsView />}
+          {section === "settings" && <SettingsView school={data?.school} canManageTheme={role === "main_admin"} onSaved={()=>queryClient.invalidateQueries({queryKey:["dashboard"]})} />}
           {section === "audit" && <AuditView />}
         </>}
       </main>
@@ -124,19 +128,23 @@ function Sidebar({ profileName, role, section, setSection, signOut }: { profileN
   </div>;
 }
 
-function Dashboard({ data, chartData, onAction }: { data: Awaited<ReturnType<typeof getDashboardData>> | undefined; chartData: { name: string; حضور: number; تأخر: number }[]; onAction: (v: typeof actionKinds[number]["id"]) => void }) {
+function Dashboard({ data, chartData, onAction, navigate, userId, role }: { data: Awaited<ReturnType<typeof getDashboardData>> | undefined; chartData: { name: string; حضور: number; تأخر: number }[]; onAction: (v: typeof actionKinds[number]["id"]) => void; navigate:(v:Section)=>void;userId?:string;role?:string }) {
   const today=new Date().toISOString().slice(0,10);
   const metrics = [
-    ["إجمالي الطلاب", data?.students.length ?? 0, Users, "مسجل نشط"],
-    ["الحضور اليوم", data?.attendance.filter((a) => a.attendance_date===today&&a.status === "present").length ?? 0, UserRoundCheck, "طالب حاضر"],
-    ["حالات التأخر", data?.lateness.filter((a)=>a.late_date===today).length ?? 0, Clock3, "اليوم"],
-    ["الحالات المفتوحة", data?.cases.filter((c) => !["resolved", "closed"].includes(c.status)).length ?? 0, FolderKanban, "تحتاج متابعة"],
+    ["إجمالي الطلاب", data?.students.length ?? 0, Users, "مسجل نشط", "students"],
+    ["الحضور اليوم", data?.attendance.filter((a) => a.attendance_date===today&&a.status === "present").length ?? 0, UserRoundCheck, "طالب حاضر", "attendance"],
+    ["حالات التأخر", data?.lateness.filter((a)=>a.late_date===today).length ?? 0, Clock3, "اليوم", "attendance"],
+    ["طلاب السلوك الإيجابي", new Set(data?.positives.map(p=>p.student_id)).size, Sparkles, "طلاب حاصلون على نقاط", "positive"],
+    ["طلاب لديهم مخالفات", new Set(data?.violations.map(v=>v.student_id)).size, AlertTriangle, "طلاب مسجل عليهم مخالفات", "violations"],
+    ["الحالات المفتوحة", data?.cases.filter((c) => !["resolved", "closed"].includes(c.status)).length ?? 0, FolderKanban, "تحتاج متابعة", "cases"],
   ] as const;
+  const actorIds=new Set([...(data?.attendance.map(r=>r.recorded_by)??[]),...(data?.lateness.map(r=>r.recorded_by)??[]),...(data?.positives.map(r=>r.awarded_by)??[]),...(data?.violations.map(r=>r.reported_by)??[])]);
+  const activity=[...actorIds].map(id=>({id,name:data?.profiles.find(p=>p.id===id)?.full_name??"مستخدم",count:(data?.attendance.filter(r=>r.recorded_by===id).length??0)+(data?.lateness.filter(r=>r.recorded_by===id).length??0)+(data?.positives.filter(r=>r.awarded_by===id).length??0)+(data?.violations.filter(r=>r.reported_by===id).length??0),points:data?.positives.filter(r=>r.awarded_by===id).reduce((sum,r)=>sum+r.points,0)??0})).sort((a,b)=>b.count-a.count);
   return <div className="space-y-7"><section><p className="text-sm text-muted-foreground">متابعة يومية دقيقة لأداء المدرسة</p><h2 className="mt-1 text-2xl font-black md:text-3xl">صباح الخير، هذه صورة اليوم</h2></section>
-    <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">{metrics.map(([label, value, Icon, note]) => <div key={label} className="rounded-lg border bg-card p-5"><div className="flex items-start justify-between"><div><p className="text-sm text-muted-foreground">{label}</p><p className="mt-2 text-3xl font-black">{value}</p><p className="mt-1 text-xs text-muted-foreground">{note}</p></div><div className="rounded-md bg-secondary p-3 text-primary"><Icon className="size-5" /></div></div></div>)}</div>
+    <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">{metrics.map(([label, value, Icon, note,target]) => <button type="button" onClick={()=>navigate(target)} key={label} className="rounded-lg border bg-card p-5 text-right transition hover:-translate-y-0.5 hover:border-primary hover:shadow-sm"><div className="flex items-start justify-between"><div><p className="text-sm text-muted-foreground">{label}</p><p className="mt-2 text-3xl font-black">{value}</p><p className="mt-1 text-xs text-muted-foreground">{note}</p></div><div className="rounded-md bg-secondary p-3 text-primary"><Icon className="size-5" /></div></div></button>)}</div>
     <section><div className="mb-3 flex items-center justify-between"><h3 className="font-bold">إجراءات سريعة</h3></div><div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-5">{actionKinds.map((a) => <Button key={a.id} variant="outline" className="h-auto justify-start gap-3 py-4" onClick={() => onAction(a.id)}><a.icon className="size-5 text-primary" /><span>{a.label}</span></Button>)}</div></section>
     <div className="grid gap-5 xl:grid-cols-[1.5fr_1fr]"><section className="rounded-lg border bg-card p-5"><div className="mb-6"><h3 className="font-bold">الحضور خلال الأسبوع</h3><p className="text-xs text-muted-foreground">قراءة مباشرة لسجلات الأسبوع الحالي</p></div><div className="h-72" dir="ltr"><ResponsiveContainer width="100%" height="100%"><BarChart data={chartData}><CartesianGrid strokeDasharray="3 3" vertical={false} /><XAxis dataKey="name" /><YAxis allowDecimals={false} /><Tooltip /><Bar dataKey="حضور" fill="var(--chart-2)" radius={[4,4,0,0]} /><Bar dataKey="تأخر" fill="var(--chart-4)" radius={[4,4,0,0]} /></BarChart></ResponsiveContainer></div></section>
-      <section className="rounded-lg border bg-card p-5"><h3 className="font-bold">تنبيهات تتطلب الانتباه</h3><div className="mt-5 space-y-3"><Notice icon={AlertTriangle} title="مخالفات مفتوحة" value={data?.violations.filter((v) => v.status === "open").length ?? 0} /><Notice icon={FolderKanban} title="إحالات قيد المعالجة" value={data?.cases.filter((c) => c.status === "in_progress").length ?? 0} /><Notice icon={Sparkles} title="نقاط إيجابية حديثة" value={data?.positives.reduce((sum, p) => sum + p.points, 0) ?? 0} /></div></section></div>
+      <section className="rounded-lg border bg-card p-5"><h3 className="font-bold">{role==="teacher"?"إحصائياتي":"أكثر المعلمين تفاعلاً"}</h3><div className="mt-5 space-y-3">{activity.filter(a=>role!=="teacher"||a.id===userId).slice(0,5).map(a=><div key={a.id} className="flex items-center justify-between rounded-md bg-muted p-3"><div><p className="font-medium">{a.name}</p><p className="text-xs text-muted-foreground">{a.count} عملية · {a.points} نقطة إيجابية</p></div><Badge>{a.points} نقطة</Badge></div>)}{!activity.length&&<p className="text-sm text-muted-foreground">لا توجد تفاعلات مسجلة بعد.</p>}</div></section></div>
   </div>;
 }
 
