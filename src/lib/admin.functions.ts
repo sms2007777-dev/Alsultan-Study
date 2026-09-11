@@ -149,6 +149,43 @@ export const updateMyAccount = createServerFn({ method: "POST" })
     return { ok: true as const, email: payload.email ?? profile.email };
   });
 
+export const changeMyPassword = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input) => z.object({
+    currentPassword: z.string().min(1),
+    newPassword: z.string().min(8).max(72),
+  }).parse(input))
+  .handler(async ({ data, context }) => {
+    const { data: profile } = await context.supabase.from("profiles").select("email").eq("id", context.userId).single();
+    if (!profile?.email) return { ok: false as const, error: "تعذر قراءة بيانات الحساب" };
+    if (data.currentPassword === data.newPassword) return { ok: false as const, error: "كلمة المرور الجديدة يجب أن تختلف عن الحالية" };
+
+    const { createClient } = await import("@supabase/supabase-js");
+    const key = process.env["SUPABASE_PUBLISHABLE_KEY"]!;
+    const verifier = createClient(process.env["SUPABASE_URL"]!, key, {
+      auth: { persistSession: false, autoRefreshToken: false },
+      global: { fetch: (input: RequestInfo | URL, init?: RequestInit) => {
+        const headers = new Headers(init?.headers);
+        if (key.startsWith("sb_") && headers.get("Authorization") === `Bearer ${key}`) headers.delete("Authorization");
+        headers.set("apikey", key);
+        return fetch(input, { ...init, headers });
+      } },
+    });
+    const { error: signInError } = await verifier.auth.signInWithPassword({ email: profile.email, password: data.currentPassword });
+    if (signInError) return { ok: false as const, error: "كلمة المرور الحالية غير صحيحة" };
+
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { error } = await supabaseAdmin.auth.admin.updateUserById(context.userId, { password: data.newPassword });
+    if (error) {
+      const raw = error.message ?? "";
+      if (raw.includes("different")) return { ok: false as const, error: "كلمة المرور الجديدة يجب أن تختلف عن الحالية" };
+      if (raw.includes("weak") || raw.includes("pwned")) return { ok: false as const, error: "كلمة المرور ضعيفة أو مسربة سابقًا، اختر كلمة أقوى" };
+      return { ok: false as const, error: "تعذر تحديث كلمة المرور، حاول مرة أخرى" };
+    }
+    await supabaseAdmin.from("profiles").update({ must_change_password: false }).eq("id", context.userId);
+    return { ok: true as const, email: profile.email };
+  });
+
 export const deleteTeacher = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((input) => z.object({ teacherId: z.string().uuid() }).parse(input))
