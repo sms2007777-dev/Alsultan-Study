@@ -35,3 +35,58 @@ export const sendTaqnyatSms = createServerFn({ method: "POST" })
     if (!response.ok) return { ok: false as const, error: "تعذر إرسال الرسالة" };
     return { ok: true as const };
   });
+
+const teacherSchema = z.object({
+  fullName: z.string().min(2).max(120),
+  nationalId: z.string().regex(/^\d{10}$/),
+  phone: z.string().regex(/^05\d{8}$/),
+  email: z.string().email().optional(),
+});
+
+export const createTeacher = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input) => teacherSchema.parse(input))
+  .handler(async ({ data, context }) => {
+    const { data: allowed } = await context.supabase.rpc("is_management", { _user_id: context.userId });
+    if (!allowed) throw new Error("غير مصرح بإضافة المعلمين");
+    const { data: school } = await context.supabase.from("schools").select("id").limit(1).maybeSingle();
+    if (!school) return { ok: false as const, error: "لم يتم إعداد بيانات المدرسة" };
+
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const email = data.email ?? `t${data.nationalId}@sultan-school.local`;
+    const { data: created, error: authError } = await supabaseAdmin.auth.admin.createUser({
+      email, password: "123456", email_confirm: true,
+    });
+    if (authError || !created.user) return { ok: false as const, error: "تعذر إنشاء الحساب، تحقق من عدم تكرار رقم الهوية" };
+
+    const userId = created.user.id;
+    const { error: profileError } = await supabaseAdmin.from("profiles").insert({
+      id: userId, school_id: school.id, username: `t${data.nationalId}`, full_name: data.fullName,
+      email, phone: data.phone, national_id: data.nationalId, must_change_password: true,
+    });
+    if (profileError) {
+      await supabaseAdmin.auth.admin.deleteUser(userId);
+      return { ok: false as const, error: "تعذر حفظ بيانات المعلم" };
+    }
+    const { error: roleError } = await supabaseAdmin.from("user_roles").insert({ user_id: userId, role: "teacher" });
+    if (roleError) {
+      await supabaseAdmin.from("profiles").delete().eq("id", userId);
+      await supabaseAdmin.auth.admin.deleteUser(userId);
+      return { ok: false as const, error: "تعذر إسناد دور المعلم" };
+    }
+    return { ok: true as const, email };
+  });
+
+export const deleteTeacher = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input) => z.object({ teacherId: z.string().uuid() }).parse(input))
+  .handler(async ({ data, context }) => {
+    const { data: allowed } = await context.supabase.rpc("is_management", { _user_id: context.userId });
+    if (!allowed) throw new Error("غير مصرح بحذف المعلمين");
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    await supabaseAdmin.from("staff_class_assignments").delete().eq("staff_id", data.teacherId);
+    await supabaseAdmin.from("user_roles").delete().eq("user_id", data.teacherId);
+    await supabaseAdmin.from("profiles").delete().eq("id", data.teacherId);
+    await supabaseAdmin.auth.admin.deleteUser(data.teacherId);
+    return { ok: true as const };
+  });
