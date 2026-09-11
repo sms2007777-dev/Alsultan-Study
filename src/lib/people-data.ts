@@ -228,3 +228,8 @@ export async function recordClassLateness(input: { studentId: string; classId: s
   });
   if (error) throw error;
 }
+
+export async function setBehaviorTypeActive(id: string, isActive: boolean) {
+  const { error } = await supabase.from("behavior_types").update({ is_active: isActive }).eq("id", id);
+  if (error) throw error;
+}
