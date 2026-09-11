@@ -83,30 +83,44 @@ export async function bulkInsertStudents(rows: { school_id: string; full_name: s
   if (error) throw error;
 }
 
+export const rolePriority: AppRole[] = ["main_admin", "principal", "vice_principal", "counselor", "teacher", "administrative_staff", "student"];
+export function primaryRole(roles: AppRole[]): AppRole | undefined {
+  return rolePriority.find((role) => roles.includes(role)) ?? roles[0];
+}
+
+async function rolesByUser() {
+  const { data, error } = await supabase.from("user_roles").select("user_id,role");
+  if (error) throw error;
+  const map = new Map<string, AppRole[]>();
+  for (const row of data ?? []) map.set(row.user_id, [...(map.get(row.user_id) ?? []), row.role]);
+  return map;
+}
+
 export async function getTeacherList() {
-  const [profiles, roles, assignments] = await Promise.all([
-    supabase.from("profiles").select("id,full_name,phone,national_id,email,username,is_active").order("full_name"),
-    supabase.from("user_roles").select("user_id,role"),
+  const [profiles, roleMap, assignments] = await Promise.all([
+    supabase.from("profiles").select("id,full_name,phone,national_id,email,username,is_active,staff_specialty").order("full_name"),
+    rolesByUser(),
     supabase.from("staff_class_assignments").select("id,staff_id,class_id,is_homeroom"),
   ]);
-  const error = [profiles, roles, assignments].find((r) => r.error)?.error;
+  const error = profiles.error ?? assignments.error;
   if (error) throw error;
-  const teacherIds = new Set((roles.data ?? []).filter((r) => r.role === "teacher").map((r) => r.user_id));
   return {
-    teachers: (profiles.data ?? []).filter((p) => teacherIds.has(p.id)),
+    teachers: (profiles.data ?? [])
+      .filter((p) => (roleMap.get(p.id) ?? []).includes("teacher"))
+      .map((p) => ({ ...p, roles: roleMap.get(p.id) ?? [] })),
     assignments: assignments.data ?? [],
   };
 }
 
 export async function getStaffList() {
-  const [profiles, roles] = await Promise.all([
+  const [profiles, roleMap] = await Promise.all([
     supabase.from("profiles").select("id,full_name,phone,national_id,email,is_active,staff_specialty").order("full_name"),
-    supabase.from("user_roles").select("user_id,role"),
+    rolesByUser(),
   ]);
-  const error = profiles.error ?? roles.error;
-  if (error) throw error;
-  const roleByUser = new Map((roles.data ?? []).map((item) => [item.user_id, item.role]));
-  return (profiles.data ?? []).map((profile) => ({ ...profile, role: roleByUser.get(profile.id) })).filter((profile) => profile.role === "vice_principal" || profile.role === "counselor");
+  if (profiles.error) throw profiles.error;
+  return (profiles.data ?? [])
+    .map((profile) => { const roles = roleMap.get(profile.id) ?? []; return { ...profile, roles, role: primaryRole(roles) }; })
+    .filter((profile) => profile.roles.includes("vice_principal") || profile.roles.includes("counselor"));
 }
 
 export async function assignClass(staffId: string, classId: string, isHomeroom: boolean) {
