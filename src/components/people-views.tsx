@@ -15,7 +15,8 @@ import {
   getClassList, getSchoolContext, getStaffList, getStudentList, getTeacherList, removeAssignment, updateClassRow, updateStudentRow,
   type StudentInput,
 } from "@/lib/people-data";
-import { createTeacher, deleteTeacher, setStaffPassword } from "@/lib/admin.functions";
+import { Checkbox } from "@/components/ui/checkbox";
+import { createTeacher, deleteTeacher, setStaffPassword, setStaffRoles } from "@/lib/admin.functions";
 
 const emptyStudent: StudentInput = { fullName: "", nationalId: "", phone: "", classId: null };
 
@@ -137,6 +138,7 @@ export function TeachersView() {
   const [busy, setBusy] = useState(false);
   const [assignFor, setAssignFor] = useState<{ id: string; name: string } | null>(null);
   const [passwordFor, setPasswordFor] = useState<{ id: string; name: string } | null>(null);
+  const [rolesFor, setRolesFor] = useState<{ id: string; name: string; roles: string[]; specialty: string | null } | null>(null);
   const [preview, setPreview] = useState<{ name: string; nationalId: string; phone: string; email: string; error: string | null }[]>([]);
   const [credentials, setCredentials] = useState<{ email: string; password: string } | null>(null);
 
@@ -194,10 +196,10 @@ export function TeachersView() {
     <Button onClick={() => setOpen(true)}><Plus /> إضافة معلم</Button>
     <Button variant="outline" onClick={() => downloadTemplate("نموذج-المعلمين.xlsx", ["الاسم", "رقم الهوية", "رقم الجوال", "البريد الإلكتروني"], { "الاسم": "", "رقم الهوية": "", "رقم الجوال": "", "البريد الإلكتروني": "" })}><Download /> نموذج Excel فارغ</Button>
   </>}>
-    <DataTable headers={["الاسم", "رقم الهوية", "رقم الجوال", "الفصول المسندة", "إجراءات"]} rows={(teachers.data?.teachers ?? []).map((t) => [
-      t.full_name, t.national_id ?? "—", t.phone ?? "—",
+    <DataTable headers={["الاسم", "رقم الهوية", "التكليفات", "الفصول المسندة", "إجراءات"]} rows={(teachers.data?.teachers ?? []).map((t) => [
+      t.full_name, t.national_id ?? "—", t.roles.map((r) => roleLabels[r] ?? r).join("، "),
       assignments.filter((a) => a.staff_id === t.id).map((a) => classList.find((c) => c.id === a.class_id)?.name).filter(Boolean).join("، ") || "لا يوجد",
-      <div key="a" className="flex gap-1"><Button size="sm" variant="outline" onClick={() => setAssignFor({ id: t.id, name: t.full_name })}>إسناد فصول</Button><Button size="sm" variant="outline" onClick={() => setPasswordFor({ id: t.id, name: t.full_name })}>كلمة المرور</Button><Button size="icon" variant="ghost" aria-label="حذف" onClick={() => remove(t.id)}><Trash2 className="size-4 text-destructive" /></Button></div>,
+      <div key="a" className="flex gap-1"><Button size="sm" variant="outline" onClick={() => setAssignFor({ id: t.id, name: t.full_name })}>إسناد فصول</Button><Button size="sm" variant="outline" onClick={() => setRolesFor({ id: t.id, name: t.full_name, roles: t.roles, specialty: t.staff_specialty })}>التكليفات</Button><Button size="sm" variant="outline" onClick={() => setPasswordFor({ id: t.id, name: t.full_name })}>كلمة المرور</Button><Button size="icon" variant="ghost" aria-label="حذف" onClick={() => remove(t.id)}><Trash2 className="size-4 text-destructive" /></Button></div>,
     ])} />
 
     <div className="mt-6 rounded-lg border border-dashed p-8 text-center">
@@ -225,6 +227,7 @@ export function TeachersView() {
     <Dialog open={Boolean(credentials)} onOpenChange={(value) => !value && setCredentials(null)}><DialogContent dir="rtl"><DialogHeader><DialogTitle>بيانات الدخول</DialogTitle></DialogHeader>{credentials&&<div className="space-y-3"><p className="text-sm text-muted-foreground">انسخ البيانات وسلّمها للمعلم بطريقة آمنة. يمكنه الدخول بها مباشرة.</p><div className="rounded-md bg-muted p-4 font-mono" dir="ltr"><p>{credentials.email}</p><p className="mt-2 font-bold">{credentials.password}</p></div><Button className="w-full" onClick={()=>navigator.clipboard.writeText(`${credentials.email}\n${credentials.password}`)}>نسخ بيانات الدخول</Button></div>}</DialogContent></Dialog>
 
     {passwordFor && <PasswordDialog target={passwordFor} close={() => setPasswordFor(null)} />}
+    {rolesFor && <RolesDialog target={rolesFor} close={() => setRolesFor(null)} onChanged={() => qc.invalidateQueries({ queryKey: ["teacher-list"] })} />}
     {assignFor && <AssignDialog teacher={assignFor} close={() => setAssignFor(null)} classList={classList} assignments={assignments} onChanged={() => qc.invalidateQueries({ queryKey: ["teacher-list"] })} />}
   </Module>;
 }
