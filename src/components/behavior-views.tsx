@@ -22,61 +22,6 @@ function useStudents() {
   return useQuery({ queryKey: ["student-list"], queryFn: getStudentList });
 }
 
-export function PositiveView({ userId, canManage = false }: { userId: string | undefined; canManage?: boolean }) {
-  const qc = useQueryClient();
-  const students = useStudents();
-  const types = useQuery({ queryKey: ["behavior-types"], queryFn: getBehaviorTypes });
-  const records = useQuery({ queryKey: ["positive-records"], queryFn: getPositiveRecords });
-  const context = useQuery({ queryKey: ["school-context"], queryFn: getSchoolContext });
-  const [open, setOpen] = useState(false);
-  const [editId, setEditId] = useState<string | null>(null);
-  const [form, setForm] = useState({ studentId: "", category: "", description: "", points: 5 });
-
-  const positiveTypes = (types.data ?? []).filter((t) => t.kind === "positive" && t.is_active);
-  const studentName = (id: string) => students.data?.find((s) => s.id === id)?.full_name ?? "طالب";
-
-  function openNew() { setEditId(null); setForm({ studentId: "", category: positiveTypes[0]?.name ?? "", description: "", points: positiveTypes[0]?.points ?? 5 }); setOpen(true); }
-  async function save() {
-    if (!userId) return;
-    if (!editId && !form.studentId) { toast.error("اختر الطالب"); return; }
-    if (!form.category.trim()) { toast.error("اختر نوع السلوك"); return; }
-    try {
-      if (editId) await updatePositiveRecord(editId, { category: form.category, description: form.description, points: form.points });
-      else await addPositive({ studentId: form.studentId, category: form.category, description: form.description || form.category, points: form.points, userId });
-      toast.success("تم حفظ السلوك الإيجابي"); setOpen(false);
-      qc.invalidateQueries({ queryKey: ["positive-records"] }); qc.invalidateQueries({ queryKey: ["dashboard"] }); qc.invalidateQueries({ queryKey: ["boards"] });
-    } catch { toast.error("تعذر الحفظ"); }
-  }
-  async function remove(id: string) {
-    try { await deletePositiveRecord(id); toast.success("تم الحذف"); qc.invalidateQueries({ queryKey: ["positive-records"] }); qc.invalidateQueries({ queryKey: ["boards"] }); }
-    catch { toast.error("تعذر الحذف"); }
-  }
-
-  if (records.isLoading) return <Loading />;
-  return <Module title="السلوكيات الإيجابية" subtitle="تحفيز الطلاب بنقاط سلوك إيجابي قابلة للتحرير" actions={<Button onClick={openNew}><Plus /> إضافة سلوك إيجابي</Button>}>
-    <Tabs defaultValue="records" dir="rtl">
-      <TabsList><TabsTrigger value="records">السجلات</TabsTrigger><TabsTrigger value="types">أنواع السلوك الإيجابي</TabsTrigger></TabsList>
-      <TabsContent value="records">
-        <DataTable headers={["الطالب", "السلوك", "النقاط", "التاريخ", "إجراءات"]} rows={(records.data ?? []).map((r) => [
-          studentName(r.student_id), r.category, <Badge key="p">+{r.points}</Badge>, formatDate(r.awarded_at),
-          <div key="a" className="flex gap-1"><Button size="icon" variant="ghost" aria-label="تعديل" onClick={() => { setEditId(r.id); setForm({ studentId: r.student_id, category: r.category, description: r.description, points: r.points }); setOpen(true); }}><Pencil className="size-4" /></Button><Button size="icon" variant="ghost" aria-label="حذف" onClick={() => remove(r.id)}><Trash2 className="size-4 text-destructive" /></Button></div>,
-        ])} />
-      </TabsContent>
-      <TabsContent value="types"><TypesManager kind="positive" schoolId={context.data?.school?.id} canManage={canManage} /></TabsContent>
-    </Tabs>
-
-    <Dialog open={open} onOpenChange={setOpen}><DialogContent dir="rtl"><DialogHeader><DialogTitle>{editId ? "تعديل سلوك إيجابي" : "إضافة سلوك إيجابي"}</DialogTitle></DialogHeader>
-      <div className="space-y-4">
-        {!editId && <div><Label>الطالب</Label><Select value={form.studentId} onValueChange={(v) => setForm({ ...form, studentId: v })}><SelectTrigger className="mt-2"><SelectValue placeholder="اختر الطالب" /></SelectTrigger><SelectContent>{(students.data ?? []).map((s) => <SelectItem key={s.id} value={s.id}>{s.full_name}</SelectItem>)}</SelectContent></Select></div>}
-        <div><Label>نوع السلوك</Label><Select value={form.category} onValueChange={(v) => setForm({ ...form, category: v, points: positiveTypes.find((t) => t.name === v)?.points ?? form.points })}><SelectTrigger className="mt-2"><SelectValue placeholder="اختر السلوك" /></SelectTrigger><SelectContent>{positiveTypes.map((t) => <SelectItem key={t.id} value={t.name}>{t.name} (+{t.points})</SelectItem>)}</SelectContent></Select></div>
-        <div><Label>النقاط</Label><Input className="mt-2" type="number" min={1} max={100} value={form.points} onChange={(e) => setForm({ ...form, points: Number(e.target.value) })} /></div>
-        <div><Label>ملاحظات</Label><Textarea className="mt-2" value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} /></div>
-        <Button className="w-full" onClick={save}>حفظ</Button>
-      </div>
-    </DialogContent></Dialog>
-  </Module>;
-}
-
 export function ViolationsView({ userId, canManage = false }: { userId: string | undefined; canManage?: boolean }) {
   const qc = useQueryClient();
   const students = useStudents();

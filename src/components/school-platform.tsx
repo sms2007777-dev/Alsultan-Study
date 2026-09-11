@@ -24,7 +24,8 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { getCurrentProfile, getDashboardData, getStudentsForClass, getGuardianCommunications, getAuditLogs, getCaseActions, updateCaseStatus, saveSchoolSettings, importStudents, saveAttendance, saveLateness, addViolation, addPositive, addCase, severityLabels, roleLabels, type AttendanceStatus, type Severity, type CaseStatus } from "@/lib/school-data";
 import { sendTaqnyatSms, updateMyAccount } from "@/lib/admin.functions";
 import { StudentsView, TeachersView, ClassesView, StaffView } from "@/components/people-views";
-import { PositiveView, ViolationsView, BoardsView, BehaviorRulesView } from "@/components/behavior-views";
+import { ViolationsView, BoardsView, BehaviorRulesView } from "@/components/behavior-views";
+import { PositiveModule } from "@/components/positive-behavior";
 import { TeacherWorkspace } from "@/components/teacher-workspace";
 import { DetailedReportsView } from "@/components/reports-view";
 import { StudentProfileView } from "@/components/student-profile";
@@ -110,7 +111,7 @@ export function SchoolPlatform() {
           {section === "teachers" && <TeachersView />}
           {section === "staff" && <StaffView />}
           {section === "classes" && <ClassesView />}
-          {section === "positive" && <PositiveView userId={profile?.id} canManage={roles.includes("main_admin") || roles.includes("principal")} />}
+          {section === "positive" && <PositiveModule userId={profile?.id} canManage={roles.includes("main_admin") || roles.includes("principal")} />}
           {section === "violations" && <ViolationsView userId={profile?.id} canManage={roles.includes("main_admin") || roles.includes("principal")} />}
           {section === "boards" && <BoardsView canSeeViolations={!roles.includes("student") || roles.length > 1} />}
           {section === "cases" && <ReferralsView {...(profile?.id ? { userId: profile.id } : {})} {...(role ? { role } : {})} roles={roles} />}
