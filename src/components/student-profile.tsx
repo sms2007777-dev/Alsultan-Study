@@ -125,9 +125,9 @@ export function StudentProfileView() {
     {!studentId && <p className="text-muted-foreground">اختر طالبًا لعرض ملفه الكامل.</p>}
     {studentId && profile.isLoading && <Loading />}
     {studentId && view && <div className="space-y-6">
-      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-        {[["مجموع الغياب", view.absences], ["مرات التأخر", view.lateness.length], ["نقاط السلوك الإيجابي", view.points], ["عدد المخالفات", view.violations.length], ["الإحالات المفتوحة", data!.cases.filter(c => !["resolved", "closed"].includes(c.status)).length], ["الإحالات المغلقة", data!.cases.filter(c => c.status === "closed").length]].map(([label, value]) => (
-          <div key={String(label)} className="rounded-lg border bg-card p-4"><p className="text-sm text-muted-foreground">{label}</p><p className="mt-1 text-2xl font-bold">{value}</p></div>
+      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+        {([["إجمالي الغياب بعذر", view.excusedAbsences], ["إجمالي الغياب بدون عذر", view.unexcusedAbsences], ["إجمالي أيام الغياب", view.fullDayAbsences], ["إجمالي الحصص الغائب عنها", view.periodAbsences], ["إجمالي مرات التأخر", view.lateness.length], ["التأخر عن الطابور", view.morningLate], ["التأخر عن الحصص", view.classLate], ["إجمالي مدة التأخر", duration(view.minutes)], ["حسم الغياب", view.absenceDeduction], ["حسم التأخر", view.latenessDeduction], ["حسم المخالفات", view.violationDeduction], ["إجمالي الحسم الكلي", view.deductions], ["نقاط السلوك الإيجابي", view.points], ["عدد المخالفات", view.violations.length], ["الإحالات المفتوحة", data!.cases.filter(c => !["resolved", "closed"].includes(c.status)).length], ["الإحالات المغلقة", data!.cases.filter(c => c.status === "closed").length]] as [string, string | number][]).map(([label, value]) => (
+          <div key={label} className="rounded-lg border bg-card p-4"><p className="text-sm text-muted-foreground">{label}</p><p className="mt-1 text-2xl font-bold">{value}</p></div>
         ))}
       </div>
       <div className="flex flex-wrap gap-2">
@@ -135,8 +135,8 @@ export function StudentProfileView() {
         <Button variant="outline" onClick={pdf}><FileDown /> PDF</Button>
         <Button variant="outline" onClick={() => window.print()}><Printer /> طباعة</Button>
       </div>
-      <section><h3 className="mb-3 font-bold">سجل الغياب</h3><DataTable headers={["التاريخ", "الحالة", "السبب"]} rows={view.attendance.map((r) => [r.attendance_date, r.status === "absent" ? "غائب" : r.status === "excused" ? "بعذر" : "حاضر", r.reason ?? "—"])} /></section>
-      <section><h3 className="mb-3 font-bold">سجل التأخر</h3><DataTable headers={["التاريخ", "النوع", "الدقائق", "بعذر"]} rows={view.lateness.map((r) => [r.late_date, r.late_type === "class" ? `عن الحصة ${r.period_number ?? ""}` : "صباحي", r.minutes_late, r.excused ? "نعم" : "لا"])} /></section>
+      <section><h3 className="mb-3 font-bold">سجل الغياب</h3><DataTable headers={["التاريخ", "نوع العذر", "نوع الغياب", "الحصة", "درجة الحسم", "الملاحظات"]} rows={view.attendance.filter((r) => r.status !== "present").map((r) => [r.attendance_date, r.status === "excused" ? "بعذر" : "بدون عذر", (r.absence_type ?? "full_day") === "period" ? "حصة دراسية" : "يوم كامل", r.period_number ? `الحصة ${r.period_number}` : "—", r.deduction_points ?? 0, r.reason ?? "—"])} /></section>
+      <section><h3 className="mb-3 font-bold">سجل التأخر</h3><DataTable headers={["التاريخ", "نوع العذر", "نوع التأخر", "الحصة", "مدة التأخر", "درجة الحسم", "الملاحظات"]} rows={view.lateness.map((r) => [r.late_date, r.excused ? "بعذر" : "بدون عذر", r.late_type === "class" ? "عن حصة" : "عن الطابور", r.period_number ? `الحصة ${r.period_number}` : "—", duration(r.minutes_late), r.deduction_points ?? 0, r.reason ?? "—"])} /></section>
       <section><h3 className="mb-3 font-bold">السلوك الإيجابي</h3><DataTable headers={["التاريخ", "السلوك", "النقاط"]} rows={view.positives.map((r) => [r.awarded_at.slice(0, 10), r.category, r.points])} /></section>
       <section><h3 className="mb-3 font-bold">المخالفات</h3><DataTable headers={["التاريخ", "المخالفة", "الدرجة", "درجة الحسم", "الحالة"]} rows={view.violations.map((r) => [r.occurred_at.slice(0, 10), r.category, `الدرجة ${r.violation_degree ?? 1}`, r.deduction_points != null ? `${r.deduction_points}` : "بدون حسم", r.status === "open" ? "مفتوحة" : "تمت المعالجة"])} /></section>
       <section><h3 className="mb-3 font-bold">الإحالات</h3><DataTable headers={["التاريخ", "الموضوع", "الحالة"]} rows={data!.cases.map((c) => [c.created_at.slice(0, 10), c.title, c.status])} /></section>
