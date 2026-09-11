@@ -118,9 +118,12 @@ export type Database = {
       }
       attendance: {
         Row: {
+          absence_type: string
           attendance_date: string
           class_id: string
+          deduction_points: number
           id: string
+          period_number: number | null
           reason: string | null
           recorded_at: string
           recorded_by: string
@@ -129,9 +132,12 @@ export type Database = {
           updated_at: string
         }
         Insert: {
+          absence_type?: string
           attendance_date?: string
           class_id: string
+          deduction_points?: number
           id?: string
+          period_number?: number | null
           reason?: string | null
           recorded_at?: string
           recorded_by: string
@@ -140,9 +146,12 @@ export type Database = {
           updated_at?: string
         }
         Update: {
+          absence_type?: string
           attendance_date?: string
           class_id?: string
+          deduction_points?: number
           id?: string
+          period_number?: number | null
           reason?: string | null
           recorded_at?: string
           recorded_by?: string
@@ -708,6 +717,7 @@ export type Database = {
         Row: {
           class_id: string
           created_at: string
+          deduction_points: number
           excused: boolean
           id: string
           late_date: string
@@ -722,6 +732,7 @@ export type Database = {
         Insert: {
           class_id: string
           created_at?: string
+          deduction_points?: number
           excused?: boolean
           id?: string
           late_date?: string
@@ -736,6 +747,7 @@ export type Database = {
         Update: {
           class_id?: string
           created_at?: string
+          deduction_points?: number
           excused?: boolean
           id?: string
           late_date?: string
