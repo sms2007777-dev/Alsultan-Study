@@ -6,7 +6,7 @@ import {
   Activity, AlertTriangle, Award, Bell, BookOpenCheck, CheckCircle2, ChevronLeft, ClipboardCheck,
   Clock3, FileDown, FileSpreadsheet, FolderKanban, GraduationCap, Menu, MessageCircle,
   Moon, Plus, Settings, ShieldCheck, Sparkles, Sun, Upload, UserRoundCheck, Users, Send, Download,
-  Undo2,
+  Undo2, Trophy,
 } from "lucide-react";
 import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { toast } from "sonner";
@@ -29,6 +29,7 @@ import { ViolationsView, BoardsView, BehaviorRulesView } from "@/components/beha
 import { CancelledRecordsView } from "@/components/cancelled-records";
 import { PositiveModule } from "@/components/positive-behavior";
 import { TeacherWorkspace } from "@/components/teacher-workspace";
+import { MotivationBoardView } from "@/components/motivation-board";
 import { DetailedReportsView } from "@/components/reports-view";
 import { StudentProfileView } from "@/components/student-profile";
 import { ReferralsView } from "@/components/referrals-view";
