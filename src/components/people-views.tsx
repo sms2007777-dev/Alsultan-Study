@@ -313,9 +313,9 @@ export function ClassesView() {
   }
 
   if (classes.isLoading || context.isLoading) return <Loading />;
-  return <Module title="الفصول" subtitle="الصفوف من الأول إلى السادس وفصولها" actions={<Button onClick={openNew}><Plus /> إضافة فصل</Button>}>
+  return <Module title="الفصول" subtitle="فصول المراحل الابتدائية والمتوسطة والثانوية" actions={<Button onClick={openNew}><Plus /> إضافة فصل</Button>}>
     <div className="space-y-6">{grouped.map(({ grade, items }) => <section key={grade.id}>
-      <h3 className="mb-3 font-bold">{grade.name}</h3>
+      <h3 className="mb-3 font-bold">{grade.school_stages?.name ? `${grade.school_stages.name} · ` : ""}{grade.name}</h3>
       <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">{items.map((c) => <div key={c.id} className="rounded-lg border p-4">
         <div className="flex items-start justify-between gap-2">
           <div><p className="font-semibold">{c.name}</p><p className="mt-1 text-xs text-muted-foreground">{c.room ? `قاعة ${c.room} · ` : ""}{(students.data ?? []).filter((s) => s.class_id === c.id).length} طالب · {(teachers.data?.assignments ?? []).filter((a) => a.class_id === c.id).length} معلم</p></div>
