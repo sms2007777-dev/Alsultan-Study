@@ -119,6 +119,7 @@ export type Database = {
       attendance: {
         Row: {
           absence_type: string
+          attachment_path: string | null
           attendance_date: string
           class_id: string
           deduction_points: number
@@ -130,9 +131,11 @@ export type Database = {
           status: Database["public"]["Enums"]["attendance_status"]
           student_id: string
           updated_at: string
+          updated_by: string | null
         }
         Insert: {
           absence_type?: string
+          attachment_path?: string | null
           attendance_date?: string
           class_id: string
           deduction_points?: number
@@ -144,9 +147,11 @@ export type Database = {
           status: Database["public"]["Enums"]["attendance_status"]
           student_id: string
           updated_at?: string
+          updated_by?: string | null
         }
         Update: {
           absence_type?: string
+          attachment_path?: string | null
           attendance_date?: string
           class_id?: string
           deduction_points?: number
@@ -158,6 +163,7 @@ export type Database = {
           status?: Database["public"]["Enums"]["attendance_status"]
           student_id?: string
           updated_at?: string
+          updated_by?: string | null
         }
         Relationships: [
           {
@@ -179,6 +185,13 @@ export type Database = {
             columns: ["student_id"]
             isOneToOne: false
             referencedRelation: "students"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "attendance_updated_by_fkey"
+            columns: ["updated_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
             referencedColumns: ["id"]
           },
         ]
@@ -715,6 +728,7 @@ export type Database = {
       }
       lateness: {
         Row: {
+          attachment_path: string | null
           class_id: string
           created_at: string
           deduction_points: number
@@ -728,8 +742,10 @@ export type Database = {
           recorded_by: string
           student_id: string
           updated_at: string
+          updated_by: string | null
         }
         Insert: {
+          attachment_path?: string | null
           class_id: string
           created_at?: string
           deduction_points?: number
@@ -743,8 +759,10 @@ export type Database = {
           recorded_by: string
           student_id: string
           updated_at?: string
+          updated_by?: string | null
         }
         Update: {
+          attachment_path?: string | null
           class_id?: string
           created_at?: string
           deduction_points?: number
@@ -758,6 +776,7 @@ export type Database = {
           recorded_by?: string
           student_id?: string
           updated_at?: string
+          updated_by?: string | null
         }
         Relationships: [
           {
@@ -779,6 +798,13 @@ export type Database = {
             columns: ["student_id"]
             isOneToOne: false
             referencedRelation: "students"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "lateness_updated_by_fkey"
+            columns: ["updated_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
             referencedColumns: ["id"]
           },
         ]
