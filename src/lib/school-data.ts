@@ -10,7 +10,7 @@ export const roleLabels: Record<AppRole, string> = {
   main_admin: "المدير العام",
   principal: "مدير المدرسة",
   vice_principal: "وكيل المدرسة",
-  counselor: "المرشد الطلابي",
+  counselor: "الموجه الطلابي",
   teacher: "معلم",
   administrative_staff: "إداري",
   student: "طالب",
@@ -88,8 +88,8 @@ export async function updateCaseStatus(input: { caseId: string; fromStatus: Case
   if (actionError) throw actionError;
 }
 
-export async function saveSchoolSettings(input: { schoolId: string; name: string; academicYear: string }) {
-  const { error } = await supabase.from("schools").update({ name: input.name.trim(), academic_year_label: input.academicYear.trim() }).eq("id", input.schoolId);
+export async function saveSchoolSettings(input: { schoolId: string; name: string; academicYear: string; primaryColor?: string }) {
+  const { error } = await supabase.from("schools").update({ name: input.name.trim(), academic_year_label: input.academicYear.trim(), ...(input.primaryColor ? { primary_color: input.primaryColor } : {}) }).eq("id", input.schoolId);
   if (error) throw error;
 }
 

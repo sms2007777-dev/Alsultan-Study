@@ -7,7 +7,7 @@ export async function getSchoolContext() {
   const [school, year, grades] = await Promise.all([
     supabase.from("schools").select("id,name,academic_year_label").limit(1).maybeSingle(),
     supabase.from("academic_years").select("id,label,is_current").order("starts_on", { ascending: false }),
-    supabase.from("grades").select("id,name,level_number").order("level_number"),
+    supabase.from("grades").select("id,name,level_number,stage_id,school_stages(name,order_index)").order("level_number"),
   ]);
   const error = [school, year, grades].find((r) => r.error)?.error;
   if (error) throw error;
@@ -22,7 +22,7 @@ export async function getSchoolContext() {
 export async function getClassList() {
   const { data, error } = await supabase
     .from("classes")
-    .select("id,name,room,capacity,grade_id,academic_year_id,school_id,grades(name,level_number)")
+    .select("id,name,room,capacity,grade_id,academic_year_id,school_id,grades(name,level_number,stage_id,school_stages(name,order_index))")
     .order("name");
   if (error) throw error;
   return data;
@@ -96,6 +96,17 @@ export async function getTeacherList() {
     teachers: (profiles.data ?? []).filter((p) => teacherIds.has(p.id)),
     assignments: assignments.data ?? [],
   };
+}
+
+export async function getStaffList() {
+  const [profiles, roles] = await Promise.all([
+    supabase.from("profiles").select("id,full_name,phone,national_id,email,is_active,staff_specialty").order("full_name"),
+    supabase.from("user_roles").select("user_id,role"),
+  ]);
+  const error = profiles.error ?? roles.error;
+  if (error) throw error;
+  const roleByUser = new Map((roles.data ?? []).map((item) => [item.user_id, item.role]));
+  return (profiles.data ?? []).map((profile) => ({ ...profile, role: roleByUser.get(profile.id) })).filter((profile) => profile.role === "vice_principal" || profile.role === "counselor");
 }
 
 export async function assignClass(staffId: string, classId: string, isHomeroom: boolean) {

@@ -18,6 +18,17 @@ export const fontScales = [
 const STORAGE_KEY = "sultan-appearance";
 const DEFAULTS = { family: "Tajawal", scale: 1.1 };
 
+export const colorPresets = [
+  { value: "#1D4ED8", label: "أزرق" },
+  { value: "#0D9488", label: "أخضر مزرق" },
+  { value: "#CA8A04", label: "ذهبي" },
+  { value: "#9333EA", label: "بنفسجي" },
+] as const;
+
+export function applyPrimaryColor(color: string) {
+  if (/^#[0-9A-Fa-f]{6}$/.test(color)) document.documentElement.style.setProperty("--primary", color);
+}
+
 export type Appearance = { family: string; scale: number };
 
 function apply(value: Appearance) {
