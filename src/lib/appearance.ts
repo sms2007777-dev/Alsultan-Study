@@ -26,7 +26,13 @@ export const colorPresets = [
 ] as const;
 
 export function applyPrimaryColor(color: string) {
-  if (/^#[0-9A-Fa-f]{6}$/.test(color)) document.documentElement.style.setProperty("--primary", color);
+  if (/^#[0-9A-Fa-f]{6}$/.test(color)) {
+    const root = document.documentElement;
+    root.style.setProperty("--primary", color);
+    root.style.setProperty("--ring", color);
+    root.style.setProperty("--sidebar-primary", color);
+    root.style.setProperty("--chart-2", color);
+  }
 }
 
 export type Appearance = { family: string; scale: number };

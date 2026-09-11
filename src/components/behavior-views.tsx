@@ -97,7 +97,7 @@ export function ViolationsView({ userId }: { userId: string | undefined }) {
     if (!form.category.trim()) { toast.error("اختر نوع المخالفة"); return; }
     try {
       if (editId) await updateViolationRecord(editId, { category: form.category, description: form.description, severity: form.severity, status: form.status });
-      else { const selected = violationTypes.find((type) => type.name === form.category); await addViolation({ studentId: form.studentId, category: form.category, description: form.description || form.category, severity: form.severity, userId, behaviorTypeId: selected?.id, degree: selected?.violation_degree, guideCategory: selected?.guide_category }); }
+      else { const selected = violationTypes.find((type) => type.name === form.category); await addViolation({ studentId: form.studentId, category: form.category, description: form.description || form.category, severity: form.severity, userId, ...(selected ? { behaviorTypeId: selected.id, degree: selected.violation_degree, guideCategory: selected.guide_category } : {}) }); }
       toast.success("تم حفظ المخالفة"); setOpen(false);
       qc.invalidateQueries({ queryKey: ["violation-records"] }); qc.invalidateQueries({ queryKey: ["dashboard"] }); qc.invalidateQueries({ queryKey: ["boards"] });
     } catch { toast.error("تعذر الحفظ"); }

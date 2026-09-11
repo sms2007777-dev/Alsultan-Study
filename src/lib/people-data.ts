@@ -5,7 +5,7 @@ export type Severity = Database["public"]["Enums"]["severity_level"];
 
 export async function getSchoolContext() {
   const [school, year, grades] = await Promise.all([
-    supabase.from("schools").select("id,name,academic_year_label").limit(1).maybeSingle(),
+    supabase.from("schools").select("id,name,academic_year_label,primary_color").limit(1).maybeSingle(),
     supabase.from("academic_years").select("id,label,is_current").order("starts_on", { ascending: false }),
     supabase.from("grades").select("id,name,level_number,stage_id,school_stages(name,order_index)").order("level_number"),
   ]);
