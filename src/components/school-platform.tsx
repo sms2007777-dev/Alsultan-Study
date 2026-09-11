@@ -132,7 +132,7 @@ function Sidebar({ profileName, role, roleCode, roles, section, setSection, sign
   const allowed=(code:string,item:typeof navigation[number])=>{
     if(code==="student")return ["dashboard","boards"].includes(item.id);
     if(item.id==="rules")return code!=="student";
-    if(code==="teacher")return ["dashboard","teacher","attendance","positive","violations","boards","cases","reports","student-file","rules"].includes(item.id);
+    if(code==="teacher")return ["dashboard","teacher","attendance","positive","violations","boards","cases","student-file","rules"].includes(item.id);
     if(item.id==="audit")return code==="main_admin"||code==="principal";
     if(item.id==="settings"||item.id==="staff"||item.id==="teachers")return code==="main_admin";
     return true;
