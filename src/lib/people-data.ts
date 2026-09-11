@@ -199,10 +199,10 @@ export async function getReportsData() {
   const [students, classes, attendance, lateness, positives, violations, cases, profiles] = await Promise.all([
     supabase.from("students").select("id,full_name,student_number,class_id,classes(name,grade_id,grades(name,school_stages(name)))").eq("status", "active"),
     supabase.from("classes").select("id,name,grade_id,grades(name,school_stages(name))"),
-    supabase.from("attendance").select("id,student_id,class_id,status,attendance_date,recorded_by"),
-    supabase.from("lateness").select("id,student_id,class_id,late_date,late_type,period_number,minutes_late,recorded_by"),
+    supabase.from("attendance").select("id,student_id,class_id,status,attendance_date,recorded_by,absence_type,period_number,deduction_points,reason"),
+    supabase.from("lateness").select("id,student_id,class_id,late_date,late_type,period_number,minutes_late,recorded_by,excused,deduction_points,reason"),
     supabase.from("positive_behaviors").select("id,student_id,category,points,awarded_at,awarded_by"),
-    supabase.from("behavior_violations").select("id,student_id,category,severity,status,occurred_at,reported_by,violation_degree,guide_category"),
+    supabase.from("behavior_violations").select("id,student_id,category,severity,status,occurred_at,reported_by,violation_degree,guide_category,deduction_points"),
     supabase.from("cases").select("id,student_id,title,status,priority,created_at,referred_by,assigned_to,referral_reason,case_type,occurred_at,final_action,profiles!cases_referred_by_fkey(full_name)"),
     supabase.from("profiles").select("id,full_name"),
   ]);
