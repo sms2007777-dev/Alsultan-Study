@@ -48,6 +48,7 @@ const navigation = [
   { id: "positive" as const, label: "السلوكيات الإيجابية", icon: Sparkles },
   { id: "violations" as const, label: "المخالفات", icon: AlertTriangle },
   { id: "boards" as const, label: "لوحات التميز", icon: Award },
+  { id: "motivation" as const, label: "لوحة التحفيز", icon: Trophy },
   { id: "cases" as const, label: "الحالات والإحالات", icon: FolderKanban },
   { id: "communications" as const, label: "تواصل أولياء الأمور", icon: MessageCircle },
   { id: "reports" as const, label: "التقارير", icon: FileSpreadsheet },
