@@ -1,0 +1,1 @@
+ALTER FUNCTION public.perform_case_action(uuid,text,text,uuid,text,text,text) SECURITY INVOKER;
