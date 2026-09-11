@@ -131,8 +131,8 @@ export async function getBehaviorTypes() {
   return data;
 }
 
-export async function saveBehaviorType(input: { id?: string; schoolId: string; kind: "positive" | "violation"; name: string; points: number; severity: Severity; degree?: number | null; guideCategory?: string | null }) {
-  const payload = { school_id: input.schoolId, kind: input.kind, name: input.name.trim(), points: input.points, severity: input.severity, violation_degree: input.degree ?? null, guide_category: input.guideCategory?.trim() || null };
+export async function saveBehaviorType(input: { id?: string; schoolId: string; kind: "positive" | "violation"; name: string; points: number; severity: Severity; degree?: number | null; guideCategory?: string | null; deduction?: number | null }) {
+  const payload = { school_id: input.schoolId, kind: input.kind, name: input.name.trim(), points: input.points, severity: input.severity, violation_degree: input.degree ?? null, guide_category: input.guideCategory?.trim() || null, deduction_points: input.deduction ?? null };
   const { error } = input.id
     ? await supabase.from("behavior_types").update(payload).eq("id", input.id)
     : await supabase.from("behavior_types").insert(payload);
@@ -140,8 +140,10 @@ export async function saveBehaviorType(input: { id?: string; schoolId: string; k
 }
 
 export async function deleteBehaviorType(id: string) {
-  const { error } = await supabase.from("behavior_types").update({ is_active: false }).eq("id", id);
-  if (error) throw error;
+  const { error } = await supabase.from("behavior_types").delete().eq("id", id);
+  if (!error) return;
+  const { error: disableError } = await supabase.from("behavior_types").update({ is_active: false }).eq("id", id);
+  if (disableError) throw disableError;
 }
 
 export async function getPositiveRecords() {
@@ -161,13 +163,13 @@ export async function deletePositiveRecord(id: string) {
 }
 
 export async function getViolationRecords() {
-  const { data, error } = await supabase.from("behavior_violations").select("id,student_id,category,description,severity,status,occurred_at,violation_degree,guide_category,behavior_type_id").order("occurred_at", { ascending: false }).limit(300);
+  const { data, error } = await supabase.from("behavior_violations").select("id,student_id,category,description,severity,status,occurred_at,violation_degree,guide_category,behavior_type_id,deduction_points").order("occurred_at", { ascending: false }).limit(300);
   if (error) throw error;
   return data;
 }
 
-export async function updateViolationRecord(id: string, input: { category: string; description: string; severity: Severity; status: string }) {
-  const { error } = await supabase.from("behavior_violations").update({ category: input.category, description: input.description, severity: input.severity, status: input.status }).eq("id", id);
+export async function updateViolationRecord(id: string, input: { category: string; description: string; severity: Severity; status: string; degree?: number | null; deduction?: number | null }) {
+  const { error } = await supabase.from("behavior_violations").update({ category: input.category, description: input.description, severity: input.severity, status: input.status, violation_degree: input.degree ?? null, deduction_points: input.deduction ?? null }).eq("id", id);
   if (error) throw error;
 }
 
@@ -216,6 +218,7 @@ export async function routeCase(input: { caseId: string; assigneeId: string; act
   if (error) throw error;
   const { error: actionError } = await supabase.from("case_actions").insert({ case_id: input.caseId, actor_id: input.actorId, action_type: "routed", from_status: current.status, to_status: "referred", notes: input.notes || "تم تحويل الإحالة" });
   if (actionError) throw actionError;
+  await notifyUser({ recipientId: input.assigneeId, senderId: input.actorId, title: "إحالة جديدة بانتظارك", body: input.notes || "تم تحويل إحالة جديدة إليك، يرجى تأكيد الاستلام." });
 }
 
 export async function recordClassLateness(input: { studentId: string; classId: string; minutes: number; lateType: "morning" | "class"; period?: number; reason?: string; userId: string }) {
@@ -224,5 +227,62 @@ export async function recordClassLateness(input: { studentId: string; classId: s
     late_type: input.lateType, period_number: input.lateType === "class" ? input.period ?? null : null,
     reason: input.reason?.trim() || null, recorded_by: input.userId,
   });
+  if (error) throw error;
+}
+
+export async function setBehaviorTypeActive(id: string, isActive: boolean) {
+  const { error } = await supabase.from("behavior_types").update({ is_active: isActive }).eq("id", id);
+  if (error) throw error;
+}
+
+export async function getStudentProfile(studentId: string) {
+  const [student, attendance, lateness, positives, violations, cases] = await Promise.all([
+    supabase.from("students").select("id,full_name,student_number,national_id,phone,class_id,classes(name,grades(name))").eq("id", studentId).single(),
+    supabase.from("attendance").select("id,attendance_date,status,reason").eq("student_id", studentId).order("attendance_date", { ascending: false }),
+    supabase.from("lateness").select("id,late_date,minutes_late,late_type,period_number,reason,excused").eq("student_id", studentId).order("late_date", { ascending: false }),
+    supabase.from("positive_behaviors").select("id,category,description,points,awarded_at").eq("student_id", studentId).order("awarded_at", { ascending: false }),
+    supabase.from("behavior_violations").select("id,category,severity,status,occurred_at,violation_degree,deduction_points").eq("student_id", studentId).order("occurred_at", { ascending: false }),
+    supabase.from("cases").select("id,title,status,created_at").eq("student_id", studentId).order("created_at", { ascending: false }),
+  ]);
+  const error = student.error ?? attendance.error ?? lateness.error ?? positives.error ?? violations.error ?? cases.error;
+  if (error) throw error;
+  return {
+    student: student.data,
+    attendance: attendance.data ?? [],
+    lateness: lateness.data ?? [],
+    positives: positives.data ?? [],
+    violations: violations.data ?? [],
+    cases: cases.data ?? [],
+  };
+}
+
+export async function notifyUser(input: { recipientId: string; studentId?: string | null; title: string; body: string; senderId?: string }) {
+  const { error } = await supabase.from("notifications").insert({
+    recipient_id: input.recipientId, student_id: input.studentId ?? null, channel: "in_app",
+    title: input.title, body: input.body, status: "sent", sent_by: input.senderId ?? null, sent_at: new Date().toISOString(),
+  });
+  if (error) throw error;
+}
+
+export async function acknowledgeCase(input: { caseId: string; actorId: string; actorName: string }) {
+  const { data: current, error: readError } = await supabase.from("cases").select("status,referred_by,student_id,title").eq("id", input.caseId).single();
+  if (readError) throw readError;
+  const { error } = await supabase.from("cases").update({ status: "in_progress" }).eq("id", input.caseId);
+  if (error) throw error;
+  await supabase.from("case_actions").insert({ case_id: input.caseId, actor_id: input.actorId, action_type: "acknowledged", from_status: current.status, to_status: "in_progress", notes: "تم تأكيد استلام الإحالة" });
+  if (current.referred_by) {
+    await notifyUser({ recipientId: current.referred_by, studentId: current.student_id, senderId: input.actorId,
+      title: "تم استلام الإحالة", body: `أكد ${input.actorName} استلام الإحالة: ${current.title}` });
+  }
+}
+
+export async function getMyNotifications(userId: string) {
+  const { data, error } = await supabase.from("notifications").select("id,title,body,created_at,read_at").eq("recipient_id", userId).eq("channel", "in_app").order("created_at", { ascending: false }).limit(50);
+  if (error) throw error;
+  return data;
+}
+
+export async function markNotificationRead(id: string) {
+  const { error } = await supabase.from("notifications").update({ read_at: new Date().toISOString() }).eq("id", id);
   if (error) throw error;
 }

@@ -1,0 +1,126 @@
+import { useMemo, useState } from "react";
+import { useQuery } from "@tanstack/react-query";
+import { FileDown, FileSpreadsheet, Printer } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Label } from "@/components/ui/label";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { DataTable, Loading, Module } from "@/components/shared-ui";
+import { getStudentList, getStudentProfile } from "@/lib/people-data";
+
+const terms = {
+  all: { label: "كل العام الدراسي", from: "01-01", to: "12-31" },
+  t1: { label: "الفصل الدراسي الأول", from: "08-01", to: "11-30" },
+  t2: { label: "الفصل الدراسي الثاني", from: "12-01", to: "03-15" },
+  t3: { label: "الفصل الدراسي الثالث", from: "03-16", to: "06-30" },
+} as const;
+type TermKey = keyof typeof terms;
+
+function inTerm(date: string, term: TermKey) {
+  if (term === "all") return true;
+  const md = date.slice(5, 10);
+  const { from, to } = terms[term];
+  return from <= to ? md >= from && md <= to : md >= from || md <= to;
+}
+
+export function StudentProfileView() {
+  const students = useQuery({ queryKey: ["student-list"], queryFn: getStudentList });
+  const [studentId, setStudentId] = useState("");
+  const [term, setTerm] = useState<TermKey>("all");
+  const profile = useQuery({
+    queryKey: ["student-profile", studentId],
+    queryFn: () => getStudentProfile(studentId),
+    enabled: Boolean(studentId),
+  });
+
+  const data = profile.data;
+  const view = useMemo(() => {
+    if (!data) return null;
+    const attendance = data.attendance.filter((r) => inTerm(r.attendance_date, term));
+    const lateness = data.lateness.filter((r) => inTerm(r.late_date, term));
+    const positives = data.positives.filter((r) => inTerm(r.awarded_at.slice(0, 10), term));
+    const violations = data.violations.filter((r) => inTerm(r.occurred_at.slice(0, 10), term));
+    return {
+      attendance, lateness, positives, violations,
+      absences: attendance.filter((r) => r.status !== "present").length,
+      minutes: lateness.reduce((s, r) => s + r.minutes_late, 0),
+      points: positives.reduce((s, r) => s + r.points, 0),
+      deductions: violations.reduce((s, r) => s + (r.deduction_points ?? 0), 0),
+    };
+  }, [data, term]);
+
+  const studentName = data?.student?.full_name ?? "";
+  const sheet = () => {
+    if (!view) return [] as (string | number)[][];
+    return [
+      ["ملف الطالب", studentName, terms[term].label],
+      [],
+      ["الغياب", "التاريخ", "الحالة", "السبب"],
+      ...view.attendance.map((r) => ["", r.attendance_date, r.status === "absent" ? "غائب" : r.status === "excused" ? "بعذر" : "حاضر", r.reason ?? ""]),
+      [],
+      ["التأخر", "التاريخ", "النوع", "الدقائق"],
+      ...view.lateness.map((r) => ["", r.late_date, r.late_type === "class" ? `عن الحصة ${r.period_number ?? ""}` : "صباحي", r.minutes_late]),
+      [],
+      ["السلوك الإيجابي", "التاريخ", "السلوك", "النقاط"],
+      ...view.positives.map((r) => ["", r.awarded_at.slice(0, 10), r.category, r.points]),
+      [],
+      ["المخالفات", "التاريخ", "المخالفة", "الدرجة", "الحسم"],
+      ...view.violations.map((r) => ["", r.occurred_at.slice(0, 10), r.category, r.violation_degree ?? "", r.deduction_points ?? 0]),
+    ];
+  };
+
+  async function excel() {
+    const XLSX = await import("xlsx");
+    const ws = XLSX.utils.aoa_to_sheet(sheet());
+    const wb = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(wb, ws, "ملف الطالب");
+    XLSX.writeFile(wb, `ملف-${studentName}.xlsx`);
+  }
+
+  async function pdf() {
+    const { jsPDF } = await import("jspdf");
+    const autoTable = (await import("jspdf-autotable")).default;
+    const doc = new jsPDF({ orientation: "landscape" });
+    const bytes = new Uint8Array(await (await fetch("/fonts/Tajawal-Regular.woff2")).arrayBuffer());
+    let binary = ""; bytes.forEach((b) => (binary += String.fromCharCode(b)));
+    doc.addFileToVFS("Tajawal.woff2", btoa(binary));
+    doc.addFont("Tajawal.woff2", "Tajawal", "normal");
+    doc.setFont("Tajawal");
+    doc.text(`ملف الطالب: ${studentName} — ${terms[term].label}`, 280, 14, { align: "right" });
+    autoTable(doc, { head: [["البند", "القيمة"]], body: [
+      ["مجموع الغياب", String(view?.absences ?? 0)],
+      ["مرات التأخر", String(view?.lateness.length ?? 0)],
+      ["دقائق التأخر", String(view?.minutes ?? 0)],
+      ["نقاط السلوك الإيجابي", String(view?.points ?? 0)],
+      ["عدد المخالفات", String(view?.violations.length ?? 0)],
+      ["مجموع درجات الحسم", String(view?.deductions ?? 0)],
+    ], styles: { font: "Tajawal", halign: "right" } });
+    doc.save(`ملف-${studentName}.pdf`);
+  }
+
+  return <Module title="ملف الطالب" subtitle="ملخص شامل للغياب والتأخر والمخالفات والسلوك الإيجابي مع تقارير فصلية">
+    <div className="mb-5 grid gap-3 rounded-lg border bg-card p-4 md:grid-cols-2">
+      <div><Label>الطالب</Label><Select value={studentId} onValueChange={setStudentId}><SelectTrigger className="mt-2"><SelectValue placeholder="اختر الطالب" /></SelectTrigger><SelectContent>{(students.data ?? []).map((s) => <SelectItem key={s.id} value={s.id}>{s.full_name}</SelectItem>)}</SelectContent></Select></div>
+      <div><Label>الفصل الدراسي</Label><Select value={term} onValueChange={(v) => setTerm(v as TermKey)}><SelectTrigger className="mt-2"><SelectValue /></SelectTrigger><SelectContent>{Object.entries(terms).map(([k, t]) => <SelectItem key={k} value={k}>{t.label}</SelectItem>)}</SelectContent></Select></div>
+    </div>
+
+    {!studentId && <p className="text-muted-foreground">اختر طالبًا لعرض ملفه الكامل.</p>}
+    {studentId && profile.isLoading && <Loading />}
+    {studentId && view && <div className="space-y-6">
+      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+        {[["مجموع الغياب", view.absences], ["مرات التأخر", view.lateness.length], ["دقائق التأخر", view.minutes], ["نقاط السلوك الإيجابي", view.points], ["عدد المخالفات", view.violations.length], ["مجموع درجات الحسم", view.deductions]].map(([label, value]) => (
+          <div key={String(label)} className="rounded-lg border bg-card p-4"><p className="text-sm text-muted-foreground">{label}</p><p className="mt-1 text-2xl font-bold">{value}</p></div>
+        ))}
+      </div>
+      <div className="flex flex-wrap gap-2">
+        <Button onClick={excel}><FileSpreadsheet /> Excel</Button>
+        <Button variant="outline" onClick={pdf}><FileDown /> PDF</Button>
+        <Button variant="outline" onClick={() => window.print()}><Printer /> طباعة</Button>
+      </div>
+      <section><h3 className="mb-3 font-bold">سجل الغياب</h3><DataTable headers={["التاريخ", "الحالة", "السبب"]} rows={view.attendance.map((r) => [r.attendance_date, r.status === "absent" ? "غائب" : r.status === "excused" ? "بعذر" : "حاضر", r.reason ?? "—"])} /></section>
+      <section><h3 className="mb-3 font-bold">سجل التأخر</h3><DataTable headers={["التاريخ", "النوع", "الدقائق", "بعذر"]} rows={view.lateness.map((r) => [r.late_date, r.late_type === "class" ? `عن الحصة ${r.period_number ?? ""}` : "صباحي", r.minutes_late, r.excused ? "نعم" : "لا"])} /></section>
+      <section><h3 className="mb-3 font-bold">السلوك الإيجابي</h3><DataTable headers={["التاريخ", "السلوك", "النقاط"]} rows={view.positives.map((r) => [r.awarded_at.slice(0, 10), r.category, r.points])} /></section>
+      <section><h3 className="mb-3 font-bold">المخالفات</h3><DataTable headers={["التاريخ", "المخالفة", "الدرجة", "درجة الحسم", "الحالة"]} rows={view.violations.map((r) => [r.occurred_at.slice(0, 10), r.category, `الدرجة ${r.violation_degree ?? 1}`, r.deduction_points != null ? `${r.deduction_points}` : "بدون حسم", r.status === "open" ? "مفتوحة" : "تمت المعالجة"])} /></section>
+      <section><h3 className="mb-3 font-bold">الإحالات</h3><DataTable headers={["التاريخ", "الموضوع", "الحالة"]} rows={data!.cases.map((c) => [c.created_at.slice(0, 10), c.title, c.status])} /></section>
+    </div>}
+  </Module>;
+}

@@ -231,6 +231,7 @@ export type Database = {
       behavior_types: {
         Row: {
           created_at: string
+          deduction_points: number | null
           guide_category: string | null
           id: string
           is_active: boolean
@@ -244,6 +245,7 @@ export type Database = {
         }
         Insert: {
           created_at?: string
+          deduction_points?: number | null
           guide_category?: string | null
           id?: string
           is_active?: boolean
@@ -257,6 +259,7 @@ export type Database = {
         }
         Update: {
           created_at?: string
+          deduction_points?: number | null
           guide_category?: string | null
           id?: string
           is_active?: boolean
@@ -284,6 +287,7 @@ export type Database = {
           behavior_type_id: string | null
           category: string
           created_at: string
+          deduction_points: number | null
           description: string
           guide_category: string | null
           id: string
@@ -302,6 +306,7 @@ export type Database = {
           behavior_type_id?: string | null
           category: string
           created_at?: string
+          deduction_points?: number | null
           description: string
           guide_category?: string | null
           id?: string
@@ -320,6 +325,7 @@ export type Database = {
           behavior_type_id?: string | null
           category?: string
           created_at?: string
+          deduction_points?: number | null
           description?: string
           guide_category?: string | null
           id?: string
