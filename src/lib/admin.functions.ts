@@ -160,3 +160,26 @@ export const deleteTeacher = createServerFn({ method: "POST" })
     await supabaseAdmin.auth.admin.deleteUser(data.teacherId);
     return { ok: true as const };
   });
+
+export const setStaffRoles = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input) => z.object({
+    staffId: z.string().uuid(),
+    roles: z.array(z.enum(["teacher", "vice_principal", "counselor", "administrative_staff"])).min(1).max(4),
+    specialty: z.enum(["student_affairs", "educational_affairs", "school_affairs", "student_guidance"]).nullable().optional(),
+  }).parse(input))
+  .handler(async ({ data, context }) => {
+    const { data: allowed } = await context.supabase.rpc("has_role", { _user_id: context.userId, _role: "main_admin" });
+    if (!allowed) throw new Error("تعديل التكليفات متاح للمدير الرئيسي فقط");
+    if (data.staffId === context.userId) return { ok: false as const, error: "لا يمكن تعديل تكليفات حسابك الشخصي" };
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const unique = [...new Set(data.roles)];
+    const { error: deleteError } = await supabaseAdmin.from("user_roles").delete().eq("user_id", data.staffId).not("role", "in", `(${unique.join(",")})`);
+    if (deleteError) return { ok: false as const, error: "تعذر تحديث التكليفات" };
+    const { error: insertError } = await supabaseAdmin.from("user_roles").upsert(unique.map((role) => ({ user_id: data.staffId, role })), { onConflict: "user_id,role" });
+    if (insertError) return { ok: false as const, error: "تعذر حفظ التكليفات الجديدة" };
+    if (data.specialty !== undefined) {
+      await supabaseAdmin.from("profiles").update({ staff_specialty: data.specialty }).eq("id", data.staffId);
+    }
+    return { ok: true as const };
+  });
