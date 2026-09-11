@@ -176,7 +176,7 @@ export function PositiveModule({ userId, canManage = false }: { userId: string |
           <Input type="date" aria-label="إلى تاريخ" value={filters.to} onChange={(e) => setFilters({ ...filters, to: e.target.value })} />
         </div>
         {rows.length === 0
-          ? <Empty title="لا توجد سجلات" description="ابدأ بتسجيل السلوكيات الإيجابية لطلابك" />
+          ? <Empty title="لا توجد سجلات" subtitle="ابدأ بتسجيل السلوكيات الإيجابية لطلابك" />
           : <DataTable headers={["التاريخ", "الطالب", "الفصل", "السلوك", "الحصة", "النقاط", "المسجِّل", "مرفق", "إجراءات"]} rows={rows.map((r) => [
               formatDate(r.occurred_on), r.students?.full_name ?? "طالب",
               r.students?.classes ? `${r.students.classes.grades?.name ?? ""} / ${r.students.classes.name}` : "—",
@@ -299,7 +299,7 @@ function StudentLeaders({ records }: { records: Rec[] }) {
     return [...map.values()].map((s) => ({ ...s, growth: s.current - s.previous })).filter((s) => s.growth > 0).sort((a, b) => b.growth - a.growth).slice(0, 10);
   }, [records]);
 
-  if (totals.length === 0) return <Empty title="لا توجد نقاط بعد" description="سجّل سلوكيات إيجابية لتظهر لوحة المتصدرين" />;
+  if (totals.length === 0) return <Empty title="لا توجد نقاط بعد" subtitle="سجّل سلوكيات إيجابية لتظهر لوحة المتصدرين" />;
 
   return <div className="space-y-6">
     <div className="grid gap-4 sm:grid-cols-3">
@@ -315,7 +315,7 @@ function StudentLeaders({ records }: { records: Rec[] }) {
       rows={totals.slice(0, 10).map((s, index) => [medal(index), s.name, s.gradeName, s.className, <Badge key="p">{s.points}</Badge>, s.count])} />
     <div>
       <h3 className="mb-3 flex items-center gap-2 font-bold"><TrendingUp className="size-4" /> الطلاب الأكثر تحسنًا</h3>
-      {improved.length === 0 ? <Empty title="لا توجد بيانات كافية" description="يظهر التحسن بعد مرور شهر من التسجيلات" />
+      {improved.length === 0 ? <Empty title="لا توجد بيانات كافية" subtitle="يظهر التحسن بعد مرور شهر من التسجيلات" />
         : <DataTable headers={["الطالب", "الشهر الماضي", "الشهر الحالي", "مقدار التحسن"]}
             rows={improved.map((s) => [s.name, s.previous, s.current, <Badge key="g" variant="outline">+{s.growth}</Badge>])} />}
     </div>
@@ -344,7 +344,7 @@ function ClassLeaders({ records }: { records: Rec[] }) {
       <SelectTrigger className="w-56"><SelectValue /></SelectTrigger>
       <SelectContent><SelectItem value="week">أسبوعي</SelectItem><SelectItem value="month">شهري</SelectItem><SelectItem value="term">الفصل الدراسي</SelectItem></SelectContent>
     </Select>
-    {totals.length === 0 ? <Empty title="لا توجد نقاط في هذه الفترة" description="اختر فترة أخرى أو سجّل سلوكيات جديدة" />
+    {totals.length === 0 ? <Empty title="لا توجد نقاط في هذه الفترة" subtitle="اختر فترة أخرى أو سجّل سلوكيات جديدة" />
       : <DataTable headers={["الترتيب", "الفصل", "مجموع النقاط", "عدد السلوكيات"]}
           rows={totals.map((c, index) => [medal(index), c.name, <Badge key="p">{c.points}</Badge>, c.count])} />}
   </div>;
@@ -367,7 +367,7 @@ function TeacherLeaders({ records, nameOf }: { records: Rec[]; nameOf: (id: stri
     })).sort((a, b) => b.score - a.score);
   }, [records, nameOf]);
 
-  if (totals.length === 0) return <Empty title="لا يوجد تفاعل بعد" description="تظهر هنا مؤشرات تفاعل المعلمين مع السلوك الإيجابي" />;
+  if (totals.length === 0) return <Empty title="لا يوجد تفاعل بعد" subtitle="تظهر هنا مؤشرات تفاعل المعلمين مع السلوك الإيجابي" />;
   return <div className="space-y-4">
     <p className="text-sm text-muted-foreground">يُحتسب التفاعل من تنوع الطلاب وجودة وصف السلوك وعدد التسجيلات معًا، وليس من العدد فقط.</p>
     <DataTable headers={["الترتيب", "المعلم", "عدد التسجيلات", "عدد الطلاب المرصودين", "جودة التوثيق", "نقاط التفاعل"]}
