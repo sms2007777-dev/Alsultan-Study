@@ -45,7 +45,7 @@ export async function getDashboardData() {
       supabase.from("lateness").select("id,minutes_late,student_id,class_id,late_date,recorded_by").gte("late_date", weekStart.toISOString().slice(0, 10)),
       supabase.from("behavior_violations").select("id,severity,status,created_at,student_id,reported_by").order("created_at", { ascending: false }).limit(300),
       supabase.from("positive_behaviors").select("id,points,awarded_at,student_id,awarded_by").order("awarded_at", { ascending: false }).limit(300),
-      supabase.from("cases").select("id,title,status,priority,student_id,created_at").order("created_at", { ascending: false }).limit(30),
+      supabase.from("cases").select("id,title,status,priority,student_id,created_at,assigned_to,referred_by,referral_reason,problem_details,referrer_action").order("created_at", { ascending: false }).limit(30),
       supabase.from("classes").select("id,name,grade_id,grades(name)").order("name"),
       supabase.from("schools").select("*").limit(1).single(),
       supabase.from("profiles").select("id,full_name"),
