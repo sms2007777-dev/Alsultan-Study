@@ -131,8 +131,8 @@ export async function getBehaviorTypes() {
   return data;
 }
 
-export async function saveBehaviorType(input: { id?: string; schoolId: string; kind: "positive" | "violation"; name: string; points: number; severity: Severity; degree?: number | null; guideCategory?: string | null }) {
-  const payload = { school_id: input.schoolId, kind: input.kind, name: input.name.trim(), points: input.points, severity: input.severity, violation_degree: input.degree ?? null, guide_category: input.guideCategory?.trim() || null };
+export async function saveBehaviorType(input: { id?: string; schoolId: string; kind: "positive" | "violation"; name: string; points: number; severity: Severity; degree?: number | null; guideCategory?: string | null; deduction?: number | null }) {
+  const payload = { school_id: input.schoolId, kind: input.kind, name: input.name.trim(), points: input.points, severity: input.severity, violation_degree: input.degree ?? null, guide_category: input.guideCategory?.trim() || null, deduction_points: input.deduction ?? null };
   const { error } = input.id
     ? await supabase.from("behavior_types").update(payload).eq("id", input.id)
     : await supabase.from("behavior_types").insert(payload);
@@ -140,8 +140,10 @@ export async function saveBehaviorType(input: { id?: string; schoolId: string; k
 }
 
 export async function deleteBehaviorType(id: string) {
-  const { error } = await supabase.from("behavior_types").update({ is_active: false }).eq("id", id);
-  if (error) throw error;
+  const { error } = await supabase.from("behavior_types").delete().eq("id", id);
+  if (!error) return;
+  const { error: disableError } = await supabase.from("behavior_types").update({ is_active: false }).eq("id", id);
+  if (disableError) throw disableError;
 }
 
 export async function getPositiveRecords() {
@@ -161,13 +163,13 @@ export async function deletePositiveRecord(id: string) {
 }
 
 export async function getViolationRecords() {
-  const { data, error } = await supabase.from("behavior_violations").select("id,student_id,category,description,severity,status,occurred_at,violation_degree,guide_category,behavior_type_id").order("occurred_at", { ascending: false }).limit(300);
+  const { data, error } = await supabase.from("behavior_violations").select("id,student_id,category,description,severity,status,occurred_at,violation_degree,guide_category,behavior_type_id,deduction_points").order("occurred_at", { ascending: false }).limit(300);
   if (error) throw error;
   return data;
 }
 
-export async function updateViolationRecord(id: string, input: { category: string; description: string; severity: Severity; status: string }) {
-  const { error } = await supabase.from("behavior_violations").update({ category: input.category, description: input.description, severity: input.severity, status: input.status }).eq("id", id);
+export async function updateViolationRecord(id: string, input: { category: string; description: string; severity: Severity; status: string; degree?: number | null; deduction?: number | null }) {
+  const { error } = await supabase.from("behavior_violations").update({ category: input.category, description: input.description, severity: input.severity, status: input.status, violation_degree: input.degree ?? null, deduction_points: input.deduction ?? null }).eq("id", id);
   if (error) throw error;
 }
 
