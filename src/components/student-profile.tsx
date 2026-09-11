@@ -39,14 +39,30 @@ export function StudentProfileView() {
     const lateness = data.lateness.filter((r) => inTerm(r.late_date, term));
     const positives = data.positives.filter((r) => inTerm(r.awarded_at.slice(0, 10), term));
     const violations = data.violations.filter((r) => inTerm(r.occurred_at.slice(0, 10), term));
+    const absenceRows = attendance.filter((r) => r.status !== "present");
+    const absenceDeduction = absenceRows.reduce((s, r) => s + (r.deduction_points ?? 0), 0);
+    const latenessDeduction = lateness.reduce((s, r) => s + (r.deduction_points ?? 0), 0);
+    const violationDeduction = violations.reduce((s, r) => s + (r.deduction_points ?? 0), 0);
     return {
       attendance, lateness, positives, violations,
-      absences: attendance.filter((r) => r.status !== "present").length,
+      absences: absenceRows.length,
+      excusedAbsences: absenceRows.filter((r) => r.status === "excused").length,
+      unexcusedAbsences: absenceRows.filter((r) => r.status === "absent").length,
+      fullDayAbsences: absenceRows.filter((r) => (r.absence_type ?? "full_day") === "full_day").length,
+      periodAbsences: absenceRows.filter((r) => r.absence_type === "period").length,
+      morningLate: lateness.filter((r) => (r.late_type ?? "morning") === "morning").length,
+      classLate: lateness.filter((r) => r.late_type === "class").length,
       minutes: lateness.reduce((s, r) => s + r.minutes_late, 0),
       points: positives.reduce((s, r) => s + r.points, 0),
-      deductions: violations.reduce((s, r) => s + (r.deduction_points ?? 0), 0),
+      absenceDeduction, latenessDeduction, violationDeduction,
+      deductions: absenceDeduction + latenessDeduction + violationDeduction,
     };
   }, [data, term]);
+
+  const duration = (total: number) => {
+    const h = Math.floor(total / 60);
+    return h ? `${h} ساعة و${total % 60} دقيقة` : `${total} دقيقة`;
+  };
 
   const studentName = data?.student?.full_name ?? "";
   const sheet = () => {
