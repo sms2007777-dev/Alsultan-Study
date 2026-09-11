@@ -1260,6 +1260,10 @@ export type Database = {
         | "awaiting_guardian"
         | "resolved"
         | "closed"
+        | "with_vice_principal"
+        | "returned_for_completion"
+        | "with_counselor"
+        | "follow_up"
       notification_channel: "in_app" | "sms" | "whatsapp"
       severity_level: "low" | "medium" | "high" | "critical"
     }
@@ -1406,6 +1410,10 @@ export const Constants = {
         "awaiting_guardian",
         "resolved",
         "closed",
+        "with_vice_principal",
+        "returned_for_completion",
+        "with_counselor",
+        "follow_up",
       ],
       notification_channel: ["in_app", "sms", "whatsapp"],
       severity_level: ["low", "medium", "high", "critical"],
