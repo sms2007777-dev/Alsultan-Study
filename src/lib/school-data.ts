@@ -139,4 +139,7 @@ export async function addCase(input: { studentId: string; title: string; descrip
   const { data, error } = await supabase.from("cases").insert({ student_id: input.studentId, title: input.title, description: input.description, problem_details: input.description, priority: input.priority, referred_by: input.userId, assigned_to: input.assignedTo ?? null, referral_reason: input.reason ?? input.title, referrer_action: input.referrerAction ?? null, status: input.assignedTo ? "referred" : "new" }).select("id").single();
   if (error) throw error;
   await supabase.from("case_actions").insert({ case_id: data.id, actor_id: input.userId, action_type: "created", to_status: "new", notes: "تم فتح الحالة" });
+  if (input.assignedTo) {
+    await supabase.from("notifications").insert({ recipient_id: input.assignedTo, student_id: input.studentId, channel: "in_app", title: "إحالة جديدة بانتظارك", body: `${input.title} — يرجى تأكيد الاستلام`, status: "sent", sent_by: input.userId, sent_at: new Date().toISOString() });
+  }
 }
