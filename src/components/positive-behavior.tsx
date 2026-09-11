@@ -12,6 +12,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { DataTable, Empty, Loading, Module, formatDate } from "@/components/shared-ui";
+import { CancelledBadge, RecordActions, useRecordPolicy } from "@/components/record-actions";
 import { TypesManager } from "@/components/behavior-views";
 import { getExcuseUrl, uploadExcuseFile } from "@/lib/school-data";
 import {
@@ -34,7 +35,7 @@ const emptyForm = {
   category: "", description: "", points: 5, attachmentPath: null as string | null, encouragement: "",
 };
 
-export function PositiveModule({ userId, canManage = false }: { userId: string | undefined; canManage?: boolean }) {
+export function PositiveModule({ userId, canManage = false, roles = [] }: { userId: string | undefined; canManage?: boolean; roles?: string[] }) {
   const qc = useQueryClient();
   const students = useQuery({ queryKey: ["student-list"], queryFn: getStudentList });
   const types = useQuery({ queryKey: ["behavior-types"], queryFn: getBehaviorTypes });
@@ -48,6 +49,10 @@ export function PositiveModule({ userId, canManage = false }: { userId: string |
   const [saving, setSaving] = useState(false);
   const [form, setForm] = useState({ ...emptyForm });
   const [filters, setFilters] = useState({ search: "", classId: "all", category: "all", from: "", to: "" });
+  const [editReason, setEditReason] = useState("");
+  const [showCancelled, setShowCancelled] = useState(false);
+  const policy = useRecordPolicy(roles, userId);
+  const activeRecords = useMemo(() => (records.data ?? []).filter((r) => !r.is_cancelled), [records.data]);
 
   const positiveTypes = (types.data ?? []).filter((t) => t.kind === "positive" && t.is_active);
   const allStudents = students.data ?? [];
@@ -78,9 +83,10 @@ export function PositiveModule({ userId, canManage = false }: { userId: string |
       if (filters.from && r.occurred_on < filters.from) return false;
       if (filters.to && r.occurred_on > filters.to) return false;
       if (term && !`${student?.full_name ?? ""} ${student?.student_number ?? ""} ${r.category}`.includes(term)) return false;
+      if (!showCancelled && r.is_cancelled) return false;
       return true;
     });
-  }, [records.data, filters]);
+  }, [records.data, filters, showCancelled]);
 
   const teacherName = (id: string | null) => (teachers.data?.teachers ?? []).find((t) => t.id === id)?.full_name ?? "—";
 
@@ -104,7 +110,10 @@ export function PositiveModule({ userId, canManage = false }: { userId: string |
     setSaving(true);
     try {
       if (editId) {
+        if (!editReason.trim()) { toast.error("يرجى كتابة سبب التعديل"); setSaving(false); return; }
+        if (!window.confirm("هل أنت متأكد من تعديل هذا السجل؟ سيتم تحديث البيانات والإحصائيات المرتبطة به.")) { setSaving(false); return; }
         await updatePositiveRecord(editId, {
+          editReason,
           userId, category: form.category, description: form.description, points: form.points,
           occurredOn: form.occurredOn, periodNumber: form.periodNumber ? Number(form.periodNumber) : null,
           attachmentPath: form.attachmentPath, encouragement: form.encouragement || null,
@@ -129,7 +138,7 @@ export function PositiveModule({ userId, canManage = false }: { userId: string |
         if (message) toast.success(message, { duration: 6000 });
       }
       toast.success("تم حفظ السلوك الإيجابي");
-      setOpen(false);
+      setOpen(false); setEditReason("");
       qc.invalidateQueries({ queryKey: ["positive-records"] });
       qc.invalidateQueries({ queryKey: ["dashboard"] });
       qc.invalidateQueries({ queryKey: ["boards"] });
@@ -174,18 +183,20 @@ export function PositiveModule({ userId, canManage = false }: { userId: string |
           </Select>
           <Input type="date" aria-label="من تاريخ" value={filters.from} onChange={(e) => setFilters({ ...filters, from: e.target.value })} />
           <Input type="date" aria-label="إلى تاريخ" value={filters.to} onChange={(e) => setFilters({ ...filters, to: e.target.value })} />
+          <Button variant={showCancelled ? "secondary" : "outline"} onClick={() => setShowCancelled(!showCancelled)}>{showCancelled ? "إخفاء الملغاة" : "عرض السجلات الملغاة"}</Button>
         </div>
         {rows.length === 0
           ? <Empty title="لا توجد سجلات" subtitle="ابدأ بتسجيل السلوكيات الإيجابية لطلابك" />
-          : <DataTable headers={["التاريخ", "الطالب", "الفصل", "السلوك", "الحصة", "النقاط", "المسجِّل", "مرفق", "إجراءات"]} rows={rows.map((r) => [
+          : <DataTable headers={["التاريخ", "الطالب", "الفصل", "السلوك", "الحصة", "النقاط", "المسجِّل", "مرفق", "الاعتماد", "إجراءات"]} rows={rows.map((r) => [
               formatDate(r.occurred_on), r.students?.full_name ?? "طالب",
               r.students?.classes ? `${r.students.classes.grades?.name ?? ""} / ${r.students.classes.name}` : "—",
               r.category, r.period_number ? `الحصة ${r.period_number}` : "—",
               <Badge key="p">+{r.points}</Badge>, teacherName(r.awarded_by),
               r.attachment_path ? <Button key="f" size="icon" variant="ghost" aria-label="عرض المرفق" onClick={() => openAttachment(r.attachment_path!)}><Paperclip className="size-4" /></Button> : "—",
+              r.is_cancelled ? <CancelledBadge key="c" reason={r.cancel_reason} /> : <Badge key="c" variant="secondary">معتمد</Badge>,
               <div key="a" className="flex gap-1">
-                {(canManage || r.awarded_by === userId) && <Button size="icon" variant="ghost" aria-label="تعديل" onClick={() => {
-                  setEditId(r.id);
+                {!r.is_cancelled && policy.canEdit(r.awarded_by, r.created_at) && <Button size="icon" variant="ghost" aria-label="تعديل" title="تعديل" onClick={() => {
+                  setEditId(r.id); setEditReason("");
                   setForm({
                     gradeId: "", classId: r.students?.class_id ?? "", studentId: r.student_id, occurredOn: r.occurred_on,
                     periodNumber: r.period_number ? String(r.period_number) : "", category: r.category,
@@ -194,14 +205,17 @@ export function PositiveModule({ userId, canManage = false }: { userId: string |
                   });
                   setOpen(true);
                 }}><Pencil className="size-4" /></Button>}
-                {canManage && <Button size="icon" variant="ghost" aria-label="حذف" onClick={() => remove(r.id)}><Trash2 className="size-4 text-destructive" /></Button>}
+                <RecordActions entity="positive_behaviors" id={r.id} isCancelled={r.is_cancelled}
+                  canCancel={policy.canCancel(r.awarded_by, r.created_at)} canRestore={policy.isAdmin}
+                  invalidate={[["positive-records"], ["dashboard"], ["boards"], ["student-profile"], ["cancelled-records"]]} />
+                {policy.isAdmin && canManage && <Button size="icon" variant="ghost" aria-label="حذف نهائي" title="حذف نهائي" onClick={() => remove(r.id)}><Trash2 className="size-4 text-destructive" /></Button>}
               </div>,
             ])} />}
       </TabsContent>
 
-      <TabsContent value="students"><StudentLeaders records={records.data ?? []} /></TabsContent>
-      <TabsContent value="classes"><ClassLeaders records={records.data ?? []} /></TabsContent>
-      <TabsContent value="teachers"><TeacherLeaders records={records.data ?? []} nameOf={teacherName} /></TabsContent>
+      <TabsContent value="students"><StudentLeaders records={activeRecords} /></TabsContent>
+      <TabsContent value="classes"><ClassLeaders records={activeRecords} /></TabsContent>
+      <TabsContent value="teachers"><TeacherLeaders records={activeRecords} nameOf={teacherName} /></TabsContent>
       <TabsContent value="types"><TypesManager kind="positive" schoolId={context.data?.school?.id} canManage={canManage} /></TabsContent>
       {canManage && <TabsContent value="settings">
         <MotivationSettings schoolId={context.data?.school?.id} userId={userId}
@@ -253,6 +267,7 @@ export function PositiveModule({ userId, canManage = false }: { userId: string |
           <div><Label>النقاط</Label><Input className="mt-2" type="number" min={1} max={100} value={form.points} onChange={(e) => setForm({ ...form, points: Number(e.target.value) })} /></div>
           <div><Label>وصف الموقف</Label><Textarea className="mt-2" value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} /></div>
           <div><Label>رسالة تشجيعية (تُنشأ تلقائيًا إذا تُركت فارغة)</Label><Textarea className="mt-2" value={form.encouragement} onChange={(e) => setForm({ ...form, encouragement: e.target.value })} /></div>
+          {editId && <div><Label>سبب التعديل</Label><Textarea className="mt-2" value={editReason} onChange={(e) => setEditReason(e.target.value)} placeholder="مثال: تصحيح عدد النقاط" /></div>}
           <div><Label>مرفق (صورة أو مستند)</Label>
             <Input className="mt-2" type="file" accept="image/*,.pdf" onChange={(e) => { const file = e.target.files?.[0]; if (file) void upload(file); }} />
             {form.attachmentPath && <p className="mt-1 text-xs text-muted-foreground">تم إرفاق ملف</p>}

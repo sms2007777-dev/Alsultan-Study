@@ -6,6 +6,7 @@ import {
   Activity, AlertTriangle, Award, Bell, BookOpenCheck, CheckCircle2, ChevronLeft, ClipboardCheck,
   Clock3, FileDown, FileSpreadsheet, FolderKanban, GraduationCap, Menu, MessageCircle,
   Moon, Plus, Settings, ShieldCheck, Sparkles, Sun, Upload, UserRoundCheck, Users, Send, Download,
+  Undo2,
 } from "lucide-react";
 import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { toast } from "sonner";
@@ -25,6 +26,7 @@ import { getCurrentProfile, getDashboardData, getStudentsForClass, getGuardianCo
 import { sendTaqnyatSms, updateMyAccount } from "@/lib/admin.functions";
 import { StudentsView, TeachersView, ClassesView, StaffView } from "@/components/people-views";
 import { ViolationsView, BoardsView, BehaviorRulesView } from "@/components/behavior-views";
+import { CancelledRecordsView } from "@/components/cancelled-records";
 import { PositiveModule } from "@/components/positive-behavior";
 import { TeacherWorkspace } from "@/components/teacher-workspace";
 import { DetailedReportsView } from "@/components/reports-view";
@@ -34,7 +36,7 @@ import { AttendanceModule } from "@/components/attendance-views";
 import { applyPrimaryColor, colorPresets, fontOptions, fontScales, useAppearance } from "@/lib/appearance";
 import { primaryRole, getStaffList, routeCase, acknowledgeCase, getMyNotifications, markNotificationRead } from "@/lib/people-data";
 
-type Section = "dashboard" | "teacher" | "students" | "teachers" | "staff" | "classes" | "attendance" | "positive" | "violations" | "boards" | "cases" | "communications" | "reports" | "student-file" | "rules" | "settings" | "audit";
+type Section = "dashboard" | "teacher" | "students" | "teachers" | "staff" | "classes" | "attendance" | "positive" | "violations" | "boards" | "cases" | "communications" | "reports" | "student-file" | "rules" | "settings" | "audit" | "cancelled";
 const navigation = [
   { id: "dashboard" as const, label: "نظرة عامة", icon: Activity },
   { id: "teacher" as const, label: "صفحة المعلم", icon: UserRoundCheck },
@@ -51,6 +53,7 @@ const navigation = [
   { id: "reports" as const, label: "التقارير", icon: FileSpreadsheet },
   { id: "student-file" as const, label: "ملف الطالب", icon: UserRoundCheck },
   { id: "rules" as const, label: "قواعد السلوك", icon: BookOpenCheck },
+  { id: "cancelled" as const, label: "السجلات الملغاة", icon: Undo2 },
   { id: "audit" as const, label: "سجل التدقيق", icon: ShieldCheck },
   { id: "settings" as const, label: "الإعدادات", icon: Settings },
 ];
@@ -111,8 +114,8 @@ export function SchoolPlatform() {
           {section === "teachers" && <TeachersView />}
           {section === "staff" && <StaffView />}
           {section === "classes" && <ClassesView />}
-          {section === "positive" && <PositiveModule userId={profile?.id} canManage={roles.includes("main_admin") || roles.includes("principal")} />}
-          {section === "violations" && <ViolationsView userId={profile?.id} canManage={roles.includes("main_admin") || roles.includes("principal")} />}
+          {section === "positive" && <PositiveModule userId={profile?.id} roles={roles} canManage={roles.includes("main_admin") || roles.includes("principal")} />}
+          {section === "violations" && <ViolationsView userId={profile?.id} roles={roles} canManage={roles.includes("main_admin") || roles.includes("principal")} />}
           {section === "boards" && <BoardsView canSeeViolations={!roles.includes("student") || roles.length > 1} />}
           {section === "cases" && <ReferralsView {...(profile?.id ? { userId: profile.id } : {})} {...(role ? { role } : {})} roles={roles} />}
           {section === "communications" && <CommunicationsView data={data} />}
@@ -120,6 +123,7 @@ export function SchoolPlatform() {
           {section === "student-file" && <StudentProfileView />}
           {section === "rules" && <BehaviorRulesView canManage={roles.includes("main_admin")} />}
           {section === "settings" && <SettingsView school={data?.school} canManageTheme={roles.includes("main_admin")} onSaved={()=>queryClient.invalidateQueries({queryKey:["dashboard"]})} />}
+          {section === "cancelled" && <CancelledRecordsView userId={profile?.id} canManage={roles.includes("main_admin")} />}
           {section === "audit" && <AuditView />}
         </>}
       </main>
@@ -134,7 +138,7 @@ function Sidebar({ profileName, role, roleCode, roles, section, setSection, sign
     if(code==="student")return ["dashboard","boards"].includes(item.id);
     if(item.id==="rules")return code!=="student";
     if(code==="teacher")return ["dashboard","teacher","attendance","positive","violations","boards","cases","student-file","rules"].includes(item.id);
-    if(item.id==="audit")return code==="main_admin"||code==="principal";
+    if(item.id==="audit"||item.id==="cancelled")return code==="main_admin"||code==="principal";
     if(item.id==="settings"||item.id==="staff"||item.id==="teachers")return code==="main_admin";
     return true;
   };

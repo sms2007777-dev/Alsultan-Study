@@ -11,6 +11,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { DataTable, Loading, Module } from "@/components/shared-ui";
+import { CancelledBadge, RecordActions, useRecordPolicy } from "@/components/record-actions";
 import { getStudentList, getClassList } from "@/lib/people-data";
 import {
   listAttendanceRecords, listLatenessRecords, saveAttendance, saveLateness,
@@ -37,13 +38,13 @@ type FormState = {
   absenceType: "full_day" | "period"; lateType: "morning" | "class";
   period: number; hours: number; minutes: number;
   deduction: number; notes: string;
-  attachmentPath: string | null;
+  attachmentPath: string | null; editReason: string;
 };
 
 const emptyForm = (): FormState => ({
   gradeId: "", classId: "", studentId: "", date: today(), excused: false,
   absenceType: "full_day", lateType: "morning", period: 1, hours: 0, minutes: 15,
-  deduction: 0, notes: "", attachmentPath: null,
+  deduction: 0, notes: "", attachmentPath: null, editReason: "",
 });
 
 export function AttendanceModule({ userId, role }: { userId?: string | undefined; role?: string | undefined }) {
@@ -58,7 +59,9 @@ export function AttendanceModule({ userId, role }: { userId?: string | undefined
   const lateness = useQuery({ queryKey: ["lateness-records"], queryFn: listLatenessRecords });
 
   const isManagement = Boolean(role && managementRoles.includes(role));
-  const canModify = (recordedBy: string) => isManagement || recordedBy === userId;
+  const policy = useRecordPolicy(role ? [role] : [], userId);
+  const canModify = (recordedBy: string, createdAt?: string | null) =>
+    policy.canEdit(recordedBy, createdAt ?? null) || (isManagement && !createdAt);
 
   const grades = useMemo(() => {
     const map = new Map<string, string>();
@@ -91,6 +94,7 @@ export function AttendanceModule({ userId, role }: { userId?: string | undefined
       deduction: record.deduction_points ?? 0,
       notes: record.reason ?? "",
       attachmentPath: record.attachment_path,
+      editReason: "",
     });
     setDialogKind("absence");
   }
@@ -112,6 +116,7 @@ export function AttendanceModule({ userId, role }: { userId?: string | undefined
       deduction: record.deduction_points ?? 0,
       notes: record.reason ?? "",
       attachmentPath: record.attachment_path,
+      editReason: "",
     });
     setDialogKind("late");
   }
@@ -152,7 +157,7 @@ export function AttendanceModule({ userId, role }: { userId?: string | undefined
           records={attendance.data ?? []} loading={attendance.isLoading}
           onCreate={() => openCreate("absence")} onEdit={openEditAttendance}
           onDelete={(id) => removeRecord("absence", id)} canModify={canModify}
-          onAttachment={openAttachment}
+          onAttachment={openAttachment} policy={policy}
         />
       </TabsContent>
 
@@ -161,12 +166,12 @@ export function AttendanceModule({ userId, role }: { userId?: string | undefined
           records={lateness.data ?? []} loading={lateness.isLoading}
           onCreate={() => openCreate("late")} onEdit={openEditLateness}
           onDelete={(id) => removeRecord("late", id)} canModify={canModify}
-          onAttachment={openAttachment}
+          onAttachment={openAttachment} policy={policy}
         />
       </TabsContent>
 
       <TabsContent value="stats">
-        <StatsTab attendance={attendance.data ?? []} lateness={lateness.data ?? []} classes={classes.data ?? []} />
+        <StatsTab attendance={(attendance.data ?? []).filter((r) => !r.is_cancelled)} lateness={(lateness.data ?? []).filter((r) => !r.is_cancelled)} classes={classes.data ?? []} />
       </TabsContent>
     </Tabs>
 
@@ -198,14 +203,16 @@ function studentText(record: { students: { full_name: string; student_number: st
   };
 }
 
-function AbsenceTab({ records, loading, onCreate, onEdit, onDelete, canModify, onAttachment }: {
+function AbsenceTab({ records, loading, onCreate, onEdit, onDelete, canModify, onAttachment, policy }: {
   records: AttendanceRecord[]; loading: boolean; onCreate: () => void;
   onEdit: (r: AttendanceRecord) => void; onDelete: (id: string) => void;
-  canModify: (recordedBy: string) => boolean; onAttachment: (path: string) => void;
+  canModify: (recordedBy: string, createdAt?: string | null) => boolean; onAttachment: (path: string) => void;
+  policy: ReturnType<typeof useRecordPolicy>;
 }) {
   const [search, setSearch] = useState("");
   const [excuse, setExcuse] = useState("all");
   const [type, setType] = useState("all");
+  const [showCancelled, setShowCancelled] = useState(false);
 
   const rows = useMemo(() => records.filter((r) => {
     if (r.status === "present") return false;
@@ -215,8 +222,11 @@ function AbsenceTab({ records, loading, onCreate, onEdit, onDelete, canModify, o
     if (excuse === "excused" && r.status !== "excused") return false;
     if (excuse === "unexcused" && r.status !== "absent") return false;
     if (type !== "all" && (r.absence_type ?? "full_day") !== type) return false;
+    if (!showCancelled && r.is_cancelled) return false;
     return true;
   }), [records, search, excuse, type]);
+
+  const active = rows.filter((r) => !r.is_cancelled);
 
   if (loading) return <Loading />;
 
@@ -224,14 +234,15 @@ function AbsenceTab({ records, loading, onCreate, onEdit, onDelete, canModify, o
     <Toolbar search={search} setSearch={setSearch} onCreate={onCreate} createLabel="تسجيل غياب" filters={<>
       <Select value={excuse} onValueChange={setExcuse}><SelectTrigger><SelectValue /></SelectTrigger><SelectContent><SelectItem value="all">كل حالات العذر</SelectItem><SelectItem value="excused">غياب بعذر</SelectItem><SelectItem value="unexcused">غياب بدون عذر</SelectItem></SelectContent></Select>
       <Select value={type} onValueChange={setType}><SelectTrigger><SelectValue /></SelectTrigger><SelectContent><SelectItem value="all">كل الأنواع</SelectItem><SelectItem value="full_day">يوم كامل</SelectItem><SelectItem value="period">حصة دراسية</SelectItem></SelectContent></Select>
+      <Button variant={showCancelled ? "secondary" : "outline"} onClick={() => setShowCancelled(!showCancelled)}>{showCancelled ? "إخفاء الملغاة" : "عرض السجلات الملغاة"}</Button>
     </>} />
     <div className="mb-4 grid gap-3 sm:grid-cols-3">
-      <Stat label="عدد السجلات" value={rows.length} />
-      <Stat label="بعذر / بدون عذر" value={`${rows.filter((r) => r.status === "excused").length} / ${rows.filter((r) => r.status === "absent").length}`} />
-      <Stat label="مجموع درجات الحسم" value={rows.reduce((s, r) => s + (r.deduction_points ?? 0), 0)} />
+      <Stat label="عدد السجلات المعتمدة" value={active.length} />
+      <Stat label="بعذر / بدون عذر" value={`${active.filter((r) => r.status === "excused").length} / ${active.filter((r) => r.status === "absent").length}`} />
+      <Stat label="مجموع درجات الحسم" value={active.reduce((s, r) => s + (r.deduction_points ?? 0), 0)} />
     </div>
     <DataTable
-      headers={["الطالب", "الصف/الفصل", "التاريخ", "نوع العذر", "نوع الغياب", "الحصة", "درجة الحسم", "الملاحظات", "آخر تعديل", "الإجراءات"]}
+      headers={["الطالب", "الصف/الفصل", "التاريخ", "نوع العذر", "نوع الغياب", "الحصة", "درجة الحسم", "الملاحظات", "الحالة", "آخر تعديل", "الإجراءات"]}
       rows={rows.map((r) => {
         const info = studentText(r);
         return [
@@ -243,10 +254,14 @@ function AbsenceTab({ records, loading, onCreate, onEdit, onDelete, canModify, o
           r.period_number ? periodLabels[r.period_number] : "يوم كامل",
           r.deduction_points ?? 0,
           <span key="r" className="flex items-center gap-2">{r.reason || "—"}{r.attachment_path && <button type="button" onClick={() => onAttachment(r.attachment_path!)} className="text-primary"><Paperclip className="size-4" /></button>}</span>,
+          r.is_cancelled ? <CancelledBadge key="c" reason={r.cancel_reason} /> : <Badge key="c" variant="secondary">معتمد</Badge>,
           r.updated_by ? new Date(r.updated_at).toLocaleString("ar-SA") : "—",
           <span key="a" className="flex gap-1">
-            {canModify(r.recorded_by) && <Button size="icon" variant="ghost" onClick={() => onEdit(r)} aria-label="تعديل"><Pencil className="size-4" /></Button>}
-            {canModify(r.recorded_by) && <Button size="icon" variant="ghost" onClick={() => onDelete(r.id)} aria-label="حذف"><Trash2 className="size-4 text-destructive" /></Button>}
+            {!r.is_cancelled && canModify(r.recorded_by, r.recorded_at) && <Button size="icon" variant="ghost" onClick={() => onEdit(r)} aria-label="تعديل" title="تعديل"><Pencil className="size-4" /></Button>}
+            <RecordActions entity="attendance" id={r.id} isCancelled={r.is_cancelled}
+              canCancel={policy.canCancel(r.recorded_by, r.recorded_at)} canRestore={policy.isAdmin}
+              invalidate={[["attendance-records"], ["dashboard"], ["boards"], ["student-profile"], ["cancelled-records"]]} />
+            {policy.isAdmin && <Button size="icon" variant="ghost" onClick={() => onDelete(r.id)} aria-label="حذف نهائي" title="حذف نهائي"><Trash2 className="size-4 text-destructive" /></Button>}
           </span>,
         ];
       })}
@@ -254,14 +269,16 @@ function AbsenceTab({ records, loading, onCreate, onEdit, onDelete, canModify, o
   </div>;
 }
 
-function LatenessTab({ records, loading, onCreate, onEdit, onDelete, canModify, onAttachment }: {
+function LatenessTab({ records, loading, onCreate, onEdit, onDelete, canModify, onAttachment, policy }: {
   records: LatenessRecord[]; loading: boolean; onCreate: () => void;
   onEdit: (r: LatenessRecord) => void; onDelete: (id: string) => void;
-  canModify: (recordedBy: string) => boolean; onAttachment: (path: string) => void;
+  canModify: (recordedBy: string, createdAt?: string | null) => boolean; onAttachment: (path: string) => void;
+  policy: ReturnType<typeof useRecordPolicy>;
 }) {
   const [search, setSearch] = useState("");
   const [excuse, setExcuse] = useState("all");
   const [type, setType] = useState("all");
+  const [showCancelled, setShowCancelled] = useState(false);
 
   const rows = useMemo(() => records.filter((r) => {
     const info = studentText(r);
@@ -270,8 +287,11 @@ function LatenessTab({ records, loading, onCreate, onEdit, onDelete, canModify, 
     if (excuse === "excused" && !r.excused) return false;
     if (excuse === "unexcused" && r.excused) return false;
     if (type !== "all" && (r.late_type ?? "morning") !== type) return false;
+    if (!showCancelled && r.is_cancelled) return false;
     return true;
   }), [records, search, excuse, type]);
+
+  const active = rows.filter((r) => !r.is_cancelled);
 
   if (loading) return <Loading />;
 
@@ -279,14 +299,15 @@ function LatenessTab({ records, loading, onCreate, onEdit, onDelete, canModify, 
     <Toolbar search={search} setSearch={setSearch} onCreate={onCreate} createLabel="تسجيل تأخر" filters={<>
       <Select value={excuse} onValueChange={setExcuse}><SelectTrigger><SelectValue /></SelectTrigger><SelectContent><SelectItem value="all">كل حالات العذر</SelectItem><SelectItem value="excused">بعذر</SelectItem><SelectItem value="unexcused">بدون عذر</SelectItem></SelectContent></Select>
       <Select value={type} onValueChange={setType}><SelectTrigger><SelectValue /></SelectTrigger><SelectContent><SelectItem value="all">كل الأنواع</SelectItem><SelectItem value="morning">تأخر عن الطابور</SelectItem><SelectItem value="class">تأخر عن حصة</SelectItem></SelectContent></Select>
+      <Button variant={showCancelled ? "secondary" : "outline"} onClick={() => setShowCancelled(!showCancelled)}>{showCancelled ? "إخفاء الملغاة" : "عرض السجلات الملغاة"}</Button>
     </>} />
     <div className="mb-4 grid gap-3 sm:grid-cols-3">
-      <Stat label="عدد السجلات" value={rows.length} />
-      <Stat label="إجمالي مدة التأخر" value={minutesLabel(rows.reduce((s, r) => s + r.minutes_late, 0))} />
-      <Stat label="مجموع درجات الحسم" value={rows.reduce((s, r) => s + (r.deduction_points ?? 0), 0)} />
+      <Stat label="عدد السجلات المعتمدة" value={active.length} />
+      <Stat label="إجمالي مدة التأخر" value={minutesLabel(active.reduce((s, r) => s + r.minutes_late, 0))} />
+      <Stat label="مجموع درجات الحسم" value={active.reduce((s, r) => s + (r.deduction_points ?? 0), 0)} />
     </div>
     <DataTable
-      headers={["الطالب", "الصف/الفصل", "التاريخ", "نوع العذر", "نوع التأخر", "الحصة", "مدة التأخر", "درجة الحسم", "الملاحظات", "آخر تعديل", "الإجراءات"]}
+      headers={["الطالب", "الصف/الفصل", "التاريخ", "نوع العذر", "نوع التأخر", "الحصة", "مدة التأخر", "درجة الحسم", "الملاحظات", "الحالة", "آخر تعديل", "الإجراءات"]}
       rows={rows.map((r) => {
         const info = studentText(r);
         return [
@@ -299,10 +320,14 @@ function LatenessTab({ records, loading, onCreate, onEdit, onDelete, canModify, 
           minutesLabel(r.minutes_late),
           r.deduction_points ?? 0,
           <span key="r" className="flex items-center gap-2">{r.reason || "—"}{r.attachment_path && <button type="button" onClick={() => onAttachment(r.attachment_path!)} className="text-primary"><Paperclip className="size-4" /></button>}</span>,
+          r.is_cancelled ? <CancelledBadge key="c" reason={r.cancel_reason} /> : <Badge key="c" variant="secondary">معتمد</Badge>,
           r.updated_by ? new Date(r.updated_at).toLocaleString("ar-SA") : "—",
           <span key="a" className="flex gap-1">
-            {canModify(r.recorded_by) && <Button size="icon" variant="ghost" onClick={() => onEdit(r)} aria-label="تعديل"><Pencil className="size-4" /></Button>}
-            {canModify(r.recorded_by) && <Button size="icon" variant="ghost" onClick={() => onDelete(r.id)} aria-label="حذف"><Trash2 className="size-4 text-destructive" /></Button>}
+            {!r.is_cancelled && canModify(r.recorded_by, r.created_at) && <Button size="icon" variant="ghost" onClick={() => onEdit(r)} aria-label="تعديل" title="تعديل"><Pencil className="size-4" /></Button>}
+            <RecordActions entity="lateness" id={r.id} isCancelled={r.is_cancelled}
+              canCancel={policy.canCancel(r.recorded_by, r.created_at)} canRestore={policy.isAdmin}
+              invalidate={[["lateness-records"], ["dashboard"], ["boards"], ["student-profile"], ["cancelled-records"]]} />
+            {policy.isAdmin && <Button size="icon" variant="ghost" onClick={() => onDelete(r.id)} aria-label="حذف نهائي" title="حذف نهائي"><Trash2 className="size-4 text-destructive" /></Button>}
           </span>,
         ];
       })}
@@ -443,6 +468,10 @@ function RecordDialog({ kind, form, setForm, onClose, grades, classes, students,
       toast.error("أدخل مدة تأخر صحيحة (الدقائق من 0 إلى 59)"); return;
     }
     if (form.deduction < 0) { toast.error("درجة الحسم يجب ألا تكون سالبة"); return; }
+    if (form.id) {
+      if (!form.editReason.trim()) { toast.error("يرجى كتابة سبب التعديل"); return; }
+      if (!window.confirm("هل أنت متأكد من تعديل هذا السجل؟ سيتم تحديث البيانات والإحصائيات المرتبطة به.")) return;
+    }
     setBusy(true);
     try {
       const duplicate = kind === "absence"
@@ -460,6 +489,7 @@ function RecordDialog({ kind, form, setForm, onClose, grades, classes, students,
           date: form.date, absenceType: form.absenceType,
           periodNumber: form.absenceType === "period" ? form.period : null,
           deduction: form.deduction, reason: form.notes, attachmentPath,
+          editReason: form.editReason,
         };
         if (form.id) await updateAttendanceRecord(form.id, payload); else await saveAttendance(payload);
       } else {
@@ -468,6 +498,7 @@ function RecordDialog({ kind, form, setForm, onClose, grades, classes, students,
           minutes: totalMinutes, date: form.date, lateType: form.lateType,
           periodNumber: form.lateType === "class" ? form.period : null,
           excused: form.excused, deduction: form.deduction, reason: form.notes, attachmentPath,
+          editReason: form.editReason,
         };
         if (form.id) await updateLatenessRecord(form.id, payload); else await saveLateness(payload);
       }
@@ -504,6 +535,7 @@ function RecordDialog({ kind, form, setForm, onClose, grades, classes, students,
         <div><Label>درجة الخصم</Label><Input className="mt-2" type="number" min={0} step="0.5" value={form.deduction} onChange={(e) => set("deduction", Number(e.target.value))} /></div>
         <div><Label>مرفق العذر (اختياري)</Label><Input className="mt-2" type="file" accept="image/*,application/pdf" onChange={(e) => setFile(e.target.files?.[0] ?? null)} /></div>
         <div className="sm:col-span-2"><Label>ملاحظات (اختياري)</Label><Textarea className="mt-2" value={form.notes} onChange={(e) => set("notes", e.target.value)} rows={3} /></div>
+        {form.id && <div className="sm:col-span-2"><Label>سبب التعديل</Label><Textarea className="mt-2" value={form.editReason} onChange={(e) => set("editReason", e.target.value)} rows={2} placeholder="مثال: تصحيح رقم الحصة" /></div>}
       </div>
       <DialogFooter className="gap-2">
         <Button variant="outline" onClick={onClose}>إلغاء</Button>

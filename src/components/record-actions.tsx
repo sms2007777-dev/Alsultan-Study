@@ -1,0 +1,116 @@
+import { useState } from "react";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { History, RotateCcw, Undo2 } from "lucide-react";
+import { toast } from "sonner";
+import { Button } from "@/components/ui/button";
+import { Badge } from "@/components/ui/badge";
+import { Label } from "@/components/ui/label";
+import { Textarea } from "@/components/ui/textarea";
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { formatDate } from "@/components/shared-ui";
+import { canEditRecord, getEditSettings, getRecordHistory, setRecordCancelled, type RecordEntity } from "@/lib/people-data";
+
+const managerRoles = ["main_admin", "principal", "vice_principal"];
+
+export function useRecordPolicy(roles: string[] | undefined, userId: string | undefined) {
+  const settings = useQuery({ queryKey: ["record-edit-settings"], queryFn: getEditSettings });
+  const isAdmin = (roles ?? []).some((r) => managerRoles.includes(r));
+  const allowEdit = settings.data?.allow_edit ?? true;
+  const allowCancel = settings.data?.allow_cancel ?? true;
+  const windowHours = settings.data?.edit_window_hours ?? 48;
+  return {
+    isAdmin, allowEdit, allowCancel, windowHours, userId,
+    canEdit: (ownerId: string | null, createdAt: string | null) =>
+      canEditRecord({ ownerId, createdAt, userId, isAdmin, allowEdit, windowHours }),
+    canCancel: (ownerId: string | null, createdAt: string | null) =>
+      isAdmin || (allowCancel && canEditRecord({ ownerId, createdAt, userId, isAdmin: false, allowEdit: true, windowHours })),
+  };
+}
+
+export function CancelledBadge({ reason }: { reason?: string | null }) {
+  return <Badge variant="outline" className="border-destructive text-destructive" title={reason ?? undefined}>ملغى</Badge>;
+}
+
+export function RecordActions({ entity, id, isCancelled, canCancel, canRestore, invalidate }: {
+  entity: RecordEntity; id: string; isCancelled: boolean;
+  canCancel: boolean; canRestore: boolean; invalidate: string[][];
+}) {
+  const qc = useQueryClient();
+  const [cancelOpen, setCancelOpen] = useState(false);
+  const [historyOpen, setHistoryOpen] = useState(false);
+  const [reason, setReason] = useState("");
+  const [busy, setBusy] = useState(false);
+
+  function refresh() { for (const key of invalidate) qc.invalidateQueries({ queryKey: key }); }
+
+  async function cancel() {
+    if (!reason.trim()) { toast.error("سبب الإلغاء مطلوب"); return; }
+    setBusy(true);
+    try { await setRecordCancelled(entity, id, true, reason); toast.success("تم إلغاء السجل واستبعاده من الإحصائيات"); setCancelOpen(false); setReason(""); refresh(); }
+    catch (error) { toast.error(error instanceof Error ? error.message : "تعذر إلغاء السجل"); }
+    setBusy(false);
+  }
+
+  async function restore() {
+    if (!window.confirm("هل أنت متأكد من استعادة هذا السجل؟ سيعود احتسابه في الإحصائيات والنقاط.")) return;
+    try { await setRecordCancelled(entity, id, false); toast.success("تمت استعادة السجل"); refresh(); }
+    catch (error) { toast.error(error instanceof Error ? error.message : "تعذر استعادة السجل"); }
+  }
+
+  return <>
+    {!isCancelled && canCancel && <Button size="icon" variant="ghost" aria-label="تراجع عن السجل" title="تراجع" onClick={() => setCancelOpen(true)}><Undo2 className="size-4 text-destructive" /></Button>}
+    {isCancelled && canRestore && <Button size="icon" variant="ghost" aria-label="استعادة السجل" title="استعادة" onClick={restore}><RotateCcw className="size-4" /></Button>}
+    <Button size="icon" variant="ghost" aria-label="سجل التعديلات" title="سجل التعديلات" onClick={() => setHistoryOpen(true)}><History className="size-4" /></Button>
+
+    <Dialog open={cancelOpen} onOpenChange={setCancelOpen}>
+      <DialogContent dir="rtl">
+        <DialogHeader><DialogTitle>تأكيد التراجع عن السجل</DialogTitle></DialogHeader>
+        <p className="text-sm text-muted-foreground">هل أنت متأكد من إلغاء هذا السجل؟ سيتم استبعاده من الحسابات والإحصائيات مع الاحتفاظ به في سجل العمليات.</p>
+        <div><Label>سبب الإلغاء</Label><Textarea className="mt-2" value={reason} onChange={(e) => setReason(e.target.value)} placeholder="مثال: خطأ في إدخال اسم الطالب" /></div>
+        <div className="flex gap-2">
+          <Button className="flex-1" variant="destructive" disabled={busy} onClick={cancel}>{busy ? "جارٍ التنفيذ…" : "تأكيد الإلغاء"}</Button>
+          <Button className="flex-1" variant="outline" onClick={() => setCancelOpen(false)}>رجوع</Button>
+        </div>
+      </DialogContent>
+    </Dialog>
+
+    <RecordHistoryDialog entity={entity} id={id} open={historyOpen} onOpenChange={setHistoryOpen} />
+  </>;
+}
+
+const actionLabels: Record<string, string> = {
+  insert: "إضافة", update: "تعديل", delete: "حذف",
+};
+
+export function RecordHistoryDialog({ entity, id, open, onOpenChange }: { entity: RecordEntity; id: string; open: boolean; onOpenChange: (v: boolean) => void }) {
+  const history = useQuery({ queryKey: ["record-history", entity, id], queryFn: () => getRecordHistory(entity, id), enabled: open });
+  return <Dialog open={open} onOpenChange={onOpenChange}>
+    <DialogContent dir="rtl" className="max-h-[85vh] overflow-y-auto sm:max-w-2xl">
+      <DialogHeader><DialogTitle>سجل التعديلات على السجل</DialogTitle></DialogHeader>
+      {(history.data ?? []).length === 0
+        ? <p className="text-sm text-muted-foreground">لا توجد عمليات مسجلة على هذا السجل.</p>
+        : <ol className="space-y-3">
+            {(history.data ?? []).map((entry) => {
+              const details = (entry.details ?? {}) as { operation?: string; old?: Record<string, unknown>; new?: Record<string, unknown> };
+              const op = (details.operation ?? "").toLowerCase();
+              const changes = op === "update" && details.old && details.new
+                ? Object.keys(details.new).filter((key) => !["updated_at"].includes(key) && JSON.stringify(details.old?.[key]) !== JSON.stringify(details.new?.[key]))
+                : [];
+              const cancelled = details.new?.["is_cancelled"] === true && details.old?.["is_cancelled"] !== true;
+              return <li key={entry.id} className="rounded-md border p-3 text-sm">
+                <div className="flex flex-wrap items-center gap-2">
+                  <Badge>{cancelled ? "تراجع" : actionLabels[op] ?? op}</Badge>
+                  <span className="font-semibold">{entry.profiles?.full_name ?? "مستخدم"}</span>
+                  <span className="text-xs text-muted-foreground">{formatDate(entry.created_at)} — {new Date(entry.created_at).toLocaleTimeString("ar-SA")}</span>
+                </div>
+                {changes.length > 0 && <ul className="mt-2 space-y-1 text-xs text-muted-foreground">
+                  {changes.map((key) => <li key={key}>{key}: <span className="line-through">{String(details.old?.[key] ?? "—")}</span> ← <span className="text-foreground">{String(details.new?.[key] ?? "—")}</span></li>)}
+                </ul>}
+                {typeof details.new?.["cancel_reason"] === "string" && details.new["cancel_reason"] && <p className="mt-2 text-xs">سبب الإلغاء: {String(details.new["cancel_reason"])}</p>}
+                {typeof details.new?.["edit_reason"] === "string" && details.new["edit_reason"] && <p className="mt-1 text-xs">سبب التعديل: {String(details.new["edit_reason"])}</p>}
+              </li>;
+            })}
+          </ol>}
+    </DialogContent>
+  </Dialog>;
+}

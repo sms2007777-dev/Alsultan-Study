@@ -41,10 +41,10 @@ export async function getDashboardData() {
   const [students, attendance, lateness, violations, positives, cases, classes, school, profiles] =
     await Promise.all([
       supabase.from("students").select("id,full_name,student_number,class_id,status").eq("status", "active"),
-      supabase.from("attendance").select("id,status,student_id,class_id,attendance_date,recorded_by").gte("attendance_date", weekStart.toISOString().slice(0, 10)),
-      supabase.from("lateness").select("id,minutes_late,student_id,class_id,late_date,recorded_by").gte("late_date", weekStart.toISOString().slice(0, 10)),
-      supabase.from("behavior_violations").select("id,severity,status,created_at,student_id,reported_by").order("created_at", { ascending: false }).limit(300),
-      supabase.from("positive_behaviors").select("id,points,awarded_at,student_id,awarded_by").order("awarded_at", { ascending: false }).limit(300),
+      supabase.from("attendance").select("id,status,student_id,class_id,attendance_date,recorded_by").eq("is_cancelled", false).gte("attendance_date", weekStart.toISOString().slice(0, 10)),
+      supabase.from("lateness").select("id,minutes_late,student_id,class_id,late_date,recorded_by").eq("is_cancelled", false).gte("late_date", weekStart.toISOString().slice(0, 10)),
+      supabase.from("behavior_violations").select("id,severity,status,created_at,student_id,reported_by").eq("is_cancelled", false).order("created_at", { ascending: false }).limit(300),
+      supabase.from("positive_behaviors").select("id,points,awarded_at,student_id,awarded_by").eq("is_cancelled", false).order("awarded_at", { ascending: false }).limit(300),
       supabase.from("cases").select("id,title,status,priority,student_id,created_at,assigned_to,referred_by,referral_reason,problem_details,referrer_action,case_type,occurred_at,due_at,resolved_at,final_action").order("created_at", { ascending: false }).limit(300),
       supabase.from("classes").select("id,name,grade_id,grades(name)").order("name"),
       supabase.from("schools").select("*").limit(1).single(),
@@ -110,7 +110,7 @@ export async function getStudentsForClass(classId?: string) {
 export type AttendanceInput = {
   studentId: string; classId: string; status: AttendanceStatus; reason?: string; userId: string;
   date?: string; absenceType?: "full_day" | "period"; periodNumber?: number | null; deduction?: number;
-  attachmentPath?: string | null;
+  attachmentPath?: string | null; editReason?: string | null;
 };
 
 export async function saveAttendance(input: AttendanceInput) {
@@ -132,7 +132,7 @@ export async function saveAttendance(input: AttendanceInput) {
 export type LatenessInput = {
   studentId: string; classId: string; minutes: number; reason?: string; userId: string;
   date?: string; lateType?: "morning" | "class"; periodNumber?: number | null; excused?: boolean; deduction?: number;
-  attachmentPath?: string | null;
+  attachmentPath?: string | null; editReason?: string | null;
 };
 
 export async function saveLateness(input: LatenessInput) {
@@ -150,9 +150,9 @@ export async function saveLateness(input: LatenessInput) {
 }
 
 const attendanceSelect =
-  "id,student_id,class_id,attendance_date,status,absence_type,period_number,deduction_points,reason,attachment_path,recorded_by,updated_by,updated_at,students(full_name,student_number,class_id,classes(name,grades(name)))";
+  "id,student_id,class_id,attendance_date,status,absence_type,period_number,deduction_points,reason,attachment_path,recorded_by,updated_by,updated_at,recorded_at,is_cancelled,cancel_reason,cancelled_at,cancelled_by,edit_reason,students(full_name,student_number,class_id,classes(name,grades(name)))";
 const latenessSelect =
-  "id,student_id,class_id,late_date,minutes_late,late_type,period_number,excused,deduction_points,reason,attachment_path,recorded_by,updated_by,updated_at,students(full_name,student_number,class_id,classes(name,grades(name)))";
+  "id,student_id,class_id,late_date,minutes_late,late_type,period_number,excused,deduction_points,reason,attachment_path,recorded_by,updated_by,updated_at,created_at,is_cancelled,cancel_reason,cancelled_at,cancelled_by,edit_reason,students(full_name,student_number,class_id,classes(name,grades(name)))";
 
 export async function listAttendanceRecords() {
   const { data, error } = await supabase.from("attendance").select(attendanceSelect).order("attendance_date", { ascending: false }).limit(2000);
@@ -197,6 +197,7 @@ export async function updateAttendanceRecord(id: string, input: AttendanceInput)
     attachment_path: input.attachmentPath ?? null,
     updated_by: input.userId,
     updated_at: new Date().toISOString(),
+    edit_reason: input.editReason?.trim() || null,
     ...(input.date ? { attendance_date: input.date } : {}),
   }).eq("id", id);
   if (error) throw error;
@@ -213,6 +214,7 @@ export async function updateLatenessRecord(id: string, input: LatenessInput) {
     attachment_path: input.attachmentPath ?? null,
     updated_by: input.userId,
     updated_at: new Date().toISOString(),
+    edit_reason: input.editReason?.trim() || null,
     ...(input.date ? { late_date: input.date } : {}),
   }).eq("id", id);
   if (error) throw error;
