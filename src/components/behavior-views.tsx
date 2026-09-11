@@ -22,7 +22,7 @@ function useStudents() {
   return useQuery({ queryKey: ["student-list"], queryFn: getStudentList });
 }
 
-export function PositiveView({ userId }: { userId: string | undefined }) {
+export function PositiveView({ userId, canManage = false }: { userId: string | undefined; canManage?: boolean }) {
   const qc = useQueryClient();
   const students = useStudents();
   const types = useQuery({ queryKey: ["behavior-types"], queryFn: getBehaviorTypes });
@@ -62,7 +62,7 @@ export function PositiveView({ userId }: { userId: string | undefined }) {
           <div key="a" className="flex gap-1"><Button size="icon" variant="ghost" aria-label="تعديل" onClick={() => { setEditId(r.id); setForm({ studentId: r.student_id, category: r.category, description: r.description, points: r.points }); setOpen(true); }}><Pencil className="size-4" /></Button><Button size="icon" variant="ghost" aria-label="حذف" onClick={() => remove(r.id)}><Trash2 className="size-4 text-destructive" /></Button></div>,
         ])} />
       </TabsContent>
-      <TabsContent value="types"><TypesManager kind="positive" schoolId={context.data?.school?.id} /></TabsContent>
+      <TabsContent value="types"><TypesManager kind="positive" schoolId={context.data?.school?.id} canManage={canManage} /></TabsContent>
     </Tabs>
 
     <Dialog open={open} onOpenChange={setOpen}><DialogContent dir="rtl"><DialogHeader><DialogTitle>{editId ? "تعديل سلوك إيجابي" : "إضافة سلوك إيجابي"}</DialogTitle></DialogHeader>
