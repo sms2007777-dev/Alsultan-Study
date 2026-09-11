@@ -22,15 +22,16 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/u
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { getCurrentProfile, getDashboardData, getStudentsForClass, getGuardianCommunications, getAuditLogs, getCaseActions, updateCaseStatus, saveSchoolSettings, importStudents, saveAttendance, saveLateness, addViolation, addPositive, addCase, severityLabels, roleLabels, type AttendanceStatus, type Severity, type CaseStatus } from "@/lib/school-data";
-import { sendTaqnyatSms } from "@/lib/admin.functions";
+import { sendTaqnyatSms, updateMyAccount } from "@/lib/admin.functions";
 import { StudentsView, TeachersView, ClassesView, StaffView } from "@/components/people-views";
-import { PositiveView, ViolationsView, BoardsView } from "@/components/behavior-views";
+import { PositiveView, ViolationsView, BoardsView, BehaviorRulesView } from "@/components/behavior-views";
 import { TeacherWorkspace } from "@/components/teacher-workspace";
 import { DetailedReportsView } from "@/components/reports-view";
+import { StudentProfileView } from "@/components/student-profile";
 import { applyPrimaryColor, colorPresets, fontOptions, fontScales, useAppearance } from "@/lib/appearance";
 import { getStaffList, routeCase } from "@/lib/people-data";
 
-type Section = "dashboard" | "teacher" | "students" | "teachers" | "staff" | "classes" | "attendance" | "positive" | "violations" | "boards" | "cases" | "communications" | "reports" | "settings" | "audit";
+type Section = "dashboard" | "teacher" | "students" | "teachers" | "staff" | "classes" | "attendance" | "positive" | "violations" | "boards" | "cases" | "communications" | "reports" | "student-file" | "rules" | "settings" | "audit";
 const navigation = [
   { id: "dashboard" as const, label: "نظرة عامة", icon: Activity },
   { id: "teacher" as const, label: "صفحة المعلم", icon: UserRoundCheck },
@@ -45,6 +46,8 @@ const navigation = [
   { id: "cases" as const, label: "الحالات والإحالات", icon: FolderKanban },
   { id: "communications" as const, label: "تواصل أولياء الأمور", icon: MessageCircle },
   { id: "reports" as const, label: "التقارير", icon: FileSpreadsheet },
+  { id: "student-file" as const, label: "ملف الطالب", icon: UserRoundCheck },
+  { id: "rules" as const, label: "قواعد السلوك", icon: BookOpenCheck },
   { id: "audit" as const, label: "سجل التدقيق", icon: ShieldCheck },
   { id: "settings" as const, label: "الإعدادات", icon: Settings },
 ];
@@ -112,6 +115,8 @@ export function SchoolPlatform() {
           {section === "cases" && <CasesView data={data} onAction={setDialog} />}
           {section === "communications" && <CommunicationsView data={data} />}
           {section === "reports" && <DetailedReportsView />}
+          {section === "student-file" && <StudentProfileView />}
+          {section === "rules" && <BehaviorRulesView canManage={role === "main_admin"} />}
           {section === "settings" && <SettingsView school={data?.school} canManageTheme={role === "main_admin"} onSaved={()=>queryClient.invalidateQueries({queryKey:["dashboard"]})} />}
           {section === "audit" && <AuditView />}
         </>}
@@ -124,7 +129,8 @@ export function SchoolPlatform() {
 function Sidebar({ profileName, role, roleCode, section, setSection, signOut }: { profileName: string | undefined; role: string; roleCode: string | undefined; section: Section; setSection: (s: Section) => void; signOut: () => void }) {
   const visible=navigation.filter(item=>{
     if(roleCode==="student")return ["dashboard","boards"].includes(item.id);
-    if(roleCode==="teacher")return ["dashboard","teacher","attendance","positive","violations","boards","cases","reports"].includes(item.id);
+    if(item.id==="rules")return roleCode!=="student";
+    if(roleCode==="teacher")return ["dashboard","teacher","attendance","positive","violations","boards","cases","reports","student-file","rules"].includes(item.id);
     if(item.id==="audit")return roleCode==="main_admin"||roleCode==="principal";
     if(item.id==="settings"||item.id==="staff"||item.id==="teachers")return roleCode==="main_admin";
     return true;
@@ -195,3 +201,32 @@ function className(data: Awaited<ReturnType<typeof getDashboardData>> | undefine
 function formatDate(value:string){ return new Intl.DateTimeFormat("ar-SA",{dateStyle:"medium"}).format(new Date(value)); }
 function caseLabel(value:string){ return ({new:"جديدة",referred:"محالة",in_progress:"قيد المتابعة",awaiting_guardian:"بانتظار ولي الأمر",resolved:"تم الحل",closed:"مغلقة"} as Record<string,string>)[value]??value; }
 function auditLabel(value:string){return ({initial_admin_created:"إنشاء حساب المدير",status_changed:"تغيير الحالة",sms_sent:"إرسال رسالة",settings_updated:"تحديث الإعدادات"} as Record<string,string>)[value]??value.replaceAll("_"," ");}
+function AccountCard(){
+  const update=useServerFn(updateMyAccount);
+  const [currentPassword,setCurrentPassword]=useState("");
+  const [email,setEmail]=useState("");
+  const [username,setUsername]=useState("");
+  const [newPassword,setNewPassword]=useState("");
+  const [busy,setBusy]=useState(false);
+  async function save(){
+    if(!currentPassword){toast.error("أدخل كلمة المرور الحالية");return;}
+    if(!email.trim()&&!username.trim()&&!newPassword){toast.error("لا يوجد تغيير للحفظ");return;}
+    setBusy(true);
+    try{
+      const result=await update({data:{currentPassword,...(email.trim()?{email:email.trim()}:{}),...(username.trim()?{username:username.trim()}:{}),...(newPassword?{newPassword}:{})}});
+      if(!result.ok){toast.error(result.error);return;}
+      toast.success("تم تحديث بيانات الحساب على جميع الأجهزة");
+      setCurrentPassword("");setNewPassword("");
+    }catch{toast.error("تعذر تحديث الحساب");}
+    finally{setBusy(false);}
+  }
+  return <div className="space-y-4 rounded-lg border p-5">
+    <h3 className="font-bold">حساب المدير</h3>
+    <p className="text-xs text-muted-foreground">تعديل اسم المستخدم والبريد وكلمة المرور بشكل فعلي على جميع الأجهزة.</p>
+    <div><Label>كلمة المرور الحالية</Label><Input type="password" className="mt-2" value={currentPassword} onChange={e=>setCurrentPassword(e.target.value)} /></div>
+    <div><Label>اسم المستخدم الجديد</Label><Input className="mt-2" value={username} onChange={e=>setUsername(e.target.value)} placeholder="اختياري" /></div>
+    <div><Label>البريد الجديد (للدخول)</Label><Input type="email" className="mt-2" value={email} onChange={e=>setEmail(e.target.value)} placeholder="اختياري" /></div>
+    <div><Label>كلمة المرور الجديدة</Label><Input type="password" className="mt-2" value={newPassword} onChange={e=>setNewPassword(e.target.value)} placeholder="8 أحرف فأكثر" /></div>
+    <Button onClick={save} disabled={busy}>حفظ بيانات الحساب</Button>
+  </div>;
+}
