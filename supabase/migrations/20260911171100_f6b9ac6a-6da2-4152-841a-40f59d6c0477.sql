@@ -1,0 +1,10 @@
+DROP POLICY roles_read_self_or_admin ON public.user_roles;
+DROP POLICY roles_admin_manage ON public.user_roles;
+CREATE POLICY roles_read_self ON public.user_roles FOR SELECT TO authenticated USING (user_id=auth.uid());
+ALTER FUNCTION public.has_role(uuid,public.app_role) SECURITY INVOKER;
+ALTER FUNCTION public.is_management(uuid) SECURITY INVOKER;
+ALTER FUNCTION public.is_school_staff(uuid) SECURITY INVOKER;
+REVOKE ALL ON FUNCTION public.has_role(uuid,public.app_role) FROM PUBLIC, anon;
+REVOKE ALL ON FUNCTION public.is_management(uuid) FROM PUBLIC, anon;
+REVOKE ALL ON FUNCTION public.is_school_staff(uuid) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.has_role(uuid,public.app_role), public.is_management(uuid), public.is_school_staff(uuid) TO authenticated, service_role;
