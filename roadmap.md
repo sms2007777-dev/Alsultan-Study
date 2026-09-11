@@ -2,8 +2,8 @@
 
 - [x] Enable Lovable Cloud authentication and secure defaults
 - [x] Create relational schema, RBAC, storage, indexes, and seed grades
-- [x] Create initial administrator with forced password change
-- [x] Build authentication and mandatory password-change flow
+- [x] Create initial administrator account
+- [x] Restrict staff password generation and assignment to the main administrator with direct login
 - [x] Build Arabic RTL application shell and dashboard
 - [x] Build attendance and lateness module
 - [x] Build case referrals and timeline
@@ -24,7 +24,7 @@
 ## Remaining work
 - Add real student, class, guardian, and staff records through the platform.
 ## الطلب الجديد
-- [x] توليد وإعادة تعيين كلمات مرور الموظفين والمعلمين عبر رابط بريد آمن
+- [x] توليد وتعيين كلمات مرور الموظفين والمعلمين حصريًا من المدير الرئيسي مع دخول مباشر
 - [x] تخصيص ألوان المنصة للمدير الرئيسي
 - [x] دعم مراحل الابتدائي والمتوسط والثانوي وفصولها
 - [x] دليل مخالفات المرحلة الابتدائية ومخالفات الهيئة بدرجاته الرسمية حتى الخامسة
