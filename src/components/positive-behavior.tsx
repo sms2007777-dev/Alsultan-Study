@@ -1,0 +1,402 @@
+import { useMemo, useState } from "react";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { Award, Crown, Medal, Paperclip, Pencil, Plus, Sparkles, Star, Trash2, TrendingUp, Users } from "lucide-react";
+import { toast } from "sonner";
+import { Button } from "@/components/ui/button";
+import { Badge } from "@/components/ui/badge";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Textarea } from "@/components/ui/textarea";
+import { Switch } from "@/components/ui/switch";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { DataTable, Empty, Loading, Module, formatDate } from "@/components/shared-ui";
+import { TypesManager } from "@/components/behavior-views";
+import { getExcuseUrl, uploadExcuseFile } from "@/lib/school-data";
+import {
+  countTeacherEntriesForDay, deletePositiveRecord, findDuplicatePositive, getBehaviorTypes, getMotivationSettings,
+  getPositiveRecords, getSchoolContext, getStudentList, getTeacherList, savePositiveRecord, saveMotivationSettings,
+  updatePositiveRecord,
+} from "@/lib/people-data";
+
+const periods = [1, 2, 3, 4, 5, 6, 7];
+const today = () => new Date().toISOString().slice(0, 10);
+
+function encouragementFor(name: string, category: string) {
+  const openers = ["أحسنت يا بطل!", "ما شاء الله عليك!", "فخورون بك!", "استمر يا نجم!"];
+  const opener = openers[Math.floor(Math.random() * openers.length)];
+  return `${opener} ${name}، شكرًا لك على «${category}». استمرارك في هذا السلوك يجعلك قدوة لزملائك.`;
+}
+
+const emptyForm = {
+  gradeId: "", classId: "", studentId: "", occurredOn: today(), periodNumber: "" as string,
+  category: "", description: "", points: 5, attachmentPath: null as string | null, encouragement: "",
+};
+
+export function PositiveModule({ userId, canManage = false }: { userId: string | undefined; canManage?: boolean }) {
+  const qc = useQueryClient();
+  const students = useQuery({ queryKey: ["student-list"], queryFn: getStudentList });
+  const types = useQuery({ queryKey: ["behavior-types"], queryFn: getBehaviorTypes });
+  const records = useQuery({ queryKey: ["positive-records"], queryFn: getPositiveRecords });
+  const context = useQuery({ queryKey: ["school-context"], queryFn: getSchoolContext });
+  const settings = useQuery({ queryKey: ["motivation-settings"], queryFn: getMotivationSettings });
+  const teachers = useQuery({ queryKey: ["teacher-list"], queryFn: getTeacherList });
+
+  const [open, setOpen] = useState(false);
+  const [editId, setEditId] = useState<string | null>(null);
+  const [saving, setSaving] = useState(false);
+  const [form, setForm] = useState({ ...emptyForm });
+  const [filters, setFilters] = useState({ search: "", classId: "all", category: "all", from: "", to: "" });
+
+  const positiveTypes = (types.data ?? []).filter((t) => t.kind === "positive" && t.is_active);
+  const allStudents = students.data ?? [];
+  const classesOfGrade = useMemo(() => {
+    const map = new Map<string, { id: string; name: string }>();
+    for (const s of allStudents) {
+      const cls = s.classes;
+      if (!cls || !s.class_id) continue;
+      if (form.gradeId && cls.grade_id !== form.gradeId) continue;
+      map.set(s.class_id, { id: s.class_id, name: cls.name });
+    }
+    return [...map.values()];
+  }, [allStudents, form.gradeId]);
+  const studentsOfClass = allStudents.filter((s) => (form.classId ? s.class_id === form.classId : true) && s.status === "active");
+
+  const classOptions = useMemo(() => {
+    const map = new Map<string, string>();
+    for (const s of allStudents) if (s.class_id && s.classes) map.set(s.class_id, `${s.classes.grades?.name ?? ""} / ${s.classes.name}`);
+    return [...map.entries()];
+  }, [allStudents]);
+
+  const rows = useMemo(() => {
+    const term = filters.search.trim();
+    return (records.data ?? []).filter((r) => {
+      const student = r.students;
+      if (filters.classId !== "all" && student?.class_id !== filters.classId) return false;
+      if (filters.category !== "all" && r.category !== filters.category) return false;
+      if (filters.from && r.occurred_on < filters.from) return false;
+      if (filters.to && r.occurred_on > filters.to) return false;
+      if (term && !`${student?.full_name ?? ""} ${student?.student_number ?? ""} ${r.category}`.includes(term)) return false;
+      return true;
+    });
+  }, [records.data, filters]);
+
+  const teacherName = (id: string | null) => (teachers.data?.teachers ?? []).find((t) => t.id === id)?.full_name ?? "—";
+
+  function openNew() {
+    setEditId(null);
+    setForm({ ...emptyForm, occurredOn: today(), category: positiveTypes[0]?.name ?? "", points: positiveTypes[0]?.points ?? 5 });
+    setOpen(true);
+  }
+
+  async function upload(file: File) {
+    if (!userId) return;
+    try { const path = await uploadExcuseFile(file, userId); setForm((f) => ({ ...f, attachmentPath: path })); toast.success("تم رفع المرفق"); }
+    catch { toast.error("تعذر رفع المرفق"); }
+  }
+
+  async function save() {
+    if (!userId) return;
+    if (!editId && !form.studentId) { toast.error("اختر الطالب"); return; }
+    if (!form.category.trim()) { toast.error("اختر نوع السلوك الإيجابي"); return; }
+    if (form.points < 1 || form.points > 100) { toast.error("النقاط يجب أن تكون بين 1 و100"); return; }
+    setSaving(true);
+    try {
+      if (editId) {
+        await updatePositiveRecord(editId, {
+          userId, category: form.category, description: form.description, points: form.points,
+          occurredOn: form.occurredOn, periodNumber: form.periodNumber ? Number(form.periodNumber) : null,
+          attachmentPath: form.attachmentPath, encouragement: form.encouragement || null,
+        });
+      } else {
+        const limit = settings.data?.daily_entry_limit ?? 20;
+        const count = await countTeacherEntriesForDay(userId, form.occurredOn);
+        if (count >= limit) { toast.error(`تجاوزت الحد اليومي للتسجيلات (${limit})`); setSaving(false); return; }
+        if (await findDuplicatePositive({ studentId: form.studentId, category: form.category, date: form.occurredOn })) {
+          if (!window.confirm("يوجد تسجيل مشابه لنفس الطالب في نفس اليوم. هل تريد المتابعة؟")) { setSaving(false); return; }
+        }
+        const student = allStudents.find((s) => s.id === form.studentId);
+        const message = settings.data?.encouragement_enabled === false ? null
+          : form.encouragement || encouragementFor(student?.full_name ?? "الطالب", form.category);
+        const type = positiveTypes.find((t) => t.name === form.category);
+        await savePositiveRecord({
+          studentId: form.studentId, category: form.category, description: form.description || form.category,
+          points: form.points, userId, occurredOn: form.occurredOn,
+          periodNumber: form.periodNumber ? Number(form.periodNumber) : null,
+          behaviorTypeId: type?.id ?? null, attachmentPath: form.attachmentPath, encouragement: message,
+        });
+        if (message) toast.success(message, { duration: 6000 });
+      }
+      toast.success("تم حفظ السلوك الإيجابي");
+      setOpen(false);
+      qc.invalidateQueries({ queryKey: ["positive-records"] });
+      qc.invalidateQueries({ queryKey: ["dashboard"] });
+      qc.invalidateQueries({ queryKey: ["boards"] });
+    } catch { toast.error("تعذر الحفظ"); }
+    setSaving(false);
+  }
+
+  async function remove(id: string) {
+    if (!window.confirm("هل تريد حذف السجل؟")) return;
+    try { await deletePositiveRecord(id); toast.success("تم الحذف"); qc.invalidateQueries({ queryKey: ["positive-records"] }); qc.invalidateQueries({ queryKey: ["boards"] }); }
+    catch { toast.error("تعذر الحذف، الصلاحية للمدير"); }
+  }
+
+  async function openAttachment(path: string) {
+    try { window.open(await getExcuseUrl(path), "_blank", "noopener"); } catch { toast.error("تعذر فتح المرفق"); }
+  }
+
+  if (records.isLoading || students.isLoading) return <Loading />;
+
+  return <Module title="السلوك الإيجابي" subtitle="منظومة تحفيز متكاملة للطلاب والفصول والمعلمين"
+    actions={<Button onClick={openNew}><Plus /> تسجيل سلوك إيجابي</Button>}>
+    <Tabs defaultValue="records" dir="rtl">
+      <TabsList className="flex-wrap">
+        <TabsTrigger value="records">السجلات</TabsTrigger>
+        <TabsTrigger value="students">متصدرو الطلاب</TabsTrigger>
+        <TabsTrigger value="classes">متصدرو الفصول</TabsTrigger>
+        <TabsTrigger value="teachers">تفاعل المعلمين</TabsTrigger>
+        <TabsTrigger value="types">أنواع السلوك</TabsTrigger>
+        {canManage && <TabsTrigger value="settings">الإعدادات</TabsTrigger>}
+      </TabsList>
+
+      <TabsContent value="records" className="space-y-4">
+        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
+          <Input placeholder="بحث باسم الطالب أو رقمه" value={filters.search} onChange={(e) => setFilters({ ...filters, search: e.target.value })} />
+          <Select value={filters.classId} onValueChange={(v) => setFilters({ ...filters, classId: v })}>
+            <SelectTrigger><SelectValue placeholder="الفصل" /></SelectTrigger>
+            <SelectContent><SelectItem value="all">كل الفصول</SelectItem>{classOptions.map(([id, label]) => <SelectItem key={id} value={id}>{label}</SelectItem>)}</SelectContent>
+          </Select>
+          <Select value={filters.category} onValueChange={(v) => setFilters({ ...filters, category: v })}>
+            <SelectTrigger><SelectValue placeholder="نوع السلوك" /></SelectTrigger>
+            <SelectContent><SelectItem value="all">كل السلوكيات</SelectItem>{positiveTypes.map((t) => <SelectItem key={t.id} value={t.name}>{t.name}</SelectItem>)}</SelectContent>
+          </Select>
+          <Input type="date" aria-label="من تاريخ" value={filters.from} onChange={(e) => setFilters({ ...filters, from: e.target.value })} />
+          <Input type="date" aria-label="إلى تاريخ" value={filters.to} onChange={(e) => setFilters({ ...filters, to: e.target.value })} />
+        </div>
+        {rows.length === 0
+          ? <Empty title="لا توجد سجلات" description="ابدأ بتسجيل السلوكيات الإيجابية لطلابك" />
+          : <DataTable headers={["التاريخ", "الطالب", "الفصل", "السلوك", "الحصة", "النقاط", "المسجِّل", "مرفق", "إجراءات"]} rows={rows.map((r) => [
+              formatDate(r.occurred_on), r.students?.full_name ?? "طالب",
+              r.students?.classes ? `${r.students.classes.grades?.name ?? ""} / ${r.students.classes.name}` : "—",
+              r.category, r.period_number ? `الحصة ${r.period_number}` : "—",
+              <Badge key="p">+{r.points}</Badge>, teacherName(r.awarded_by),
+              r.attachment_path ? <Button key="f" size="icon" variant="ghost" aria-label="عرض المرفق" onClick={() => openAttachment(r.attachment_path!)}><Paperclip className="size-4" /></Button> : "—",
+              <div key="a" className="flex gap-1">
+                {(canManage || r.awarded_by === userId) && <Button size="icon" variant="ghost" aria-label="تعديل" onClick={() => {
+                  setEditId(r.id);
+                  setForm({
+                    gradeId: "", classId: r.students?.class_id ?? "", studentId: r.student_id, occurredOn: r.occurred_on,
+                    periodNumber: r.period_number ? String(r.period_number) : "", category: r.category,
+                    description: r.description, points: r.points, attachmentPath: r.attachment_path,
+                    encouragement: r.encouragement_message ?? "",
+                  });
+                  setOpen(true);
+                }}><Pencil className="size-4" /></Button>}
+                {canManage && <Button size="icon" variant="ghost" aria-label="حذف" onClick={() => remove(r.id)}><Trash2 className="size-4 text-destructive" /></Button>}
+              </div>,
+            ])} />}
+      </TabsContent>
+
+      <TabsContent value="students"><StudentLeaders records={records.data ?? []} /></TabsContent>
+      <TabsContent value="classes"><ClassLeaders records={records.data ?? []} /></TabsContent>
+      <TabsContent value="teachers"><TeacherLeaders records={records.data ?? []} nameOf={teacherName} /></TabsContent>
+      <TabsContent value="types"><TypesManager kind="positive" schoolId={context.data?.school?.id} canManage={canManage} /></TabsContent>
+      {canManage && <TabsContent value="settings">
+        <MotivationSettings schoolId={context.data?.school?.id} userId={userId}
+          current={settings.data} onSaved={() => qc.invalidateQueries({ queryKey: ["motivation-settings"] })} />
+      </TabsContent>}
+    </Tabs>
+
+    <Dialog open={open} onOpenChange={setOpen}>
+      <DialogContent dir="rtl" className="max-h-[90vh] overflow-y-auto">
+        <DialogHeader><DialogTitle>{editId ? "تعديل سلوك إيجابي" : "تسجيل سلوك إيجابي"}</DialogTitle></DialogHeader>
+        <div className="space-y-4">
+          {!editId && <>
+            <div className="grid gap-3 sm:grid-cols-2">
+              <div><Label>الصف</Label>
+                <Select value={form.gradeId} onValueChange={(v) => setForm({ ...form, gradeId: v, classId: "", studentId: "" })}>
+                  <SelectTrigger className="mt-2"><SelectValue placeholder="اختر الصف" /></SelectTrigger>
+                  <SelectContent>{(context.data?.grades ?? []).map((g) => <SelectItem key={g.id} value={g.id}>{g.name}</SelectItem>)}</SelectContent>
+                </Select>
+              </div>
+              <div><Label>الفصل</Label>
+                <Select value={form.classId} onValueChange={(v) => setForm({ ...form, classId: v, studentId: "" })}>
+                  <SelectTrigger className="mt-2"><SelectValue placeholder="اختر الفصل" /></SelectTrigger>
+                  <SelectContent>{classesOfGrade.map((c) => <SelectItem key={c.id} value={c.id}>{c.name}</SelectItem>)}</SelectContent>
+                </Select>
+              </div>
+            </div>
+            <div><Label>الطالب</Label>
+              <Select value={form.studentId} onValueChange={(v) => setForm({ ...form, studentId: v })}>
+                <SelectTrigger className="mt-2"><SelectValue placeholder="اختر الطالب" /></SelectTrigger>
+                <SelectContent>{studentsOfClass.map((s) => <SelectItem key={s.id} value={s.id}>{s.full_name} — {s.student_number}</SelectItem>)}</SelectContent>
+              </Select>
+            </div>
+          </>}
+          <div className="grid gap-3 sm:grid-cols-2">
+            <div><Label>التاريخ</Label><Input className="mt-2" type="date" value={form.occurredOn} onChange={(e) => setForm({ ...form, occurredOn: e.target.value })} /></div>
+            <div><Label>الحصة (اختياري)</Label>
+              <Select value={form.periodNumber || "none"} onValueChange={(v) => setForm({ ...form, periodNumber: v === "none" ? "" : v })}>
+                <SelectTrigger className="mt-2"><SelectValue placeholder="بدون حصة" /></SelectTrigger>
+                <SelectContent><SelectItem value="none">بدون حصة</SelectItem>{periods.map((p) => <SelectItem key={p} value={String(p)}>الحصة {p}</SelectItem>)}</SelectContent>
+              </Select>
+            </div>
+          </div>
+          <div><Label>نوع السلوك الإيجابي</Label>
+            <Select value={form.category} onValueChange={(v) => setForm({ ...form, category: v, points: positiveTypes.find((t) => t.name === v)?.points ?? form.points })}>
+              <SelectTrigger className="mt-2"><SelectValue placeholder="اختر السلوك" /></SelectTrigger>
+              <SelectContent>{positiveTypes.map((t) => <SelectItem key={t.id} value={t.name}>{t.name} (+{t.points})</SelectItem>)}</SelectContent>
+            </Select>
+          </div>
+          <div><Label>النقاط</Label><Input className="mt-2" type="number" min={1} max={100} value={form.points} onChange={(e) => setForm({ ...form, points: Number(e.target.value) })} /></div>
+          <div><Label>وصف الموقف</Label><Textarea className="mt-2" value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} /></div>
+          <div><Label>رسالة تشجيعية (تُنشأ تلقائيًا إذا تُركت فارغة)</Label><Textarea className="mt-2" value={form.encouragement} onChange={(e) => setForm({ ...form, encouragement: e.target.value })} /></div>
+          <div><Label>مرفق (صورة أو مستند)</Label>
+            <Input className="mt-2" type="file" accept="image/*,.pdf" onChange={(e) => { const file = e.target.files?.[0]; if (file) void upload(file); }} />
+            {form.attachmentPath && <p className="mt-1 text-xs text-muted-foreground">تم إرفاق ملف</p>}
+          </div>
+          <Button className="w-full" disabled={saving} onClick={save}>{saving ? "جارٍ الحفظ…" : "حفظ"}</Button>
+        </div>
+      </DialogContent>
+    </Dialog>
+  </Module>;
+}
+
+type Rec = Awaited<ReturnType<typeof getPositiveRecords>>[number];
+
+function medal(index: number) {
+  return index === 0 ? "🥇" : index === 1 ? "🥈" : index === 2 ? "🥉" : `${index + 1}`;
+}
+
+function StudentLeaders({ records }: { records: Rec[] }) {
+  const totals = useMemo(() => {
+    const map = new Map<string, { name: string; className: string; gradeName: string; points: number; count: number }>();
+    for (const r of records) {
+      const key = r.student_id;
+      const prev = map.get(key) ?? {
+        name: r.students?.full_name ?? "طالب",
+        className: r.students?.classes?.name ?? "—",
+        gradeName: r.students?.classes?.grades?.name ?? "—",
+        points: 0, count: 0,
+      };
+      map.set(key, { ...prev, points: prev.points + r.points, count: prev.count + 1 });
+    }
+    return [...map.values()].sort((a, b) => b.points - a.points);
+  }, [records]);
+
+  const improved = useMemo(() => {
+    const now = Date.now(); const month = 30 * 24 * 3600 * 1000;
+    const map = new Map<string, { name: string; current: number; previous: number }>();
+    for (const r of records) {
+      const time = new Date(r.occurred_on).getTime();
+      const prev = map.get(r.student_id) ?? { name: r.students?.full_name ?? "طالب", current: 0, previous: 0 };
+      if (time >= now - month) prev.current += r.points;
+      else if (time >= now - 2 * month) prev.previous += r.points;
+      map.set(r.student_id, prev);
+    }
+    return [...map.values()].map((s) => ({ ...s, growth: s.current - s.previous })).filter((s) => s.growth > 0).sort((a, b) => b.growth - a.growth).slice(0, 10);
+  }, [records]);
+
+  if (totals.length === 0) return <Empty title="لا توجد نقاط بعد" description="سجّل سلوكيات إيجابية لتظهر لوحة المتصدرين" />;
+
+  return <div className="space-y-6">
+    <div className="grid gap-4 sm:grid-cols-3">
+      {totals.slice(0, 3).map((s, index) => <div key={s.name} className="rounded-xl border bg-card p-5 text-center shadow-sm">
+        <div className="text-3xl">{medal(index)}</div>
+        <p className="mt-2 font-bold">{s.name}</p>
+        <p className="text-sm text-muted-foreground">{s.gradeName} / {s.className}</p>
+        <p className="mt-2 text-2xl font-bold text-primary">{s.points} نقطة</p>
+        <p className="text-xs text-muted-foreground">{s.count} سلوك إيجابي</p>
+      </div>)}
+    </div>
+    <DataTable headers={["الترتيب", "الطالب", "الصف", "الفصل", "النقاط", "عدد السلوكيات"]}
+      rows={totals.slice(0, 10).map((s, index) => [medal(index), s.name, s.gradeName, s.className, <Badge key="p">{s.points}</Badge>, s.count])} />
+    <div>
+      <h3 className="mb-3 flex items-center gap-2 font-bold"><TrendingUp className="size-4" /> الطلاب الأكثر تحسنًا</h3>
+      {improved.length === 0 ? <Empty title="لا توجد بيانات كافية" description="يظهر التحسن بعد مرور شهر من التسجيلات" />
+        : <DataTable headers={["الطالب", "الشهر الماضي", "الشهر الحالي", "مقدار التحسن"]}
+            rows={improved.map((s) => [s.name, s.previous, s.current, <Badge key="g" variant="outline">+{s.growth}</Badge>])} />}
+    </div>
+  </div>;
+}
+
+function ClassLeaders({ records }: { records: Rec[] }) {
+  const [range, setRange] = useState("term");
+  const totals = useMemo(() => {
+    const now = Date.now();
+    const window = range === "week" ? 7 : range === "month" ? 30 : 120;
+    const map = new Map<string, { name: string; points: number; count: number }>();
+    for (const r of records) {
+      if (new Date(r.occurred_on).getTime() < now - window * 24 * 3600 * 1000) continue;
+      const cls = r.students?.classes;
+      if (!cls) continue;
+      const label = `${cls.grades?.name ?? ""} / ${cls.name}`;
+      const prev = map.get(label) ?? { name: label, points: 0, count: 0 };
+      map.set(label, { name: label, points: prev.points + r.points, count: prev.count + 1 });
+    }
+    return [...map.values()].sort((a, b) => b.points - a.points);
+  }, [records, range]);
+
+  return <div className="space-y-4">
+    <Select value={range} onValueChange={setRange}>
+      <SelectTrigger className="w-56"><SelectValue /></SelectTrigger>
+      <SelectContent><SelectItem value="week">أسبوعي</SelectItem><SelectItem value="month">شهري</SelectItem><SelectItem value="term">الفصل الدراسي</SelectItem></SelectContent>
+    </Select>
+    {totals.length === 0 ? <Empty title="لا توجد نقاط في هذه الفترة" description="اختر فترة أخرى أو سجّل سلوكيات جديدة" />
+      : <DataTable headers={["الترتيب", "الفصل", "مجموع النقاط", "عدد السلوكيات"]}
+          rows={totals.map((c, index) => [medal(index), c.name, <Badge key="p">{c.points}</Badge>, c.count])} />}
+  </div>;
+}
+
+function TeacherLeaders({ records, nameOf }: { records: Rec[]; nameOf: (id: string | null) => string }) {
+  const totals = useMemo(() => {
+    const map = new Map<string, { name: string; entries: number; points: number; students: Set<string>; described: number }>();
+    for (const r of records) {
+      if (!r.awarded_by) continue;
+      const prev = map.get(r.awarded_by) ?? { name: nameOf(r.awarded_by), entries: 0, points: 0, students: new Set<string>(), described: 0 };
+      prev.entries += 1; prev.points += r.points; prev.students.add(r.student_id);
+      if ((r.description ?? "").trim().length >= 20) prev.described += 1;
+      map.set(r.awarded_by, prev);
+    }
+    return [...map.values()].map((t) => ({
+      name: t.name, entries: t.entries, points: t.points, variety: t.students.size,
+      quality: t.entries ? Math.round((t.described / t.entries) * 100) : 0,
+      score: t.students.size * 3 + (t.entries ? Math.round((t.described / t.entries) * 10) : 0) + Math.min(t.entries, 40),
+    })).sort((a, b) => b.score - a.score);
+  }, [records, nameOf]);
+
+  if (totals.length === 0) return <Empty title="لا يوجد تفاعل بعد" description="تظهر هنا مؤشرات تفاعل المعلمين مع السلوك الإيجابي" />;
+  return <div className="space-y-4">
+    <p className="text-sm text-muted-foreground">يُحتسب التفاعل من تنوع الطلاب وجودة وصف السلوك وعدد التسجيلات معًا، وليس من العدد فقط.</p>
+    <DataTable headers={["الترتيب", "المعلم", "عدد التسجيلات", "عدد الطلاب المرصودين", "جودة التوثيق", "نقاط التفاعل"]}
+      rows={totals.map((t, index) => [medal(index), t.name, t.entries, t.variety, `${t.quality}%`, <Badge key="s">{t.score}</Badge>])} />
+  </div>;
+}
+
+function MotivationSettings({ schoolId, userId, current, onSaved }: {
+  schoolId: string | undefined; userId: string | undefined;
+  current: { daily_entry_limit: number; encouragement_enabled: boolean; season_label: string } | null | undefined;
+  onSaved: () => void;
+}) {
+  const [dailyLimit, setDailyLimit] = useState(current?.daily_entry_limit ?? 20);
+  const [encouragement, setEncouragement] = useState(current?.encouragement_enabled ?? true);
+  const [season, setSeason] = useState(current?.season_label ?? "الفصل الدراسي الحالي");
+
+  async function save() {
+    if (!schoolId || !userId) return;
+    try { await saveMotivationSettings({ schoolId, dailyLimit, encouragementEnabled: encouragement, seasonLabel: season, userId }); toast.success("تم حفظ الإعدادات"); onSaved(); }
+    catch { toast.error("تعذر الحفظ، الصلاحية للمدير الرئيسي"); }
+  }
+
+  return <div className="max-w-xl space-y-4 rounded-lg border p-5">
+    <div><Label>الحد الأقصى لتسجيلات المعلم يوميًا</Label><Input className="mt-2" type="number" min={1} max={200} value={dailyLimit} onChange={(e) => setDailyLimit(Number(e.target.value))} /></div>
+    <div><Label>اسم الفترة التنافسية</Label><Input className="mt-2" value={season} onChange={(e) => setSeason(e.target.value)} /></div>
+    <div className="flex items-center justify-between rounded-md border p-3">
+      <Label htmlFor="enc">إنشاء رسالة تشجيعية تلقائية بعد التسجيل</Label>
+      <Switch id="enc" checked={encouragement} onCheckedChange={setEncouragement} />
+    </div>
+    <Button className="w-full" onClick={save}>حفظ الإعدادات</Button>
+  </div>;
+}
