@@ -136,6 +136,7 @@ export function TeachersView() {
   const [form, setForm] = useState({ fullName: "", nationalId: "", phone: "", email: "" });
   const [busy, setBusy] = useState(false);
   const [assignFor, setAssignFor] = useState<{ id: string; name: string } | null>(null);
+  const [passwordFor, setPasswordFor] = useState<{ id: string; name: string } | null>(null);
   const [preview, setPreview] = useState<{ name: string; nationalId: string; phone: string; email: string; error: string | null }[]>([]);
   const [credentials, setCredentials] = useState<{ email: string; password: string } | null>(null);
 
