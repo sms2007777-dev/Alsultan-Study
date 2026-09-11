@@ -31,7 +31,7 @@ import { StudentProfileView } from "@/components/student-profile";
 import { ReferralsView } from "@/components/referrals-view";
 import { AttendanceModule } from "@/components/attendance-views";
 import { applyPrimaryColor, colorPresets, fontOptions, fontScales, useAppearance } from "@/lib/appearance";
-import { getStaffList, routeCase, acknowledgeCase, getMyNotifications, markNotificationRead } from "@/lib/people-data";
+import { primaryRole, getStaffList, routeCase, acknowledgeCase, getMyNotifications, markNotificationRead } from "@/lib/people-data";
 
 type Section = "dashboard" | "teacher" | "students" | "teachers" | "staff" | "classes" | "attendance" | "positive" | "violations" | "boards" | "cases" | "communications" | "reports" | "student-file" | "rules" | "settings" | "audit";
 const navigation = [
