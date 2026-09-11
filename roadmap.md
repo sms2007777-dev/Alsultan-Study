@@ -9,12 +9,10 @@
 - [x] Build violations and positive behavior modules
 - [x] Build case referrals and timeline
 - [x] Configure secure Taqnyat credentials and sender
-- [ ] Complete guardian message composer and delivery history
-- [ ] Build reports, print, PDF/Excel export, and Excel import preview
-- [ ] Build settings and audit log views
-- [ ] Validate permissions, security, and responsive UI
+- [x] Complete guardian message composer and delivery history
+- [x] Build reports, print, Arabic PDF/Excel export, and Excel import preview
+- [x] Build settings and audit log views
+- [x] Validate permissions, security, and responsive UI
 
 ## Remaining work
-- Complete Arabic PDF export and validated Excel import preview/save.
-- Persist settings, display audit records, and finish case timeline actions.
-- Run end-to-end role, mobile, and security validation.
+- Add real student, class, guardian, and staff records through the platform.
