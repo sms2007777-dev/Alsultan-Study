@@ -32,7 +32,16 @@ function ChangePassword() {
     setBusy(true);
     const { data: auth } = await supabase.auth.getUser();
     const { error: updateError } = await supabase.auth.updateUser({ password, current_password: currentPassword });
-    if (updateError) { setError("تعذر تغيير كلمة المرور. تحقق من كلمة المرور الحالية."); setBusy(false); return; }
+    if (updateError) {
+      const code = (updateError as { code?: string }).code ?? "";
+      const raw = updateError.message ?? "";
+      let text = "تعذر تغيير كلمة المرور. تحقق من كلمة المرور الحالية.";
+      if (code === "same_password" || raw.includes("should be different")) text = "كلمة المرور الجديدة يجب أن تختلف عن الحالية.";
+      else if (raw.includes("weak") || raw.includes("pwned") || code === "weak_password") text = "كلمة المرور ضعيفة أو مسربة سابقًا، اختر كلمة أقوى (أحرف وأرقام ورموز).";
+      else if (raw.includes("at least") || code === "weak_password_length") text = "كلمة المرور قصيرة جدًا.";
+      else if (code === "session_not_found" || raw.includes("session")) text = "انتهت الجلسة، سجّل الدخول مرة أخرى ثم أعد المحاولة.";
+      setError(text); setBusy(false); return;
+    }
     if (auth.user) await supabase.from("profiles").update({ must_change_password: false }).eq("id", auth.user.id);
     navigate({ to: "/dashboard", replace: true });
   }
