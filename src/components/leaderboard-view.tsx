@@ -36,7 +36,7 @@ export function LeaderboardView({ userId, roles }: { userId?: string | undefined
       return {
         id: s.id, name: s.full_name, classId: s.class_id, className: className(s.class_id), gradeName: gradeName(s.class_id),
         points: mine.reduce((sum, a) => sum + a.points_granted, 0), badges: mine.length,
-        last: last ? `${last.badge_icon} ${last.badge_title}` : "—",
+        last: last ? last.badge_title : "—",
       };
     });
     const byPoints = [...students].filter((s) => s.points > 0 || s.badges > 0).sort((a, b) => b.points - a.points || b.badges - a.badges);
@@ -50,7 +50,7 @@ export function LeaderboardView({ userId, roles }: { userId?: string | undefined
         badges: members.reduce((sum, s) => sum + s.badges, 0), distinguished: members.filter((s) => s.points >= 50).length,
       };
     }).sort((a, b) => b.points - a.points);
-    const badgeCounts = data.badges.map((b) => ({ title: `${b.icon} ${b.title}`, count: awards.filter((a) => a.badge_id === b.id).length })).sort((a, b) => b.count - a.count);
+    const badgeCounts = data.badges.map((b) => ({ title: b.title, count: awards.filter((a) => a.badge_id === b.id).length })).sort((a, b) => b.count - a.count);
     const teachers = data.profiles.map((p) => ({ name: p.full_name, count: awards.filter((a) => a.awarded_by === p.id && !a.is_automatic).length, points: awards.filter((a) => a.awarded_by === p.id && !a.is_automatic).reduce((s, a) => s + a.points_granted, 0) })).filter((t) => t.count > 0).sort((a, b) => b.count - a.count);
     const timeline = Array.from({ length: 8 }, (_, i) => {
       const day = new Date(); day.setDate(day.getDate() - (7 - i));
@@ -113,7 +113,7 @@ export function LeaderboardView({ userId, roles }: { userId?: string | undefined
   const revokedReport: OfficialReportOptions = {
     ...base, title: "تقرير الشارات الملغاة",
     headers: ["الطالب", "الشارة", "النقاط المخصومة", "سبب الإلغاء", "تاريخ الإلغاء"],
-    rows: stats.revoked.map((a) => [data?.students.find((s) => s.id === a.student_id)?.full_name ?? "—", `${a.badge_icon} ${a.badge_title}`, a.points_granted, a.revoke_reason ?? "—", a.revoked_at ? formatDate(a.revoked_at) : "—"]),
+    rows: stats.revoked.map((a) => [data?.students.find((s) => s.id === a.student_id)?.full_name ?? "—", a.badge_title, a.points_granted, a.revoke_reason ?? "—", a.revoked_at ? formatDate(a.revoked_at) : "—"]),
     summary: [`عدد الشارات الملغاة: ${stats.revoked.length}`],
   };
 
