@@ -21,12 +21,13 @@ import { roleLabels } from "@/lib/school-data";
 import { Checkbox } from "@/components/ui/checkbox";
 import { createTeacher, deleteTeacher, setStaffPassword, setStaffRoles } from "@/lib/admin.functions";
 
-const emptyStudent: StudentInput = { fullName: "", nationalId: "", phone: "", classId: null };
+const emptyStudent: StudentInput = { fullName: "", nationalId: "", phone: "", classId: null, studentNumber: "" };
 
-type ImportRow = {
-  number: string; name: string; gradeId: string | null; gradeName: string; letter: string;
-  phone: string; existing: boolean; error: string | null;
+type RawRow = { number: string; name: string; gradeCode: string; sectionCode: string; phone: string };
+type ImportRow = RawRow & {
+  gradeId: string | null; gradeName: string; letter: string; existing: boolean; error: string | null;
 };
+
 
 const importInstructions = [
   "تعليمات تعبئة ملف الطلاب",
@@ -58,7 +59,7 @@ export function StudentsView() {
   const [form, setForm] = useState<StudentInput>(emptyStudent);
   const [search, setSearch] = useState("");
   const [filterClass, setFilterClass] = useState("all");
-  const [preview, setPreview] = useState<ImportRow[]>([]);
+  const [rawRows, setRawRows] = useState<RawRow[]>([]);
   const [importing, setImporting] = useState(false);
 
   const classList = classes.data ?? [];
@@ -66,22 +67,50 @@ export function StudentsView() {
     (filterClass === "all" || s.class_id === filterClass) &&
     (!search.trim() || s.full_name.includes(search.trim()) || (s.national_id ?? "").includes(search.trim())));
 
+  const preview = useMemo<ImportRow[]>(() => {
+    const grades = context.data?.grades ?? [];
+    const seen = new Set<string>();
+    return rawRows.map((row) => {
+      const number = row.number.trim();
+      const name = row.name.trim();
+      const level = parseGradeLevel(row.gradeCode);
+      const grade = grades.find((g) => g.level_number === level);
+      const letter = sectionLetter(row.sectionCode);
+      const duplicated = Boolean(number) && seen.has(number);
+      if (number) seen.add(number);
+      const error = !number ? "رقم الطالب مفقود"
+        : !name ? "اسم الطالب مفقود"
+        : duplicated ? "رقم الطالب مكرر في الملف"
+        : !grade ? "رقم الصف غير معروف"
+        : !letter ? "رقم الفصل غير معروف" : null;
+      const existing = (students.data ?? []).some((s) => s.student_number === number);
+      return { ...row, number, name, gradeId: grade?.id ?? null, gradeName: grade?.name ?? row.gradeCode, letter: letter ?? row.sectionCode, existing, error };
+    });
+  }, [rawRows, context.data, students.data]);
+
+  function updateRaw(index: number, patch: Partial<RawRow>) {
+    setRawRows((current) => current.map((row, i) => (i === index ? { ...row, ...patch } : row)));
+  }
+  function removeRaw(index: number) { setRawRows((current) => current.filter((_, i) => i !== index)); }
+
   function openNew() { setEditId(null); setForm(emptyStudent); setOpen(true); }
   function openEdit(student: typeof rows[number]) {
     setEditId(student.id);
-    setForm({ fullName: student.full_name, nationalId: student.national_id ?? student.student_number, phone: student.phone ?? "", classId: student.class_id });
+    setForm({ fullName: student.full_name, studentNumber: student.student_number, nationalId: student.national_id ?? "", phone: student.phone ?? "", classId: student.class_id });
     setOpen(true);
   }
   async function save() {
     const schoolId = context.data?.school?.id;
     if (!schoolId) { toast.error("لم يتم إعداد بيانات المدرسة"); return; }
-    if (!form.fullName.trim() || !/^\d{10}$/.test(form.nationalId.trim())) { toast.error("أدخل الاسم ورقم هوية من 10 أرقام"); return; }
+    const number = (form.studentNumber ?? "").trim() || form.nationalId.trim();
+    if (!form.fullName.trim() || !number) { toast.error("أدخل اسم الطالب ورقم الطالب"); return; }
+    if (form.nationalId.trim() && !/^\d{10}$/.test(form.nationalId.trim())) { toast.error("رقم الهوية يجب أن يكون 10 أرقام"); return; }
     try {
       if (editId) await updateStudentRow(editId, form); else await createStudentRow(schoolId, form);
       toast.success("تم حفظ بيانات الطالب");
       setOpen(false);
       qc.invalidateQueries({ queryKey: ["student-list"] }); qc.invalidateQueries({ queryKey: ["dashboard"] });
-    } catch { toast.error("تعذر الحفظ، تأكد من عدم تكرار رقم الهوية"); }
+    } catch { toast.error("تعذر الحفظ، تأكد من عدم تكرار رقم الطالب"); }
   }
   async function remove(id: string) {
     try { await deleteStudentRow(id); toast.success("تم حذف الطالب"); qc.invalidateQueries({ queryKey: ["student-list"] }); }
@@ -91,33 +120,18 @@ export function StudentsView() {
     const file = event.target.files?.[0];
     if (!file) return;
     const raw = await readSheet(file);
-    const grades = context.data?.grades ?? [];
-    const seen = new Set<string>();
-    const parsed = raw.map((row) => {
-      const number = pickCell(row, ["رقم الطالب", "الرقم", "رقم الهوية", "هوية الطالب", "student_number", "id"]);
-      const name = pickCell(row, ["اسم الطالب", "الاسم", "اسم", "full_name", "name"]);
-      const gradeCode = pickCell(row, ["رقم الصف", "الصف", "الصف الدراسي", "grade", "class_grade"]);
-      const sectionCode = pickCell(row, ["رقم الفصل", "الفصل", "الشعبة", "section", "class"]);
-      const phone = pickCell(row, ["رقم الجوال", "الجوال", "جوال ولي الأمر", "الهاتف", "phone", "mobile"]).replace(/\D/g, "");
-      const level = parseGradeLevel(gradeCode);
-      const grade = grades.find((g) => g.level_number === level);
-      const letter = sectionLetter(sectionCode);
-      const duplicated = Boolean(number) && seen.has(number);
-      if (number) seen.add(number);
-      const empty = !number && !name && !gradeCode && !sectionCode && !phone;
-      const error = empty ? "سطر فارغ"
-        : !number ? "رقم الطالب مفقود"
-        : !name ? "اسم الطالب مفقود"
-        : duplicated ? "رقم الطالب مكرر في الملف"
-        : !grade ? "رقم الصف غير معروف"
-        : !letter ? "رقم الفصل غير معروف" : null;
-      const existing = (students.data ?? []).some((s) => s.student_number === number);
-      return { number, name, gradeId: grade?.id ?? null, gradeName: grade?.name ?? gradeCode, letter: letter ?? sectionCode, phone, existing, error, empty };
-    }).filter((r) => !r.empty);
+    const parsed = raw.map((row) => ({
+      number: pickCell(row, ["رقم الطالب", "الرقم", "رقم الهوية", "هوية الطالب", "student_number", "id"]),
+      name: pickCell(row, ["اسم الطالب", "الاسم", "اسم", "full_name", "name"]),
+      gradeCode: pickCell(row, ["رقم الصف", "الصف", "الصف الدراسي", "grade", "class_grade"]),
+      sectionCode: pickCell(row, ["رقم الفصل", "الفصل", "الشعبة", "section", "class"]),
+      phone: pickCell(row, ["رقم الجوال", "الجوال", "جوال ولي الأمر", "الهاتف", "phone", "mobile"]).replace(/\D/g, ""),
+    })).filter((r) => r.number || r.name || r.gradeCode || r.sectionCode || r.phone);
     if (!parsed.length) { toast.error("لم يُعثر على بيانات في الملف، تأكد من عناوين الأعمدة"); return; }
-    setPreview(parsed.map(({ empty: _empty, ...rest }) => rest));
+    setRawRows(parsed);
     event.target.value = "";
   }
+
   async function saveImport() {
     const schoolId = context.data?.school?.id;
     const academicYearId = context.data?.academicYearId;
@@ -137,7 +151,8 @@ export function StudentsView() {
       })));
       const updated = preview.filter((r) => r.existing).length;
       toast.success(`تم حفظ ${preview.length} طالب (${updated} تحديث بدون فقدان السجلات)`);
-      setPreview([]);
+      setRawRows([]);
+
       qc.invalidateQueries({ queryKey: ["student-list"] });
       qc.invalidateQueries({ queryKey: ["class-list"] });
       qc.invalidateQueries({ queryKey: ["dashboard"] });
@@ -182,20 +197,33 @@ export function StudentsView() {
       <Input type="file" accept=".xlsx,.xls" className="mx-auto mt-4 max-w-sm" onChange={onFile} />
     </div>
     {preview.length > 0 && <div className="mt-5">
-      <DataTable headers={["رقم الطالب", "اسم الطالب", "الصف", "الفصل", "الجوال", "الحالة"]} rows={preview.map((r) => [
-        r.number || "—", r.name || "—", r.gradeName, r.letter, r.phone || "—",
-        r.error ? <Badge variant="destructive">{r.error}</Badge> : r.existing ? <Badge variant="secondary">تحديث بيانات</Badge> : <Badge>صحيح</Badge>,
+      <p className="mb-2 text-sm text-muted-foreground">يمكنك تعديل أي بيانات هنا قبل الحفظ، أو حذف أي سطر.</p>
+      <DataTable headers={["رقم الطالب", "اسم الطالب", "رقم الصف", "رقم الفصل", "الجوال", "الحالة", "إجراءات"]} rows={preview.map((r, index) => [
+        <Input key="n" className="min-w-28" value={r.number} onChange={(e) => updateRaw(index, { number: e.target.value })} />,
+        <Input key="m" className="min-w-40" value={r.name} onChange={(e) => updateRaw(index, { name: e.target.value })} />,
+        <Input key="g" className="min-w-24" value={r.gradeCode} onChange={(e) => updateRaw(index, { gradeCode: e.target.value })} />,
+        <Input key="s" className="min-w-20" value={r.sectionCode} onChange={(e) => updateRaw(index, { sectionCode: e.target.value })} />,
+        <Input key="p" className="min-w-32" inputMode="tel" value={r.phone} onChange={(e) => updateRaw(index, { phone: e.target.value })} />,
+        r.error ? <Badge key="st" variant="destructive">{r.error}</Badge> : r.existing ? <Badge key="st" variant="secondary">تحديث بيانات · {r.gradeName} / {r.letter}</Badge> : <Badge key="st">{r.gradeName} / {r.letter}</Badge>,
+        <Button key="d" size="icon" variant="ghost" aria-label="حذف السطر" onClick={() => removeRaw(index)}><Trash2 className="size-4 text-destructive" /></Button>,
       ])} />
-      <Button className="mt-4" onClick={saveImport} disabled={importing || preview.some((r) => Boolean(r.error))}>
-        {importing ? "جارٍ الحفظ..." : `تأكيد الاستيراد وحفظ ${preview.length} طالب`}
-      </Button>
+      <div className="mt-4 flex flex-wrap gap-2">
+        <Button onClick={saveImport} disabled={importing || preview.some((r) => Boolean(r.error))}>
+          {importing ? "جارٍ الحفظ..." : `تأكيد الاستيراد وحفظ ${preview.length} طالب`}
+        </Button>
+        <Button variant="outline" onClick={() => setRawRows((c) => [...c, { number: "", name: "", gradeCode: "", sectionCode: "", phone: "" }])}><Plus /> إضافة سطر</Button>
+        <Button variant="ghost" onClick={() => setRawRows([])}>إلغاء الاستيراد</Button>
+      </div>
     </div>}
+
 
 
     <Dialog open={open} onOpenChange={setOpen}><DialogContent dir="rtl"><DialogHeader><DialogTitle>{editId ? "تعديل طالب" : "إضافة طالب"}</DialogTitle></DialogHeader>
       <div className="space-y-4">
         <div><Label>الاسم</Label><Input className="mt-2" value={form.fullName} onChange={(e) => setForm({ ...form, fullName: e.target.value })} /></div>
-        <div><Label>رقم الهوية</Label><Input className="mt-2" inputMode="numeric" value={form.nationalId} onChange={(e) => setForm({ ...form, nationalId: e.target.value })} /></div>
+        <div><Label>رقم الطالب</Label><Input className="mt-2" inputMode="numeric" value={form.studentNumber ?? ""} onChange={(e) => setForm({ ...form, studentNumber: e.target.value })} /></div>
+        <div><Label>رقم الهوية (اختياري)</Label><Input className="mt-2" inputMode="numeric" value={form.nationalId} onChange={(e) => setForm({ ...form, nationalId: e.target.value })} /></div>
+
         <div><Label>رقم الجوال</Label><Input className="mt-2" inputMode="tel" value={form.phone} onChange={(e) => setForm({ ...form, phone: e.target.value })} /></div>
         <div><Label>الصف والفصل</Label><Select value={form.classId ?? ""} onValueChange={(v) => setForm({ ...form, classId: v })}><SelectTrigger className="mt-2"><SelectValue placeholder="اختر الفصل" /></SelectTrigger><SelectContent>{classList.map((c) => <SelectItem key={c.id} value={c.id}>{c.name}</SelectItem>)}</SelectContent></Select></div>
         <Button className="w-full" onClick={save}>حفظ</Button>
