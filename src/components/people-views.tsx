@@ -197,14 +197,25 @@ export function StudentsView() {
       <Input type="file" accept=".xlsx,.xls" className="mx-auto mt-4 max-w-sm" onChange={onFile} />
     </div>
     {preview.length > 0 && <div className="mt-5">
-      <DataTable headers={["رقم الطالب", "اسم الطالب", "الصف", "الفصل", "الجوال", "الحالة"]} rows={preview.map((r) => [
-        r.number || "—", r.name || "—", r.gradeName, r.letter, r.phone || "—",
-        r.error ? <Badge variant="destructive">{r.error}</Badge> : r.existing ? <Badge variant="secondary">تحديث بيانات</Badge> : <Badge>صحيح</Badge>,
+      <p className="mb-2 text-sm text-muted-foreground">يمكنك تعديل أي بيانات هنا قبل الحفظ، أو حذف أي سطر.</p>
+      <DataTable headers={["رقم الطالب", "اسم الطالب", "رقم الصف", "رقم الفصل", "الجوال", "الحالة", "إجراءات"]} rows={preview.map((r, index) => [
+        <Input key="n" className="min-w-28" value={r.number} onChange={(e) => updateRaw(index, { number: e.target.value })} />,
+        <Input key="m" className="min-w-40" value={r.name} onChange={(e) => updateRaw(index, { name: e.target.value })} />,
+        <Input key="g" className="min-w-24" value={r.gradeCode} onChange={(e) => updateRaw(index, { gradeCode: e.target.value })} />,
+        <Input key="s" className="min-w-20" value={r.sectionCode} onChange={(e) => updateRaw(index, { sectionCode: e.target.value })} />,
+        <Input key="p" className="min-w-32" inputMode="tel" value={r.phone} onChange={(e) => updateRaw(index, { phone: e.target.value })} />,
+        r.error ? <Badge key="st" variant="destructive">{r.error}</Badge> : r.existing ? <Badge key="st" variant="secondary">تحديث بيانات · {r.gradeName} / {r.letter}</Badge> : <Badge key="st">{r.gradeName} / {r.letter}</Badge>,
+        <Button key="d" size="icon" variant="ghost" aria-label="حذف السطر" onClick={() => removeRaw(index)}><Trash2 className="size-4 text-destructive" /></Button>,
       ])} />
-      <Button className="mt-4" onClick={saveImport} disabled={importing || preview.some((r) => Boolean(r.error))}>
-        {importing ? "جارٍ الحفظ..." : `تأكيد الاستيراد وحفظ ${preview.length} طالب`}
-      </Button>
+      <div className="mt-4 flex flex-wrap gap-2">
+        <Button onClick={saveImport} disabled={importing || preview.some((r) => Boolean(r.error))}>
+          {importing ? "جارٍ الحفظ..." : `تأكيد الاستيراد وحفظ ${preview.length} طالب`}
+        </Button>
+        <Button variant="outline" onClick={() => setRawRows((c) => [...c, { number: "", name: "", gradeCode: "", sectionCode: "", phone: "" }])}><Plus /> إضافة سطر</Button>
+        <Button variant="ghost" onClick={() => setRawRows([])}>إلغاء الاستيراد</Button>
+      </div>
     </div>}
+
 
 
     <Dialog open={open} onOpenChange={setOpen}><DialogContent dir="rtl"><DialogHeader><DialogTitle>{editId ? "تعديل طالب" : "إضافة طالب"}</DialogTitle></DialogHeader>
