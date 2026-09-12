@@ -56,23 +56,26 @@ export async function getStudentList() {
   return data;
 }
 
-export type StudentInput = { fullName: string; nationalId: string; phone: string; classId: string | null };
+export type StudentInput = { fullName: string; nationalId: string; phone: string; classId: string | null; studentNumber?: string };
 
 export async function createStudentRow(schoolId: string, input: StudentInput) {
+  const number = (input.studentNumber ?? "").trim() || input.nationalId.trim();
   const { error } = await supabase.from("students").insert({
-    school_id: schoolId, full_name: input.fullName.trim(), student_number: input.nationalId.trim(),
-    national_id: input.nationalId.trim(), phone: input.phone.trim() || null, class_id: input.classId,
+    school_id: schoolId, full_name: input.fullName.trim(), student_number: number,
+    national_id: input.nationalId.trim() || null, phone: input.phone.trim() || null, class_id: input.classId,
   });
   if (error) throw error;
 }
 
 export async function updateStudentRow(id: string, input: StudentInput) {
+  const number = (input.studentNumber ?? "").trim() || input.nationalId.trim();
   const { error } = await supabase.from("students").update({
-    full_name: input.fullName.trim(), student_number: input.nationalId.trim(),
-    national_id: input.nationalId.trim(), phone: input.phone.trim() || null, class_id: input.classId,
+    full_name: input.fullName.trim(), student_number: number,
+    national_id: input.nationalId.trim() || null, phone: input.phone.trim() || null, class_id: input.classId,
   }).eq("id", id);
   if (error) throw error;
 }
+
 
 export async function deleteStudentRow(id: string) {
   const { error } = await supabase.from("students").delete().eq("id", id);
