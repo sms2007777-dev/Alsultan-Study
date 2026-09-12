@@ -221,7 +221,9 @@ export function StudentsView() {
     <Dialog open={open} onOpenChange={setOpen}><DialogContent dir="rtl"><DialogHeader><DialogTitle>{editId ? "تعديل طالب" : "إضافة طالب"}</DialogTitle></DialogHeader>
       <div className="space-y-4">
         <div><Label>الاسم</Label><Input className="mt-2" value={form.fullName} onChange={(e) => setForm({ ...form, fullName: e.target.value })} /></div>
-        <div><Label>رقم الهوية</Label><Input className="mt-2" inputMode="numeric" value={form.nationalId} onChange={(e) => setForm({ ...form, nationalId: e.target.value })} /></div>
+        <div><Label>رقم الطالب</Label><Input className="mt-2" inputMode="numeric" value={form.studentNumber ?? ""} onChange={(e) => setForm({ ...form, studentNumber: e.target.value })} /></div>
+        <div><Label>رقم الهوية (اختياري)</Label><Input className="mt-2" inputMode="numeric" value={form.nationalId} onChange={(e) => setForm({ ...form, nationalId: e.target.value })} /></div>
+
         <div><Label>رقم الجوال</Label><Input className="mt-2" inputMode="tel" value={form.phone} onChange={(e) => setForm({ ...form, phone: e.target.value })} /></div>
         <div><Label>الصف والفصل</Label><Select value={form.classId ?? ""} onValueChange={(v) => setForm({ ...form, classId: v })}><SelectTrigger className="mt-2"><SelectValue placeholder="اختر الفصل" /></SelectTrigger><SelectContent>{classList.map((c) => <SelectItem key={c.id} value={c.id}>{c.name}</SelectItem>)}</SelectContent></Select></div>
         <Button className="w-full" onClick={save}>حفظ</Button>
