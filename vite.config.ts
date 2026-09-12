@@ -12,4 +12,8 @@ export default defineConfig({
     // nitro/vite builds from this
     server: { entry: "server" },
   },
+  nitro: {
+    // Build for Cloudflare Pages so the output can be deployed to Pages + Workers.
+    preset: "cloudflare-pages",
+  },
 });
