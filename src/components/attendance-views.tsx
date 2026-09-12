@@ -393,10 +393,10 @@ function StatsTab({ attendance, lateness, classes }: { attendance: AttendanceRec
     const { jsPDF } = await import("jspdf");
     const autoTable = (await import("jspdf-autotable")).default;
     const doc = new jsPDF();
-    const bytes = new Uint8Array(await (await fetch("/fonts/Tajawal-Regular.woff2")).arrayBuffer());
+    const bytes = new Uint8Array(await (await fetch("/fonts/NotoNaskhArabic-Regular.ttf")).arrayBuffer());
     let binary = ""; bytes.forEach((b) => (binary += String.fromCharCode(b)));
-    doc.addFileToVFS("Tajawal.woff2", btoa(binary));
-    doc.addFont("Tajawal.woff2", "Tajawal", "normal");
+    doc.addFileToVFS("ArabicPdf.ttf", btoa(binary));
+    doc.addFont("ArabicPdf.ttf", "Tajawal", "normal");
     doc.setFont("Tajawal");
     doc.text("تقرير الغياب والتأخر", 195, 14, { align: "right" });
     autoTable(doc, {

@@ -16,13 +16,14 @@ let fontLoaded: string | null = null;
 
 async function loadArabicFont(doc: jsPDF) {
   if (!fontLoaded) {
-    const bytes = new Uint8Array(await (await fetch("/fonts/Tajawal-Regular.woff2")).arrayBuffer());
+    const bytes = new Uint8Array(await (await fetch("/fonts/NotoNaskhArabic-Regular.ttf")).arrayBuffer());
     let binary = "";
     bytes.forEach((b) => { binary += String.fromCharCode(b); });
     fontLoaded = btoa(binary);
   }
-  doc.addFileToVFS("Tajawal.woff2", fontLoaded);
-  doc.addFont("Tajawal.woff2", "Tajawal", "normal");
+  doc.addFileToVFS("ArabicPdf.ttf", fontLoaded);
+  doc.addFont("ArabicPdf.ttf", "Tajawal", "normal");
+  doc.addFont("ArabicPdf.ttf", "Tajawal", "bold");
   doc.setFont("Tajawal");
 }
 
