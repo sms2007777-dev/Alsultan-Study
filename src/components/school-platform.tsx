@@ -189,6 +189,36 @@ function Dashboard({ data, onAction, navigate, userId, role }: { data: Awaited<R
   return <div className="space-y-7"><section><p className="text-sm text-muted-foreground">متابعة يومية دقيقة لأداء المدرسة</p><h2 className="mt-1 text-2xl font-black md:text-3xl">صباح الخير، هذه صورة اليوم</h2></section>
     <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">{metrics.map(([label, value, Icon, note,target]) => <button type="button" onClick={()=>navigate(target)} key={label} className="rounded-lg border bg-card p-5 text-right transition hover:-translate-y-0.5 hover:border-primary hover:shadow-sm"><div className="flex items-start justify-between"><div><p className="text-sm text-muted-foreground">{label}</p><p className="mt-2 text-3xl font-black">{value}</p><p className="mt-1 text-xs text-muted-foreground">{note}</p></div><div className="rounded-md bg-secondary p-3 text-primary"><Icon className="size-5" /></div></div></button>)}</div>
     <section><div className="mb-3 flex items-center justify-between"><h3 className="font-bold">إجراءات سريعة</h3></div><div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-5">{actionKinds.map((a) => <Button key={a.id} variant="outline" className="h-auto justify-start gap-3 py-4" onClick={() => onAction(a.id)}><a.icon className="size-5 text-primary" /><span>{a.label}</span></Button>)}</div></section>
+    <div className="grid gap-5 lg:grid-cols-3">
+      {([{title:"الطلاب الأكثر غيابًا",rows:topAbsent.map(s=>({...s,badge:`${s.count} غياب`})),target:"attendance" as Section,empty:"لا توجد حالات غياب مسجلة."},{title:"الطلاب الأكثر تأخرًا",rows:topLate.map(s=>({...s,badge:`${s.count} تأخر · ${s.minutes} دقيقة`})),target:"attendance" as Section,empty:"لا توجد حالات تأخر مسجلة."},{title:"الطلاب الأكثر مخالفات",rows:topViolators.map(s=>({...s,badge:`${s.count} مخالفة`})),target:"violations" as Section,empty:"لا توجد مخالفات مسجلة."}]).map(card=><section key={card.title} className="rounded-lg border bg-card p-5">
+        <h3 className="font-bold">{card.title}</h3><p className="mt-1 text-xs text-muted-foreground">أعلى ١٠ طلاب</p>
+        <div className="mt-4 space-y-2">{card.rows.map((s,i)=><button type="button" key={s.id} onClick={()=>navigate(card.target)} className="flex w-full items-center gap-3 rounded-md bg-muted p-3 text-right transition hover:border-primary">
+          <span className="grid size-7 shrink-0 place-items-center rounded-md bg-background text-xs font-bold">{i+1}</span>
+          <span className="min-w-0 flex-1"><span className="block truncate font-medium">{s.name}</span><span className="block text-xs text-muted-foreground">{s.cls}</span></span>
+          <Badge variant="outline">{s.badge}</Badge></button>)}
+          {!card.rows.length&&<p className="text-sm text-muted-foreground">{card.empty}</p>}</div>
+      </section>)}
+    </div>
+    <div className="grid gap-5 lg:grid-cols-3">
+      <section className="rounded-lg border bg-card p-5"><h3 className="font-bold">المتصدرون بالنقاط</h3><p className="mt-1 text-xs text-muted-foreground">أول ٥ طلاب في نقاط السلوك الإيجابي</p>
+        <div className="mt-4 space-y-2">{pointLeaders.map((s,i)=><button type="button" key={s.id} onClick={()=>navigate("leaderboard")} className="flex w-full items-center gap-3 rounded-md bg-muted p-3 text-right transition hover:border-primary">
+          <span className="grid size-7 shrink-0 place-items-center rounded-md bg-background text-xs font-bold">{i+1}</span>
+          <span className="min-w-0 flex-1"><span className="block truncate font-medium">{s.name}</span><span className="block text-xs text-muted-foreground">{s.cls}</span></span>
+          <Badge>+{s.points}</Badge></button>)}{!pointLeaders.length&&<p className="text-sm text-muted-foreground">لا توجد نقاط مسجلة بعد.</p>}</div>
+      </section>
+      <section className="rounded-lg border bg-card p-5"><h3 className="font-bold">المتصدرون بالشارات</h3><p className="mt-1 text-xs text-muted-foreground">أول ٥ طلاب في الشارات الممنوحة</p>
+        <div className="mt-4 space-y-2">{badgeLeaders.map((s,i)=><button type="button" key={s.id} onClick={()=>navigate("badges")} className="flex w-full items-center gap-3 rounded-md bg-muted p-3 text-right transition hover:border-primary">
+          <span className="grid size-7 shrink-0 place-items-center rounded-md bg-background text-xs font-bold">{i+1}</span>
+          <span className="min-w-0 flex-1"><span className="block truncate font-medium">{s.name}</span><span className="block text-xs text-muted-foreground">{s.cls}</span></span>
+          <Badge>{s.count} شارة · {s.points} نقطة</Badge></button>)}{!badgeLeaders.length&&<p className="text-sm text-muted-foreground">لا توجد شارات ممنوحة بعد.</p>}</div>
+      </section>
+      <section className="rounded-lg border bg-card p-5"><h3 className="font-bold">ترتيب الفصول</h3><p className="mt-1 text-xs text-muted-foreground">حسب مجموع نقاط السلوك الإيجابي</p>
+        <div className="mt-4 space-y-2">{classRanking.map((c,i)=><button type="button" key={c.id} onClick={()=>navigate("motivation")} className="flex w-full items-center gap-3 rounded-md bg-muted p-3 text-right transition hover:border-primary">
+          <span className="grid size-7 shrink-0 place-items-center rounded-md bg-background text-xs font-bold">{i+1}</span>
+          <span className="min-w-0 flex-1 truncate font-medium">{c.name}</span>
+          <Badge variant="outline">{c.points} نقطة</Badge></button>)}{!classRanking.length&&<p className="text-sm text-muted-foreground">لا توجد فصول نشطة.</p>}</div>
+      </section>
+    </div>
     <div className="grid gap-5 xl:grid-cols-2"><section className="rounded-lg border bg-card p-5"><h3 className="font-bold">{role==="teacher"?"إحصائياتي":"أكثر المعلمين تفاعلاً"}</h3><div className="mt-5 space-y-3">{activity.filter(a=>role!=="teacher"||a.id===userId).slice(0,5).map(a=><div key={a.id} className="flex items-center justify-between rounded-md bg-muted p-3"><div><p className="font-medium">{a.name}</p><p className="text-xs text-muted-foreground">{a.count} عملية · {a.points} نقطة إيجابية</p></div><Badge>{a.points} نقطة</Badge></div>)}{!activity.length&&<p className="text-sm text-muted-foreground">لا توجد تفاعلات مسجلة بعد.</p>}</div></section>{role!=="teacher"&&<section className="rounded-lg border bg-card p-5"><h3 className="font-bold">الطلاب الأكثر تكرارًا للحالات</h3><div className="mt-4 space-y-2">{repeatedStudents.map(s=><button type="button" key={s.id} onClick={()=>navigate("student-file")} className="flex w-full items-center justify-between rounded-md bg-muted p-3 text-right"><span>{s.name}</span><Badge variant="outline">{s.count} حالة</Badge></button>)}{!repeatedStudents.length&&<p className="text-sm text-muted-foreground">لا توجد حالات مسجلة.</p>}</div></section>}</div>
   </div>;
 }
