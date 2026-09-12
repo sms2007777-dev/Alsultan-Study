@@ -64,30 +64,64 @@ export function StudentsView() {
     const file = event.target.files?.[0];
     if (!file) return;
     const raw = await readSheet(file);
+    const grades = context.data?.grades ?? [];
+    const seen = new Set<string>();
     setPreview(raw.map((row) => {
-      const name = String(row["الاسم"] ?? "").trim();
-      const className = String(row["الفصل"] ?? "").trim();
-      const nationalId = String(row["رقم الهوية"] ?? "").trim();
+      const number = String(row["رقم الطالب"] ?? "").trim();
+      const name = String(row["اسم الطالب"] ?? row["الاسم"] ?? "").trim();
+      const gradeCode = String(row["رقم الصف"] ?? "").trim();
+      const sectionCode = String(row["رقم الفصل"] ?? "").trim();
       const phone = String(row["رقم الجوال"] ?? "").trim();
-      const error = !name || !nationalId ? "بيانات ناقصة"
-        : !/^\d{10}$/.test(nationalId) ? "رقم هوية غير صحيح"
-        : className && !classList.some((c) => c.name === className) ? "الفصل غير موجود" : null;
-      return { name, className, nationalId, phone, error };
+      const level = gradeCodeMap[gradeCode];
+      const grade = grades.find((g) => g.level_number === level);
+      const letter = sectionLetter(sectionCode);
+      const duplicated = number && seen.has(number);
+      if (number) seen.add(number);
+      const error = !number || !name ? "بيانات ناقصة"
+        : duplicated ? "رقم الطالب مكرر في الملف"
+        : !grade ? "رقم الصف غير معروف"
+        : !letter ? "رقم الفصل غير معروف"
+        : phone && !/^05\d{8}$/.test(phone) ? "رقم جوال غير صحيح" : null;
+      const existing = (students.data ?? []).some((s) => s.student_number === number);
+      return { number, name, gradeId: grade?.id ?? null, gradeName: grade?.name ?? gradeCode, letter: letter ?? sectionCode, phone, existing, error };
     }));
   }
   async function saveImport() {
     const schoolId = context.data?.school?.id;
-    if (!schoolId || preview.some((r) => r.error)) return;
+    const academicYearId = context.data?.academicYearId;
+    if (!schoolId || !academicYearId) { toast.error("لم يتم إعداد بيانات المدرسة أو العام الدراسي"); return; }
+    if (preview.some((r) => r.error)) return;
+    setImporting(true);
     try {
-      await bulkInsertStudents(preview.map((r) => ({
-        school_id: schoolId, full_name: r.name, student_number: r.nationalId, national_id: r.nationalId,
-        phone: r.phone || null, class_id: classList.find((c) => c.name === r.className)?.id ?? null,
+      const classIds = new Map<string, string>();
+      for (const row of preview) {
+        const key = `${row.gradeId}-${row.letter}`;
+        if (classIds.has(key) || !row.gradeId) continue;
+        classIds.set(key, await ensureClass({ schoolId, academicYearId, gradeId: row.gradeId, gradeName: row.gradeName, letter: row.letter }));
+      }
+      await upsertStudentsBulk(preview.map((r) => ({
+        school_id: schoolId, full_name: r.name, student_number: r.number, national_id: null,
+        phone: r.phone || null, class_id: classIds.get(`${r.gradeId}-${r.letter}`) ?? null,
       })));
-      toast.success(`تم استيراد ${preview.length} طالب`);
+      const updated = preview.filter((r) => r.existing).length;
+      toast.success(`تم حفظ ${preview.length} طالب (${updated} تحديث بدون فقدان السجلات)`);
       setPreview([]);
       qc.invalidateQueries({ queryKey: ["student-list"] });
-    } catch { toast.error("تعذر الاستيراد، تحقق من تكرار أرقام الهوية"); }
+      qc.invalidateQueries({ queryKey: ["class-list"] });
+      qc.invalidateQueries({ queryKey: ["dashboard"] });
+    } catch { toast.error("تعذر الاستيراد، تحقق من البيانات"); }
+    finally { setImporting(false); }
   }
+  function exportStudents() {
+    void exportSheet("قائمة-الطلاب.xlsx", rows.map((s) => ({
+      "رقم الطالب": s.student_number,
+      "اسم الطالب": s.full_name,
+      "رقم الصف": gradeCodeOf(s.classes?.grades?.name ?? ""),
+      "رقم الفصل": sectionCodeOf(s.classes?.name ?? ""),
+      "رقم الجوال": s.phone ?? "",
+    })), ["رقم الطالب", "اسم الطالب", "رقم الصف", "رقم الفصل", "رقم الجوال"], importInstructions);
+  }
+
 
   if (students.isLoading || classes.isLoading) return <Loading />;
   return <Module title="الطلاب" subtitle="إضافة وتعديل بيانات الطلاب يدويًا أو عبر ملف Excel" actions={<>
