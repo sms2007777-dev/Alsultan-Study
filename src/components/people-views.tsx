@@ -21,12 +21,13 @@ import { roleLabels } from "@/lib/school-data";
 import { Checkbox } from "@/components/ui/checkbox";
 import { createTeacher, deleteTeacher, setStaffPassword, setStaffRoles } from "@/lib/admin.functions";
 
-const emptyStudent: StudentInput = { fullName: "", nationalId: "", phone: "", classId: null };
+const emptyStudent: StudentInput = { fullName: "", nationalId: "", phone: "", classId: null, studentNumber: "" };
 
-type ImportRow = {
-  number: string; name: string; gradeId: string | null; gradeName: string; letter: string;
-  phone: string; existing: boolean; error: string | null;
+type RawRow = { number: string; name: string; gradeCode: string; sectionCode: string; phone: string };
+type ImportRow = RawRow & {
+  gradeId: string | null; gradeName: string; letter: string; existing: boolean; error: string | null;
 };
+
 
 const importInstructions = [
   "تعليمات تعبئة ملف الطلاب",
