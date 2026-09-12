@@ -8,8 +8,8 @@ import { DataTable, Loading, Module } from "@/components/shared-ui";
 import { getReportsData } from "@/lib/people-data";
 import { downloadOfficialReport } from "@/lib/official-pdf";
 
-type ReportKind = "attendance" | "lateness" | "positive" | "violations" | "cases" | "student" | "monthly" | "teachers";
-const labels: Record<ReportKind,string>={attendance:"تقرير الغياب",lateness:"تقرير التأخر",positive:"تقرير السلوك الإيجابي",violations:"تقرير المخالفات",cases:"تقرير الإحالات",student:"التقرير الشامل للطالب",monthly:"التقرير الشهري للطالب",teachers:"تقرير تفاعل المعلمين"};
+type ReportKind = "attendance" | "lateness" | "positive" | "violations" | "cases" | "student" | "monthly" | "teachers" | "class-violations";
+const labels: Record<ReportKind,string>={attendance:"تقرير الغياب",lateness:"تقرير التأخر",positive:"تقرير السلوك الإيجابي",violations:"تقرير المخالفات",cases:"تقرير الإحالات",student:"التقرير الشامل للطالب",monthly:"التقرير الشهري للطالب",teachers:"تقرير تفاعل المعلمين","class-violations":"تقرير مخالفات الفصل"};
 const monthLabel=(month:string)=>month?new Intl.DateTimeFormat("ar-SA",{month:"long",year:"numeric"}).format(new Date(`${month}-01T00:00:00`)):"—";
 function termLabel(month:string){const m=Number(month.slice(5,7));if(!m)return "—";if(m>=8&&m<=11)return "الفصل الدراسي الأول";if(m===12||m<=3)return "الفصل الدراسي الثاني";return "الفصل الدراسي الثالث";}
 
@@ -26,7 +26,7 @@ export function DetailedReportsView(){
   const [from,setFrom]=useState("");
   const [to,setTo]=useState("");
   const [month,setMonth]=useState(()=>new Date().toISOString().slice(0,7));
-  const monthly=kind==="monthly"||kind==="teachers";
+  const monthly=kind==="monthly"||kind==="teachers"||kind==="class-violations";
   const inMonth=(date:string)=>date.slice(0,7)===month;
   const inRange=(date:string)=>monthly?inMonth(date):((!from||date.slice(0,10)>=from)&&(!to||date.slice(0,10)<=to));
   const duration=(total:number)=>{const h=Math.floor(total/60);return h?`${h} ساعة و${total%60} دقيقة`:`${total} دقيقة`;};
@@ -38,12 +38,21 @@ export function DetailedReportsView(){
     if(kind==="violations"){const items=data.violations.filter(r=>include(r.student_id)&&inRange(r.occurred_at));return{headers:["الطالب","المخالفة","الدرجة","درجة الحسم","الحالة","التاريخ"],rows:items.map(r=>[studentName(r.student_id),r.category,r.violation_degree??"—",r.deduction_points??0,r.status,r.occurred_at.slice(0,10)]),total:`إجمالي المخالفات: ${items.length} · مجموع الحسم: ${items.reduce((s,r)=>s+(r.deduction_points??0),0)}`};}
     if(kind==="cases"){const items=data.cases.filter(r=>include(r.student_id)&&inRange(r.occurred_at));return{headers:["الطالب","نوع الحالة","سبب الإحالة","المعلم المحيل","الحالة","التاريخ"],rows:items.map(r=>[studentName(r.student_id),r.case_type,r.referral_reason??r.title,r.profiles?.full_name??"—",r.status,r.occurred_at.slice(0,10)]),total:`إجمالي الإحالات: ${items.length} · المفتوحة: ${items.filter(r=>!["resolved","closed"].includes(r.status)).length}`};}
     if(kind==="monthly"){
-      const net=(id:string)=>{const pos=data.positives.filter(r=>r.student_id===id&&inMonth(r.awarded_at)).reduce((s,r)=>s+r.points,0);const ded=data.violations.filter(r=>r.student_id===id&&inMonth(r.occurred_at)).reduce((s,r)=>s+(r.deduction_points??0),0);return{pos,ded,net:pos-ded};};
+      const badgePoints=(id:string)=>data.badges.filter(b=>b.student_id===id&&inMonth(b.awarded_at)).reduce((s,b)=>s+(b.points_granted??0),0);
+      const net=(id:string)=>{const pos=data.positives.filter(r=>r.student_id===id&&inMonth(r.awarded_at)).reduce((s,r)=>s+r.points,0)+badgePoints(id);const ded=data.violations.filter(r=>r.student_id===id&&inMonth(r.occurred_at)).reduce((s,r)=>s+(r.deduction_points??0),0)+data.attendance.filter(r=>r.student_id===id&&r.status!=="present"&&inMonth(r.attendance_date)).reduce((s,r)=>s+(r.deduction_points??0),0)+data.lateness.filter(r=>r.student_id===id&&inMonth(r.late_date)).reduce((s,r)=>s+(r.deduction_points??0),0);return{pos,ded,net:pos-ded};};
       const selected=students.filter(s=>studentId==="all"||s.id===studentId);
       const rankOf=(s:{id:string;class_id:string|null})=>{const peers=data.students.filter(p=>p.class_id===s.class_id).map(p=>({id:p.id,net:net(p.id).net})).sort((a,b)=>b.net-a.net);return peers.findIndex(p=>p.id===s.id)+1;};
-      const rows=selected.map(s=>{const n=net(s.id);return[s.full_name,className(s.class_id),monthLabel(month),termLabel(month),n.pos,n.ded,n.net,`${rankOf(s)} من ${data.students.filter(p=>p.class_id===s.class_id).length}`,data.positives.filter(r=>r.student_id===s.id&&inMonth(r.awarded_at)).length,data.violations.filter(r=>r.student_id===s.id&&inMonth(r.occurred_at)).length] as (string|number)[];});
-      return{headers:["الطالب","الفصل","الشهر","الفصل الدراسي","نقاط السلوك الإيجابي","حسم المخالفات","صافي النقاط","الترتيب في الفصل","عدد السلوكيات الإيجابية","عدد المخالفات"],rows,total:`${monthLabel(month)} · ${termLabel(month)} · عدد الطلاب: ${rows.length} · صافي النقاط: ${rows.reduce((s,r)=>s+Number(r[6]),0)}`};
+      const rows=selected.map(s=>{const n=net(s.id);const att=data.attendance.filter(r=>r.student_id===s.id&&r.status!=="present"&&inMonth(r.attendance_date));const late=data.lateness.filter(r=>r.student_id===s.id&&inMonth(r.late_date));const badges=data.badges.filter(b=>b.student_id===s.id&&inMonth(b.awarded_at));return[s.full_name,className(s.class_id),monthLabel(month),termLabel(month),att.filter(r=>r.status==="excused").length,att.filter(r=>r.status==="absent").length,late.length,duration(late.reduce((sum,r)=>sum+r.minutes_late,0)),data.violations.filter(r=>r.student_id===s.id&&inMonth(r.occurred_at)).length,n.pos,badges.length,badges.map(b=>b.badge_title).join("، ")||"—",n.ded,n.net,`${rankOf(s)} من ${data.students.filter(p=>p.class_id===s.class_id).length}`] as (string|number)[];});
+      return{headers:["الطالب","الفصل","الشهر","الفصل الدراسي","غياب بعذر","غياب بدون عذر","مرات التأخر","مدة التأخر","عدد المخالفات","نقاط التحفيز","عدد الشارات","الشارات","إجمالي الحسم","صافي النقاط","الترتيب في الفصل"],rows,total:`${monthLabel(month)} · ${termLabel(month)} · عدد الطلاب: ${rows.length} · صافي النقاط: ${rows.reduce((s,r)=>s+Number(r[13]),0)}`};
     }
+    if(kind==="class-violations"){
+      const scoped=students;
+      const countOf=(id:string)=>data.violations.filter(r=>r.student_id===id&&inMonth(r.occurred_at)).length;
+      const ranked=[...scoped].sort((a,b)=>countOf(b.id)-countOf(a.id)||a.full_name.localeCompare(b.full_name,"ar"));
+      const rows=ranked.map((s,index)=>{const items=data.violations.filter(r=>r.student_id===s.id&&inMonth(r.occurred_at));return[index+1,s.full_name,className(s.class_id),items.length,items.reduce((sum,r)=>sum+(r.deduction_points??0),0),items.map(r=>r.category).join("، ")||"—",monthLabel(month),termLabel(month)] as (string|number)[];});
+      return{headers:["الترتيب","الطالب","الفصل","عدد المخالفات","درجات الحسم","أنواع المخالفات","الشهر","الفصل الدراسي"],rows,total:`${classId==="all"?"كل الفصول":className(classId)} · ${monthLabel(month)} · ${termLabel(month)} · إجمالي المخالفات: ${rows.reduce((s,r)=>s+Number(r[3]),0)}`};
+    }
+
     if(kind==="teachers"){
       const items=data.positives.filter(r=>inMonth(r.awarded_at)&&(classId==="all"||students.some(s=>s.id===r.student_id)));
       const map=new Map<string,{records:number;points:number;studentIds:Set<string>}>();
@@ -56,9 +65,17 @@ export function DetailedReportsView(){
   },[data,kind,studentId,classId,students,from,to,month]);
   async function excel(){const XLSX=await import("xlsx");const sheet=XLSX.utils.aoa_to_sheet([report.headers,...report.rows]);const book=XLSX.utils.book_new();XLSX.utils.book_append_sheet(book,sheet,"التقرير");XLSX.writeFile(book,`${labels[kind]}.xlsx`);}
   async function pdf(){
-    if(monthly){await downloadOfficialReport({title:labels[kind],subtitle:`${monthLabel(month)} — ${termLabel(month)}`,headers:report.headers,rows:report.rows,summary:[report.total]});return;}
-    const {jsPDF}=await import("jspdf");const autoTable=(await import("jspdf-autotable")).default;const doc=new jsPDF({orientation:"landscape"});const bytes=new Uint8Array(await(await fetch("/fonts/NotoNaskhArabic-Regular.ttf")).arrayBuffer());let binary="";bytes.forEach(b=>binary+=String.fromCharCode(b));doc.addFileToVFS("ArabicPdf.ttf",btoa(binary));doc.addFont("ArabicPdf.ttf","Tajawal","normal");doc.setFont("Tajawal");doc.text(labels[kind],280,14,{align:"right"});autoTable(doc,{head:[report.headers],body:report.rows,styles:{font:"Tajawal",halign:"right"}});doc.save(`${labels[kind]}.pdf`);
+    await downloadOfficialReport({
+      title:labels[kind],
+      schoolName:data?.school?.name??null,
+      academicYear:data?.school?.academic_year_label??null,
+      subtitle:monthly?`${monthLabel(month)} — ${termLabel(month)}`:`${from||"البداية"} إلى ${to||"اليوم"}`,
+      headers:report.headers,
+      rows:report.rows,
+      summary:[report.total],
+    });
   }
+
   if(query.isLoading)return <Loading/>;
   return <Module title="التقارير التفصيلية" subtitle="تقارير مستقلة للغياب والتأخر والسلوك والمخالفات، حسب الطالب أو الفصل">
     <div className="mb-5 grid gap-3 rounded-lg border bg-card p-4 md:grid-cols-3"><div><Label>نوع التقرير</Label><Select value={kind} onValueChange={v=>setKind(v as ReportKind)}><SelectTrigger className="mt-2"><SelectValue/></SelectTrigger><SelectContent>{Object.entries(labels).map(([v,l])=><SelectItem key={v} value={v}>{l}</SelectItem>)}</SelectContent></Select></div><div><Label>الفصل</Label><Select value={classId} onValueChange={v=>{setClassId(v);setStudentId("all")}}><SelectTrigger className="mt-2"><SelectValue/></SelectTrigger><SelectContent><SelectItem value="all">كل الفصول</SelectItem>{data?.classes.map(c=><SelectItem key={c.id} value={c.id}>{c.name}</SelectItem>)}</SelectContent></Select></div><div><Label>الطالب</Label><Select value={studentId} onValueChange={setStudentId}><SelectTrigger className="mt-2"><SelectValue/></SelectTrigger><SelectContent><SelectItem value="all">كل الطلاب</SelectItem>{students.map(s=><SelectItem key={s.id} value={s.id}>{s.full_name}</SelectItem>)}</SelectContent></Select></div></div>

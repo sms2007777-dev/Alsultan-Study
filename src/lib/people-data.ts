@@ -300,7 +300,7 @@ export async function getBoardsData() {
 }
 
 export async function getReportsData() {
-  const [students, classes, attendance, lateness, positives, violations, cases, profiles] = await Promise.all([
+  const [students, classes, attendance, lateness, positives, violations, cases, profiles, badges, school] = await Promise.all([
     supabase.from("students").select("id,full_name,student_number,class_id,classes(name,grade_id,grades(name,school_stages(name)))").eq("status", "active"),
     supabase.from("classes").select("id,name,grade_id,grades(name,school_stages(name))"),
     supabase.from("attendance").select("id,student_id,class_id,status,attendance_date,recorded_by,absence_type,period_number,deduction_points,reason").eq("is_cancelled", false),
@@ -309,11 +309,14 @@ export async function getReportsData() {
     supabase.from("behavior_violations").select("id,student_id,category,severity,status,occurred_at,reported_by,violation_degree,guide_category,deduction_points").eq("is_cancelled", false),
     supabase.from("cases").select("id,student_id,title,status,priority,created_at,referred_by,assigned_to,referral_reason,case_type,occurred_at,final_action,profiles!cases_referred_by_fkey(full_name)"),
     supabase.from("profiles").select("id,full_name"),
+    supabase.from("student_badges").select("id,student_id,badge_title,badge_icon,points_granted,awarded_at,status").eq("status", "active"),
+    supabase.from("schools").select("name,academic_year_label").limit(1).maybeSingle(),
   ]);
-  const error = [students, classes, attendance, lateness, positives, violations, cases, profiles].find((result) => result.error)?.error;
+  const error = [students, classes, attendance, lateness, positives, violations, cases, profiles, badges].find((result) => result.error)?.error;
   if (error) throw error;
-  return { students: students.data ?? [], classes: classes.data ?? [], attendance: attendance.data ?? [], lateness: lateness.data ?? [], positives: positives.data ?? [], violations: violations.data ?? [], cases: cases.data ?? [], profiles: profiles.data ?? [] };
+  return { students: students.data ?? [], classes: classes.data ?? [], attendance: attendance.data ?? [], lateness: lateness.data ?? [], positives: positives.data ?? [], violations: violations.data ?? [], cases: cases.data ?? [], profiles: profiles.data ?? [], badges: badges.data ?? [], school: school.data ?? null };
 }
+
 
 export async function getReferralCases() {
   const { data, error } = await supabase.from("cases").select("id,student_id,title,description,priority,status,referred_by,assigned_to,due_at,resolved_at,created_at,updated_at,referral_reason,problem_details,referrer_action,routed_at,case_type,occurred_at,final_action,final_approved_at,students(full_name,class_id,classes(name,grades(name,school_stages(name)))),referrer:profiles!cases_referred_by_fkey(full_name),assignee:profiles!cases_assigned_to_fkey(full_name)").order("created_at", { ascending: false });
