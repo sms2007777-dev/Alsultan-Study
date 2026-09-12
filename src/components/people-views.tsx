@@ -9,10 +9,11 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { DataTable, Empty, Loading, Module, downloadTemplate, readSheet } from "@/components/shared-ui";
+import { DataTable, Empty, Loading, Module, downloadTemplate, exportSheet, readSheet } from "@/components/shared-ui";
 import {
-  assignClass, bulkInsertStudents, createClassRow, createStudentRow, deleteClassRow, deleteStudentRow,
-  getClassList, getSchoolContext, getStaffList, getStudentList, getTeacherList, removeAssignment, updateClassRow, updateStudentRow,
+  assignClass, createClassRow, createStudentRow, deleteClassRow, deleteStudentRow, ensureClass,
+  getClassList, getSchoolContext, getStaffList, getStudentList, getTeacherList, gradeCodeMap, removeAssignment,
+  sectionLetter, sectionLetters, updateClassRow, updateStudentRow, upsertStudentsBulk,
   type StudentInput,
 } from "@/lib/people-data";
 import { roleLabels } from "@/lib/school-data";
@@ -20,6 +21,31 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { createTeacher, deleteTeacher, setStaffPassword, setStaffRoles } from "@/lib/admin.functions";
 
 const emptyStudent: StudentInput = { fullName: "", nationalId: "", phone: "", classId: null };
+
+type ImportRow = {
+  number: string; name: string; gradeId: string | null; gradeName: string; letter: string;
+  phone: string; existing: boolean; error: string | null;
+};
+
+const importInstructions = [
+  "تعليمات تعبئة ملف الطلاب",
+  "الأعمدة المطلوبة: رقم الطالب، اسم الطالب، رقم الصف، رقم الفصل، رقم الجوال",
+  "رقم الصف: 130 = الصف الأول، 230 = الثاني، 330 = الثالث، 430 = الرابع، 530 = الخامس، 630 = السادس",
+  "رقم الفصل: 1 = أ، 2 = ب، 3 = ج، 4 = د (ويمكن إضافة فصول أخرى مستقبلًا)",
+  "رقم الجوال بصيغة 05XXXXXXXX",
+  "إذا كان رقم الطالب موجودًا مسبقًا يتم تحديث بياناته مع الاحتفاظ بجميع سجلاته السابقة",
+];
+
+function gradeCodeOf(gradeName: string) {
+  const entry = Object.entries(gradeCodeMap).find(([, level]) => gradeName.includes(["", "الأول", "الثاني", "الثالث", "الرابع", "الخامس", "السادس"][level] ?? "@"));
+  return entry?.[0] ?? "";
+}
+function sectionCodeOf(className: string) {
+  const letter = className.split("/").pop()?.trim() ?? "";
+  const index = sectionLetters.indexOf(letter);
+  return index < 0 ? "" : String(index + 1);
+}
+
 
 export function StudentsView() {
   const qc = useQueryClient();
