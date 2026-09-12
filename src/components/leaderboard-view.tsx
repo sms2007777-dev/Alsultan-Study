@@ -15,7 +15,7 @@ import { downloadOfficialReport, previewOfficialReport, printOfficialReport, typ
 
 const medals = ["🥇", "🥈", "🥉"];
 
-export function LeaderboardView({ userId, roles }: { userId?: string; roles: string[] }) {
+export function LeaderboardView({ userId, roles }: { userId?: string | undefined; roles: string[] }) {
   const queryClient = useQueryClient();
   const isAdmin = roles.some((r) => ["main_admin", "principal", "vice_principal", "counselor", "administrative_staff"].includes(r));
   const query = useQuery({ queryKey: ["badges-data"], queryFn: getBadgeData });

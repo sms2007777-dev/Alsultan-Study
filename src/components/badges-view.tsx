@@ -18,7 +18,7 @@ import {
   type BadgeRow, type StudentBadgeRow,
 } from "@/lib/badges-data";
 
-export function BadgesView({ userId, roles }: { userId?: string; roles: string[] }) {
+export function BadgesView({ userId, roles }: { userId?: string | undefined; roles: string[] }) {
   const queryClient = useQueryClient();
   const canManage = roles.some((r) => ["main_admin", "principal", "vice_principal"].includes(r));
   const isTeacherOnly = !canManage && roles.includes("teacher");
