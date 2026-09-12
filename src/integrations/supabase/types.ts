@@ -272,6 +272,36 @@ export type Database = {
           },
         ]
       }
+      auth_attempts: {
+        Row: {
+          action: string
+          created_at: string
+          email: string
+          id: number
+          reason: string | null
+          success: boolean
+          user_id: string | null
+        }
+        Insert: {
+          action: string
+          created_at?: string
+          email: string
+          id?: never
+          reason?: string | null
+          success?: boolean
+          user_id?: string | null
+        }
+        Update: {
+          action?: string
+          created_at?: string
+          email?: string
+          id?: never
+          reason?: string | null
+          success?: boolean
+          user_id?: string | null
+        }
+        Relationships: []
+      }
       badge_automatic_rules: {
         Row: {
           badge_description: string | null
