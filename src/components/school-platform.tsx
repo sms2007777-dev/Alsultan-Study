@@ -23,7 +23,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/u
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { getCurrentProfile, getDashboardData, getStudentsForClass, getGuardianCommunications, getAuditLogs, getCaseActions, updateCaseStatus, saveSchoolSettings, importStudents, saveAttendance, saveLateness, addViolation, addPositive, addCase, severityLabels, roleLabels, type AttendanceStatus, type Severity, type CaseStatus } from "@/lib/school-data";
-import { sendTaqnyatSms, updateMyAccount, changeMyPassword } from "@/lib/admin.functions";
+import { updateMyAccount, changeMyPassword } from "@/lib/admin.functions";
 import { StudentsView, TeachersView, ClassesView, StaffView } from "@/components/people-views";
 import { ViolationsView, BoardsView, BehaviorRulesView } from "@/components/behavior-views";
 import { CancelledRecordsView } from "@/components/cancelled-records";
