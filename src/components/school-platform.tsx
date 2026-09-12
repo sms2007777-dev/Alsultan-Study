@@ -5,7 +5,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   Activity, AlertTriangle, Award, Bell, BookOpenCheck, CheckCircle2, ChevronLeft, ClipboardCheck,
   Clock3, FileDown, FileSpreadsheet, FolderKanban, GraduationCap, Menu, MessageCircle,
-  Moon, Plus, Settings, ShieldCheck, Sparkles, Sun, Upload, UserRoundCheck, Users, Send, Download,
+  Moon, Plus, Settings, ShieldCheck, Sparkles, Sun, Upload, UserRoundCheck, Users, Download,
   Undo2, Trophy, Medal,
 } from "lucide-react";
 import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
