@@ -65,9 +65,17 @@ export function DetailedReportsView(){
   },[data,kind,studentId,classId,students,from,to,month]);
   async function excel(){const XLSX=await import("xlsx");const sheet=XLSX.utils.aoa_to_sheet([report.headers,...report.rows]);const book=XLSX.utils.book_new();XLSX.utils.book_append_sheet(book,sheet,"التقرير");XLSX.writeFile(book,`${labels[kind]}.xlsx`);}
   async function pdf(){
-    if(monthly){await downloadOfficialReport({title:labels[kind],subtitle:`${monthLabel(month)} — ${termLabel(month)}`,headers:report.headers,rows:report.rows,summary:[report.total]});return;}
-    const {jsPDF}=await import("jspdf");const autoTable=(await import("jspdf-autotable")).default;const doc=new jsPDF({orientation:"landscape"});const bytes=new Uint8Array(await(await fetch("/fonts/NotoNaskhArabic-Regular.ttf")).arrayBuffer());let binary="";bytes.forEach(b=>binary+=String.fromCharCode(b));doc.addFileToVFS("ArabicPdf.ttf",btoa(binary));doc.addFont("ArabicPdf.ttf","Tajawal","normal");doc.setFont("Tajawal");doc.text(labels[kind],280,14,{align:"right"});autoTable(doc,{head:[report.headers],body:report.rows,styles:{font:"Tajawal",halign:"right"}});doc.save(`${labels[kind]}.pdf`);
+    await downloadOfficialReport({
+      title:labels[kind],
+      schoolName:data?.school?.name??null,
+      academicYear:data?.school?.academic_year_label??null,
+      subtitle:monthly?`${monthLabel(month)} — ${termLabel(month)}`:`${from||"البداية"} إلى ${to||"اليوم"}`,
+      headers:report.headers,
+      rows:report.rows,
+      summary:[report.total],
+    });
   }
+
   if(query.isLoading)return <Loading/>;
   return <Module title="التقارير التفصيلية" subtitle="تقارير مستقلة للغياب والتأخر والسلوك والمخالفات، حسب الطالب أو الفصل">
     <div className="mb-5 grid gap-3 rounded-lg border bg-card p-4 md:grid-cols-3"><div><Label>نوع التقرير</Label><Select value={kind} onValueChange={v=>setKind(v as ReportKind)}><SelectTrigger className="mt-2"><SelectValue/></SelectTrigger><SelectContent>{Object.entries(labels).map(([v,l])=><SelectItem key={v} value={v}>{l}</SelectItem>)}</SelectContent></Select></div><div><Label>الفصل</Label><Select value={classId} onValueChange={v=>{setClassId(v);setStudentId("all")}}><SelectTrigger className="mt-2"><SelectValue/></SelectTrigger><SelectContent><SelectItem value="all">كل الفصول</SelectItem>{data?.classes.map(c=><SelectItem key={c.id} value={c.id}>{c.name}</SelectItem>)}</SelectContent></Select></div><div><Label>الطالب</Label><Select value={studentId} onValueChange={setStudentId}><SelectTrigger className="mt-2"><SelectValue/></SelectTrigger><SelectContent><SelectItem value="all">كل الطلاب</SelectItem>{students.map(s=><SelectItem key={s.id} value={s.id}>{s.full_name}</SelectItem>)}</SelectContent></Select></div></div>
