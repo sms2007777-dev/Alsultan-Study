@@ -94,6 +94,45 @@ export async function saveSchoolSettings(input: { schoolId: string; name: string
   if (error) throw error;
 }
 
+const logoMimeTypes = new Set([
+  "image/png", "image/jpeg", "image/webp", "image/gif", "image/svg+xml", "image/avif", "image/bmp",
+]);
+
+export async function getSchoolLogoUrl(path?: string | null) {
+  if (!path) return null;
+  const { data, error } = await supabase.storage.from("school-branding").createSignedUrl(path, 60 * 60);
+  if (error) throw error;
+  return data.signedUrl;
+}
+
+export async function uploadSchoolLogo(input: { schoolId: string; file: File; previousPath?: string | null }) {
+  if (!logoMimeTypes.has(input.file.type)) throw new Error("صيغة الصورة غير مدعومة");
+  if (input.file.size > 5 * 1024 * 1024) throw new Error("حجم الشعار يجب ألا يتجاوز 5 ميجابايت");
+
+  const extension = input.file.name.split(".").pop()?.toLowerCase() || "png";
+  const path = `${input.schoolId}/logo-${Date.now()}.${extension}`;
+  const { error: uploadError } = await supabase.storage.from("school-branding").upload(path, input.file, {
+    contentType: input.file.type,
+    upsert: false,
+  });
+  if (uploadError) throw uploadError;
+
+  const { error: updateError } = await supabase.from("schools").update({ logo_path: path }).eq("id", input.schoolId);
+  if (updateError) {
+    await supabase.storage.from("school-branding").remove([path]);
+    throw updateError;
+  }
+  if (input.previousPath) await supabase.storage.from("school-branding").remove([input.previousPath]);
+  return path;
+}
+
+export async function removeSchoolLogo(input: { schoolId: string; path: string }) {
+  const { error } = await supabase.from("schools").update({ logo_path: null }).eq("id", input.schoolId);
+  if (error) throw error;
+  const { error: storageError } = await supabase.storage.from("school-branding").remove([input.path]);
+  if (storageError) throw storageError;
+}
+
 export async function importStudents(rows: { student_number: string; full_name: string; class_id: string; school_id: string }[]) {
   const { error } = await supabase.from("students").insert(rows);
   if (error) throw error;

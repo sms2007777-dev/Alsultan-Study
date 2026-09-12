@@ -4,6 +4,7 @@ import { useServerFn } from "@tanstack/react-start";
 import { GraduationCap, LockKeyhole, MailCheck, ShieldCheck } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { requestLoginOtp, checkOtpAllowed, recordOtpVerification } from "@/lib/auth.functions";
+import { getPublicSchoolBranding } from "@/lib/branding.functions";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -25,6 +26,7 @@ function Index() {
   const sendOtp = useServerFn(requestLoginOtp);
   const canVerify = useServerFn(checkOtpAllowed);
   const recordVerify = useServerFn(recordOtpVerification);
+  const loadBranding = useServerFn(getPublicSchoolBranding);
 
   const [mode, setMode] = useState<"otp" | "password">("otp");
   const [step, setStep] = useState<"email" | "code">("email");
@@ -35,10 +37,12 @@ function Index() {
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const [cooldown, setCooldown] = useState(0);
+  const [branding, setBranding] = useState<{ name: string; logoUrl: string | null }>({ name: "منصة السلطان الذكية", logoUrl: null });
 
   useEffect(() => {
     supabase.auth.getUser().then(({ data }) => { if (data.user) navigate({ to: "/dashboard", replace: true }); });
-  }, [navigate]);
+    loadBranding().then(setBranding).catch(() => undefined);
+  }, [loadBranding, navigate]);
 
   useEffect(() => {
     if (cooldown <= 0) return;
@@ -97,13 +101,13 @@ function Index() {
   return <main dir="rtl" className="grid min-h-screen lg:grid-cols-[1.1fr_.9fr]">
     <section className="relative hidden overflow-hidden bg-primary p-12 text-primary-foreground lg:flex lg:flex-col lg:justify-between">
       <div className="absolute inset-0 opacity-10 school-pattern" />
-      <div className="relative flex items-center gap-3"><div className="grid size-12 place-items-center rounded-md border border-primary-foreground/30"><GraduationCap/></div><div><p className="text-xl font-black">منصة السلطان الذكية</p><p className="text-sm opacity-75">نظام الإدارة المدرسية</p></div></div>
+      <div className="relative flex items-center gap-3"><BrandMark logoUrl={branding.logoUrl} dark/><div><p className="text-xl font-black">{branding.name}</p><p className="text-sm opacity-75">منصة السلطان الذكية</p></div></div>
       <div className="relative max-w-xl"><p className="mb-4 text-sm font-bold opacity-80">بيانات واضحة · قرارات أسرع · رعاية أفضل</p><h1 className="text-5xl font-black leading-tight">كل يوم دراسي<br/>في صورة واحدة.</h1><p className="mt-6 max-w-lg text-lg leading-8 opacity-80">إدارة الحضور والسلوك والإحالات والتواصل مع أولياء الأمور من مساحة عربية آمنة ومترابطة.</p></div>
       <div className="relative flex gap-6 text-sm opacity-80"><span className="flex items-center gap-2"><ShieldCheck className="size-4"/>صلاحيات دقيقة</span><span className="flex items-center gap-2"><LockKeyhole className="size-4"/>سجل أمني كامل</span></div>
     </section>
     <section className="flex items-center justify-center bg-background p-5 md:p-10">
       <div className="w-full max-w-md">
-        <div className="mb-9 lg:hidden"><div className="mb-3 grid size-12 place-items-center rounded-md bg-primary text-primary-foreground"><GraduationCap/></div><p className="text-xl font-black">منصة السلطان الذكية</p></div>
+        <div className="mb-9 lg:hidden"><BrandMark logoUrl={branding.logoUrl}/><p className="mt-3 text-xl font-black">{branding.name}</p></div>
         <p className="text-sm font-semibold text-primary">مرحبًا بعودتك</p>
         <h2 className="mt-2 text-3xl font-black">تسجيل الدخول</h2>
 
@@ -141,4 +145,10 @@ function Index() {
       </div>
     </section>
   </main>;
+}
+
+function BrandMark({ logoUrl, dark = false }: { logoUrl: string | null; dark?: boolean }) {
+  return logoUrl
+    ? <img src={logoUrl} alt="شعار المدرسة" className="size-14 rounded-md object-contain" />
+    : <div className={`grid size-12 place-items-center rounded-md ${dark ? "border border-primary-foreground/30" : "bg-primary text-primary-foreground"}`}><GraduationCap/></div>;
 }
