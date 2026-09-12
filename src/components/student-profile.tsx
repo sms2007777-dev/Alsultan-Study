@@ -8,6 +8,7 @@ import { DataTable, Loading, Module } from "@/components/shared-ui";
 import { getStudentList, getStudentProfile } from "@/lib/people-data";
 import { getExcuseUrl } from "@/lib/school-data";
 import { toast } from "sonner";
+import { StudentAchievements } from "@/components/student-achievements";
 
 async function openAttachment(path: string) {
   try { window.open(await getExcuseUrl(path), "_blank", "noopener"); } catch { toast.error("تعذر فتح المرفق"); }
@@ -156,6 +157,7 @@ export function StudentProfileView() {
           r.attachment_path ? <Button key="f" size="sm" variant="outline" onClick={() => openAttachment(r.attachment_path!)}>عرض المرفق</Button> : "—",
         ])} />
       </section>
+      <StudentAchievements studentId={studentId} rank={{ school: data!.ranking?.schoolNet.rank ?? null, total: data!.ranking?.schoolNet.total ?? 0, classroom: data!.ranking?.classroom.rank ?? null, classTotal: data!.ranking?.classroom.total ?? 0 }} />
       <section><h3 className="mb-3 font-bold">المخالفات</h3><DataTable headers={["التاريخ", "المخالفة", "الدرجة", "درجة الحسم", "الحالة"]} rows={view.violations.map((r) => [r.occurred_at.slice(0, 10), r.category, `الدرجة ${r.violation_degree ?? 1}`, r.deduction_points != null ? `${r.deduction_points}` : "بدون حسم", r.status === "open" ? "مفتوحة" : "تمت المعالجة"])} /></section>
       <section><h3 className="mb-3 font-bold">الإحالات</h3><DataTable headers={["التاريخ", "الموضوع", "الحالة"]} rows={data!.cases.map((c) => [c.created_at.slice(0, 10), c.title, c.status])} /></section>
       <section><h3 className="mb-3 font-bold">الإجراءات والتواصل الإرشادي</h3><DataTable headers={["التاريخ", "المنفذ", "الإجراء", "الملاحظات"]} rows={data!.caseActions.map((a) => [a.created_at.slice(0, 10), a.profiles?.full_name ?? "—", a.guidance_action || a.guardian_contact || a.treatment_plan || a.action_type, a.notes ?? "—"])} /></section>
