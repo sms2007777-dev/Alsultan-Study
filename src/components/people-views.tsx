@@ -152,7 +152,8 @@ export function StudentsView() {
   if (students.isLoading || classes.isLoading) return <Loading />;
   return <Module title="الطلاب" subtitle="إضافة وتعديل بيانات الطلاب يدويًا أو عبر ملف Excel" actions={<>
     <Button onClick={openNew}><Plus /> إضافة طالب</Button>
-    <Button variant="outline" onClick={() => downloadTemplate("نموذج-الطلاب.xlsx", ["الاسم", "الصف", "الفصل", "رقم الهوية", "رقم الجوال"], { "الاسم": "", "الصف": "", "الفصل": "", "رقم الهوية": "", "رقم الجوال": "" })}><Download /> نموذج Excel فارغ</Button>
+    <Button variant="outline" onClick={() => downloadTemplate("نموذج-الطلاب.xlsx", ["رقم الطالب", "اسم الطالب", "رقم الصف", "رقم الفصل", "رقم الجوال"], { "رقم الطالب": "10001", "اسم الطالب": "أحمد محمد", "رقم الصف": "130", "رقم الفصل": "1", "رقم الجوال": "0500000000" })}><Download /> قالب Excel</Button>
+    <Button variant="outline" onClick={exportStudents}><Download /> تصدير الطلاب</Button>
   </>}>
     <div className="mb-4 grid gap-3 sm:grid-cols-[1fr_240px]">
       <Input placeholder="بحث بالاسم أو رقم الهوية" value={search} onChange={(e) => setSearch(e.target.value)} />
@@ -161,7 +162,7 @@ export function StudentsView() {
         {classList.map((c) => <SelectItem key={c.id} value={c.id}>{c.name}</SelectItem>)}
       </SelectContent></Select>
     </div>
-    <DataTable headers={["الاسم", "الصف", "الفصل", "رقم الهوية", "رقم الجوال", "إجراءات"]} rows={rows.map((s) => [
+    <DataTable headers={["الاسم", "الصف", "الفصل", "رقم الطالب", "رقم الجوال", "إجراءات"]} rows={rows.map((s) => [
       s.full_name, s.classes?.grades?.name ?? "—", s.classes?.name ?? "غير مسند", s.national_id ?? s.student_number, s.phone ?? "—",
       <div key="a" className="flex gap-1"><Button size="icon" variant="ghost" aria-label="تعديل" onClick={() => openEdit(s)}><Pencil className="size-4" /></Button><Button size="icon" variant="ghost" aria-label="حذف" onClick={() => remove(s.id)}><Trash2 className="size-4 text-destructive" /></Button></div>,
     ])} />
@@ -169,13 +170,20 @@ export function StudentsView() {
     <div className="mt-6 rounded-lg border border-dashed p-8 text-center">
       <Upload className="mx-auto text-muted-foreground" />
       <h3 className="mt-3 font-bold">استيراد الطلاب من Excel</h3>
-      <p className="mt-1 text-sm text-muted-foreground">الأعمدة: الاسم، الصف، الفصل، رقم الهوية، رقم الجوال.</p>
+      <p className="mt-1 text-sm text-muted-foreground">الأعمدة: رقم الطالب، اسم الطالب، رقم الصف، رقم الفصل، رقم الجوال.</p>
+      <p className="mt-1 text-xs text-muted-foreground">رقم الصف: 130 الأول · 230 الثاني · 330 الثالث · 430 الرابع · 530 الخامس · 630 السادس — رقم الفصل: 1 أ · 2 ب · 3 ج · 4 د</p>
       <Input type="file" accept=".xlsx,.xls" className="mx-auto mt-4 max-w-sm" onChange={onFile} />
     </div>
     {preview.length > 0 && <div className="mt-5">
-      <DataTable headers={["الاسم", "الفصل", "رقم الهوية", "رقم الجوال", "التحقق"]} rows={preview.map((r) => [r.name, r.className || "—", r.nationalId, r.phone || "—", r.error ? <Badge variant="destructive">{r.error}</Badge> : <Badge>صحيح</Badge>])} />
-      <Button className="mt-4" onClick={saveImport} disabled={preview.some((r) => Boolean(r.error))}>حفظ {preview.length} طالب</Button>
+      <DataTable headers={["رقم الطالب", "اسم الطالب", "الصف", "الفصل", "الجوال", "الحالة"]} rows={preview.map((r) => [
+        r.number || "—", r.name || "—", r.gradeName, r.letter, r.phone || "—",
+        r.error ? <Badge variant="destructive">{r.error}</Badge> : r.existing ? <Badge variant="secondary">تحديث بيانات</Badge> : <Badge>صحيح</Badge>,
+      ])} />
+      <Button className="mt-4" onClick={saveImport} disabled={importing || preview.some((r) => Boolean(r.error))}>
+        {importing ? "جارٍ الحفظ..." : `تأكيد الاستيراد وحفظ ${preview.length} طالب`}
+      </Button>
     </div>}
+
 
     <Dialog open={open} onOpenChange={setOpen}><DialogContent dir="rtl"><DialogHeader><DialogTitle>{editId ? "تعديل طالب" : "إضافة طالب"}</DialogTitle></DialogHeader>
       <div className="space-y-4">
