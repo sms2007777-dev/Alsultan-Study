@@ -1,7 +1,9 @@
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useEffect, useState, type FormEvent } from "react";
-import { GraduationCap, LockKeyhole, ShieldCheck } from "lucide-react";
+import { useServerFn } from "@tanstack/react-start";
+import { GraduationCap, LockKeyhole, MailCheck, ShieldCheck } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
+import { requestLoginOtp, checkOtpAllowed, recordOtpVerification } from "@/lib/auth.functions";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -20,9 +22,78 @@ export const Route = createFileRoute("/")({
 
 function Index() {
   const navigate = useNavigate();
-  const [email,setEmail]=useState(""); const [password,setPassword]=useState(""); const [error,setError]=useState(""); const [busy,setBusy]=useState(false);
-  useEffect(()=>{ supabase.auth.getUser().then(({data})=>{ if(data.user) navigate({to:"/dashboard",replace:true}); }); },[navigate]);
-  async function submit(event:FormEvent){ event.preventDefault(); setBusy(true); setError(""); const {error:authError}=await supabase.auth.signInWithPassword({email,password}); if(authError){setError("البريد الإلكتروني أو كلمة المرور غير صحيحة");setBusy(false);return;} navigate({to:"/dashboard",replace:true}); }
+  const sendOtp = useServerFn(requestLoginOtp);
+  const canVerify = useServerFn(checkOtpAllowed);
+  const recordVerify = useServerFn(recordOtpVerification);
+
+  const [mode, setMode] = useState<"otp" | "password">("otp");
+  const [step, setStep] = useState<"email" | "code">("email");
+  const [email, setEmail] = useState("");
+  const [code, setCode] = useState("");
+  const [password, setPassword] = useState("");
+  const [notice, setNotice] = useState("");
+  const [error, setError] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [cooldown, setCooldown] = useState(0);
+
+  useEffect(() => {
+    supabase.auth.getUser().then(({ data }) => { if (data.user) navigate({ to: "/dashboard", replace: true }); });
+  }, [navigate]);
+
+  useEffect(() => {
+    if (cooldown <= 0) return;
+    const timer = setTimeout(() => setCooldown((value) => value - 1), 1000);
+    return () => clearTimeout(timer);
+  }, [cooldown]);
+
+  async function requestCode(event?: FormEvent) {
+    event?.preventDefault();
+    if (!email.trim()) return;
+    setBusy(true); setError(""); setNotice("");
+    try {
+      const result = await sendOtp({ data: { email: email.trim().toLowerCase() } });
+      if (!result.ok) { setError(result.error); return; }
+      setStep("code");
+      setCooldown(60);
+      setNotice("إذا كان البريد مسجلًا في المنصة فسيصلك رمز مكوّن من 6 أرقام خلال لحظات، وهو صالح لمدة 10 دقائق.");
+    } catch {
+      setError("تعذر إرسال رمز الدخول، حاول مرة أخرى");
+    } finally { setBusy(false); }
+  }
+
+  async function verifyCode(event: FormEvent) {
+    event.preventDefault();
+    const cleanEmail = email.trim().toLowerCase();
+    const token = code.replace(/\D/g, "");
+    if (token.length !== 6) { setError("أدخل الرمز المكوّن من 6 أرقام"); return; }
+    setBusy(true); setError(""); setNotice("");
+    try {
+      const gate = await canVerify({ data: { email: cleanEmail } });
+      if (!gate.allowed) { setError("تم إيقاف المحاولات مؤقتًا لمدة 15 دقيقة، حاول لاحقًا"); return; }
+      const { data, error: verifyError } = await supabase.auth.verifyOtp({ email: cleanEmail, token, type: "email" });
+      if (verifyError || !data.user) {
+        const state = await recordVerify({ data: { email: cleanEmail, success: false } });
+        setError(state.locked
+          ? "تم إيقاف المحاولات مؤقتًا لمدة 15 دقيقة بسبب تكرار الرمز الخاطئ"
+          : `الرمز غير صحيح أو منتهي الصلاحية، المحاولات المتبقية: ${state.remaining}`);
+        setCode("");
+        return;
+      }
+      await recordVerify({ data: { email: cleanEmail, success: true, userId: data.user.id } });
+      navigate({ to: "/dashboard", replace: true });
+    } catch {
+      setError("تعذر التحقق من الرمز، حاول مرة أخرى");
+    } finally { setBusy(false); }
+  }
+
+  async function passwordLogin(event: FormEvent) {
+    event.preventDefault();
+    setBusy(true); setError("");
+    const { error: authError } = await supabase.auth.signInWithPassword({ email: email.trim(), password });
+    if (authError) { setError("البريد الإلكتروني أو كلمة المرور غير صحيحة"); setBusy(false); return; }
+    navigate({ to: "/dashboard", replace: true });
+  }
+
   return <main dir="rtl" className="grid min-h-screen lg:grid-cols-[1.1fr_.9fr]">
     <section className="relative hidden overflow-hidden bg-primary p-12 text-primary-foreground lg:flex lg:flex-col lg:justify-between">
       <div className="absolute inset-0 opacity-10 school-pattern" />
@@ -30,11 +101,44 @@ function Index() {
       <div className="relative max-w-xl"><p className="mb-4 text-sm font-bold opacity-80">بيانات واضحة · قرارات أسرع · رعاية أفضل</p><h1 className="text-5xl font-black leading-tight">كل يوم دراسي<br/>في صورة واحدة.</h1><p className="mt-6 max-w-lg text-lg leading-8 opacity-80">إدارة الحضور والسلوك والإحالات والتواصل مع أولياء الأمور من مساحة عربية آمنة ومترابطة.</p></div>
       <div className="relative flex gap-6 text-sm opacity-80"><span className="flex items-center gap-2"><ShieldCheck className="size-4"/>صلاحيات دقيقة</span><span className="flex items-center gap-2"><LockKeyhole className="size-4"/>سجل أمني كامل</span></div>
     </section>
-    <section className="flex items-center justify-center bg-background p-5 md:p-10"><form onSubmit={submit} className="w-full max-w-md">
-      <div className="mb-9 lg:hidden"><div className="mb-3 grid size-12 place-items-center rounded-md bg-primary text-primary-foreground"><GraduationCap/></div><p className="text-xl font-black">منصة السلطان الذكية</p></div>
-      <p className="text-sm font-semibold text-primary">مرحبًا بعودتك</p><h2 className="mt-2 text-3xl font-black">تسجيل الدخول</h2><p className="mt-2 text-sm text-muted-foreground">استخدم البريد وكلمة المرور المستلمة من المدير الرئيسي.</p>
-      <div className="mt-8 space-y-5"><div><Label htmlFor="email">البريد الإلكتروني</Label><Input id="email" type="email" autoComplete="email" value={email} onChange={(e)=>setEmail(e.target.value)} placeholder="name@school.edu.sa" className="mt-2 h-11" required/></div><div><Label htmlFor="password">كلمة المرور</Label><Input id="password" type="password" autoComplete="current-password" value={password} onChange={(e)=>setPassword(e.target.value)} className="mt-2 h-11" required/></div></div>
-      {error&&<p className="mt-4 rounded-md bg-destructive/10 p-3 text-sm text-destructive">{error}</p>}<Button className="mt-6 h-11 w-full" disabled={busy}>{busy?"جارٍ التحقق...":"دخول آمن"}</Button>
-    </form></section>
+    <section className="flex items-center justify-center bg-background p-5 md:p-10">
+      <div className="w-full max-w-md">
+        <div className="mb-9 lg:hidden"><div className="mb-3 grid size-12 place-items-center rounded-md bg-primary text-primary-foreground"><GraduationCap/></div><p className="text-xl font-black">منصة السلطان الذكية</p></div>
+        <p className="text-sm font-semibold text-primary">مرحبًا بعودتك</p>
+        <h2 className="mt-2 text-3xl font-black">تسجيل الدخول</h2>
+
+        {mode === "otp" ? <>
+          <p className="mt-2 text-sm text-muted-foreground">أدخل بريدك المسجّل في المنصة ليصلك رمز دخول مكوّن من 6 أرقام.</p>
+          {step === "email" ? <form onSubmit={requestCode}>
+            <div className="mt-8"><Label htmlFor="email">البريد الإلكتروني</Label><Input id="email" type="email" autoComplete="email" value={email} onChange={(e)=>setEmail(e.target.value)} placeholder="name@school.edu.sa" className="mt-2 h-11" required/></div>
+            <Button className="mt-6 h-11 w-full" disabled={busy}>{busy?"جارٍ الإرسال...":"إرسال رمز الدخول"}</Button>
+          </form> : <form onSubmit={verifyCode}>
+            <div className="mt-8"><Label htmlFor="code">رمز الدخول</Label><Input id="code" inputMode="numeric" autoComplete="one-time-code" maxLength={6} value={code} onChange={(e)=>setCode(e.target.value)} placeholder="------" className="mt-2 h-11 text-center text-lg tracking-[0.6em]" required/></div>
+            <Button className="mt-6 h-11 w-full" disabled={busy}>{busy?"جارٍ التحقق...":"تأكيد الدخول"}</Button>
+            <div className="mt-3 flex items-center justify-between text-sm">
+              <button type="button" className="text-primary disabled:text-muted-foreground" disabled={cooldown>0||busy} onClick={()=>requestCode()}>{cooldown>0?`إعادة الإرسال بعد ${cooldown} ثانية`:"إعادة إرسال الرمز"}</button>
+              <button type="button" className="text-muted-foreground" onClick={()=>{setStep("email");setCode("");setError("");setNotice("")}}>تغيير البريد</button>
+            </div>
+          </form>}
+          {notice && <p className="mt-4 flex items-start gap-2 rounded-md bg-primary/10 p-3 text-sm text-primary"><MailCheck className="mt-0.5 size-4 shrink-0"/>{notice}</p>}
+        </> : <form onSubmit={passwordLogin}>
+          <p className="mt-2 text-sm text-muted-foreground">دخول احتياطي بكلمة المرور للمدير الرئيسي.</p>
+          <div className="mt-8 space-y-5">
+            <div><Label htmlFor="admin-email">البريد الإلكتروني</Label><Input id="admin-email" type="email" autoComplete="email" value={email} onChange={(e)=>setEmail(e.target.value)} className="mt-2 h-11" required/></div>
+            <div><Label htmlFor="password">كلمة المرور</Label><Input id="password" type="password" autoComplete="current-password" value={password} onChange={(e)=>setPassword(e.target.value)} className="mt-2 h-11" required/></div>
+          </div>
+          <Button className="mt-6 h-11 w-full" disabled={busy}>{busy?"جارٍ التحقق...":"دخول آمن"}</Button>
+        </form>}
+
+        {error && <p className="mt-4 rounded-md bg-destructive/10 p-3 text-sm text-destructive">{error}</p>}
+
+        <div className="mt-6 space-y-2 border-t pt-5 text-sm">
+          <button type="button" className="text-primary" onClick={()=>{setMode(mode==="otp"?"password":"otp");setError("");setNotice("");setStep("email");setCode("")}}>
+            {mode==="otp"?"الدخول بكلمة المرور (للمدير الرئيسي)":"الدخول برمز البريد الإلكتروني"}
+          </button>
+          <p className="text-muted-foreground">لا أستطيع الدخول؟ استخدم رمز البريد الإلكتروني، وإن لم يكن بريدك مسجلًا تواصل مع المدير الرئيسي لتحديثه.</p>
+        </div>
+      </div>
+    </section>
   </main>;
 }
