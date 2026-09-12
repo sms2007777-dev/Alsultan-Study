@@ -7,7 +7,7 @@
 - [x] Build Arabic RTL application shell and dashboard
 - [x] Build attendance and lateness module
 - [x] Build case referrals and timeline
-- [x] Configure secure Taqnyat credentials and sender
+- [x] إزالة رسائل الجوال (Taqnyat) نهائيًا واعتماد رمز الدخول عبر البريد
 - [x] Complete guardian message composer and delivery history
 - [x] Build reports, print, Arabic PDF/Excel export, and Excel import preview
 - [x] Build settings and audit log views
@@ -46,7 +46,7 @@
 - [x] مرفقات آمنة، خط زمني غير قابل للتعديل، تنبيهات فورية، وإجراءات إرشادية وتواصل ولي الأمر
 - [x] لوحة مؤشرات للإحالات وتقارير PDF/Excel وسجل إحالات وإجراءات داخل ملف الطالب
 - [ ] استكمال شاشة إعدادات قواعد السلوك (عرض حسب المرحلة، تعديل النقاط، ربطها بالسجلات)
-- [ ] ربط Taqnyat فعليًا بإشعارات الغياب والمخالفات لأولياء الأمور
+- [ ] قالب بريد عربي مخصص لرمز الدخول (يتطلب إعداد نطاق البريد للمدرسة)
 - [ ] شاشة إشعارات أولياء الأمور مع وقت الإرسال
 
 ## منظومة الشارات والنقاط والتقارير الرسمية
