@@ -87,10 +87,55 @@ export async function bulkInsertStudents(rows: { school_id: string; full_name: s
 export const gradeCodeMap: Record<string, number> = { "130": 1, "230": 2, "330": 3, "430": 4, "530": 5, "630": 6 };
 export const sectionLetters = ["أ", "ب", "ج", "د", "هـ", "و", "ز", "ح"];
 
-export function sectionLetter(code: string | number) {
-  const index = Number(code) - 1;
-  return sectionLetters[index] ?? null;
+/** يوحّد النص لمقارنة عناوين الأعمدة: يزيل المسافات والتشكيل ويوحّد الألف والهاء */
+export function normalizeKey(value: string) {
+  return value
+    .replace(/[\u064B-\u0652\u0640]/g, "")
+    .replace(/[أإآ]/g, "ا")
+    .replace(/ة/g, "ه")
+    .replace(/ى/g, "ي")
+    .replace(/[\s._-]/g, "")
+    .trim()
+    .toLowerCase();
 }
+
+/** يقرأ قيمة عمود من صف Excel مهما اختلفت صيغة عنوانه */
+export function pickCell(row: Record<string, unknown>, aliases: string[]) {
+  const wanted = aliases.map(normalizeKey);
+  for (const [key, value] of Object.entries(row)) {
+    if (wanted.includes(normalizeKey(String(key)))) {
+      const text = String(value ?? "").trim();
+      if (text) return text;
+    }
+  }
+  return "";
+}
+
+const gradeWords = ["", "الاول", "الثاني", "الثالث", "الرابع", "الخامس", "السادس"];
+
+/** يحوّل قيمة عمود الصف (130 أو 1 أو "الصف الأول") إلى رقم المستوى */
+export function parseGradeLevel(value: string) {
+  const raw = value.trim();
+  if (!raw) return null;
+  const digits = raw.replace(/\D/g, "");
+  if (gradeCodeMap[digits]) return gradeCodeMap[digits];
+  if (digits.length === 3 && Number(digits[0]) >= 1 && Number(digits[0]) <= 6) return Number(digits[0]);
+  if (digits.length === 1 && Number(digits) >= 1 && Number(digits) <= 6) return Number(digits);
+  const normalized = normalizeKey(raw);
+  const index = gradeWords.findIndex((word, i) => i > 0 && normalized.includes(normalizeKey(word)));
+  return index > 0 ? index : null;
+}
+
+export function sectionLetter(code: string | number) {
+  const raw = String(code ?? "").trim();
+  if (!raw) return null;
+  const direct = sectionLetters.find((letter) => normalizeKey(letter) === normalizeKey(raw));
+  if (direct) return direct;
+  const digits = raw.replace(/\D/g, "");
+  const index = Number(digits) - 1;
+  return (digits && sectionLetters[index]) || null;
+}
+
 
 /** يجد الفصل المطابق للصف والشعبة أو ينشئه تلقائيًا ويعيد معرفه */
 export async function ensureClass(input: { schoolId: string; academicYearId: string; gradeId: string; gradeName: string; letter: string }) {
