@@ -12,10 +12,11 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/u
 import { DataTable, Empty, Loading, Module, downloadTemplate, exportSheet, readSheet } from "@/components/shared-ui";
 import {
   assignClass, createClassRow, createStudentRow, deleteClassRow, deleteStudentRow, ensureClass,
-  getClassList, getSchoolContext, getStaffList, getStudentList, getTeacherList, gradeCodeMap, removeAssignment,
-  sectionLetter, sectionLetters, updateClassRow, updateStudentRow, upsertStudentsBulk,
+  getClassList, getSchoolContext, getStaffList, getStudentList, getTeacherList, gradeCodeMap, parseGradeLevel,
+  pickCell, removeAssignment, sectionLetter, sectionLetters, updateClassRow, updateStudentRow, upsertStudentsBulk,
   type StudentInput,
 } from "@/lib/people-data";
+
 import { roleLabels } from "@/lib/school-data";
 import { Checkbox } from "@/components/ui/checkbox";
 import { createTeacher, deleteTeacher, setStaffPassword, setStaffRoles } from "@/lib/admin.functions";
