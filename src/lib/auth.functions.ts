@@ -16,7 +16,7 @@ async function admin() {
 
 async function logAttempt(
   db: AdminClient,
-  input: { email: string; action: string; success: boolean; reason?: string; userId?: string | null },
+  input: { email: string; action: string; success: boolean; reason?: string | null; userId?: string | null },
 ) {
   await db.from("auth_attempts").insert({
     email: input.email,
