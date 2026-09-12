@@ -34,13 +34,14 @@ import { MotivationBoardView } from "@/components/motivation-board";
 import { BadgesView } from "@/components/badges-view";
 import { LeaderboardView } from "@/components/leaderboard-view";
 import { DetailedReportsView } from "@/components/reports-view";
+import { DirectorateBoardView } from "@/components/directorate-view";
 import { StudentProfileView } from "@/components/student-profile";
 import { ReferralsView } from "@/components/referrals-view";
 import { AttendanceModule } from "@/components/attendance-views";
 import { applyPrimaryColor, colorPresets, fontOptions, fontScales, useAppearance } from "@/lib/appearance";
 import { primaryRole, getStaffList, routeCase, acknowledgeCase, getMyNotifications, markNotificationRead } from "@/lib/people-data";
 
-type Section = "dashboard" | "teacher" | "students" | "teachers" | "staff" | "classes" | "attendance" | "positive" | "violations" | "boards" | "motivation" | "badges" | "leaderboard" | "cases" | "communications" | "reports" | "student-file" | "rules" | "settings" | "audit" | "cancelled";
+type Section = "dashboard" | "teacher" | "students" | "teachers" | "staff" | "classes" | "attendance" | "positive" | "violations" | "boards" | "motivation" | "badges" | "leaderboard" | "cases" | "communications" | "directorate" | "reports" | "student-file" | "rules" | "settings" | "audit" | "cancelled";
 const navigation = [
   { id: "dashboard" as const, label: "نظرة عامة", icon: Activity },
   { id: "teacher" as const, label: "صفحة المعلم", icon: UserRoundCheck },
@@ -57,6 +58,7 @@ const navigation = [
   { id: "leaderboard" as const, label: "🏆 لوحة المتصدرين", icon: Trophy },
   { id: "cases" as const, label: "الحالات والإحالات", icon: FolderKanban },
   { id: "communications" as const, label: "تواصل أولياء الأمور", icon: MessageCircle },
+  { id: "directorate" as const, label: "لوحة المديرية", icon: Trophy },
   { id: "reports" as const, label: "التقارير", icon: FileSpreadsheet },
   { id: "student-file" as const, label: "ملف الطالب", icon: UserRoundCheck },
   { id: "rules" as const, label: "قواعد السلوك", icon: BookOpenCheck },
@@ -130,6 +132,7 @@ export function SchoolPlatform() {
           {section === "leaderboard" && <LeaderboardView userId={profile?.id} roles={roles} />}
           {section === "cases" && <ReferralsView {...(profile?.id ? { userId: profile.id } : {})} {...(role ? { role } : {})} roles={roles} />}
           {section === "communications" && <CommunicationsView data={data} />}
+          {section === "directorate" && roles.some((r) => ["main_admin","principal","vice_principal","counselor","administrative_staff"].includes(r)) && <DirectorateBoardView />}
           {section === "reports" && roles.some((r) => ["main_admin","principal","vice_principal","counselor","administrative_staff"].includes(r)) && <DetailedReportsView />}
           {section === "student-file" && <StudentProfileView />}
           {section === "rules" && <BehaviorRulesView canManage={roles.includes("main_admin")} />}
