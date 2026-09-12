@@ -90,7 +90,7 @@ export function SchoolPlatform() {
   const logoQuery = useQuery({ queryKey: ["school-logo", data?.school?.logo_path], queryFn: () => getSchoolLogoUrl(data?.school?.logo_path), enabled: Boolean(data?.school?.logo_path) });
   useEffect(() => { if (data?.school?.primary_color) applyPrimaryColor(data.school.primary_color); }, [data?.school?.primary_color]);
   const today = new Date().toISOString().slice(0,10);
-  const chartData = Array.from({length:5},(_,offset)=>{ const date=new Date(); date.setDate(date.getDate()-(4-offset)); const key=date.toISOString().slice(0,10); return { name:new Intl.DateTimeFormat("ar-SA",{weekday:"short"}).format(date), حضور:data?.attendance.filter((a)=>a.attendance_date===key&&a.status==="present").length??0, تأخر:data?.lateness.filter((l)=>l.late_date===key).length??0 }; });
+  
   const title = navigation.find((item) => item.id === section)?.label ?? "نظرة عامة";
 
   async function signOut() {
@@ -114,7 +114,7 @@ export function SchoolPlatform() {
       </header>
       <main className="mx-auto max-w-[1500px] p-4 md:p-8">
         {dashboard.isLoading ? <Loading /> : dashboard.error ? <Empty title="تعذر تحميل البيانات" subtitle="تحقق من الاتصال ثم حاول مجددًا." /> : <>
-          {section === "dashboard" && <Dashboard data={data} chartData={chartData} onAction={setDialog} navigate={setSection} {...(profile?.id ? { userId: profile.id } : {})} {...(role ? { role } : {})} />}
+          {section === "dashboard" && <Dashboard data={data} onAction={setDialog} navigate={setSection} {...(profile?.id ? { userId: profile.id } : {})} {...(role ? { role } : {})} />}
           {section === "attendance" && <AttendanceModule {...(profile?.id ? { userId: profile.id } : {})} {...(role ? { role } : {})} />}
           {section === "teacher" && <TeacherWorkspace userId={profile?.id} />}
           {section === "students" && <StudentsView />}
@@ -160,7 +160,7 @@ function Sidebar({ logoUrl, schoolName, profileName, role, roleCode, roles, sect
   </div>;
 }
 
-function Dashboard({ data, chartData, onAction, navigate, userId, role }: { data: Awaited<ReturnType<typeof getDashboardData>> | undefined; chartData: { name: string; حضور: number; تأخر: number }[]; onAction: (v: typeof actionKinds[number]["id"]) => void; navigate:(v:Section)=>void;userId?:string;role?:string }) {
+function Dashboard({ data, onAction, navigate, userId, role }: { data: Awaited<ReturnType<typeof getDashboardData>> | undefined; onAction: (v: typeof actionKinds[number]["id"]) => void; navigate:(v:Section)=>void;userId?:string;role?:string }) {
   const today=new Date().toISOString().slice(0,10);
   const metrics = [
     ["إجمالي الطلاب", data?.students.length ?? 0, Users, "مسجل نشط", "students"],
@@ -179,8 +179,7 @@ function Dashboard({ data, chartData, onAction, navigate, userId, role }: { data
   return <div className="space-y-7"><section><p className="text-sm text-muted-foreground">متابعة يومية دقيقة لأداء المدرسة</p><h2 className="mt-1 text-2xl font-black md:text-3xl">صباح الخير، هذه صورة اليوم</h2></section>
     <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">{metrics.map(([label, value, Icon, note,target]) => <button type="button" onClick={()=>navigate(target)} key={label} className="rounded-lg border bg-card p-5 text-right transition hover:-translate-y-0.5 hover:border-primary hover:shadow-sm"><div className="flex items-start justify-between"><div><p className="text-sm text-muted-foreground">{label}</p><p className="mt-2 text-3xl font-black">{value}</p><p className="mt-1 text-xs text-muted-foreground">{note}</p></div><div className="rounded-md bg-secondary p-3 text-primary"><Icon className="size-5" /></div></div></button>)}</div>
     <section><div className="mb-3 flex items-center justify-between"><h3 className="font-bold">إجراءات سريعة</h3></div><div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-5">{actionKinds.map((a) => <Button key={a.id} variant="outline" className="h-auto justify-start gap-3 py-4" onClick={() => onAction(a.id)}><a.icon className="size-5 text-primary" /><span>{a.label}</span></Button>)}</div></section>
-    <div className="grid gap-5 xl:grid-cols-[1.5fr_1fr]"><section className="rounded-lg border bg-card p-5"><div className="mb-6"><h3 className="font-bold">الحضور خلال الأسبوع</h3><p className="text-xs text-muted-foreground">قراءة مباشرة لسجلات الأسبوع الحالي</p></div><div className="h-72" dir="ltr"><ResponsiveContainer width="100%" height="100%"><BarChart data={chartData}><CartesianGrid strokeDasharray="3 3" vertical={false} /><XAxis dataKey="name" /><YAxis allowDecimals={false} /><Tooltip /><Bar dataKey="حضور" fill="var(--chart-2)" radius={[4,4,0,0]} /><Bar dataKey="تأخر" fill="var(--chart-4)" radius={[4,4,0,0]} /></BarChart></ResponsiveContainer></div></section>
-      <div className="grid gap-5"><section className="rounded-lg border bg-card p-5"><h3 className="font-bold">{role==="teacher"?"إحصائياتي":"أكثر المعلمين تفاعلاً"}</h3><div className="mt-5 space-y-3">{activity.filter(a=>role!=="teacher"||a.id===userId).slice(0,5).map(a=><div key={a.id} className="flex items-center justify-between rounded-md bg-muted p-3"><div><p className="font-medium">{a.name}</p><p className="text-xs text-muted-foreground">{a.count} عملية · {a.points} نقطة إيجابية</p></div><Badge>{a.points} نقطة</Badge></div>)}{!activity.length&&<p className="text-sm text-muted-foreground">لا توجد تفاعلات مسجلة بعد.</p>}</div></section>{role!=="teacher"&&<section className="rounded-lg border bg-card p-5"><h3 className="font-bold">الطلاب الأكثر تكرارًا للحالات</h3><div className="mt-4 space-y-2">{repeatedStudents.map(s=><button type="button" key={s.id} onClick={()=>navigate("student-file")} className="flex w-full items-center justify-between rounded-md bg-muted p-3 text-right"><span>{s.name}</span><Badge variant="outline">{s.count} حالة</Badge></button>)}{!repeatedStudents.length&&<p className="text-sm text-muted-foreground">لا توجد حالات مسجلة.</p>}</div></section>}</div></div>
+    <div className="grid gap-5 xl:grid-cols-2"><section className="rounded-lg border bg-card p-5"><h3 className="font-bold">{role==="teacher"?"إحصائياتي":"أكثر المعلمين تفاعلاً"}</h3><div className="mt-5 space-y-3">{activity.filter(a=>role!=="teacher"||a.id===userId).slice(0,5).map(a=><div key={a.id} className="flex items-center justify-between rounded-md bg-muted p-3"><div><p className="font-medium">{a.name}</p><p className="text-xs text-muted-foreground">{a.count} عملية · {a.points} نقطة إيجابية</p></div><Badge>{a.points} نقطة</Badge></div>)}{!activity.length&&<p className="text-sm text-muted-foreground">لا توجد تفاعلات مسجلة بعد.</p>}</div></section>{role!=="teacher"&&<section className="rounded-lg border bg-card p-5"><h3 className="font-bold">الطلاب الأكثر تكرارًا للحالات</h3><div className="mt-4 space-y-2">{repeatedStudents.map(s=><button type="button" key={s.id} onClick={()=>navigate("student-file")} className="flex w-full items-center justify-between rounded-md bg-muted p-3 text-right"><span>{s.name}</span><Badge variant="outline">{s.count} حالة</Badge></button>)}{!repeatedStudents.length&&<p className="text-sm text-muted-foreground">لا توجد حالات مسجلة.</p>}</div></section>}</div>
   </div>;
 }
 
