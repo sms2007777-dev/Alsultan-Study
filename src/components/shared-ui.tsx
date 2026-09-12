@@ -30,6 +30,15 @@ export async function downloadTemplate(fileName: string, headers: string[], samp
   XLSX.writeFile(book, fileName);
 }
 
+/** يصدّر بيانات إلى ملف Excel مع إمكانية إضافة ورقة تعليمات */
+export async function exportSheet(fileName: string, rows: Record<string, string>[], headers?: string[], notes?: string[]) {
+  const XLSX = await import("xlsx");
+  const book = XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(book, XLSX.utils.json_to_sheet(rows, headers ? { header: headers } : undefined), "البيانات");
+  if (notes?.length) XLSX.utils.book_append_sheet(book, XLSX.utils.aoa_to_sheet(notes.map((n) => [n])), "التعليمات");
+  XLSX.writeFile(book, fileName);
+}
+
 export async function readSheet(file: File) {
   const XLSX = await import("xlsx");
   const book = XLSX.read(await file.arrayBuffer());

@@ -84,6 +84,35 @@ export async function bulkInsertStudents(rows: { school_id: string; full_name: s
   if (error) throw error;
 }
 
+export const gradeCodeMap: Record<string, number> = { "130": 1, "230": 2, "330": 3, "430": 4, "530": 5, "630": 6 };
+export const sectionLetters = ["أ", "ب", "ج", "د", "هـ", "و", "ز", "ح"];
+
+export function sectionLetter(code: string | number) {
+  const index = Number(code) - 1;
+  return sectionLetters[index] ?? null;
+}
+
+/** يجد الفصل المطابق للصف والشعبة أو ينشئه تلقائيًا ويعيد معرفه */
+export async function ensureClass(input: { schoolId: string; academicYearId: string; gradeId: string; gradeName: string; letter: string }) {
+  const name = `${input.gradeName} / ${input.letter}`;
+  const { data: existing, error: findError } = await supabase
+    .from("classes").select("id").eq("school_id", input.schoolId).eq("grade_id", input.gradeId).eq("name", name).limit(1).maybeSingle();
+  if (findError) throw findError;
+  if (existing) return existing.id;
+  const { data, error } = await supabase.from("classes").insert({
+    school_id: input.schoolId, academic_year_id: input.academicYearId, grade_id: input.gradeId, name,
+  }).select("id").single();
+  if (error) throw error;
+  return data.id;
+}
+
+/** يحفظ الطلاب: ينشئ الجديد ويحدّث الموجود برقم الطالب مع الاحتفاظ بكل سجلاته */
+export async function upsertStudentsBulk(rows: { school_id: string; full_name: string; student_number: string; national_id: string | null; phone: string | null; class_id: string | null }[]) {
+  const { error } = await supabase.from("students").upsert(rows, { onConflict: "school_id,student_number" });
+  if (error) throw error;
+}
+
+
 export const rolePriority: AppRole[] = ["main_admin", "principal", "vice_principal", "counselor", "teacher", "administrative_staff", "student"];
 export function primaryRole(roles: AppRole[]): AppRole | undefined {
   return rolePriority.find((role) => roles.includes(role)) ?? roles[0];

@@ -9,10 +9,11 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { DataTable, Empty, Loading, Module, downloadTemplate, readSheet } from "@/components/shared-ui";
+import { DataTable, Empty, Loading, Module, downloadTemplate, exportSheet, readSheet } from "@/components/shared-ui";
 import {
-  assignClass, bulkInsertStudents, createClassRow, createStudentRow, deleteClassRow, deleteStudentRow,
-  getClassList, getSchoolContext, getStaffList, getStudentList, getTeacherList, removeAssignment, updateClassRow, updateStudentRow,
+  assignClass, createClassRow, createStudentRow, deleteClassRow, deleteStudentRow, ensureClass,
+  getClassList, getSchoolContext, getStaffList, getStudentList, getTeacherList, gradeCodeMap, removeAssignment,
+  sectionLetter, sectionLetters, updateClassRow, updateStudentRow, upsertStudentsBulk,
   type StudentInput,
 } from "@/lib/people-data";
 import { roleLabels } from "@/lib/school-data";
@@ -20,6 +21,31 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { createTeacher, deleteTeacher, setStaffPassword, setStaffRoles } from "@/lib/admin.functions";
 
 const emptyStudent: StudentInput = { fullName: "", nationalId: "", phone: "", classId: null };
+
+type ImportRow = {
+  number: string; name: string; gradeId: string | null; gradeName: string; letter: string;
+  phone: string; existing: boolean; error: string | null;
+};
+
+const importInstructions = [
+  "تعليمات تعبئة ملف الطلاب",
+  "الأعمدة المطلوبة: رقم الطالب، اسم الطالب، رقم الصف، رقم الفصل، رقم الجوال",
+  "رقم الصف: 130 = الصف الأول، 230 = الثاني، 330 = الثالث، 430 = الرابع، 530 = الخامس، 630 = السادس",
+  "رقم الفصل: 1 = أ، 2 = ب، 3 = ج، 4 = د (ويمكن إضافة فصول أخرى مستقبلًا)",
+  "رقم الجوال بصيغة 05XXXXXXXX",
+  "إذا كان رقم الطالب موجودًا مسبقًا يتم تحديث بياناته مع الاحتفاظ بجميع سجلاته السابقة",
+];
+
+function gradeCodeOf(gradeName: string) {
+  const entry = Object.entries(gradeCodeMap).find(([, level]) => gradeName.includes(["", "الأول", "الثاني", "الثالث", "الرابع", "الخامس", "السادس"][level] ?? "@"));
+  return entry?.[0] ?? "";
+}
+function sectionCodeOf(className: string) {
+  const letter = className.split("/").pop()?.trim() ?? "";
+  const index = sectionLetters.indexOf(letter);
+  return index < 0 ? "" : String(index + 1);
+}
+
 
 export function StudentsView() {
   const qc = useQueryClient();
@@ -31,7 +57,8 @@ export function StudentsView() {
   const [form, setForm] = useState<StudentInput>(emptyStudent);
   const [search, setSearch] = useState("");
   const [filterClass, setFilterClass] = useState("all");
-  const [preview, setPreview] = useState<{ name: string; className: string; nationalId: string; phone: string; error: string | null }[]>([]);
+  const [preview, setPreview] = useState<ImportRow[]>([]);
+  const [importing, setImporting] = useState(false);
 
   const classList = classes.data ?? [];
   const rows = (students.data ?? []).filter((s) =>
@@ -63,35 +90,70 @@ export function StudentsView() {
     const file = event.target.files?.[0];
     if (!file) return;
     const raw = await readSheet(file);
+    const grades = context.data?.grades ?? [];
+    const seen = new Set<string>();
     setPreview(raw.map((row) => {
-      const name = String(row["الاسم"] ?? "").trim();
-      const className = String(row["الفصل"] ?? "").trim();
-      const nationalId = String(row["رقم الهوية"] ?? "").trim();
+      const number = String(row["رقم الطالب"] ?? "").trim();
+      const name = String(row["اسم الطالب"] ?? row["الاسم"] ?? "").trim();
+      const gradeCode = String(row["رقم الصف"] ?? "").trim();
+      const sectionCode = String(row["رقم الفصل"] ?? "").trim();
       const phone = String(row["رقم الجوال"] ?? "").trim();
-      const error = !name || !nationalId ? "بيانات ناقصة"
-        : !/^\d{10}$/.test(nationalId) ? "رقم هوية غير صحيح"
-        : className && !classList.some((c) => c.name === className) ? "الفصل غير موجود" : null;
-      return { name, className, nationalId, phone, error };
+      const level = gradeCodeMap[gradeCode];
+      const grade = grades.find((g) => g.level_number === level);
+      const letter = sectionLetter(sectionCode);
+      const duplicated = number && seen.has(number);
+      if (number) seen.add(number);
+      const error = !number || !name ? "بيانات ناقصة"
+        : duplicated ? "رقم الطالب مكرر في الملف"
+        : !grade ? "رقم الصف غير معروف"
+        : !letter ? "رقم الفصل غير معروف"
+        : phone && !/^05\d{8}$/.test(phone) ? "رقم جوال غير صحيح" : null;
+      const existing = (students.data ?? []).some((s) => s.student_number === number);
+      return { number, name, gradeId: grade?.id ?? null, gradeName: grade?.name ?? gradeCode, letter: letter ?? sectionCode, phone, existing, error };
     }));
   }
   async function saveImport() {
     const schoolId = context.data?.school?.id;
-    if (!schoolId || preview.some((r) => r.error)) return;
+    const academicYearId = context.data?.academicYearId;
+    if (!schoolId || !academicYearId) { toast.error("لم يتم إعداد بيانات المدرسة أو العام الدراسي"); return; }
+    if (preview.some((r) => r.error)) return;
+    setImporting(true);
     try {
-      await bulkInsertStudents(preview.map((r) => ({
-        school_id: schoolId, full_name: r.name, student_number: r.nationalId, national_id: r.nationalId,
-        phone: r.phone || null, class_id: classList.find((c) => c.name === r.className)?.id ?? null,
+      const classIds = new Map<string, string>();
+      for (const row of preview) {
+        const key = `${row.gradeId}-${row.letter}`;
+        if (classIds.has(key) || !row.gradeId) continue;
+        classIds.set(key, await ensureClass({ schoolId, academicYearId, gradeId: row.gradeId, gradeName: row.gradeName, letter: row.letter }));
+      }
+      await upsertStudentsBulk(preview.map((r) => ({
+        school_id: schoolId, full_name: r.name, student_number: r.number, national_id: null,
+        phone: r.phone || null, class_id: classIds.get(`${r.gradeId}-${r.letter}`) ?? null,
       })));
-      toast.success(`تم استيراد ${preview.length} طالب`);
+      const updated = preview.filter((r) => r.existing).length;
+      toast.success(`تم حفظ ${preview.length} طالب (${updated} تحديث بدون فقدان السجلات)`);
       setPreview([]);
       qc.invalidateQueries({ queryKey: ["student-list"] });
-    } catch { toast.error("تعذر الاستيراد، تحقق من تكرار أرقام الهوية"); }
+      qc.invalidateQueries({ queryKey: ["class-list"] });
+      qc.invalidateQueries({ queryKey: ["dashboard"] });
+    } catch { toast.error("تعذر الاستيراد، تحقق من البيانات"); }
+    finally { setImporting(false); }
   }
+  function exportStudents() {
+    void exportSheet("قائمة-الطلاب.xlsx", rows.map((s) => ({
+      "رقم الطالب": s.student_number,
+      "اسم الطالب": s.full_name,
+      "رقم الصف": gradeCodeOf(s.classes?.grades?.name ?? ""),
+      "رقم الفصل": sectionCodeOf(s.classes?.name ?? ""),
+      "رقم الجوال": s.phone ?? "",
+    })), ["رقم الطالب", "اسم الطالب", "رقم الصف", "رقم الفصل", "رقم الجوال"], importInstructions);
+  }
+
 
   if (students.isLoading || classes.isLoading) return <Loading />;
   return <Module title="الطلاب" subtitle="إضافة وتعديل بيانات الطلاب يدويًا أو عبر ملف Excel" actions={<>
     <Button onClick={openNew}><Plus /> إضافة طالب</Button>
-    <Button variant="outline" onClick={() => downloadTemplate("نموذج-الطلاب.xlsx", ["الاسم", "الصف", "الفصل", "رقم الهوية", "رقم الجوال"], { "الاسم": "", "الصف": "", "الفصل": "", "رقم الهوية": "", "رقم الجوال": "" })}><Download /> نموذج Excel فارغ</Button>
+    <Button variant="outline" onClick={() => downloadTemplate("نموذج-الطلاب.xlsx", ["رقم الطالب", "اسم الطالب", "رقم الصف", "رقم الفصل", "رقم الجوال"], { "رقم الطالب": "10001", "اسم الطالب": "أحمد محمد", "رقم الصف": "130", "رقم الفصل": "1", "رقم الجوال": "0500000000" })}><Download /> قالب Excel</Button>
+    <Button variant="outline" onClick={exportStudents}><Download /> تصدير الطلاب</Button>
   </>}>
     <div className="mb-4 grid gap-3 sm:grid-cols-[1fr_240px]">
       <Input placeholder="بحث بالاسم أو رقم الهوية" value={search} onChange={(e) => setSearch(e.target.value)} />
@@ -100,7 +162,7 @@ export function StudentsView() {
         {classList.map((c) => <SelectItem key={c.id} value={c.id}>{c.name}</SelectItem>)}
       </SelectContent></Select>
     </div>
-    <DataTable headers={["الاسم", "الصف", "الفصل", "رقم الهوية", "رقم الجوال", "إجراءات"]} rows={rows.map((s) => [
+    <DataTable headers={["الاسم", "الصف", "الفصل", "رقم الطالب", "رقم الجوال", "إجراءات"]} rows={rows.map((s) => [
       s.full_name, s.classes?.grades?.name ?? "—", s.classes?.name ?? "غير مسند", s.national_id ?? s.student_number, s.phone ?? "—",
       <div key="a" className="flex gap-1"><Button size="icon" variant="ghost" aria-label="تعديل" onClick={() => openEdit(s)}><Pencil className="size-4" /></Button><Button size="icon" variant="ghost" aria-label="حذف" onClick={() => remove(s.id)}><Trash2 className="size-4 text-destructive" /></Button></div>,
     ])} />
@@ -108,13 +170,20 @@ export function StudentsView() {
     <div className="mt-6 rounded-lg border border-dashed p-8 text-center">
       <Upload className="mx-auto text-muted-foreground" />
       <h3 className="mt-3 font-bold">استيراد الطلاب من Excel</h3>
-      <p className="mt-1 text-sm text-muted-foreground">الأعمدة: الاسم، الصف، الفصل، رقم الهوية، رقم الجوال.</p>
+      <p className="mt-1 text-sm text-muted-foreground">الأعمدة: رقم الطالب، اسم الطالب، رقم الصف، رقم الفصل، رقم الجوال.</p>
+      <p className="mt-1 text-xs text-muted-foreground">رقم الصف: 130 الأول · 230 الثاني · 330 الثالث · 430 الرابع · 530 الخامس · 630 السادس — رقم الفصل: 1 أ · 2 ب · 3 ج · 4 د</p>
       <Input type="file" accept=".xlsx,.xls" className="mx-auto mt-4 max-w-sm" onChange={onFile} />
     </div>
     {preview.length > 0 && <div className="mt-5">
-      <DataTable headers={["الاسم", "الفصل", "رقم الهوية", "رقم الجوال", "التحقق"]} rows={preview.map((r) => [r.name, r.className || "—", r.nationalId, r.phone || "—", r.error ? <Badge variant="destructive">{r.error}</Badge> : <Badge>صحيح</Badge>])} />
-      <Button className="mt-4" onClick={saveImport} disabled={preview.some((r) => Boolean(r.error))}>حفظ {preview.length} طالب</Button>
+      <DataTable headers={["رقم الطالب", "اسم الطالب", "الصف", "الفصل", "الجوال", "الحالة"]} rows={preview.map((r) => [
+        r.number || "—", r.name || "—", r.gradeName, r.letter, r.phone || "—",
+        r.error ? <Badge variant="destructive">{r.error}</Badge> : r.existing ? <Badge variant="secondary">تحديث بيانات</Badge> : <Badge>صحيح</Badge>,
+      ])} />
+      <Button className="mt-4" onClick={saveImport} disabled={importing || preview.some((r) => Boolean(r.error))}>
+        {importing ? "جارٍ الحفظ..." : `تأكيد الاستيراد وحفظ ${preview.length} طالب`}
+      </Button>
     </div>}
+
 
     <Dialog open={open} onOpenChange={setOpen}><DialogContent dir="rtl"><DialogHeader><DialogTitle>{editId ? "تعديل طالب" : "إضافة طالب"}</DialogTitle></DialogHeader>
       <div className="space-y-4">
