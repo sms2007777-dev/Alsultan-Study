@@ -26,7 +26,7 @@ export function DetailedReportsView(){
   const [from,setFrom]=useState("");
   const [to,setTo]=useState("");
   const [month,setMonth]=useState(()=>new Date().toISOString().slice(0,7));
-  const monthly=kind==="monthly"||kind==="teachers";
+  const monthly=kind==="monthly"||kind==="teachers"||kind==="class-violations";
   const inMonth=(date:string)=>date.slice(0,7)===month;
   const inRange=(date:string)=>monthly?inMonth(date):((!from||date.slice(0,10)>=from)&&(!to||date.slice(0,10)<=to));
   const duration=(total:number)=>{const h=Math.floor(total/60);return h?`${h} ساعة و${total%60} دقيقة`:`${total} دقيقة`;};
