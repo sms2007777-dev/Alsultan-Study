@@ -37,12 +37,11 @@ export async function getCurrentProfile() {
 
 export async function getDashboardData() {
   const today = new Date().toISOString().slice(0, 10);
-  const weekStart = new Date(); weekStart.setDate(weekStart.getDate() - 7);
   const [students, attendance, lateness, violations, positives, cases, classes, school, profiles] =
     await Promise.all([
       supabase.from("students").select("id,full_name,student_number,class_id,status").eq("status", "active"),
-      supabase.from("attendance").select("id,status,student_id,class_id,attendance_date,recorded_by").eq("is_cancelled", false).gte("attendance_date", weekStart.toISOString().slice(0, 10)),
-      supabase.from("lateness").select("id,minutes_late,student_id,class_id,late_date,recorded_by").eq("is_cancelled", false).gte("late_date", weekStart.toISOString().slice(0, 10)),
+      supabase.from("attendance").select("id,status,student_id,class_id,attendance_date,recorded_by").eq("is_cancelled", false),
+      supabase.from("lateness").select("id,minutes_late,student_id,class_id,late_date,recorded_by").eq("is_cancelled", false),
       supabase.from("behavior_violations").select("id,severity,status,created_at,student_id,reported_by").eq("is_cancelled", false).order("created_at", { ascending: false }).limit(300),
       supabase.from("positive_behaviors").select("id,points,awarded_at,student_id,awarded_by").eq("is_cancelled", false).order("awarded_at", { ascending: false }).limit(300),
       supabase.from("cases").select("id,title,status,priority,student_id,created_at,assigned_to,referred_by,referral_reason,problem_details,referrer_action,case_type,occurred_at,due_at,resolved_at,final_action").order("created_at", { ascending: false }).limit(300),
