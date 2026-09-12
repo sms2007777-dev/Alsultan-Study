@@ -59,7 +59,7 @@ export function StudentsView() {
   const [form, setForm] = useState<StudentInput>(emptyStudent);
   const [search, setSearch] = useState("");
   const [filterClass, setFilterClass] = useState("all");
-  const [preview, setPreview] = useState<ImportRow[]>([]);
+  const [rawRows, setRawRows] = useState<RawRow[]>([]);
   const [importing, setImporting] = useState(false);
 
   const classList = classes.data ?? [];
@@ -67,22 +67,50 @@ export function StudentsView() {
     (filterClass === "all" || s.class_id === filterClass) &&
     (!search.trim() || s.full_name.includes(search.trim()) || (s.national_id ?? "").includes(search.trim())));
 
+  const preview = useMemo<ImportRow[]>(() => {
+    const grades = context.data?.grades ?? [];
+    const seen = new Set<string>();
+    return rawRows.map((row) => {
+      const number = row.number.trim();
+      const name = row.name.trim();
+      const level = parseGradeLevel(row.gradeCode);
+      const grade = grades.find((g) => g.level_number === level);
+      const letter = sectionLetter(row.sectionCode);
+      const duplicated = Boolean(number) && seen.has(number);
+      if (number) seen.add(number);
+      const error = !number ? "رقم الطالب مفقود"
+        : !name ? "اسم الطالب مفقود"
+        : duplicated ? "رقم الطالب مكرر في الملف"
+        : !grade ? "رقم الصف غير معروف"
+        : !letter ? "رقم الفصل غير معروف" : null;
+      const existing = (students.data ?? []).some((s) => s.student_number === number);
+      return { ...row, number, name, gradeId: grade?.id ?? null, gradeName: grade?.name ?? row.gradeCode, letter: letter ?? row.sectionCode, existing, error };
+    });
+  }, [rawRows, context.data, students.data]);
+
+  function updateRaw(index: number, patch: Partial<RawRow>) {
+    setRawRows((current) => current.map((row, i) => (i === index ? { ...row, ...patch } : row)));
+  }
+  function removeRaw(index: number) { setRawRows((current) => current.filter((_, i) => i !== index)); }
+
   function openNew() { setEditId(null); setForm(emptyStudent); setOpen(true); }
   function openEdit(student: typeof rows[number]) {
     setEditId(student.id);
-    setForm({ fullName: student.full_name, nationalId: student.national_id ?? student.student_number, phone: student.phone ?? "", classId: student.class_id });
+    setForm({ fullName: student.full_name, studentNumber: student.student_number, nationalId: student.national_id ?? "", phone: student.phone ?? "", classId: student.class_id });
     setOpen(true);
   }
   async function save() {
     const schoolId = context.data?.school?.id;
     if (!schoolId) { toast.error("لم يتم إعداد بيانات المدرسة"); return; }
-    if (!form.fullName.trim() || !/^\d{10}$/.test(form.nationalId.trim())) { toast.error("أدخل الاسم ورقم هوية من 10 أرقام"); return; }
+    const number = (form.studentNumber ?? "").trim() || form.nationalId.trim();
+    if (!form.fullName.trim() || !number) { toast.error("أدخل اسم الطالب ورقم الطالب"); return; }
+    if (form.nationalId.trim() && !/^\d{10}$/.test(form.nationalId.trim())) { toast.error("رقم الهوية يجب أن يكون 10 أرقام"); return; }
     try {
       if (editId) await updateStudentRow(editId, form); else await createStudentRow(schoolId, form);
       toast.success("تم حفظ بيانات الطالب");
       setOpen(false);
       qc.invalidateQueries({ queryKey: ["student-list"] }); qc.invalidateQueries({ queryKey: ["dashboard"] });
-    } catch { toast.error("تعذر الحفظ، تأكد من عدم تكرار رقم الهوية"); }
+    } catch { toast.error("تعذر الحفظ، تأكد من عدم تكرار رقم الطالب"); }
   }
   async function remove(id: string) {
     try { await deleteStudentRow(id); toast.success("تم حذف الطالب"); qc.invalidateQueries({ queryKey: ["student-list"] }); }
@@ -92,33 +120,18 @@ export function StudentsView() {
     const file = event.target.files?.[0];
     if (!file) return;
     const raw = await readSheet(file);
-    const grades = context.data?.grades ?? [];
-    const seen = new Set<string>();
-    const parsed = raw.map((row) => {
-      const number = pickCell(row, ["رقم الطالب", "الرقم", "رقم الهوية", "هوية الطالب", "student_number", "id"]);
-      const name = pickCell(row, ["اسم الطالب", "الاسم", "اسم", "full_name", "name"]);
-      const gradeCode = pickCell(row, ["رقم الصف", "الصف", "الصف الدراسي", "grade", "class_grade"]);
-      const sectionCode = pickCell(row, ["رقم الفصل", "الفصل", "الشعبة", "section", "class"]);
-      const phone = pickCell(row, ["رقم الجوال", "الجوال", "جوال ولي الأمر", "الهاتف", "phone", "mobile"]).replace(/\D/g, "");
-      const level = parseGradeLevel(gradeCode);
-      const grade = grades.find((g) => g.level_number === level);
-      const letter = sectionLetter(sectionCode);
-      const duplicated = Boolean(number) && seen.has(number);
-      if (number) seen.add(number);
-      const empty = !number && !name && !gradeCode && !sectionCode && !phone;
-      const error = empty ? "سطر فارغ"
-        : !number ? "رقم الطالب مفقود"
-        : !name ? "اسم الطالب مفقود"
-        : duplicated ? "رقم الطالب مكرر في الملف"
-        : !grade ? "رقم الصف غير معروف"
-        : !letter ? "رقم الفصل غير معروف" : null;
-      const existing = (students.data ?? []).some((s) => s.student_number === number);
-      return { number, name, gradeId: grade?.id ?? null, gradeName: grade?.name ?? gradeCode, letter: letter ?? sectionCode, phone, existing, error, empty };
-    }).filter((r) => !r.empty);
+    const parsed = raw.map((row) => ({
+      number: pickCell(row, ["رقم الطالب", "الرقم", "رقم الهوية", "هوية الطالب", "student_number", "id"]),
+      name: pickCell(row, ["اسم الطالب", "الاسم", "اسم", "full_name", "name"]),
+      gradeCode: pickCell(row, ["رقم الصف", "الصف", "الصف الدراسي", "grade", "class_grade"]),
+      sectionCode: pickCell(row, ["رقم الفصل", "الفصل", "الشعبة", "section", "class"]),
+      phone: pickCell(row, ["رقم الجوال", "الجوال", "جوال ولي الأمر", "الهاتف", "phone", "mobile"]).replace(/\D/g, ""),
+    })).filter((r) => r.number || r.name || r.gradeCode || r.sectionCode || r.phone);
     if (!parsed.length) { toast.error("لم يُعثر على بيانات في الملف، تأكد من عناوين الأعمدة"); return; }
-    setPreview(parsed.map(({ empty: _empty, ...rest }) => rest));
+    setRawRows(parsed);
     event.target.value = "";
   }
+
   async function saveImport() {
     const schoolId = context.data?.school?.id;
     const academicYearId = context.data?.academicYearId;
