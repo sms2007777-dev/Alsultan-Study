@@ -219,6 +219,34 @@ function className(data: Awaited<ReturnType<typeof getDashboardData>> | undefine
 function formatDate(value:string){ return new Intl.DateTimeFormat("ar-SA",{dateStyle:"medium"}).format(new Date(value)); }
 function caseLabel(value:string){ return ({new:"جديدة",referred:"محالة",in_progress:"قيد المتابعة",awaiting_guardian:"بانتظار ولي الأمر",resolved:"تم الحل",closed:"مغلقة"} as Record<string,string>)[value]??value; }
 function auditLabel(value:string){return ({initial_admin_created:"إنشاء حساب المدير",status_changed:"تغيير الحالة",sms_sent:"إرسال رسالة",settings_updated:"تحديث الإعدادات"} as Record<string,string>)[value]??value.replaceAll("_"," ");}
+function SecurityCard(){
+  const change=useServerFn(changeMyPassword);
+  const [currentPassword,setCurrentPassword]=useState("");
+  const [newPassword,setNewPassword]=useState("");
+  const [confirmPassword,setConfirmPassword]=useState("");
+  const [busy,setBusy]=useState(false);
+  async function save(){
+    if(!currentPassword||!newPassword){toast.error("أدخل كلمة المرور الحالية والجديدة");return;}
+    if(newPassword.length<8){toast.error("كلمة المرور الجديدة 8 أحرف فأكثر");return;}
+    if(newPassword!==confirmPassword){toast.error("تأكيد كلمة المرور غير مطابق");return;}
+    setBusy(true);
+    try{
+      const result=await change({data:{currentPassword,newPassword}});
+      if(!result.ok){toast.error(result.error);return;}
+      toast.success("تم تغيير كلمة المرور بنجاح");
+      setCurrentPassword("");setNewPassword("");setConfirmPassword("");
+    }catch{toast.error("تعذر تغيير كلمة المرور");}
+    finally{setBusy(false);}
+  }
+  return <div className="space-y-4 rounded-lg border p-5">
+    <h3 className="font-bold">الأمان — تغيير كلمة المرور</h3>
+    <p className="text-xs text-muted-foreground">اختياري: يمكنك الدخول بكلمة المرور التي حددها المدير، وتغييرها متى شئت من هنا.</p>
+    <div><Label>كلمة المرور الحالية</Label><Input type="password" autoComplete="current-password" className="mt-2" value={currentPassword} onChange={e=>setCurrentPassword(e.target.value)} /></div>
+    <div><Label>كلمة المرور الجديدة</Label><Input type="password" autoComplete="new-password" className="mt-2" value={newPassword} onChange={e=>setNewPassword(e.target.value)} /></div>
+    <div><Label>تأكيد كلمة المرور الجديدة</Label><Input type="password" autoComplete="new-password" className="mt-2" value={confirmPassword} onChange={e=>setConfirmPassword(e.target.value)} /></div>
+    <Button onClick={save} disabled={busy}>تحديث كلمة المرور</Button>
+  </div>;
+}
 function AccountCard(){
   const update=useServerFn(updateMyAccount);
   const [currentPassword,setCurrentPassword]=useState("");
