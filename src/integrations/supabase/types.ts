@@ -272,6 +272,112 @@ export type Database = {
           },
         ]
       }
+      badge_automatic_rules: {
+        Row: {
+          badge_description: string | null
+          badge_icon: string
+          badge_name: string
+          created_at: string
+          display_order: number
+          id: string
+          is_active: boolean
+          school_id: string | null
+          threshold_points: number
+          updated_at: string
+        }
+        Insert: {
+          badge_description?: string | null
+          badge_icon?: string
+          badge_name: string
+          created_at?: string
+          display_order?: number
+          id?: string
+          is_active?: boolean
+          school_id?: string | null
+          threshold_points: number
+          updated_at?: string
+        }
+        Update: {
+          badge_description?: string | null
+          badge_icon?: string
+          badge_name?: string
+          created_at?: string
+          display_order?: number
+          id?: string
+          is_active?: boolean
+          school_id?: string | null
+          threshold_points?: number
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "badge_automatic_rules_school_id_fkey"
+            columns: ["school_id"]
+            isOneToOne: false
+            referencedRelation: "schools"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      badges: {
+        Row: {
+          allowed_roles: Database["public"]["Enums"]["app_role"][]
+          color: string
+          created_at: string
+          description: string | null
+          display_order: number
+          icon: string
+          id: string
+          is_active: boolean
+          is_automatic: boolean
+          is_repeatable: boolean
+          points: number
+          school_id: string | null
+          title: string
+          updated_at: string
+        }
+        Insert: {
+          allowed_roles?: Database["public"]["Enums"]["app_role"][]
+          color?: string
+          created_at?: string
+          description?: string | null
+          display_order?: number
+          icon?: string
+          id?: string
+          is_active?: boolean
+          is_automatic?: boolean
+          is_repeatable?: boolean
+          points?: number
+          school_id?: string | null
+          title: string
+          updated_at?: string
+        }
+        Update: {
+          allowed_roles?: Database["public"]["Enums"]["app_role"][]
+          color?: string
+          created_at?: string
+          description?: string | null
+          display_order?: number
+          icon?: string
+          id?: string
+          is_active?: boolean
+          is_automatic?: boolean
+          is_repeatable?: boolean
+          points?: number
+          school_id?: string | null
+          title?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "badges_school_id_fkey"
+            columns: ["school_id"]
+            isOneToOne: false
+            referencedRelation: "schools"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       behavior_types: {
         Row: {
           created_at: string
@@ -1287,6 +1393,60 @@ export type Database = {
           },
         ]
       }
+      saved_reports: {
+        Row: {
+          created_at: string
+          filters: Json
+          generated_by: string | null
+          id: string
+          report_type: string
+          row_count: number
+          school_id: string | null
+          summary: string | null
+          title: string
+          updated_at: string
+        }
+        Insert: {
+          created_at?: string
+          filters?: Json
+          generated_by?: string | null
+          id?: string
+          report_type: string
+          row_count?: number
+          school_id?: string | null
+          summary?: string | null
+          title: string
+          updated_at?: string
+        }
+        Update: {
+          created_at?: string
+          filters?: Json
+          generated_by?: string | null
+          id?: string
+          report_type?: string
+          row_count?: number
+          school_id?: string | null
+          summary?: string | null
+          title?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "saved_reports_generated_by_fkey"
+            columns: ["generated_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "saved_reports_school_id_fkey"
+            columns: ["school_id"]
+            isOneToOne: false
+            referencedRelation: "schools"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       school_stages: {
         Row: {
           created_at: string
@@ -1400,6 +1560,92 @@ export type Database = {
           },
         ]
       }
+      student_badges: {
+        Row: {
+          awarded_at: string
+          awarded_by: string | null
+          badge_icon: string
+          badge_id: string | null
+          badge_title: string
+          created_at: string
+          id: string
+          is_automatic: boolean
+          points_granted: number
+          reason: string | null
+          revoke_reason: string | null
+          revoked_at: string | null
+          revoked_by: string | null
+          status: string
+          student_id: string
+          updated_at: string
+        }
+        Insert: {
+          awarded_at?: string
+          awarded_by?: string | null
+          badge_icon?: string
+          badge_id?: string | null
+          badge_title: string
+          created_at?: string
+          id?: string
+          is_automatic?: boolean
+          points_granted?: number
+          reason?: string | null
+          revoke_reason?: string | null
+          revoked_at?: string | null
+          revoked_by?: string | null
+          status?: string
+          student_id: string
+          updated_at?: string
+        }
+        Update: {
+          awarded_at?: string
+          awarded_by?: string | null
+          badge_icon?: string
+          badge_id?: string | null
+          badge_title?: string
+          created_at?: string
+          id?: string
+          is_automatic?: boolean
+          points_granted?: number
+          reason?: string | null
+          revoke_reason?: string | null
+          revoked_at?: string | null
+          revoked_by?: string | null
+          status?: string
+          student_id?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "student_badges_awarded_by_fkey"
+            columns: ["awarded_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "student_badges_badge_id_fkey"
+            columns: ["badge_id"]
+            isOneToOne: false
+            referencedRelation: "badges"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "student_badges_revoked_by_fkey"
+            columns: ["revoked_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "student_badges_student_id_fkey"
+            columns: ["student_id"]
+            isOneToOne: false
+            referencedRelation: "students"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       student_parents: {
         Row: {
           can_receive_messages: boolean
@@ -1435,6 +1681,57 @@ export type Database = {
           },
           {
             foreignKeyName: "student_parents_student_id_fkey"
+            columns: ["student_id"]
+            isOneToOne: false
+            referencedRelation: "students"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      student_points_ledger: {
+        Row: {
+          actor_id: string | null
+          balance_after: number
+          created_at: string
+          id: number
+          notes: string | null
+          points: number
+          reference_id: string | null
+          source: string
+          student_id: string
+        }
+        Insert: {
+          actor_id?: string | null
+          balance_after: number
+          created_at?: string
+          id?: number
+          notes?: string | null
+          points: number
+          reference_id?: string | null
+          source: string
+          student_id: string
+        }
+        Update: {
+          actor_id?: string | null
+          balance_after?: number
+          created_at?: string
+          id?: number
+          notes?: string | null
+          points?: number
+          reference_id?: string | null
+          source?: string
+          student_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "student_points_ledger_actor_id_fkey"
+            columns: ["actor_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "student_points_ledger_student_id_fkey"
             columns: ["student_id"]
             isOneToOne: false
             referencedRelation: "students"
@@ -1601,6 +1898,10 @@ export type Database = {
           isSetofReturn: false
         }
       }
+      revoke_student_badge: {
+        Args: { _id: string; _reason: string }
+        Returns: undefined
+      }
       set_record_cancelled: {
         Args: {
           _cancel: boolean
@@ -1610,6 +1911,7 @@ export type Database = {
         }
         Returns: undefined
       }
+      student_badge_points: { Args: { _student_id: string }; Returns: number }
     }
     Enums: {
       app_role:

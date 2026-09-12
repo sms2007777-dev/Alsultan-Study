@@ -1,0 +1,140 @@
+import { supabase } from "@/integrations/supabase/client";
+
+export type BadgeRow = {
+  id: string; title: string; description: string | null; icon: string; color: string;
+  points: number; is_active: boolean; is_repeatable: boolean; display_order: number;
+};
+
+export type StudentBadgeRow = {
+  id: string; student_id: string; badge_id: string | null; badge_title: string; badge_icon: string;
+  reason: string | null; points_granted: number; is_automatic: boolean; awarded_at: string;
+  status: string; revoke_reason: string | null; revoked_at: string | null;
+  awarded_by: string | null; revoked_by: string | null;
+};
+
+export async function getBadgeCatalog() {
+  const { data, error } = await supabase.from("badges").select("*").order("display_order").order("title");
+  if (error) throw error;
+  return (data ?? []) as BadgeRow[];
+}
+
+export async function saveBadge(input: { id?: string; title: string; description?: string; icon: string; points: number; is_repeatable: boolean; is_active: boolean; display_order: number; schoolId?: string | null }) {
+  const payload = {
+    title: input.title.trim(), description: input.description?.trim() || null, icon: input.icon || "🏅",
+    points: input.points, is_repeatable: input.is_repeatable, is_active: input.is_active, display_order: input.display_order,
+  };
+  if (input.id) {
+    const { error } = await supabase.from("badges").update(payload).eq("id", input.id);
+    if (error) throw error;
+    return;
+  }
+  const { error } = await supabase.from("badges").insert({ ...payload, school_id: input.schoolId ?? null });
+  if (error) throw error;
+}
+
+export async function setBadgeActive(id: string, active: boolean) {
+  const { error } = await supabase.from("badges").update({ is_active: active }).eq("id", id);
+  if (error) throw error;
+}
+
+export async function getAutoRules() {
+  const { data, error } = await supabase.from("badge_automatic_rules").select("*").order("display_order").order("threshold_points");
+  if (error) throw error;
+  return data ?? [];
+}
+
+export async function saveAutoRule(input: { id?: string; threshold_points: number; badge_name: string; badge_icon: string; badge_description?: string; is_active: boolean; display_order: number; schoolId?: string | null }) {
+  const payload = {
+    threshold_points: input.threshold_points, badge_name: input.badge_name.trim(), badge_icon: input.badge_icon || "⭐",
+    badge_description: input.badge_description?.trim() || null, is_active: input.is_active, display_order: input.display_order,
+  };
+  if (input.id) {
+    const { error } = await supabase.from("badge_automatic_rules").update(payload).eq("id", input.id);
+    if (error) throw error;
+    return;
+  }
+  const { error } = await supabase.from("badge_automatic_rules").insert({ ...payload, school_id: input.schoolId ?? null });
+  if (error) throw error;
+}
+
+export async function deleteAutoRule(id: string) {
+  const { error } = await supabase.from("badge_automatic_rules").delete().eq("id", id);
+  if (error) throw error;
+}
+
+export async function awardBadge(input: { studentId: string; badge: BadgeRow; reason: string; userId: string }) {
+  const { error } = await supabase.from("student_badges").insert({
+    student_id: input.studentId, badge_id: input.badge.id, badge_title: input.badge.title, badge_icon: input.badge.icon,
+    reason: input.reason.trim() || null, points_granted: input.badge.points, awarded_by: input.userId,
+  });
+  if (error) throw error;
+}
+
+export async function revokeBadge(id: string, reason: string) {
+  const { error } = await supabase.rpc("revoke_student_badge", { _id: id, _reason: reason });
+  if (error) throw error;
+}
+
+export async function getBadgeData() {
+  const [students, classes, awards, profiles, badges, rules] = await Promise.all([
+    supabase.from("students").select("id,full_name,student_number,class_id").eq("status", "active").order("full_name"),
+    supabase.from("classes").select("id,name,grade_id,grades(name)"),
+    supabase.from("student_badges").select("*").order("awarded_at", { ascending: false }),
+    supabase.from("profiles").select("id,full_name"),
+    supabase.from("badges").select("*").order("display_order"),
+    supabase.from("badge_automatic_rules").select("*").order("threshold_points"),
+  ]);
+  const error = [students, classes, awards, profiles, badges, rules].find((r) => r.error)?.error;
+  if (error) throw error;
+  return {
+    students: students.data ?? [], classes: classes.data ?? [],
+    awards: (awards.data ?? []) as StudentBadgeRow[], profiles: profiles.data ?? [],
+    badges: (badges.data ?? []) as BadgeRow[], rules: rules.data ?? [],
+  };
+}
+
+export async function getStudentBadges(studentId: string) {
+  const [awards, catalog, ledger] = await Promise.all([
+    supabase.from("student_badges").select("*,profiles!student_badges_awarded_by_fkey(full_name)").eq("student_id", studentId).order("awarded_at", { ascending: false }),
+    supabase.from("badges").select("*").eq("is_active", true).order("display_order"),
+    supabase.from("student_points_ledger").select("*").eq("student_id", studentId).order("created_at", { ascending: false }).limit(50),
+  ]);
+  const error = [awards, catalog, ledger].find((r) => r.error)?.error;
+  if (error) throw error;
+  return { awards: awards.data ?? [], catalog: (catalog.data ?? []) as BadgeRow[], ledger: ledger.data ?? [] };
+}
+
+export type PeriodKey = "today" | "week" | "month" | "term" | "year" | "all";
+export const periodLabels: Record<PeriodKey, string> = {
+  today: "اليوم", week: "هذا الأسبوع", month: "هذا الشهر", term: "هذا الفصل", year: "هذا العام", all: "منذ بداية العام",
+};
+
+export function periodStart(period: PeriodKey): Date | null {
+  const now = new Date();
+  const day = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  if (period === "today") return day;
+  if (period === "week") { const d = new Date(day); d.setDate(d.getDate() - ((d.getDay() + 1) % 7)); return d; }
+  if (period === "month") return new Date(now.getFullYear(), now.getMonth(), 1);
+  if (period === "term") { const m = now.getMonth(); const startMonth = m >= 8 ? 8 : m >= 0 && m < 5 ? 0 : 5; return new Date(now.getFullYear(), startMonth, 1); }
+  if (period === "year") { const y = now.getMonth() >= 7 ? now.getFullYear() : now.getFullYear() - 1; return new Date(y, 7, 1); }
+  return null;
+}
+
+export async function saveReportRecord(input: { title: string; reportType: string; filters: Record<string, unknown>; summary: string; rowCount: number; userId: string; schoolId?: string | null }) {
+  const { error } = await supabase.from("saved_reports").insert({
+    title: input.title, report_type: input.reportType, filters: input.filters as never,
+    summary: input.summary, row_count: input.rowCount, generated_by: input.userId, school_id: input.schoolId ?? null,
+  });
+  if (error) throw error;
+}
+
+export async function getSavedReports() {
+  const { data, error } = await supabase.from("saved_reports").select("*,profiles(full_name)").order("created_at", { ascending: false }).limit(50);
+  if (error) throw error;
+  return data ?? [];
+}
+
+export async function deleteSavedReport(id: string) {
+  const { error } = await supabase.from("saved_reports").delete().eq("id", id);
+  if (error) throw error;
+}

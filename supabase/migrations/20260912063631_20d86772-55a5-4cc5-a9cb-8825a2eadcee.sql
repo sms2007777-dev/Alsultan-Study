@@ -1,0 +1,1 @@
+REVOKE ALL ON FUNCTION public.apply_badge_points() FROM PUBLIC, anon, authenticated;
