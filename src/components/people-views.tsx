@@ -31,7 +31,8 @@ export function StudentsView() {
   const [form, setForm] = useState<StudentInput>(emptyStudent);
   const [search, setSearch] = useState("");
   const [filterClass, setFilterClass] = useState("all");
-  const [preview, setPreview] = useState<{ name: string; className: string; nationalId: string; phone: string; error: string | null }[]>([]);
+  const [preview, setPreview] = useState<ImportRow[]>([]);
+  const [importing, setImporting] = useState(false);
 
   const classList = classes.data ?? [];
   const rows = (students.data ?? []).filter((s) =>
