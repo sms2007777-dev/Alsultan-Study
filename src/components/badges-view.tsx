@@ -1,0 +1,213 @@
+import { useMemo, useState } from "react";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { Award, Medal, Plus, Undo2 } from "lucide-react";
+import { toast } from "sonner";
+import { Button } from "@/components/ui/button";
+import { Badge } from "@/components/ui/badge";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Switch } from "@/components/ui/switch";
+import { Textarea } from "@/components/ui/textarea";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { DataTable, Loading, Module, formatDate } from "@/components/shared-ui";
+import { getMyAssignedClasses } from "@/lib/people-data";
+import {
+  awardBadge, deleteAutoRule, getBadgeData, revokeBadge, saveAutoRule, saveBadge, setBadgeActive,
+  type BadgeRow, type StudentBadgeRow,
+} from "@/lib/badges-data";
+
+export function BadgesView({ userId, roles }: { userId?: string; roles: string[] }) {
+  const queryClient = useQueryClient();
+  const canManage = roles.some((r) => ["main_admin", "principal", "vice_principal"].includes(r));
+  const isTeacherOnly = !canManage && roles.includes("teacher");
+  const query = useQuery({ queryKey: ["badges-data"], queryFn: getBadgeData });
+  const assigned = useQuery({ queryKey: ["my-classes", userId], queryFn: () => getMyAssignedClasses(userId!), enabled: !!userId && isTeacherOnly });
+  const refresh = () => { queryClient.invalidateQueries({ queryKey: ["badges-data"] }); queryClient.invalidateQueries({ queryKey: ["student-profile"] }); };
+
+  const data = query.data;
+  const allowedClassIds = useMemo(() => new Set((assigned.data ?? []).map((a) => a.class_id)), [assigned.data]);
+  const students = useMemo(() => (data?.students ?? []).filter((s) => !isTeacherOnly || (s.class_id && allowedClassIds.has(s.class_id))), [data, isTeacherOnly, allowedClassIds]);
+  const className = (id: string | null) => data?.classes.find((c) => c.id === id)?.name ?? "—";
+  const personName = (id: string | null) => data?.profiles.find((p) => p.id === id)?.full_name ?? "—";
+  const studentName = (id: string) => data?.students.find((s) => s.id === id)?.full_name ?? "طالب";
+
+  const [search, setSearch] = useState("");
+  const [studentId, setStudentId] = useState("");
+  const [badgeId, setBadgeId] = useState("");
+  const [reason, setReason] = useState("");
+  const [celebrate, setCelebrate] = useState<string | null>(null);
+  const [revoking, setRevoking] = useState<StudentBadgeRow | null>(null);
+  const [revokeReason, setRevokeReason] = useState("");
+  const [editing, setEditing] = useState<Partial<BadgeRow> | null>(null);
+  const [rule, setRule] = useState<Record<string, unknown> | null>(null);
+
+  const grant = useMutation({
+    mutationFn: async () => {
+      const badge = data?.badges.find((b) => b.id === badgeId);
+      if (!studentId || !badge) throw new Error("اختر الطالب والشارة");
+      if (!userId) throw new Error("يجب تسجيل الدخول");
+      await awardBadge({ studentId, badge, reason, userId });
+      return badge;
+    },
+    onSuccess: (badge) => {
+      setCelebrate(`${badge.icon} تم منح «${badge.title}» للطالب ${studentName(studentId)} (+${badge.points} نقطة)`);
+      toast.success(`${badge.icon} أحسنت! تم منح الشارة بنجاح`);
+      setReason(""); setBadgeId("");
+      refresh();
+      setTimeout(() => setCelebrate(null), 6000);
+    },
+    onError: (error: Error) => toast.error(error.message || "تعذر منح الشارة"),
+  });
+
+  const revoke = useMutation({
+    mutationFn: async () => { if (!revoking) return; await revokeBadge(revoking.id, revokeReason); },
+    onSuccess: () => { toast.success("تم إلغاء الشارة وخصم نقاطها"); setRevoking(null); setRevokeReason(""); refresh(); },
+    onError: (error: Error) => toast.error(error.message || "تعذر إلغاء الشارة"),
+  });
+
+  const saveBadgeMutation = useMutation({
+    mutationFn: async () => {
+      if (!editing?.title?.trim()) throw new Error("اسم الشارة مطلوب");
+      await saveBadge({
+        ...(editing.id ? { id: editing.id } : {}),
+        title: editing.title, description: editing.description ?? "", icon: editing.icon ?? "🏅",
+        points: Number(editing.points ?? 10), is_repeatable: editing.is_repeatable ?? true,
+        is_active: editing.is_active ?? true, display_order: Number(editing.display_order ?? 0),
+      });
+    },
+    onSuccess: () => { toast.success("تم حفظ الشارة"); setEditing(null); refresh(); },
+    onError: (error: Error) => toast.error(error.message || "تعذر حفظ الشارة"),
+  });
+
+  const saveRuleMutation = useMutation({
+    mutationFn: async () => {
+      if (!rule) return;
+      await saveAutoRule({
+        ...(rule['id'] ? { id: String(rule['id']) } : {}),
+        threshold_points: Number(rule['threshold_points'] ?? 100), badge_name: String(rule['badge_name'] ?? ""),
+        badge_icon: String(rule['badge_icon'] ?? "⭐"), badge_description: String(rule['badge_description'] ?? ""),
+        is_active: Boolean(rule['is_active'] ?? true), display_order: Number(rule['display_order'] ?? 0),
+      });
+    },
+    onSuccess: () => { toast.success("تم حفظ القاعدة التلقائية"); setRule(null); refresh(); },
+    onError: (error: Error) => toast.error(error.message || "تعذر حفظ القاعدة"),
+  });
+
+  if (query.isLoading) return <Loading />;
+
+  const visibleStudents = students.filter((s) => !search || s.full_name.includes(search) || (s.student_number ?? "").includes(search));
+  const awards = (data?.awards ?? []).filter((a) => !isTeacherOnly || students.some((s) => s.id === a.student_id));
+  const activeAwards = awards.filter((a) => a.status === "active");
+
+  return <Module title="🏅 الشارات" subtitle="منح الشارات التحفيزية للطلاب وإدارتها واحتساب نقاطها تلقائيًا">
+    {celebrate && <div className="mb-5 animate-in fade-in slide-in-from-top-2 rounded-lg border border-primary bg-primary/10 p-4 text-center text-lg font-black text-primary">🎉 {celebrate} 🎉</div>}
+    <Tabs defaultValue="grant">
+      <TabsList className="mb-5 flex-wrap">
+        <TabsTrigger value="grant">منح شارة</TabsTrigger>
+        <TabsTrigger value="records">سجل الشارات</TabsTrigger>
+        {canManage && <TabsTrigger value="catalog">إدارة الشارات</TabsTrigger>}
+        {canManage && <TabsTrigger value="rules">القواعد التلقائية</TabsTrigger>}
+      </TabsList>
+
+      <TabsContent value="grant">
+        <div className="grid gap-4 rounded-lg border bg-card p-5 md:grid-cols-2">
+          <div><Label>بحث عن الطالب</Label><Input className="mt-2" value={search} onChange={(e) => setSearch(e.target.value)} placeholder="الاسم أو رقم الطالب" /></div>
+          <div><Label>الطالب</Label><Select value={studentId} onValueChange={setStudentId}><SelectTrigger className="mt-2"><SelectValue placeholder="اختر الطالب" /></SelectTrigger><SelectContent>{visibleStudents.map((s) => <SelectItem key={s.id} value={s.id}>{s.full_name} — {className(s.class_id)}</SelectItem>)}</SelectContent></Select></div>
+          <div><Label>الشارة</Label><Select value={badgeId} onValueChange={setBadgeId}><SelectTrigger className="mt-2"><SelectValue placeholder="اختر الشارة" /></SelectTrigger><SelectContent>{(data?.badges ?? []).filter((b) => b.is_active).map((b) => <SelectItem key={b.id} value={b.id}>{b.icon} {b.title} — {b.points} نقطة</SelectItem>)}</SelectContent></Select></div>
+          <div className="md:col-span-2"><Label>سبب المنح / ملاحظة</Label><Textarea className="mt-2" value={reason} onChange={(e) => setReason(e.target.value)} placeholder="اكتب الموقف أو السبب الذي استحق عليه الطالب الشارة" /></div>
+          <div className="md:col-span-2"><Button disabled={grant.isPending} onClick={() => grant.mutate()}><Award /> منح الشارة</Button></div>
+        </div>
+        <div className="mt-6 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+          {(data?.badges ?? []).filter((b) => b.is_active).map((b) => <div key={b.id} className="rounded-lg border bg-card p-4"><div className="flex items-center gap-3"><span className="text-3xl">{b.icon}</span><div><p className="font-bold">{b.title}</p><p className="text-xs text-muted-foreground">{b.description ?? ""}</p></div></div><div className="mt-3 flex items-center gap-2 text-xs"><Badge variant="secondary">{b.points} نقطة</Badge><Badge variant="outline">{b.is_repeatable ? "قابلة للتكرار" : "مرة واحدة"}</Badge><span className="mr-auto text-muted-foreground">{activeAwards.filter((a) => a.badge_id === b.id).length} ممنوحة</span></div></div>)}
+        </div>
+      </TabsContent>
+
+      <TabsContent value="records">
+        <DataTable
+          headers={["الطالب", "الفصل", "الشارة", "النقاط", "السبب", "المانح", "التاريخ", "الحالة", canManage ? "إجراء" : "—"]}
+          rows={awards.map((a) => [
+            studentName(a.student_id),
+            className(data?.students.find((s) => s.id === a.student_id)?.class_id ?? null),
+            `${a.badge_icon} ${a.badge_title}${a.is_automatic ? " (تلقائية)" : ""}`,
+            a.points_granted,
+            a.status === "revoked" ? `ملغاة: ${a.revoke_reason ?? "—"}` : a.reason ?? "—",
+            a.is_automatic ? "النظام" : personName(a.awarded_by),
+            formatDate(a.awarded_at),
+            a.status === "active" ? <Badge>فعّالة</Badge> : <Badge variant="destructive">ملغاة — {personName(a.revoked_by)}</Badge>,
+            canManage && a.status === "active" ? <Button size="sm" variant="outline" onClick={() => setRevoking(a)}><Undo2 className="size-4" /> إلغاء</Button> : "—",
+          ])}
+        />
+      </TabsContent>
+
+      {canManage && <TabsContent value="catalog">
+        <Button className="mb-4" onClick={() => setEditing({ icon: "🏅", points: 10, is_active: true, is_repeatable: true, display_order: (data?.badges.length ?? 0) + 1 })}><Plus /> شارة جديدة</Button>
+        <DataTable
+          headers={["الترتيب", "الشارة", "الوصف", "النقاط", "التكرار", "مفعّلة", "إجراءات"]}
+          rows={(data?.badges ?? []).map((b) => [
+            b.display_order, `${b.icon} ${b.title}`, b.description ?? "—", b.points,
+            b.is_repeatable ? "قابلة للتكرار" : "مرة واحدة",
+            <Switch checked={b.is_active} onCheckedChange={(v) => setBadgeActive(b.id, v).then(refresh).catch(() => toast.error("تعذر التحديث"))} />,
+            <Button size="sm" variant="outline" onClick={() => setEditing(b)}>تعديل</Button>,
+          ])}
+        />
+      </TabsContent>}
+
+      {canManage && <TabsContent value="rules">
+        <p className="mb-4 text-sm text-muted-foreground">تُمنح هذه الشارات تلقائيًا فور بلوغ الطالب حد النقاط المحدد.</p>
+        <Button className="mb-4" onClick={() => setRule({ threshold_points: 100, badge_icon: "⭐", is_active: true, display_order: (data?.rules.length ?? 0) + 1 })}><Plus /> قاعدة جديدة</Button>
+        <DataTable
+          headers={["حد النقاط", "الشارة", "الوصف", "مفعّلة", "إجراءات"]}
+          rows={(data?.rules ?? []).map((r) => [
+            r.threshold_points, `${r.badge_icon} ${r.badge_name}`, r.badge_description ?? "—",
+            r.is_active ? "نعم" : "لا",
+            <div className="flex gap-2"><Button size="sm" variant="outline" onClick={() => setRule(r as unknown as Record<string, unknown>)}>تعديل</Button><Button size="sm" variant="outline" onClick={() => deleteAutoRule(r.id).then(refresh).catch(() => toast.error("تعذر الحذف"))}>حذف</Button></div>,
+          ])}
+        />
+      </TabsContent>}
+    </Tabs>
+
+    <Dialog open={!!revoking} onOpenChange={(open) => { if (!open) { setRevoking(null); setRevokeReason(""); } }}>
+      <DialogContent dir="rtl"><DialogHeader><DialogTitle>إلغاء الشارة</DialogTitle></DialogHeader>
+        <p className="text-sm text-muted-foreground">سيتم خصم {revoking?.points_granted ?? 0} نقطة من الطالب {revoking ? studentName(revoking.student_id) : ""} وتسجيل العملية في سجل التدقيق.</p>
+        <Label>سبب الإلغاء (إلزامي)</Label>
+        <Textarea value={revokeReason} onChange={(e) => setRevokeReason(e.target.value)} />
+        <Button disabled={!revokeReason.trim() || revoke.isPending} onClick={() => revoke.mutate()}>تأكيد الإلغاء</Button>
+      </DialogContent>
+    </Dialog>
+
+    <Dialog open={!!editing} onOpenChange={(open) => { if (!open) setEditing(null); }}>
+      <DialogContent dir="rtl"><DialogHeader><DialogTitle>{editing?.id ? "تعديل الشارة" : "شارة جديدة"}</DialogTitle></DialogHeader>
+        <div className="grid gap-3">
+          <div><Label>اسم الشارة</Label><Input value={editing?.title ?? ""} onChange={(e) => setEditing({ ...editing, title: e.target.value })} /></div>
+          <div><Label>الوصف</Label><Input value={editing?.description ?? ""} onChange={(e) => setEditing({ ...editing, description: e.target.value })} /></div>
+          <div className="grid grid-cols-3 gap-3">
+            <div><Label>الأيقونة</Label><Input value={editing?.icon ?? ""} onChange={(e) => setEditing({ ...editing, icon: e.target.value })} /></div>
+            <div><Label>النقاط</Label><Input type="number" value={editing?.points ?? 10} onChange={(e) => setEditing({ ...editing, points: Number(e.target.value) })} /></div>
+            <div><Label>الترتيب</Label><Input type="number" value={editing?.display_order ?? 0} onChange={(e) => setEditing({ ...editing, display_order: Number(e.target.value) })} /></div>
+          </div>
+          <div className="flex items-center gap-3"><Switch checked={editing?.is_repeatable ?? true} onCheckedChange={(v) => setEditing({ ...editing, is_repeatable: v })} /><span className="text-sm">قابلة للتكرار لنفس الطالب</span></div>
+          <div className="flex items-center gap-3"><Switch checked={editing?.is_active ?? true} onCheckedChange={(v) => setEditing({ ...editing, is_active: v })} /><span className="text-sm">مفعّلة</span></div>
+          <Button disabled={saveBadgeMutation.isPending} onClick={() => saveBadgeMutation.mutate()}>حفظ</Button>
+        </div>
+      </DialogContent>
+    </Dialog>
+
+    <Dialog open={!!rule} onOpenChange={(open) => { if (!open) setRule(null); }}>
+      <DialogContent dir="rtl"><DialogHeader><DialogTitle><Medal className="inline size-4" /> قاعدة شارة تلقائية</DialogTitle></DialogHeader>
+        <div className="grid gap-3">
+          <div><Label>حد النقاط</Label><Input type="number" value={Number(rule?.['threshold_points'] ?? 100)} onChange={(e) => setRule({ ...rule, threshold_points: Number(e.target.value) })} /></div>
+          <div><Label>اسم الشارة</Label><Input value={String(rule?.['badge_name'] ?? "")} onChange={(e) => setRule({ ...rule, badge_name: e.target.value })} /></div>
+          <div className="grid grid-cols-2 gap-3">
+            <div><Label>الأيقونة</Label><Input value={String(rule?.['badge_icon'] ?? "⭐")} onChange={(e) => setRule({ ...rule, badge_icon: e.target.value })} /></div>
+            <div><Label>الترتيب</Label><Input type="number" value={Number(rule?.['display_order'] ?? 0)} onChange={(e) => setRule({ ...rule, display_order: Number(e.target.value) })} /></div>
+          </div>
+          <div><Label>الوصف</Label><Input value={String(rule?.['badge_description'] ?? "")} onChange={(e) => setRule({ ...rule, badge_description: e.target.value })} /></div>
+          <div className="flex items-center gap-3"><Switch checked={Boolean(rule?.['is_active'] ?? true)} onCheckedChange={(v) => setRule({ ...rule, is_active: v })} /><span className="text-sm">مفعّلة</span></div>
+          <Button disabled={saveRuleMutation.isPending} onClick={() => saveRuleMutation.mutate()}>حفظ</Button>
+        </div>
+      </DialogContent>
+    </Dialog>
+  </Module>;
+}
