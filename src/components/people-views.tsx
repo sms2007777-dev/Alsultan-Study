@@ -92,25 +92,30 @@ export function StudentsView() {
     const raw = await readSheet(file);
     const grades = context.data?.grades ?? [];
     const seen = new Set<string>();
-    setPreview(raw.map((row) => {
-      const number = String(row["رقم الطالب"] ?? "").trim();
-      const name = String(row["اسم الطالب"] ?? row["الاسم"] ?? "").trim();
-      const gradeCode = String(row["رقم الصف"] ?? "").trim();
-      const sectionCode = String(row["رقم الفصل"] ?? "").trim();
-      const phone = String(row["رقم الجوال"] ?? "").trim();
-      const level = gradeCodeMap[gradeCode];
+    const parsed = raw.map((row) => {
+      const number = pickCell(row, ["رقم الطالب", "الرقم", "رقم الهوية", "هوية الطالب", "student_number", "id"]);
+      const name = pickCell(row, ["اسم الطالب", "الاسم", "اسم", "full_name", "name"]);
+      const gradeCode = pickCell(row, ["رقم الصف", "الصف", "الصف الدراسي", "grade", "class_grade"]);
+      const sectionCode = pickCell(row, ["رقم الفصل", "الفصل", "الشعبة", "section", "class"]);
+      const phone = pickCell(row, ["رقم الجوال", "الجوال", "جوال ولي الأمر", "الهاتف", "phone", "mobile"]).replace(/\D/g, "");
+      const level = parseGradeLevel(gradeCode);
       const grade = grades.find((g) => g.level_number === level);
       const letter = sectionLetter(sectionCode);
-      const duplicated = number && seen.has(number);
+      const duplicated = Boolean(number) && seen.has(number);
       if (number) seen.add(number);
-      const error = !number || !name ? "بيانات ناقصة"
+      const empty = !number && !name && !gradeCode && !sectionCode && !phone;
+      const error = empty ? "سطر فارغ"
+        : !number ? "رقم الطالب مفقود"
+        : !name ? "اسم الطالب مفقود"
         : duplicated ? "رقم الطالب مكرر في الملف"
         : !grade ? "رقم الصف غير معروف"
-        : !letter ? "رقم الفصل غير معروف"
-        : phone && !/^05\d{8}$/.test(phone) ? "رقم جوال غير صحيح" : null;
+        : !letter ? "رقم الفصل غير معروف" : null;
       const existing = (students.data ?? []).some((s) => s.student_number === number);
-      return { number, name, gradeId: grade?.id ?? null, gradeName: grade?.name ?? gradeCode, letter: letter ?? sectionCode, phone, existing, error };
-    }));
+      return { number, name, gradeId: grade?.id ?? null, gradeName: grade?.name ?? gradeCode, letter: letter ?? sectionCode, phone, existing, error, empty };
+    }).filter((r) => !r.empty);
+    if (!parsed.length) { toast.error("لم يُعثر على بيانات في الملف، تأكد من عناوين الأعمدة"); return; }
+    setPreview(parsed.map(({ empty: _empty, ...rest }) => rest));
+    event.target.value = "";
   }
   async function saveImport() {
     const schoolId = context.data?.school?.id;
@@ -135,9 +140,10 @@ export function StudentsView() {
       qc.invalidateQueries({ queryKey: ["student-list"] });
       qc.invalidateQueries({ queryKey: ["class-list"] });
       qc.invalidateQueries({ queryKey: ["dashboard"] });
-    } catch { toast.error("تعذر الاستيراد، تحقق من البيانات"); }
+    } catch (error) { toast.error(`تعذر الاستيراد: ${error instanceof Error ? error.message : "خطأ غير معروف"}`); }
     finally { setImporting(false); }
   }
+
   function exportStudents() {
     void exportSheet("قائمة-الطلاب.xlsx", rows.map((s) => ({
       "رقم الطالب": s.student_number,
