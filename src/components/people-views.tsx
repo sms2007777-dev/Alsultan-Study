@@ -151,7 +151,8 @@ export function StudentsView() {
       })));
       const updated = preview.filter((r) => r.existing).length;
       toast.success(`تم حفظ ${preview.length} طالب (${updated} تحديث بدون فقدان السجلات)`);
-      setPreview([]);
+      setRawRows([]);
+
       qc.invalidateQueries({ queryKey: ["student-list"] });
       qc.invalidateQueries({ queryKey: ["class-list"] });
       qc.invalidateQueries({ queryKey: ["dashboard"] });
