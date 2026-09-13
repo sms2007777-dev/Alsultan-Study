@@ -156,56 +156,99 @@ export function PositiveModule({ userId, canManage = false, roles = [] }: { user
   return <Module title="السلوك الإيجابي" subtitle="منظومة تحفيز متكاملة للطلاب والفصول والمعلمين"
     actions={<Button onClick={openNew}><Plus /> تسجيل سلوك إيجابي</Button>}>
     <Tabs defaultValue="records" dir="rtl">
-      <TabsList className="flex-wrap">
-        <TabsTrigger value="records">السجلات</TabsTrigger>
-        <TabsTrigger value="students">متصدرو الطلاب</TabsTrigger>
-        <TabsTrigger value="classes">متصدرو الفصول</TabsTrigger>
-        <TabsTrigger value="teachers">تفاعل المعلمين</TabsTrigger>
-        <TabsTrigger value="types">أنواع السلوك</TabsTrigger>
-        {canManage && <TabsTrigger value="settings">الإعدادات</TabsTrigger>}
+      <TabsList className="flex-nowrap overflow-x-auto pb-1">
+        <TabsTrigger value="records" className="whitespace-nowrap">السجلات</TabsTrigger>
+        <TabsTrigger value="students" className="whitespace-nowrap">متصدرو الطلاب</TabsTrigger>
+        <TabsTrigger value="classes" className="whitespace-nowrap">متصدرو الفصول</TabsTrigger>
+        <TabsTrigger value="teachers" className="whitespace-nowrap">تفاعل المعلمين</TabsTrigger>
+        <TabsTrigger value="types" className="whitespace-nowrap">أنواع السلوك</TabsTrigger>
+        {canManage && <TabsTrigger value="settings" className="whitespace-nowrap">الإعدادات</TabsTrigger>}
       </TabsList>
 
       <TabsContent value="records" className="space-y-4">
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
-          <Input placeholder="بحث باسم الطالب أو رقمه" value={filters.search} onChange={(e) => setFilters({ ...filters, search: e.target.value })} />
+          <Input placeholder="بحث باسم الطالب أو رقمه" value={filters.search} onChange={(e) => setFilters({ ...filters, search: e.target.value })} className="min-w-0" />
           <Select value={filters.classId} onValueChange={(v) => setFilters({ ...filters, classId: v })}>
-            <SelectTrigger><SelectValue placeholder="الفصل" /></SelectTrigger>
+            <SelectTrigger className="min-w-0"><SelectValue placeholder="الفصل" /></SelectTrigger>
             <SelectContent><SelectItem value="all">كل الفصول</SelectItem>{classOptions.map(([id, label]) => <SelectItem key={id} value={id}>{label}</SelectItem>)}</SelectContent>
           </Select>
           <Select value={filters.category} onValueChange={(v) => setFilters({ ...filters, category: v })}>
-            <SelectTrigger><SelectValue placeholder="نوع السلوك" /></SelectTrigger>
+            <SelectTrigger className="min-w-0"><SelectValue placeholder="نوع السلوك" /></SelectTrigger>
             <SelectContent><SelectItem value="all">كل السلوكيات</SelectItem>{positiveTypes.map((t) => <SelectItem key={t.id} value={t.name}>{t.name}</SelectItem>)}</SelectContent>
           </Select>
-          <Input type="date" aria-label="من تاريخ" value={filters.from} onChange={(e) => setFilters({ ...filters, from: e.target.value })} />
-          <Input type="date" aria-label="إلى تاريخ" value={filters.to} onChange={(e) => setFilters({ ...filters, to: e.target.value })} />
+          <Input type="date" aria-label="من تاريخ" value={filters.from} onChange={(e) => setFilters({ ...filters, from: e.target.value })} className="min-w-0" />
+          <Input type="date" aria-label="إلى تاريخ" value={filters.to} onChange={(e) => setFilters({ ...filters, to: e.target.value })} className="min-w-0" />
           <Button variant={showCancelled ? "secondary" : "outline"} onClick={() => setShowCancelled(!showCancelled)}>{showCancelled ? "إخفاء الملغاة" : "عرض السجلات الملغاة"}</Button>
         </div>
         {rows.length === 0
           ? <Empty title="لا توجد سجلات" subtitle="ابدأ بتسجيل السلوكيات الإيجابية لطلابك" />
-          : <DataTable headers={["التاريخ", "الطالب", "الفصل", "السلوك", "الحصة", "النقاط", "المسجِّل", "مرفق", "الاعتماد", "إجراءات"]} rows={rows.map((r) => [
-              formatDate(r.occurred_on), r.students?.full_name ?? "طالب",
-              r.students?.classes ? `${r.students.classes.grades?.name ?? ""} / ${r.students.classes.name}` : "—",
-              r.category, r.period_number ? `الحصة ${r.period_number}` : "—",
-              <Badge key="p">+{r.points}</Badge>, teacherName(r.awarded_by),
-              r.attachment_path ? <Button key="f" size="icon" variant="ghost" aria-label="عرض المرفق" onClick={() => openAttachment(r.attachment_path!)}><Paperclip className="size-4" /></Button> : "—",
-              r.is_cancelled ? <CancelledBadge key="c" reason={r.cancel_reason} /> : <Badge key="c" variant="secondary">معتمد</Badge>,
-              <div key="a" className="flex gap-1">
-                {!r.is_cancelled && policy.canEdit(r.awarded_by, r.created_at) && <Button size="icon" variant="ghost" aria-label="تعديل" title="تعديل" onClick={() => {
-                  setEditId(r.id); setEditReason("");
-                  setForm({
-                    gradeId: "", classId: r.students?.class_id ?? "", studentId: r.student_id, occurredOn: r.occurred_on,
-                    periodNumber: r.period_number ? String(r.period_number) : "", category: r.category,
-                    description: r.description, points: r.points, attachmentPath: r.attachment_path,
-                    encouragement: r.encouragement_message ?? "",
-                  });
-                  setOpen(true);
-                }}><Pencil className="size-4" /></Button>}
-                <RecordActions entity="positive_behaviors" id={r.id} isCancelled={r.is_cancelled}
-                  canCancel={policy.canCancel(r.awarded_by, r.created_at)} canRestore={policy.isAdmin}
-                  invalidate={[["positive-records"], ["dashboard"], ["boards"], ["student-profile"], ["cancelled-records"]]} />
-                {policy.isAdmin && canManage && <Button size="icon" variant="ghost" aria-label="حذف نهائي" title="حذف نهائي" onClick={() => remove(r.id)}><Trash2 className="size-4 text-destructive" /></Button>}
-              </div>,
-            ])} />}
+          : <>
+            <div className="hidden md:block overflow-x-auto rounded-lg border">
+              <DataTable headers={["التاريخ", "الطالب", "الفصل", "السلوك", "الحصة", "النقاط", "المسجِّل", "مرفق", "الاعتماد", "إجراءات"]} rows={rows.map((r) => [
+                formatDate(r.occurred_on), r.students?.full_name ?? "طالب",
+                r.students?.classes ? `${r.students.classes.grades?.name ?? ""} / ${r.students.classes.name}` : "—",
+                r.category, r.period_number ? `الحصة ${r.period_number}` : "—",
+                <Badge key="p">+{r.points}</Badge>, teacherName(r.awarded_by),
+                r.attachment_path ? <Button key="f" size="icon" variant="ghost" aria-label="عرض المرفق" onClick={() => openAttachment(r.attachment_path!)}><Paperclip className="size-4" /></Button> : "—",
+                r.is_cancelled ? <CancelledBadge key="c" reason={r.cancel_reason} /> : <Badge key="c" variant="secondary">معتمد</Badge>,
+                <div key="a" className="flex gap-1">
+                  {!r.is_cancelled && policy.canEdit(r.awarded_by, r.created_at) && <Button size="icon" variant="ghost" aria-label="تعديل" title="تعديل" onClick={() => {
+                    setEditId(r.id); setEditReason("");
+                    setForm({
+                      gradeId: "", classId: r.students?.class_id ?? "", studentId: r.student_id, occurredOn: r.occurred_on,
+                      periodNumber: r.period_number ? String(r.period_number) : "", category: r.category,
+                      description: r.description, points: r.points, attachmentPath: r.attachment_path,
+                      encouragement: r.encouragement_message ?? "",
+                    });
+                    setOpen(true);
+                  }}><Pencil className="size-4" /></Button>}
+                  <RecordActions entity="positive_behaviors" id={r.id} isCancelled={r.is_cancelled}
+                    canCancel={policy.canCancel(r.awarded_by, r.created_at)} canRestore={policy.isAdmin}
+                    invalidate={[["positive-records"], ["dashboard"], ["boards"], ["student-profile"], ["cancelled-records"]]} />
+                  {policy.isAdmin && canManage && <Button size="icon" variant="ghost" aria-label="حذف نهائي" title="حذف نهائي" onClick={() => remove(r.id)}><Trash2 className="size-4 text-destructive" /></Button>}
+                </div>,
+              ])} />
+            </div>
+            <div className="md:hidden space-y-3">
+              {rows.map((r) => {
+                const student = r.students;
+                const clsLabel = student?.classes ? `${student.classes.grades?.name ?? ""} / ${student.classes.name}` : "—";
+                return <div key={r.id} className="rounded-lg border bg-card p-4 shadow-sm">
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="min-w-0">
+                      <p className="truncate font-bold">{student?.full_name ?? "طالب"}</p>
+                      <p className="text-xs text-muted-foreground truncate">{clsLabel}</p>
+                    </div>
+                    <Badge>+{r.points}</Badge>
+                  </div>
+                  <div className="mt-2 grid grid-cols-2 gap-2 text-sm">
+                    <div><span className="text-muted-foreground">التاريخ:</span> {formatDate(r.occurred_on)}</div>
+                    <div><span className="text-muted-foreground">السلوك:</span> <span className="line-clamp-1">{r.category}</span></div>
+                    {r.period_number ? <div><span className="text-muted-foreground">الحصة:</span> {r.period_number}</div> : null}
+                    <div><span className="text-muted-foreground">المسجِّل:</span> {teacherName(r.awarded_by)}</div>
+                  </div>
+                  <div className="mt-3 flex flex-wrap items-center gap-2">
+                    {r.is_cancelled ? <CancelledBadge reason={r.cancel_reason} /> : <Badge variant="secondary">معتمد</Badge>}
+                    {r.attachment_path && <Button size="icon" variant="ghost" aria-label="عرض المرفق" onClick={() => openAttachment(r.attachment_path!)}><Paperclip className="size-4" /></Button>}
+                    {!r.is_cancelled && policy.canEdit(r.awarded_by, r.created_at) && <Button size="icon" variant="ghost" aria-label="تعديل" title="تعديل" onClick={() => {
+                      setEditId(r.id); setEditReason("");
+                      setForm({
+                        gradeId: "", classId: r.students?.class_id ?? "", studentId: r.student_id, occurredOn: r.occurred_on,
+                        periodNumber: r.period_number ? String(r.period_number) : "", category: r.category,
+                        description: r.description, points: r.points, attachmentPath: r.attachment_path,
+                        encouragement: r.encouragement_message ?? "",
+                      });
+                      setOpen(true);
+                    }}><Pencil className="size-4" /></Button>}
+                    <RecordActions entity="positive_behaviors" id={r.id} isCancelled={r.is_cancelled}
+                      canCancel={policy.canCancel(r.awarded_by, r.created_at)} canRestore={policy.isAdmin}
+                      invalidate={[["positive-records"], ["dashboard"], ["boards"], ["student-profile"], ["cancelled-records"]]} />
+                    {policy.isAdmin && canManage && <Button size="icon" variant="ghost" aria-label="حذف نهائي" title="حذف نهائي" onClick={() => remove(r.id)}><Trash2 className="size-4 text-destructive" /></Button>}
+                  </div>
+                </div>;
+              })}
+            </div>
+          </>}
       </TabsContent>
 
       <TabsContent value="students"><StudentLeaders records={activeRecords} /></TabsContent>
