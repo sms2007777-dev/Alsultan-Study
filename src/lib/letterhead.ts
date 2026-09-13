@@ -1,4 +1,7 @@
 import { supabase } from "@/integrations/supabase/client";
+import ministryLogoAsset from "@/assets/ministry-of-education-logo.png.asset.json";
+
+export const defaultMinistryLogoUrl = ministryLogoAsset.url;
 
 export type Letterhead = {
   educationDirectorate: string;
@@ -19,7 +22,7 @@ export const emptyLetterhead: Letterhead = {
   principalName: "",
   vicePrincipalName: "",
   ministryLogoPath: null,
-  ministryLogoUrl: null,
+  ministryLogoUrl: defaultMinistryLogoUrl,
 };
 
 const logoMimeTypes = new Set([
@@ -48,7 +51,7 @@ export async function getLetterhead(): Promise<Letterhead & { schoolId: string |
     principalName: data?.principal_name ?? "",
     vicePrincipalName: data?.vice_principal_name ?? "",
     ministryLogoPath: data?.ministry_logo_path ?? null,
-    ministryLogoUrl: await signedLogo(data?.ministry_logo_path),
+    ministryLogoUrl: (await signedLogo(data?.ministry_logo_path)) ?? defaultMinistryLogoUrl,
   };
 }
 
