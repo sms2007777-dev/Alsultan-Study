@@ -494,15 +494,26 @@ export function ClassesView() {
   return <Module title="الفصول" subtitle="فصول المراحل الابتدائية والمتوسطة والثانوية" actions={<Button onClick={openNew}><Plus /> إضافة فصل</Button>}>
     <div className="space-y-6">{grouped.map(({ grade, items }) => <section key={grade.id}>
       <h3 className="mb-3 font-bold">{grade.school_stages?.name ? `${grade.school_stages.name} · ` : ""}{grade.name}</h3>
-      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">{items.map((c) => <div key={c.id} className="rounded-lg border p-4">
+      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">{items.map((c) => {
+        const classTeachers = (teachers.data?.assignments ?? []).filter((a) => a.class_id === c.id).map((a) => {
+          const teacher = (teachers.data?.teachers ?? []).find((t) => t.id === a.staff_id);
+          const subjects = (teachers.data?.subjectLinks ?? []).filter((s) => s.staff_id === a.staff_id).map((s) => s.subjects?.name).filter(Boolean).join("، ");
+          return { id: a.id, name: teacher?.full_name ?? "معلم", subjects, isHomeroom: a.is_homeroom };
+        });
+        return <div key={c.id} className="rounded-lg border p-4">
         <div className="flex items-start justify-between gap-2">
-          <div><p className="font-semibold">{c.name}</p><p className="mt-1 text-xs text-muted-foreground">{c.room ? `قاعة ${c.room} · ` : ""}{(students.data ?? []).filter((s) => s.class_id === c.id).length} طالب · {(teachers.data?.assignments ?? []).filter((a) => a.class_id === c.id).length} معلم</p></div>
+          <div><p className="font-semibold">{c.name}</p><p className="mt-1 text-xs text-muted-foreground">{c.room ? `قاعة ${c.room} · ` : ""}{(students.data ?? []).filter((s) => s.class_id === c.id).length} طالب · {classTeachers.length} معلم</p></div>
           <div className="flex gap-1">
             <Button size="icon" variant="ghost" aria-label="تعديل" onClick={() => { setEditId(c.id); setForm({ gradeId: c.grade_id, name: c.name, room: c.room ?? "" }); setOpen(true); }}><Pencil className="size-4" /></Button>
             <Button size="icon" variant="ghost" aria-label="حذف" onClick={() => remove(c.id)}><Trash2 className="size-4 text-destructive" /></Button>
           </div>
         </div>
-      </div>)}
+        {classTeachers.length > 0 && <div className="mt-3 space-y-1 border-t pt-3">
+          <p className="text-xs font-semibold text-muted-foreground">المعلمون والمواد المسندة</p>
+          {classTeachers.map((t) => <p key={t.id} className="text-xs"><span className="font-medium">{t.name}</span>{t.isHomeroom ? " · رائد الفصل" : ""}<span className="text-muted-foreground"> — {t.subjects || "لم تُسند مادة"}</span></p>)}
+        </div>}
+      </div>;
+      })}
       {items.length === 0 && <p className="text-sm text-muted-foreground">لا توجد فصول لهذا الصف.</p>}</div>
     </section>)}</div>
 
