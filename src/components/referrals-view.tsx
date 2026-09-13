@@ -21,10 +21,23 @@ type Referral = Awaited<ReturnType<typeof getReferralCases>>[number];
 
 export function ReferralsView({ userId, role, roles }: { userId?: string; role?: AppRole; roles?: AppRole[] }) {
   const query=useQuery({queryKey:["referrals"],queryFn:getReferralCases,refetchInterval:30000});
-  const [filter,setFilter]=useState("all"); const [selected,setSelected]=useState<Referral|null>(null);
-  const rows=useMemo(()=>{const all=query.data??[];return filter==="all"?all:filter==="open"?all.filter(c=>!["resolved","closed"].includes(c.status)):all.filter(c=>c.status===filter)},[query.data,filter]);
+  const [filter,setFilter]=useState("all"); const [gradeFilter,setGradeFilter]=useState(""); const [studentSearch,setStudentSearch]=useState(""); const [selected,setSelected]=useState<Referral|null>(null);
+  const gradeOptions=useMemo(()=>{
+    const map=new Map<string,string>();
+    for(const c of query.data??[]){ const gid=c.students?.classes?.grade_id; const gname=(c.students?.classes as {grades?:{name:string}}|null)?.grades?.name; if(gid&&gname&&!map.has(gid)) map.set(gid,gname); }
+    return Array.from(map.entries()).map(([id,name])=>({id,name}));
+  },[query.data]);
+  const rows=useMemo(()=>{
+    let all=query.data??[];
+    if(filter!=="all") all=filter==="open"?all.filter(c=>!["resolved","closed"].includes(c.status)):all.filter(c=>c.status===filter);
+    if(gradeFilter) all=all.filter(c=>c.students?.classes?.grade_id===gradeFilter);
+    const q=studentSearch.trim();
+    if(q) all=all.filter(c=>c.students?.full_name.includes(q)||c.students?.classes?.name.includes(q));
+    return all;
+  },[query.data,filter,gradeFilter,studentSearch]);
   if(query.isLoading)return <Loading/>;
   return <Module title={role==="teacher"?"متابعة إحالاتي":"إدارة الإحالات الطلابية"} subtitle="مسار موثق من المعلم إلى وكيل شؤون الطلاب ثم الموجه الطلابي">
+    <div className="mb-4 grid gap-3 sm:grid-cols-2"><div><Label>الصف</Label><Select value={gradeFilter} onValueChange={setGradeFilter}><SelectTrigger className="mt-2"><SelectValue placeholder="اختر الصف"/></SelectTrigger><SelectContent><SelectItem value="">الكل</SelectItem>{gradeOptions.map((g)=><SelectItem key={g.id} value={g.id}>{g.name}</SelectItem>)}</SelectContent></Select></div><div><Label>البحث بالطالب أو الفصل</Label><Input className="mt-2" value={studentSearch} onChange={(e)=>setStudentSearch(e.target.value)} placeholder="اكتب اسم الطالب أو الفصل"/></div></div>
     <Tabs value={filter} onValueChange={setFilter} dir="rtl" className="mb-5"><TabsList className="flex h-auto flex-wrap"><TabsTrigger value="all">الكل</TabsTrigger><TabsTrigger value="open">المفتوحة</TabsTrigger><TabsTrigger value="with_vice_principal">لدى الوكيل</TabsTrigger><TabsTrigger value="with_counselor">لدى الموجه</TabsTrigger><TabsTrigger value="returned_for_completion">معادة</TabsTrigger><TabsTrigger value="resolved">معالجة</TabsTrigger><TabsTrigger value="closed">مغلقة</TabsTrigger></TabsList></Tabs>
     <div className="grid gap-3">{rows.map(c=><button type="button" key={c.id} onClick={()=>setSelected(c)} className="grid gap-3 rounded-lg border bg-card p-4 text-right transition hover:border-primary md:grid-cols-[1fr_auto] md:items-center"><div><div className="flex flex-wrap items-center gap-2"><p className="font-bold">{c.title}</p><Badge variant="outline">{typeLabels[c.case_type]??c.case_type}</Badge></div><p className="mt-1 text-sm text-muted-foreground">{c.students?.full_name} · {c.students?.classes?.grades?.name} / {c.students?.classes?.name} · {formatDate(c.occurred_at)}</p><p className="mt-2 line-clamp-2 text-sm">{c.problem_details}</p></div><Badge>{statusLabels[c.status]}</Badge></button>)}{!rows.length&&<Empty title="لا توجد إحالات" subtitle="لا توجد حالات مطابقة للتصفية الحالية."/>}</div>
     {selected&&<ReferralDialog item={selected} {...(userId?{userId}:{})} {...(role?{role}:{})} roles={roles&&roles.length?roles:role?[role]:[]} close={()=>setSelected(null)}/>}
