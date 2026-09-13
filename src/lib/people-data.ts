@@ -433,10 +433,12 @@ export async function getReportsData() {
     supabase.from("student_badges").select("id,student_id,badge_title,badge_icon,points_granted,awarded_at,status").eq("status", "active"),
     supabase.from("schools").select("name,academic_year_label").limit(1).maybeSingle(),
     supabase.from("student_permits").select("id,student_id,class_id,entry_date,kind,permit_type,note,recorded_by").eq("is_cancelled", false),
+    supabase.from("staff_class_assignments").select("id,staff_id,class_id,is_homeroom"),
+    supabase.from("staff_subjects").select("id,staff_id,subject_id,subjects(id,name)"),
   ]);
   const error = [students, classes, attendance, lateness, positives, violations, cases, profiles, badges].find((result) => result.error)?.error;
   if (error) throw error;
-  return { students: students.data ?? [], classes: classes.data ?? [], attendance: attendance.data ?? [], lateness: lateness.data ?? [], positives: positives.data ?? [], violations: violations.data ?? [], cases: cases.data ?? [], profiles: profiles.data ?? [], badges: badges.data ?? [], school: school.data ?? null, permits: permits.data ?? [] };
+  return { students: students.data ?? [], classes: classes.data ?? [], attendance: attendance.data ?? [], lateness: lateness.data ?? [], positives: positives.data ?? [], violations: violations.data ?? [], cases: cases.data ?? [], profiles: profiles.data ?? [], badges: badges.data ?? [], school: school.data ?? null, permits: permits.data ?? [], assignments: assignments.data ?? [], staffSubjects: staffSubjects.data ?? [] };
 }
 
 
