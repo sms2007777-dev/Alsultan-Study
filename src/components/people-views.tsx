@@ -345,6 +345,7 @@ export function TeachersView() {
     {passwordFor && <PasswordDialog target={passwordFor} close={() => setPasswordFor(null)} />}
     {rolesFor && <RolesDialog target={rolesFor} close={() => setRolesFor(null)} onChanged={() => qc.invalidateQueries({ queryKey: ["teacher-list"] })} />}
     {assignFor && <AssignDialog teacher={assignFor} close={() => setAssignFor(null)} classList={classList} assignments={assignments} onChanged={() => qc.invalidateQueries({ queryKey: ["teacher-list"] })} />}
+    {subjectsFor && <SubjectsDialog teacher={subjectsFor} close={() => setSubjectsFor(null)} currentIds={subjectLinks.filter((s) => s.staff_id === subjectsFor.id).map((s) => s.subject_id)} onChanged={() => qc.invalidateQueries({ queryKey: ["teacher-list"] })} />}
   </Module>;
 }
 
