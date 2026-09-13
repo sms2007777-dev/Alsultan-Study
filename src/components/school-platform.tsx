@@ -52,6 +52,7 @@ const navigation = [
   { id: "staff" as const, label: "الوكلاء والموجهون", icon: ShieldCheck },
   { id: "classes" as const, label: "الفصول", icon: BookOpenCheck },
   { id: "attendance" as const, label: "الحضور والتأخر", icon: ClipboardCheck },
+  { id: "permits" as const, label: "الاستئذان والملاحظات", icon: ClipboardCheck },
   { id: "positive" as const, label: "السلوكيات الإيجابية", icon: Sparkles },
   { id: "violations" as const, label: "المخالفات", icon: AlertTriangle },
   { id: "boards" as const, label: "لوحات التميز", icon: Award },
