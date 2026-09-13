@@ -375,29 +375,81 @@ function AssignDialog({ teacher, close, classList, assignments, onChanged }: {
   onChanged: () => void;
 }) {
   const mine = assignments.filter((a) => a.staff_id === teacher.id);
-  const [classId, setClassId] = useState("");
-  const [homeroom, setHomeroom] = useState(false);
-  async function add() {
-    if (!classId) return;
-    try { await assignClass(teacher.id, classId, homeroom); toast.success("تم إسناد الفصل"); setClassId(""); onChanged(); }
-    catch { toast.error("تعذر الإسناد، قد يكون الفصل مسندًا مسبقًا"); }
+  const [selection, setSelection] = useState<{ classId: string; isHomeroom: boolean }[]>(mine.map((a) => ({ classId: a.class_id, isHomeroom: a.is_homeroom })));
+  const [busy, setBusy] = useState(false);
+  const isChecked = (id: string) => selection.some((s) => s.classId === id);
+  const toggle = (id: string) => setSelection((prev) => prev.some((s) => s.classId === id) ? prev.filter((s) => s.classId !== id) : [...prev, { classId: id, isHomeroom: false }]);
+  const setHomeroom = (id: string, value: boolean) => setSelection((prev) => prev.map((s) => s.classId === id ? { ...s, isHomeroom: value } : s));
+
+  async function approve() {
+    setBusy(true);
+    try { await setTeacherClasses(teacher.id, selection); toast.success("تم اعتماد إسناد الفصول"); onChanged(); close(); }
+    catch { toast.error("تعذر اعتماد الإسناد"); } finally { setBusy(false); }
   }
-  async function drop(id: string) {
-    try { await removeAssignment(id); toast.success("تم إلغاء الإسناد"); onChanged(); } catch { toast.error("تعذر إلغاء الإسناد"); }
-  }
-  return <Dialog open onOpenChange={close}><DialogContent dir="rtl"><DialogHeader><DialogTitle>فصول المعلم: {teacher.name}</DialogTitle></DialogHeader>
+
+  return <Dialog open onOpenChange={close}><DialogContent dir="rtl"><DialogHeader><DialogTitle>إسناد سريع للفصول: {teacher.name}</DialogTitle></DialogHeader>
     <div className="space-y-3">
-      {mine.length === 0 && <Empty title="لا توجد فصول مسندة" subtitle="أسند فصلًا ليتمكن المعلم من التسجيل." />}
-      {mine.map((a) => <div key={a.id} className="flex items-center justify-between rounded-md border p-3">
-        <span className="text-sm font-medium">{classList.find((c) => c.id === a.class_id)?.name ?? "فصل"}{a.is_homeroom ? " · رائد الفصل" : ""}</span>
-        <Button size="icon" variant="ghost" aria-label="إلغاء" onClick={() => drop(a.id)}><Trash2 className="size-4 text-destructive" /></Button>
-      </div>)}
-      <Label>إضافة فصل</Label>
-      <Select value={classId} onValueChange={setClassId}><SelectTrigger><SelectValue placeholder="اختر الفصل" /></SelectTrigger><SelectContent>
-        {classList.filter((c) => !mine.some((a) => a.class_id === c.id)).map((c) => <SelectItem key={c.id} value={c.id}>{c.name}</SelectItem>)}
-      </SelectContent></Select>
-      <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={homeroom} onChange={(e) => setHomeroom(e.target.checked)} /> رائد الفصل</label>
-      <Button className="w-full" onClick={add}>إسناد</Button>
+      <div className="flex flex-wrap gap-2">
+        <Button size="sm" variant="outline" onClick={() => setSelection(classList.map((c) => ({ classId: c.id, isHomeroom: selection.find((s) => s.classId === c.id)?.isHomeroom ?? false })))}>تحديد الكل</Button>
+        <Button size="sm" variant="outline" onClick={() => setSelection([])}>إلغاء التحديد</Button>
+        <Badge variant="secondary">المحدد: {selection.length}</Badge>
+      </div>
+      <div className="max-h-72 space-y-2 overflow-y-auto pl-1">
+        {classList.map((c) => <div key={c.id} className={`flex items-center justify-between gap-3 rounded-md border p-3 ${isChecked(c.id) ? "border-primary bg-primary/5" : ""}`}>
+          <label className="flex flex-1 cursor-pointer items-center gap-3 text-sm font-medium">
+            <input type="checkbox" className="size-4" checked={isChecked(c.id)} onChange={() => toggle(c.id)} />{c.name}
+          </label>
+          {isChecked(c.id) && <label className="flex items-center gap-2 text-xs text-muted-foreground">
+            <input type="checkbox" className="size-3.5" checked={selection.find((s) => s.classId === c.id)?.isHomeroom ?? false} onChange={(e) => setHomeroom(c.id, e.target.checked)} /> رائد الفصل
+          </label>}
+        </div>)}
+      </div>
+      <Button className="w-full" onClick={approve} disabled={busy}>{busy ? "جارٍ الاعتماد..." : "اعتماد الإسناد"}</Button>
+    </div>
+  </DialogContent></Dialog>;
+}
+
+/** إسناد المواد الدراسية للمعلم مع إمكانية إضافة مادة جديدة يدويًا */
+function SubjectsDialog({ teacher, close, currentIds, onChanged }: {
+  teacher: { id: string; name: string }; close: () => void; currentIds: string[]; onChanged: () => void;
+}) {
+  const qc = useQueryClient();
+  const context = useQuery({ queryKey: ["school-context"], queryFn: getSchoolContext });
+  const subjects = useQuery({ queryKey: ["subjects"], queryFn: getSubjects });
+  const [selected, setSelected] = useState<string[]>(currentIds);
+  const [newName, setNewName] = useState("");
+  const [busy, setBusy] = useState(false);
+  const toggle = (id: string) => setSelected((prev) => prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]);
+
+  async function addSubject() {
+    const schoolId = context.data?.school?.id;
+    if (!newName.trim() || !schoolId) { toast.error("اكتب اسم المادة"); return; }
+    try {
+      const created = await createSubject(schoolId, newName);
+      setNewName("");
+      setSelected((prev) => [...prev, created.id]);
+      qc.invalidateQueries({ queryKey: ["subjects"] });
+      toast.success("تمت إضافة المادة");
+    } catch { toast.error("تعذر إضافة المادة، قد تكون موجودة مسبقًا"); }
+  }
+
+  async function approve() {
+    setBusy(true);
+    try { await setTeacherSubjects(teacher.id, selected); toast.success("تم اعتماد المواد"); onChanged(); close(); }
+    catch { toast.error("تعذر حفظ المواد"); } finally { setBusy(false); }
+  }
+
+  return <Dialog open onOpenChange={close}><DialogContent dir="rtl"><DialogHeader><DialogTitle>مواد المعلم: {teacher.name}</DialogTitle></DialogHeader>
+    <div className="space-y-3">
+      <div className="max-h-64 space-y-2 overflow-y-auto pl-1">
+        {(subjects.data ?? []).map((s) => <label key={s.id} className={`flex cursor-pointer items-center gap-3 rounded-md border p-3 text-sm ${selected.includes(s.id) ? "border-primary bg-primary/5" : ""}`}>
+          <input type="checkbox" className="size-4" checked={selected.includes(s.id)} onChange={() => toggle(s.id)} />{s.name}
+        </label>)}
+      </div>
+      <div><Label>إضافة مادة غير موجودة</Label>
+        <div className="mt-2 flex gap-2"><Input value={newName} onChange={(e) => setNewName(e.target.value)} placeholder="اسم المادة" /><Button variant="outline" onClick={addSubject}><Plus className="size-4" /> إضافة</Button></div>
+      </div>
+      <Button className="w-full" onClick={approve} disabled={busy}>{busy ? "جارٍ الحفظ..." : "اعتماد المواد"}</Button>
     </div>
   </DialogContent></Dialog>;
 }
