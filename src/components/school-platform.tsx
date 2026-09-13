@@ -180,9 +180,12 @@ function Sidebar({ logoUrl, schoolName, profileName, role, roleCode, roles, sect
 
 function Dashboard({ data, onAction, navigate, userId, role }: { data: Awaited<ReturnType<typeof getDashboardData>> | undefined; onAction: (v: typeof actionKinds[number]["id"]) => void; navigate:(v:Section)=>void;userId?:string;role?:string }) {
   const today=new Date().toISOString().slice(0,10);
+  const absentToday=new Set((data?.attendance??[]).filter(a=>a.attendance_date===today&&a.status!=="present").map(a=>a.student_id));
+  const totalStudents=data?.students.length??0;
   const metrics = [
-    ["إجمالي الطلاب", data?.students.length ?? 0, Users, "مسجل نشط", "students"],
-    ["الحضور اليوم", data?.attendance.filter((a) => a.attendance_date===today&&a.status === "present").length ?? 0, UserRoundCheck, "طالب حاضر", "attendance"],
+    ["إجمالي الطلاب", totalStudents, Users, "مسجل نشط", "students"],
+    ["الحضور اليوم", Math.max(totalStudents-absentToday.size,0), UserRoundCheck, "حاضر تلقائيًا (غير المسجلين غيابًا)", "attendance"],
+    ["الغياب اليوم", absentToday.size, UserX, "طالب مسجل غيابًا", "attendance"],
     ["حالات التأخر", data?.lateness.filter((a)=>a.late_date===today).length ?? 0, Clock3, "اليوم", "attendance"],
     ["طلاب السلوك الإيجابي", new Set(data?.positives.map(p=>p.student_id)).size, Sparkles, "طلاب حاصلون على نقاط", "positive"],
     ["طلاب لديهم مخالفات", new Set(data?.violations.map(v=>v.student_id)).size, AlertTriangle, "طلاب مسجل عليهم مخالفات", "violations"],
