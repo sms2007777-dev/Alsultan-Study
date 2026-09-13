@@ -37,6 +37,9 @@ export function PositiveModule({ userId, canManage = false, roles = [] }: { user
   const context = useQuery({ queryKey: ["school-context"], queryFn: getSchoolContext });
   const settings = useQuery({ queryKey: ["motivation-settings"], queryFn: getMotivationSettings });
   const teachers = useQuery({ queryKey: ["teacher-list"], queryFn: getTeacherList });
+  const canWriteEncouragement = settings.data?.encouragement_enabled !== false
+    && (roles.length === 0 || roles.some((role) => ["teacher", "vice_principal", "counselor", "principal", "main_admin"].includes(role)));
+
 
   const [open, setOpen] = useState(false);
   const [editId, setEditId] = useState<string | null>(null);
