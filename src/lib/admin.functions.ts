@@ -83,20 +83,12 @@ export const setStaffPassword = createServerFn({ method: "POST" })
       return { ok: false as const, error: "كلمة المرور ضعيفة: يجب أن تتضمن 8 أحرف على الأقل، حرف كبير، حرف صغير، رقم، ورمز" };
     }
 
-    // Ensure the auth user exists; create one if missing so password can be set.
     const { data: existingUser, error: getUserError } = await supabaseAdmin.auth.admin.getUserById(data.staffId);
     if (getUserError || !existingUser?.user) {
-      const { error: createError } = await supabaseAdmin.auth.admin.createUser({
-        email: profile.email,
-        password,
-        email_confirm: true,
-        user_metadata: { full_name: profile.full_name },
-      });
-      if (createError) return { ok: false as const, error: createError.message || "تعذر إنشاء حساب المستخدم" };
-    } else {
-      const { error } = await supabaseAdmin.auth.admin.updateUserById(data.staffId, { password, email_confirm: true });
-      if (error) return { ok: false as const, error: error.message || "تعذر تعيين كلمة المرور" };
+      return { ok: false as const, error: "لا يوجد حساب مصادقة مرتبط بهذا الموظف" };
     }
+    const { error } = await supabaseAdmin.auth.admin.updateUserById(data.staffId, { password, email_confirm: true });
+    if (error) return { ok: false as const, error: error.message || "تعذر تعيين كلمة المرور" };
 
     await supabaseAdmin.from("profiles").update({ must_change_password: false }).eq("id", data.staffId);
     return { ok: true as const, password };
