@@ -12,6 +12,11 @@ export type StudentBadgeRow = {
   awarded_by: string | null; revoked_by: string | null;
 };
 
+export type PositiveRow = {
+  id: string; student_id: string; points: number; category: string; description: string;
+  occurred_on: string; awarded_at: string; awarded_by: string | null; is_cancelled: boolean;
+};
+
 export async function getBadgeCatalog() {
   const { data, error } = await supabase.from("badges").select("*").order("display_order").order("title");
   if (error) throw error;
@@ -76,20 +81,22 @@ export async function revokeBadge(id: string, reason: string) {
 }
 
 export async function getBadgeData() {
-  const [students, classes, awards, profiles, badges, rules] = await Promise.all([
+  const [students, classes, awards, profiles, badges, rules, positives] = await Promise.all([
     supabase.from("students").select("id,full_name,student_number,class_id").eq("status", "active").order("full_name"),
     supabase.from("classes").select("id,name,grade_id,grades(name)"),
     supabase.from("student_badges").select("*").order("awarded_at", { ascending: false }),
     supabase.from("profiles").select("id,full_name"),
     supabase.from("badges").select("*").order("display_order"),
     supabase.from("badge_automatic_rules").select("*").order("threshold_points"),
+    supabase.from("positive_behaviors").select("id,student_id,points,category,description,occurred_on,awarded_at,awarded_by,is_cancelled").eq("is_cancelled", false).order("awarded_at", { ascending: false }),
   ]);
-  const error = [students, classes, awards, profiles, badges, rules].find((r) => r.error)?.error;
+  const error = [students, classes, awards, profiles, badges, rules, positives].find((r) => r.error)?.error;
   if (error) throw error;
   return {
     students: students.data ?? [], classes: classes.data ?? [],
     awards: (awards.data ?? []) as StudentBadgeRow[], profiles: profiles.data ?? [],
     badges: (badges.data ?? []) as BadgeRow[], rules: rules.data ?? [],
+    positives: (positives.data ?? []) as PositiveRow[],
   };
 }
 
