@@ -153,8 +153,7 @@ export function LetterheadPreview({ form, logoUrl }: { form: FormState; logoUrl:
   return (
     <div dir="rtl" className="space-y-4 rounded-md border bg-background p-6 print:border-0">
       <div className="space-y-2 text-center">
-        {logoUrl && <img src={logoUrl} alt="شعار وزارة التعليم" className="mx-auto h-16 object-contain" />}
-        <p className="text-sm font-semibold">المملكة العربية السعودية — وزارة التعليم</p>
+        {logoUrl && <img src={logoUrl} alt="شعار الكليشة" className="mx-auto h-16 object-contain" />}
       </div>
       <div className="grid grid-cols-2 gap-2 text-sm">
         <div className="space-y-1 text-right">
