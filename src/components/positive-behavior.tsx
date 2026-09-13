@@ -24,12 +24,6 @@ import {
 const periods = [1, 2, 3, 4, 5, 6, 7];
 const today = () => new Date().toISOString().slice(0, 10);
 
-function encouragementFor(name: string, category: string) {
-  const openers = ["أحسنت يا بطل!", "ما شاء الله عليك!", "فخورون بك!", "استمر يا نجم!"];
-  const opener = openers[Math.floor(Math.random() * openers.length)];
-  return `${opener} ${name}، شكرًا لك على «${category}». استمرارك في هذا السلوك يجعلك قدوة لزملائك.`;
-}
-
 const emptyForm = {
   gradeId: "", classId: "", studentId: "", occurredOn: today(), periodNumber: "" as string,
   category: "", description: "", points: 5, attachmentPath: null as string | null, encouragement: "",
@@ -43,6 +37,9 @@ export function PositiveModule({ userId, canManage = false, roles = [] }: { user
   const context = useQuery({ queryKey: ["school-context"], queryFn: getSchoolContext });
   const settings = useQuery({ queryKey: ["motivation-settings"], queryFn: getMotivationSettings });
   const teachers = useQuery({ queryKey: ["teacher-list"], queryFn: getTeacherList });
+  const canWriteEncouragement = settings.data?.encouragement_enabled !== false
+    && (roles.length === 0 || roles.some((role) => ["teacher", "vice_principal", "counselor", "principal", "main_admin"].includes(role)));
+
 
   const [open, setOpen] = useState(false);
   const [editId, setEditId] = useState<string | null>(null);
@@ -116,7 +113,7 @@ export function PositiveModule({ userId, canManage = false, roles = [] }: { user
           editReason,
           userId, category: form.category, description: form.description, points: form.points,
           occurredOn: form.occurredOn, periodNumber: form.periodNumber ? Number(form.periodNumber) : null,
-          attachmentPath: form.attachmentPath, encouragement: form.encouragement || null,
+          attachmentPath: form.attachmentPath, encouragement: canWriteEncouragement ? (form.encouragement.trim() || null) : null,
         });
       } else {
         const limit = settings.data?.daily_entry_limit ?? 20;
@@ -125,9 +122,7 @@ export function PositiveModule({ userId, canManage = false, roles = [] }: { user
         if (await findDuplicatePositive({ studentId: form.studentId, category: form.category, date: form.occurredOn })) {
           if (!window.confirm("يوجد تسجيل مشابه لنفس الطالب في نفس اليوم. هل تريد المتابعة؟")) { setSaving(false); return; }
         }
-        const student = allStudents.find((s) => s.id === form.studentId);
-        const message = settings.data?.encouragement_enabled === false ? null
-          : form.encouragement || encouragementFor(student?.full_name ?? "الطالب", form.category);
+        const message = canWriteEncouragement ? (form.encouragement.trim() || null) : null;
         const type = positiveTypes.find((t) => t.name === form.category);
         await savePositiveRecord({
           studentId: form.studentId, category: form.category, description: form.description || form.category,
@@ -266,7 +261,7 @@ export function PositiveModule({ userId, canManage = false, roles = [] }: { user
           </div>
           <div><Label>النقاط</Label><Input className="mt-2" type="number" min={1} max={100} value={form.points} onChange={(e) => setForm({ ...form, points: Number(e.target.value) })} /></div>
           <div><Label>وصف الموقف</Label><Textarea className="mt-2" value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} /></div>
-          <div><Label>رسالة تشجيعية (تُنشأ تلقائيًا إذا تُركت فارغة)</Label><Textarea className="mt-2" value={form.encouragement} onChange={(e) => setForm({ ...form, encouragement: e.target.value })} /></div>
+          {canWriteEncouragement && <div><Label>رسالة تشجيعية (اختيارية — يكتبها المعلم أو الوكيل أو الموجه الطلابي)</Label><Textarea className="mt-2" placeholder="اكتب رسالة تشجيعية للطالب إن رغبت" value={form.encouragement} onChange={(e) => setForm({ ...form, encouragement: e.target.value })} /></div>}
           {editId && <div><Label>سبب التعديل</Label><Textarea className="mt-2" value={editReason} onChange={(e) => setEditReason(e.target.value)} placeholder="مثال: تصحيح عدد النقاط" /></div>}
           <div><Label>مرفق (صورة أو مستند)</Label>
             <Input className="mt-2" type="file" accept="image/*,.pdf" onChange={(e) => { const file = e.target.files?.[0]; if (file) void upload(file); }} />
@@ -409,7 +404,7 @@ function MotivationSettings({ schoolId, userId, current, onSaved }: {
     <div><Label>الحد الأقصى لتسجيلات المعلم يوميًا</Label><Input className="mt-2" type="number" min={1} max={200} value={dailyLimit} onChange={(e) => setDailyLimit(Number(e.target.value))} /></div>
     <div><Label>اسم الفترة التنافسية</Label><Input className="mt-2" value={season} onChange={(e) => setSeason(e.target.value)} /></div>
     <div className="flex items-center justify-between rounded-md border p-3">
-      <Label htmlFor="enc">إنشاء رسالة تشجيعية تلقائية بعد التسجيل</Label>
+      <div><Label htmlFor="enc">السماح بكتابة رسالة تشجيعية اختيارية</Label><p className="mt-1 text-xs text-muted-foreground">يكتبها المعلم أو وكيل المدرسة أو الموجه الطلابي عند التسجيل، ولا تُنشأ أي رسالة تلقائية.</p></div>
       <Switch id="enc" checked={encouragement} onCheckedChange={setEncouragement} />
     </div>
     <Button className="w-full" onClick={save}>حفظ الإعدادات</Button>
