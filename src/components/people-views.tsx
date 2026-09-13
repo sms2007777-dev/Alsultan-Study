@@ -11,9 +11,9 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { DataTable, Empty, Loading, Module, downloadTemplate, exportSheet, readSheet } from "@/components/shared-ui";
 import {
-  assignClass, createClassRow, createStudentRow, deleteClassRow, deleteStudentRow, ensureClass,
-  getClassList, getSchoolContext, getStaffList, getStudentList, getTeacherList, gradeCodeMap, parseGradeLevel,
-  pickCell, removeAssignment, sectionLetter, sectionLetters, updateClassRow, updateStudentRow, upsertStudentsBulk,
+  createClassRow, createStudentRow, createSubject, deleteClassRow, deleteStudentRow, ensureClass,
+  getClassList, getSchoolContext, getStaffList, getStudentList, getSubjects, getTeacherList, gradeCodeMap, parseGradeLevel,
+  pickCell, sectionLetter, sectionLetters, setTeacherClasses, setTeacherSubjects, updateClassRow, updateStudentRow, upsertStudentsBulk,
   type StudentInput,
 } from "@/lib/people-data";
 
