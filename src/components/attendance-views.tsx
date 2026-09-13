@@ -264,7 +264,7 @@ function AbsenceTab({ records, loading, onCreate, onEdit, onDelete, canModify, o
           <span key="a" className="flex gap-1">
             {!r.is_cancelled && canModify(r.recorded_by, r.recorded_at) && <Button size="icon" variant="ghost" onClick={() => onEdit(r)} aria-label="تعديل" title="تعديل"><Pencil className="size-4" /></Button>}
             <RecordActions entity="attendance" id={r.id} isCancelled={r.is_cancelled}
-              canCancel={policy.canCancel(r.recorded_by, r.recorded_at)} canRestore={policy.isAdmin}
+              canCancel={policy.canCancel(r.recorded_by, r.recorded_at)} canRestore={policy.isAdmin} canDelete={policy.isMainAdmin}
               invalidate={[["attendance-records"], ["dashboard"], ["boards"], ["student-profile"], ["cancelled-records"]]} />
             {policy.isAdmin && <Button size="icon" variant="ghost" onClick={() => onDelete(r.id)} aria-label="حذف نهائي" title="حذف نهائي"><Trash2 className="size-4 text-destructive" /></Button>}
           </span>,
@@ -330,7 +330,7 @@ function LatenessTab({ records, loading, onCreate, onEdit, onDelete, canModify, 
           <span key="a" className="flex gap-1">
             {!r.is_cancelled && canModify(r.recorded_by, r.created_at) && <Button size="icon" variant="ghost" onClick={() => onEdit(r)} aria-label="تعديل" title="تعديل"><Pencil className="size-4" /></Button>}
             <RecordActions entity="lateness" id={r.id} isCancelled={r.is_cancelled}
-              canCancel={policy.canCancel(r.recorded_by, r.created_at)} canRestore={policy.isAdmin}
+              canCancel={policy.canCancel(r.recorded_by, r.created_at)} canRestore={policy.isAdmin} canDelete={policy.isMainAdmin}
               invalidate={[["lateness-records"], ["dashboard"], ["boards"], ["student-profile"], ["cancelled-records"]]} />
             {policy.isAdmin && <Button size="icon" variant="ghost" onClick={() => onDelete(r.id)} aria-label="حذف نهائي" title="حذف نهائي"><Trash2 className="size-4 text-destructive" /></Button>}
           </span>,

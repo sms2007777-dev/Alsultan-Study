@@ -74,7 +74,7 @@ export function ViolationsView({ userId, canManage = false, roles = [] }: { user
           <div key="a" className="flex gap-1">
             {!r.is_cancelled && policy.canEdit(r.reported_by, r.created_at) && <Button size="icon" variant="ghost" aria-label="تعديل" title="تعديل" onClick={() => { setEditId(r.id); setEditReason(""); setForm({ studentId: r.student_id, category: r.category, description: r.description, severity: r.severity, status: r.status, degree: r.violation_degree ?? 1, deduction: r.deduction_points }); setOpen(true); }}><Pencil className="size-4" /></Button>}
             <RecordActions entity="behavior_violations" id={r.id} isCancelled={r.is_cancelled}
-              canCancel={policy.canCancel(r.reported_by, r.created_at)} canRestore={policy.isAdmin}
+              canCancel={policy.canCancel(r.reported_by, r.created_at)} canRestore={policy.isAdmin} canDelete={policy.isMainAdmin}
               invalidate={[["violation-records"], ["dashboard"], ["boards"], ["student-profile"], ["cancelled-records"]]} />
             {policy.isAdmin && canManage && <Button size="icon" variant="ghost" aria-label="حذف نهائي" title="حذف نهائي" onClick={() => remove(r.id)}><Trash2 className="size-4 text-destructive" /></Button>}
           </div>,
