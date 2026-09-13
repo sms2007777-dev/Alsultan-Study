@@ -141,12 +141,12 @@ export function LeaderboardView({ userId, roles }: { userId?: string | undefined
             <p className="text-4xl">{medals[i]}</p><p className="mt-2 font-black">{s.name}</p>
             <p className="text-xs text-muted-foreground">{s.gradeName} — {s.className}</p>
             <p className="mt-2 text-2xl font-black text-primary">{s.points}</p>
-            <p className="text-xs text-muted-foreground">نقطة · {s.badges} شارة</p>
+            <p className="text-xs text-muted-foreground">نقطة · {s.badges} شارة · {s.positives} سلوك إيجابي</p>
           </div>)}
         </div>
         {reportBar(studentsReport)}
-        <DataTable headers={["الترتيب", "الطالب", "الصف", "الفصل", "النقاط", "عدد الشارات", "آخر شارة"]}
-          rows={stats.byPoints.map((s, i) => [i + 1, s.name, s.gradeName, s.className, <Badge>{s.points}</Badge>, s.badges, s.last])} />
+        <DataTable headers={["الترتيب", "الطالب", "الصف", "الفصل", "مجموع النقاط", "نقاط الشارات", "نقاط السلوك الإيجابي", "عدد الشارات", "آخر تكريم"]}
+          rows={stats.byPoints.map((s, i) => [i + 1, s.name, s.gradeName, s.className, <Badge>{s.points}</Badge>, s.badgePoints, s.positivePoints, s.badges, s.last])} />
       </TabsContent>
 
       <TabsContent value="badges">
