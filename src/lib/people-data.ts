@@ -678,3 +678,8 @@ export async function adminDeleteCase(caseId: string, reason?: string) {
   const { error } = await supabase.rpc("admin_delete_case", { _case_id: caseId, ...(reason?.trim() ? { _reason: reason.trim() } : {}) });
   if (error) throw error;
 }
+
+export async function adminDeleteRecord(entity: RecordEntity | "student_permits" | "student_badges", id: string, reason?: string) {
+  const { error } = await supabase.rpc("admin_delete_record", { _entity: entity, _id: id, ...(reason?.trim() ? { _reason: reason.trim() } : {}) });
+  if (error) throw error;
+}
