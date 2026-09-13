@@ -59,14 +59,21 @@ export function StudentsView() {
   const [editId, setEditId] = useState<string | null>(null);
   const [form, setForm] = useState<StudentInput>(emptyStudent);
   const [search, setSearch] = useState("");
+  const [filterGrade, setFilterGrade] = useState("all");
   const [filterClass, setFilterClass] = useState("all");
   const [rawRows, setRawRows] = useState<RawRow[]>([]);
   const [importing, setImporting] = useState(false);
 
   const classList = classes.data ?? [];
-  const rows = (students.data ?? []).filter((s) =>
-    (filterClass === "all" || s.class_id === filterClass) &&
-    (!search.trim() || s.full_name.includes(search.trim()) || (s.national_id ?? "").includes(search.trim())));
+  const gradeList = context.data?.grades ?? [];
+  const gradeClassList = filterGrade === "all" ? classList : classList.filter((c) => c.grade_id === filterGrade);
+  const rows = (students.data ?? []).filter((s) => {
+    const gradeMatch = filterGrade === "all" || (s.class_id && classList.find((c) => c.id === s.class_id)?.grade_id === filterGrade);
+    const classMatch = filterClass === "all" || s.class_id === filterClass;
+    const text = search.trim();
+    const textMatch = !text || s.full_name.includes(text) || (s.student_number ?? "").includes(text) || (s.national_id ?? "").includes(text);
+    return gradeMatch && classMatch && textMatch;
+  });
 
   const preview = useMemo<ImportRow[]>(() => {
     const grades = context.data?.grades ?? [];
