@@ -32,7 +32,19 @@ export function BadgesView({ userId, roles }: { userId?: string | undefined; rol
   const className = (id: string | null) => data?.classes.find((c) => c.id === id)?.name ?? "—";
   const personName = (id: string | null) => data?.profiles.find((p) => p.id === id)?.full_name ?? "—";
   const studentName = (id: string) => data?.students.find((s) => s.id === id)?.full_name ?? "طالب";
+  const gradeName = (id: string | null) => data?.classes.find((c) => c.id === id)?.grades?.name ?? "—";
 
+  const grades = useMemo(() => {
+    const map = new Map<string, { id: string; name: string }>();
+    for (const c of data?.classes ?? []) {
+      if (c.grade_id && !map.has(c.grade_id)) {
+        map.set(c.grade_id, { id: c.grade_id, name: c.grades?.name ?? c.name });
+      }
+    }
+    return Array.from(map.values()).sort((a, b) => a.name.localeCompare(b.name, "ar"));
+  }, [data?.classes]);
+
+  const [selectedGradeId, setSelectedGradeId] = useState("");
   const [search, setSearch] = useState("");
   const [studentId, setStudentId] = useState("");
   const [badgeId, setBadgeId] = useState("");
