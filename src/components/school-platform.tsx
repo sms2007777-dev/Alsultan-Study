@@ -132,6 +132,7 @@ export function SchoolPlatform() {
           {section === "badges" && <BadgesView userId={profile?.id} roles={roles} />}
           {section === "leaderboard" && <LeaderboardView userId={profile?.id} roles={roles} />}
           {section === "cases" && <ReferralsView {...(profile?.id ? { userId: profile.id } : {})} {...(role ? { role } : {})} roles={roles} />}
+          {section === "permits" && <PermitsView userId={profile?.id} />}
           {section === "communications" && <CommunicationsView data={data} />}
           {section === "directorate" && roles.some((r) => ["main_admin","principal","vice_principal","counselor","administrative_staff"].includes(r)) && <DirectorateBoardView />}
           {section === "reports" && roles.some((r) => ["main_admin","principal","vice_principal","counselor","administrative_staff"].includes(r)) && <DetailedReportsView />}
