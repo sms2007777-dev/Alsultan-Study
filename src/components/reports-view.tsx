@@ -69,6 +69,36 @@ export function DetailedReportsView(){
       const teacherName=(id:string)=>data.profiles.find(p=>p.id===id)?.full_name??"—";
       return{headers:["الترتيب","المعلم","عدد سجلات السلوك الإيجابي","مجموع النقاط","عدد الطلاب المستفيدين","الفصل","الشهر","الفصل الدراسي"],rows:ranked.map(([id,v],index)=>[index+1,teacherName(id),v.records,v.points,v.studentIds.size,classId==="all"?"كل الفصول":className(classId),monthLabel(month),termLabel(month)]),total:`عدد المعلمين: ${ranked.length} · إجمالي السجلات: ${items.length} · مجموع النقاط: ${items.reduce((s,r)=>s+r.points,0)}`};
     }
+    if(kind==="teacher-classes"){
+      const teacherIds=[...new Set((data.assignments??[]).map(a=>a.staff_id))];
+      const rows=teacherIds.map(id=>{
+        const myClassIds=(data.assignments??[]).filter(a=>a.staff_id===id&&(classId==="all"||a.class_id===classId)).map(a=>a.class_id);
+        const mySubjects=(data.staffSubjects??[]).filter(s=>s.staff_id===id).map(s=>s.subjects?.name).filter(Boolean).join("، ")||"—";
+        const myStudents=data.students.filter(s=>s.class_id&&myClassIds.includes(s.class_id));
+        const ids=new Set(myStudents.map(s=>s.id));
+        const att=data.attendance.filter(r=>ids.has(r.student_id)&&r.status!=="present"&&inRange(r.attendance_date));
+        const late=data.lateness.filter(r=>ids.has(r.student_id)&&inRange(r.late_date));
+        const pos=data.positives.filter(r=>ids.has(r.student_id)&&inRange(r.awarded_at));
+        const viol=data.violations.filter(r=>ids.has(r.student_id)&&inRange(r.occurred_at));
+        const homeroom=(data.assignments??[]).filter(a=>a.staff_id===id&&a.is_homeroom).map(a=>className(a.class_id)).join("، ")||"—";
+        return{count:myClassIds.length,row:[
+          data.profiles.find(p=>p.id===id)?.full_name??"—",
+          mySubjects,
+          myClassIds.map(c=>className(c)).join("، ")||"—",
+          homeroom,
+          myStudents.length,
+          att.filter(r=>r.status==="absent").length,
+          att.filter(r=>r.status==="excused").length,
+          late.length,
+          duration(late.reduce((sum,r)=>sum+r.minutes_late,0)),
+          pos.length,
+          pos.reduce((sum,r)=>sum+r.points,0),
+          viol.length,
+          viol.reduce((sum,r)=>sum+(r.deduction_points??0),0),
+        ] as (string|number)[]};
+      }).filter(r=>r.count>0).map(r=>r.row).sort((a,b)=>Number(b[4])-Number(a[4]));
+      return{headers:["المعلم","المواد المسندة","الفصول المسندة","فصل الريادة","عدد الطلاب","غياب بدون عذر","غياب بعذر","مرات التأخر","مدة التأخر","سجلات السلوك الإيجابي","نقاط السلوك الإيجابي","عدد المخالفات","درجات الحسم"],rows,total:`عدد المعلمين: ${rows.length} · إجمالي الطلاب المسندين: ${rows.reduce((s,r)=>s+Number(r[4]),0)}`};
+    }
     const selected=students.filter(s=>studentId==="all"||s.id===studentId);return{headers:["الطالب","الفصل","الغياب بعذر","الغياب بدون عذر","مرات التأخر","مدة التأخر","النقاط الإيجابية","المخالفات","إجمالي الحسم"],rows:selected.map(s=>{const att=data.attendance.filter(r=>r.student_id===s.id&&r.status!=="present"&&inRange(r.attendance_date));const late=data.lateness.filter(r=>r.student_id===s.id&&inRange(r.late_date));const viol=data.violations.filter(r=>r.student_id===s.id&&inRange(r.occurred_at));const deduction=att.reduce((sum,r)=>sum+(r.deduction_points??0),0)+late.reduce((sum,r)=>sum+(r.deduction_points??0),0)+viol.reduce((sum,r)=>sum+(r.deduction_points??0),0);return[s.full_name,className(s.class_id),att.filter(r=>r.status==="excused").length,att.filter(r=>r.status==="absent").length,late.length,duration(late.reduce((sum,r)=>sum+r.minutes_late,0)),data.positives.filter(r=>r.student_id===s.id&&inRange(r.awarded_at)).reduce((sum,r)=>sum+r.points,0),viol.length,deduction];}),total:`عدد الطلاب: ${selected.length}`};
   },[data,kind,studentId,classId,students,from,to,month]);
   async function excel(){const XLSX=await import("xlsx");const sheet=XLSX.utils.aoa_to_sheet([report.headers,...report.rows]);const book=XLSX.utils.book_new();XLSX.utils.book_append_sheet(book,sheet,"التقرير");XLSX.writeFile(book,`${labels[kind]}.xlsx`);}
