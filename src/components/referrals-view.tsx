@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { AlertCircle, CheckCircle2, Clock3, FileText, Paperclip, RotateCcw, Send } from "lucide-react";
+import { AlertCircle, CheckCircle2, Clock3, FileText, Paperclip, RotateCcw, Send, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -12,7 +12,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Empty, Loading, Module, formatDate } from "@/components/shared-ui";
 import { getCaseActions } from "@/lib/school-data";
-import { getCaseAttachments, getReferralCases, getStaffList, openCaseAttachment, performCaseAction, uploadCaseAttachment } from "@/lib/people-data";
+import { adminDeleteCase, adminReplyCase, adminTransferCase, getCaseAttachments, getReferralCases, getStaffList, openCaseAttachment, performCaseAction, uploadCaseAttachment } from "@/lib/people-data";
 import type { AppRole, CaseStatus } from "@/lib/school-data";
 
 const statusLabels: Record<CaseStatus, string> = { new:"جديدة", referred:"محالة", with_vice_principal:"لدى وكيل شؤون الطلاب", returned_for_completion:"معادة لاستكمال البيانات", with_counselor:"لدى الموجه الطلابي", in_progress:"قيد المعالجة", follow_up:"متابعة", awaiting_guardian:"بانتظار ولي الأمر", resolved:"معالجة", closed:"مغلقة" };
@@ -46,9 +46,10 @@ export function ReferralsView({ userId, role, roles }: { userId?: string; role?:
 
 function ReferralDialog({item,userId,role,roles,close}:{item:Referral;userId?:string;role?:AppRole;roles?:AppRole[];close:()=>void}){
   const qc=useQueryClient(); const actions=useQuery({queryKey:["case-actions",item.id],queryFn:()=>getCaseActions(item.id)}); const attachments=useQuery({queryKey:["case-attachments",item.id],queryFn:()=>getCaseAttachments(item.id)}); const staff=useQuery({queryKey:["staff-list"],queryFn:getStaffList});
-  const [action,setAction]=useState("");const [notes,setNotes]=useState("");const [assignee,setAssignee]=useState("");const [guidance,setGuidance]=useState("");const [guardian,setGuardian]=useState("");const [plan,setPlan]=useState("");const [busy,setBusy]=useState(false);
+  const [action,setAction]=useState("");const [notes,setNotes]=useState("");const [assignee,setAssignee]=useState("");const [guidance,setGuidance]=useState("");const [guardian,setGuardian]=useState("");const [plan,setPlan]=useState("");const [busy,setBusy]=useState(false);const [reply,setReply]=useState("");const [transferTo,setTransferTo]=useState("");const [deleteReason,setDeleteReason]=useState("");
   const counselors=(staff.data??[]).filter(s=>s.roles.includes("counselor"));
   const activeRoles=roles&&roles.length?roles:role?[role]:[];
+  const isAdmin=activeRoles.includes("main_admin")||activeRoles.includes("principal");
   const optionsFor=(r:AppRole)=>r==="teacher"?(item.status==="returned_for_completion"?[{v:"resubmitted",l:"استكمال البيانات وإعادة الإرسال"}]:[]):r==="vice_principal"?(item.status==="with_vice_principal"?[{v:"acknowledged",l:"تأكيد الاستلام"},{v:"returned_for_completion",l:"إعادة للمعلم"}]:["in_progress","follow_up","awaiting_guardian"].includes(item.status)?[{v:"returned_for_completion",l:"إعادة للمعلم"},{v:"escalated_to_counselor",l:"تصعيد للموجه"},{v:"follow_up",l:"متابعة"},{v:"awaiting_guardian",l:"بانتظار ولي الأمر"},{v:"resolved",l:"تسجيل المعالجة"}]:[]):r==="counselor"?[{v:"follow_up",l:"متابعة"},{v:"awaiting_guardian",l:"بانتظار ولي الأمر"},{v:"returned_to_vice_principal",l:"إعادة للوكيل"},{v:"resolved",l:"تسجيل المعالجة"}]:(r==="main_admin"||r==="principal")&&item.status==="resolved"?[{v:"closed",l:"اعتماد الإغلاق"}]:[];
   const options=activeRoles.flatMap(optionsFor).filter((o,index,list)=>list.findIndex(x=>x.v===o.v)===index);
   async function save(){if(!action){toast.error("اختر الإجراء");return}if(action==="escalated_to_counselor"&&!assignee){toast.error("اختر الموجه الطلابي");return}setBusy(true);try{await performCaseAction({caseId:item.id,actionType:action,notes,assigneeId:assignee,guidanceAction:guidance,guardianContact:guardian,treatmentPlan:plan});toast.success("تم حفظ الإجراء وإرسال التنبيه");await Promise.all([qc.invalidateQueries({queryKey:["referrals"]}),qc.invalidateQueries({queryKey:["dashboard"]}),qc.invalidateQueries({queryKey:["case-actions",item.id]})]);close()}catch(e){toast.error(e instanceof Error?e.message:"تعذر حفظ الإجراء")}finally{setBusy(false)}}
