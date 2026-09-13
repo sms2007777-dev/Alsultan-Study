@@ -8,8 +8,9 @@ import { DataTable, Loading, Module } from "@/components/shared-ui";
 import { getReportsData } from "@/lib/people-data";
 import { downloadOfficialReport } from "@/lib/official-pdf";
 
-type ReportKind = "attendance" | "lateness" | "positive" | "violations" | "cases" | "student" | "monthly" | "teachers" | "class-violations";
-const labels: Record<ReportKind,string>={attendance:"تقرير الغياب",lateness:"تقرير التأخر",positive:"تقرير السلوك الإيجابي",violations:"تقرير المخالفات",cases:"تقرير الإحالات",student:"التقرير الشامل للطالب",monthly:"التقرير الشهري للطالب",teachers:"تقرير تفاعل المعلمين","class-violations":"تقرير مخالفات الفصل"};
+type ReportKind = "attendance" | "lateness" | "positive" | "violations" | "cases" | "student" | "monthly" | "teachers" | "class-violations" | "permits" | "notes";
+const labels: Record<ReportKind,string>={attendance:"تقرير الغياب",lateness:"تقرير التأخر",positive:"تقرير السلوك الإيجابي",violations:"تقرير المخالفات",cases:"تقرير الإحالات",student:"التقرير الشامل للطالب",monthly:"التقرير الشهري للطالب",teachers:"تقرير تفاعل المعلمين","class-violations":"تقرير مخالفات الفصل",permits:"تقرير الاستئذان",notes:"تقرير الملاحظات"};
+const permitTypeText:Record<string,string>={enter_class:"السماح له بدخول الفصل",early_leave:"السماح له بالخروج المبكر من المدرسة",late_entry:"السماح له بالدخول المتأخر للمدرسة",visit_admin:"السماح له بالاستئذان لمراجعة الإدارة",received_by_guardian:"تم استلام الطالب من ولي أمره"};
 const monthLabel=(month:string)=>month?new Intl.DateTimeFormat("ar-SA",{month:"long",year:"numeric"}).format(new Date(`${month}-01T00:00:00`)):"—";
 function termLabel(month:string){const m=Number(month.slice(5,7));if(!m)return "—";if(m>=8&&m<=11)return "الفصل الدراسي الأول";if(m===12||m<=3)return "الفصل الدراسي الثاني";return "الفصل الدراسي الثالث";}
 
@@ -36,6 +37,13 @@ export function DetailedReportsView(){
     if(kind==="lateness"){const items=data.lateness.filter(r=>include(r.student_id)&&inRange(r.late_date));return{headers:["الطالب","الفصل","التاريخ","نوع العذر","نوع التأخر","الحصة","مدة التأخر","درجة الحسم","الملاحظات"],rows:items.map(r=>[studentName(r.student_id),className(r.class_id),r.late_date,r.excused?"بعذر":"بدون عذر",r.late_type==="class"?"عن حصة":"عن الطابور",r.period_number?`الحصة ${r.period_number}`:"—",duration(r.minutes_late),r.deduction_points??0,r.reason??"—"]),total:`إجمالي التأخر: ${items.length} · بعذر: ${items.filter(r=>r.excused).length} · بدون عذر: ${items.filter(r=>!r.excused).length} · المدة: ${duration(items.reduce((s,r)=>s+r.minutes_late,0))} · مجموع الحسم: ${items.reduce((s,r)=>s+(r.deduction_points??0),0)}`};}
     if(kind==="positive"){const items=data.positives.filter(r=>include(r.student_id)&&inRange(r.awarded_at));return{headers:["الطالب","السلوك","النقاط","التاريخ"],rows:items.map(r=>[studentName(r.student_id),r.category,r.points,r.awarded_at.slice(0,10)]),total:`عدد السجلات: ${items.length} · مجموع النقاط: ${items.reduce((s,r)=>s+r.points,0)}`};}
     if(kind==="violations"){const items=data.violations.filter(r=>include(r.student_id)&&inRange(r.occurred_at));return{headers:["الطالب","المخالفة","الدرجة","درجة الحسم","الحالة","التاريخ"],rows:items.map(r=>[studentName(r.student_id),r.category,r.violation_degree??"—",r.deduction_points??0,r.status,r.occurred_at.slice(0,10)]),total:`إجمالي المخالفات: ${items.length} · مجموع الحسم: ${items.reduce((s,r)=>s+(r.deduction_points??0),0)}`};}
+    if(kind==="permits"||kind==="notes"){
+      const wanted=kind==="permits"?"permit":"note";
+      const items=(data.permits??[]).filter(r=>r.kind===wanted&&include(r.student_id)&&inRange(r.entry_date)).sort((a,b)=>b.entry_date.localeCompare(a.entry_date));
+      const recorder=(id:string)=>data.profiles.find(p=>p.id===id)?.full_name??"—";
+      if(kind==="permits")return{headers:["الطالب","الفصل","التاريخ","نوع الإذن","ملاحظة","المسجّل"],rows:items.map(r=>[studentName(r.student_id),className(r.class_id??data.students.find(s=>s.id===r.student_id)?.class_id??null),r.entry_date,permitTypeText[r.permit_type??""]??"—",r.note??"—",recorder(r.recorded_by)]),total:`إجمالي الأذونات: ${items.length}`};
+      return{headers:["الطالب","الفصل","التاريخ","نص الملاحظة","المسجّل"],rows:items.map(r=>[studentName(r.student_id),className(r.class_id??data.students.find(s=>s.id===r.student_id)?.class_id??null),r.entry_date,r.note??"—",recorder(r.recorded_by)]),total:`إجمالي الملاحظات: ${items.length}`};
+    }
     if(kind==="cases"){const items=data.cases.filter(r=>include(r.student_id)&&inRange(r.occurred_at));return{headers:["الطالب","نوع الحالة","سبب الإحالة","المعلم المحيل","الحالة","التاريخ"],rows:items.map(r=>[studentName(r.student_id),r.case_type,r.referral_reason??r.title,r.profiles?.full_name??"—",r.status,r.occurred_at.slice(0,10)]),total:`إجمالي الإحالات: ${items.length} · المفتوحة: ${items.filter(r=>!["resolved","closed"].includes(r.status)).length}`};}
     if(kind==="monthly"){
       const badgePoints=(id:string)=>data.badges.filter(b=>b.student_id===id&&inMonth(b.awarded_at)).reduce((s,b)=>s+(b.points_granted??0),0);
