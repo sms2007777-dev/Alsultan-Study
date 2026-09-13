@@ -20,6 +20,7 @@ import {
 import { roleLabels } from "@/lib/school-data";
 import { Checkbox } from "@/components/ui/checkbox";
 import { createTeacher, deleteTeacher, setStaffPassword, setStaffRoles } from "@/lib/admin.functions";
+import { supabase } from "@/integrations/supabase/client";
 
 const emptyStudent: StudentInput = { fullName: "", nationalId: "", phone: "", classId: null, studentNumber: "" };
 
