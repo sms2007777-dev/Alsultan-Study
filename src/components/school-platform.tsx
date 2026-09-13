@@ -84,8 +84,15 @@ export function SchoolPlatform() {
 
   useEffect(() => { document.documentElement.classList.toggle("dark", dark); }, [dark]);
   useEffect(() => {
-    const refresh = () => { queryClient.invalidateQueries({ queryKey: ["dashboard"] }); queryClient.invalidateQueries({ queryKey: ["referrals"] }); queryClient.invalidateQueries({ queryKey: ["notifications"] }); };
-    const channel = supabase.channel("school-live").on("postgres_changes", { event: "*", schema: "public", table: "notifications" }, refresh).on("postgres_changes", { event: "*", schema: "public", table: "cases" }, refresh).on("postgres_changes", { event: "INSERT", schema: "public", table: "case_actions" }, refresh).subscribe();
+    const refresh = () => {
+      for (const key of [["dashboard"], ["referrals"], ["notifications"], ["my-notifications"], ["boards"], ["motivation-board"], ["badges-data"], ["dashboard-badges"], ["reports-data"], ["directorate"], ["attendance-records"], ["lateness-records"], ["positive-records"], ["violation-records"], ["permits"], ["student-profile"], ["student-list"], ["cancelled-records"]]) {
+        queryClient.invalidateQueries({ queryKey: key });
+      }
+    };
+    const tables = ["notifications", "cases", "case_actions", "attendance", "lateness", "positive_behaviors", "behavior_violations", "student_permits", "students"];
+    let channel = supabase.channel("school-live");
+    for (const table of tables) channel = channel.on("postgres_changes", { event: "*", schema: "public", table }, refresh);
+    channel.subscribe();
     return () => { supabase.removeChannel(channel); };
   }, [queryClient]);
 
