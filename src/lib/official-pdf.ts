@@ -56,8 +56,6 @@ export async function buildOfficialReport(options: OfficialReportOptions) {
       const logoWidth = Math.min(logoHeight * (logo.ratio || 1), 45);
       try { doc.addImage(logo.data, logo.format, (width - logoWidth) / 2, 8, logoWidth, logoHeight); } catch { /* ignore logo errors */ }
     }
-    doc.setFontSize(11);
-    doc.text("المملكة العربية السعودية — وزارة التعليم", width / 2, baseY, { align: "center" });
     doc.setFontSize(10);
     if (letterhead.educationDirectorate) doc.text(letterhead.educationDirectorate, right, baseY + 6, { align: "right" });
     if (schoolName) doc.text(schoolName, right, baseY + 12, { align: "right" });
