@@ -1423,6 +1423,66 @@ export type Database = {
           },
         ]
       }
+      report_letterhead: {
+        Row: {
+          academic_year: string | null
+          created_at: string
+          department: string | null
+          education_directorate: string | null
+          id: string
+          ministry_logo_path: string | null
+          principal_name: string | null
+          school_id: string
+          school_name: string | null
+          updated_at: string
+          updated_by: string | null
+          vice_principal_name: string | null
+        }
+        Insert: {
+          academic_year?: string | null
+          created_at?: string
+          department?: string | null
+          education_directorate?: string | null
+          id?: string
+          ministry_logo_path?: string | null
+          principal_name?: string | null
+          school_id: string
+          school_name?: string | null
+          updated_at?: string
+          updated_by?: string | null
+          vice_principal_name?: string | null
+        }
+        Update: {
+          academic_year?: string | null
+          created_at?: string
+          department?: string | null
+          education_directorate?: string | null
+          id?: string
+          ministry_logo_path?: string | null
+          principal_name?: string | null
+          school_id?: string
+          school_name?: string | null
+          updated_at?: string
+          updated_by?: string | null
+          vice_principal_name?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "report_letterhead_school_id_fkey"
+            columns: ["school_id"]
+            isOneToOne: true
+            referencedRelation: "schools"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "report_letterhead_updated_by_fkey"
+            columns: ["updated_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       saved_reports: {
         Row: {
           created_at: string

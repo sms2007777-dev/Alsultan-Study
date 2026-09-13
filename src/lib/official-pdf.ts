@@ -1,4 +1,5 @@
 import type { jsPDF } from "jspdf";
+import { loadLetterheadForReports } from "@/lib/letterhead";
 
 export type OfficialReportOptions = {
   title: string;
@@ -30,56 +31,95 @@ async function loadArabicFont(doc: jsPDF) {
 export async function buildOfficialReport(options: OfficialReportOptions) {
   const { jsPDF: JsPdf } = await import("jspdf");
   const autoTable = (await import("jspdf-autotable")).default;
+  const letterhead = await loadLetterheadForReports();
   const orientation = options.orientation ?? "landscape";
   const doc = new JsPdf({ orientation, unit: "mm", format: "a4" });
   await loadArabicFont(doc);
   const width = doc.internal.pageSize.getWidth();
+  const height = doc.internal.pageSize.getHeight();
   const right = width - 12;
+  const left = 12;
   const today = new Intl.DateTimeFormat("ar-SA", { dateStyle: "long" }).format(new Date());
+  const schoolName = letterhead.schoolName || options.schoolName || "";
+  const academicYear = letterhead.academicYear || options.academicYear || "";
+  const logo = letterhead.logoData;
+  const logoHeight = logo ? 16 : 0;
+  const baseY = logo ? 10 + logoHeight + 4 : 12;
+  const hasSubtitle = Boolean(options.subtitle || options.stage);
+  const headerBottom = baseY + 18;
+  const tableTop = headerBottom + (hasSubtitle ? 14 : 8);
 
   const drawHeader = () => {
     doc.setFont("Tajawal");
-    doc.setFontSize(12);
-    doc.text("المملكة العربية السعودية — وزارة التعليم", right, 14, { align: "right" });
+    doc.setTextColor(20, 20, 20);
+    if (logo) {
+      const logoWidth = Math.min(logoHeight * (logo.ratio || 1), 45);
+      try { doc.addImage(logo.data, logo.format, (width - logoWidth) / 2, 8, logoWidth, logoHeight); } catch { /* ignore logo errors */ }
+    }
     doc.setFontSize(11);
-    doc.text(options.schoolName || "المدرسة", right, 20, { align: "right" });
-    if (options.academicYear) doc.text(`العام الدراسي: ${options.academicYear}`, 12, 20, { align: "left" });
-    doc.text(`التاريخ: ${today}`, 12, 14, { align: "left" });
+    doc.text("المملكة العربية السعودية — وزارة التعليم", width / 2, baseY, { align: "center" });
+    doc.setFontSize(10);
+    if (letterhead.educationDirectorate) doc.text(letterhead.educationDirectorate, right, baseY + 6, { align: "right" });
+    if (schoolName) doc.text(schoolName, right, baseY + 12, { align: "right" });
+    if (letterhead.department) doc.text(letterhead.department, left, baseY + 12, { align: "left" });
+    if (academicYear) doc.text(`العام الدراسي: ${academicYear}`, left, baseY + 6, { align: "left" });
     doc.setLineWidth(0.4);
-    doc.line(12, 23, right, 23);
-    doc.setFontSize(14);
-    doc.text(options.title, width / 2, 31, { align: "center" });
-    if (options.subtitle || options.stage) {
+    doc.line(left, headerBottom, right, headerBottom);
+    doc.setFontSize(13);
+    doc.text(options.title, width / 2, headerBottom + 7, { align: "center" });
+    doc.setFontSize(9);
+    doc.text(`التاريخ: ${today}`, left, headerBottom + 7, { align: "left" });
+    if (hasSubtitle) {
       doc.setFontSize(10);
-      doc.text([options.stage, options.subtitle].filter(Boolean).join(" — "), width / 2, 37, { align: "center" });
+      doc.text([options.stage, options.subtitle].filter(Boolean).join(" — "), width / 2, headerBottom + 13, { align: "center" });
     }
   };
 
   autoTable(doc, {
     head: [options.headers],
     body: options.rows.length ? options.rows : [options.headers.map(() => "—")],
-    startY: options.subtitle || options.stage ? 42 : 36,
-    margin: { top: 42, right: 12, left: 12, bottom: 18 },
+    startY: tableTop,
+    margin: { top: tableTop, right: 12, left: 12, bottom: 18 },
     styles: { font: "Tajawal", fontSize: 9, halign: "right", cellPadding: 2, overflow: "linebreak", valign: "middle" },
     headStyles: { font: "Tajawal", fillColor: [30, 64, 124], textColor: 255, halign: "center" },
     alternateRowStyles: { fillColor: [244, 247, 252] },
     didDrawPage: () => { drawHeader(); },
   });
 
-  let cursor = (doc as unknown as { lastAutoTable?: { finalY: number } }).lastAutoTable?.finalY ?? 50;
+  let cursor = (doc as unknown as { lastAutoTable?: { finalY: number } }).lastAutoTable?.finalY ?? tableTop;
   (options.summary ?? []).forEach((line) => {
     cursor += 7;
-    if (cursor > doc.internal.pageSize.getHeight() - 20) { doc.addPage(); drawHeader(); cursor = 50; }
+    if (cursor > height - 20) { doc.addPage(); drawHeader(); cursor = tableTop; }
     doc.setFontSize(10);
     doc.text(line, right, cursor, { align: "right" });
   });
+
+  // Official signature area (vice principal on the right, principal on the left).
+  const hasSignatures = Boolean(letterhead.vicePrincipalName || letterhead.principalName);
+  if (hasSignatures) {
+    const blockHeight = 34;
+    if (cursor + blockHeight > height - 16) { doc.addPage(); drawHeader(); cursor = tableTop; }
+    const top = cursor + 14;
+    const columnCenter = { rightSide: width * 0.75, leftSide: width * 0.25 };
+    const column = (centerX: number, role: string, name: string) => {
+      if (!name) return;
+      doc.setFontSize(11);
+      doc.text(role, centerX, top, { align: "center" });
+      doc.setFontSize(11);
+      doc.text(name, centerX, top + 8, { align: "center" });
+      doc.setFontSize(10);
+      doc.text("التوقيع: ..............................", centerX, top + 20, { align: "center" });
+    };
+    column(columnCenter.rightSide, "وكيل المدرسة", letterhead.vicePrincipalName);
+    column(columnCenter.leftSide, "مدير المدرسة", letterhead.principalName);
+  }
 
   const pages = doc.getNumberOfPages();
   for (let page = 1; page <= pages; page += 1) {
     doc.setPage(page);
     doc.setFont("Tajawal");
     doc.setFontSize(9);
-    doc.text(`صفحة ${page} من ${pages}`, width / 2, doc.internal.pageSize.getHeight() - 8, { align: "center" });
+    doc.text(`صفحة ${page} من ${pages}`, width / 2, height - 8, { align: "center" });
   }
   return doc;
 }
