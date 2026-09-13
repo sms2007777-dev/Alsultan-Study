@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { History, RotateCcw, Undo2 } from "lucide-react";
+import { History, RotateCcw, Trash2, Undo2 } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -8,7 +8,7 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { formatDate } from "@/components/shared-ui";
-import { canEditRecord, getEditSettings, getRecordHistory, setRecordCancelled, type RecordEntity } from "@/lib/people-data";
+import { adminDeleteRecord, canEditRecord, getEditSettings, getRecordHistory, setRecordCancelled, type RecordEntity } from "@/lib/people-data";
 
 const managerRoles = ["main_admin", "principal", "vice_principal"];
 
@@ -18,8 +18,9 @@ export function useRecordPolicy(roles: string[] | undefined, userId: string | un
   const allowEdit = settings.data?.allow_edit ?? true;
   const allowCancel = settings.data?.allow_cancel ?? true;
   const windowHours = settings.data?.edit_window_hours ?? 48;
+  const isMainAdmin = (roles ?? []).includes("main_admin");
   return {
-    isAdmin, allowEdit, allowCancel, windowHours, userId,
+    isAdmin, isMainAdmin, allowEdit, allowCancel, windowHours, userId,
     canEdit: (ownerId: string | null, createdAt: string | null) =>
       canEditRecord({ ownerId, createdAt, userId, isAdmin, allowEdit, windowHours }),
     canCancel: (ownerId: string | null, createdAt: string | null) =>
@@ -31,9 +32,9 @@ export function CancelledBadge({ reason }: { reason?: string | null }) {
   return <Badge variant="outline" className="border-destructive text-destructive" title={reason ?? undefined}>ملغى</Badge>;
 }
 
-export function RecordActions({ entity, id, isCancelled, canCancel, canRestore, invalidate }: {
+export function RecordActions({ entity, id, isCancelled, canCancel, canRestore, canDelete, invalidate }: {
   entity: RecordEntity; id: string; isCancelled: boolean;
-  canCancel: boolean; canRestore: boolean; invalidate: string[][];
+  canCancel: boolean; canRestore: boolean; canDelete?: boolean; invalidate: string[][];
 }) {
   const qc = useQueryClient();
   const [cancelOpen, setCancelOpen] = useState(false);
@@ -57,9 +58,17 @@ export function RecordActions({ entity, id, isCancelled, canCancel, canRestore, 
     catch (error) { toast.error(error instanceof Error ? error.message : "تعذر استعادة السجل"); }
   }
 
+  async function hardDelete() {
+    const why = window.prompt("سيتم حذف هذا السجل نهائيًا ولا يمكن التراجع. اكتب سبب الحذف:");
+    if (why === null) return;
+    try { await adminDeleteRecord(entity, id, why); toast.success("تم حذف السجل نهائيًا"); refresh(); }
+    catch (error) { toast.error(error instanceof Error ? error.message : "تعذر حذف السجل"); }
+  }
+
   return <>
     {!isCancelled && canCancel && <Button size="icon" variant="ghost" aria-label="تراجع عن السجل" title="تراجع" onClick={() => setCancelOpen(true)}><Undo2 className="size-4 text-destructive" /></Button>}
     {isCancelled && canRestore && <Button size="icon" variant="ghost" aria-label="استعادة السجل" title="استعادة" onClick={restore}><RotateCcw className="size-4" /></Button>}
+    {canDelete && <Button size="icon" variant="ghost" aria-label="حذف نهائي" title="حذف نهائي" onClick={hardDelete}><Trash2 className="size-4 text-destructive" /></Button>}
     <Button size="icon" variant="ghost" aria-label="سجل التعديلات" title="سجل التعديلات" onClick={() => setHistoryOpen(true)}><History className="size-4" /></Button>
 
     <Dialog open={cancelOpen} onOpenChange={setCancelOpen}>
