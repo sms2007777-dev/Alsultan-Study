@@ -663,3 +663,18 @@ export function canEditRecord(input: { ownerId: string | null; createdAt: string
   if (!input.createdAt) return false;
   return Date.now() - new Date(input.createdAt).getTime() <= input.windowHours * 3600 * 1000;
 }
+
+export async function adminReplyCase(caseId: string, notes: string) {
+  const { error } = await supabase.rpc("admin_reply_case", { _case_id: caseId, _notes: notes });
+  if (error) throw error;
+}
+
+export async function adminTransferCase(caseId: string, assigneeId: string, notes?: string) {
+  const { error } = await supabase.rpc("admin_transfer_case", { _case_id: caseId, _assignee_id: assigneeId, ...(notes?.trim() ? { _notes: notes.trim() } : {}) });
+  if (error) throw error;
+}
+
+export async function adminDeleteCase(caseId: string, reason?: string) {
+  const { error } = await supabase.rpc("admin_delete_case", { _case_id: caseId, ...(reason?.trim() ? { _reason: reason.trim() } : {}) });
+  if (error) throw error;
+}
