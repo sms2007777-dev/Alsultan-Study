@@ -543,12 +543,24 @@ function PasswordDialog({ target, close }: { target: { id: string; name: string 
   async function run(useCustom: boolean) {
     if (useCustom && !strong) { toast.error("كلمة المرور ضعيفة: يجب أن تتضمن 8 أحرف على الأقل، حرف كبير، حرف صغير، رقم، ورمز"); return; }
     setBusy(true);
+    const payload = { staffId: target.id, ...(useCustom ? { password: custom } : {}) };
     try {
-      const response = await apply({ data: { staffId: target.id, ...(useCustom ? { password: custom } : {}) } });
+      let response;
+      try {
+        response = await apply({ data: payload });
+      } catch (first: any) {
+        if (!String(first?.message ?? "").includes("Unauthorized")) throw first;
+        const { data, error } = await supabase.auth.refreshSession();
+        if (error || !data.session) throw new Error("انتهت صلاحية الجلسة، يرجى تسجيل الخروج ثم الدخول مرة أخرى");
+        response = await apply({ data: payload });
+      }
       if (!response.ok) { toast.error(response.error); return; }
       setResult(response.password);
       toast.success("تم تعيين كلمة المرور");
-    } catch (e: any) { toast.error(e?.message || "تعذر تعيين كلمة المرور"); }
+    } catch (e: any) {
+      const message = String(e?.message ?? "");
+      toast.error(message.includes("Unauthorized") ? "انتهت صلاحية الجلسة، يرجى تسجيل الخروج ثم الدخول مرة أخرى" : message || "تعذر تعيين كلمة المرور");
+    }
     finally { setBusy(false); }
   }
   return <Dialog open onOpenChange={(v) => !v && close()}><DialogContent dir="rtl">
