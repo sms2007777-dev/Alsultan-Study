@@ -3,6 +3,8 @@ import { useNavigate } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
+  UserX,
+
   Activity, AlertTriangle, Award, Bell, BookOpenCheck, CheckCircle2, ChevronLeft, ClipboardCheck,
   Clock3, FileDown, FileSpreadsheet, FolderKanban, GraduationCap, Menu, MessageCircle,
   Moon, Plus, Settings, ShieldCheck, Sparkles, Sun, Upload, UserRoundCheck, Users, Download, ImagePlus, Trash2,
@@ -84,8 +86,15 @@ export function SchoolPlatform() {
 
   useEffect(() => { document.documentElement.classList.toggle("dark", dark); }, [dark]);
   useEffect(() => {
-    const refresh = () => { queryClient.invalidateQueries({ queryKey: ["dashboard"] }); queryClient.invalidateQueries({ queryKey: ["referrals"] }); queryClient.invalidateQueries({ queryKey: ["notifications"] }); };
-    const channel = supabase.channel("school-live").on("postgres_changes", { event: "*", schema: "public", table: "notifications" }, refresh).on("postgres_changes", { event: "*", schema: "public", table: "cases" }, refresh).on("postgres_changes", { event: "INSERT", schema: "public", table: "case_actions" }, refresh).subscribe();
+    const refresh = () => {
+      for (const key of [["dashboard"], ["referrals"], ["notifications"], ["my-notifications"], ["boards"], ["motivation-board"], ["badges-data"], ["dashboard-badges"], ["reports-data"], ["directorate"], ["attendance-records"], ["lateness-records"], ["positive-records"], ["violation-records"], ["permits"], ["student-profile"], ["student-list"], ["cancelled-records"]]) {
+        queryClient.invalidateQueries({ queryKey: key });
+      }
+    };
+    const tables = ["notifications", "cases", "case_actions", "attendance", "lateness", "positive_behaviors", "behavior_violations", "student_permits", "students"];
+    let channel = supabase.channel("school-live");
+    for (const table of tables) channel = channel.on("postgres_changes", { event: "*", schema: "public", table }, refresh);
+    channel.subscribe();
     return () => { supabase.removeChannel(channel); };
   }, [queryClient]);
 
@@ -173,9 +182,12 @@ function Sidebar({ logoUrl, schoolName, profileName, role, roleCode, roles, sect
 
 function Dashboard({ data, onAction, navigate, userId, role }: { data: Awaited<ReturnType<typeof getDashboardData>> | undefined; onAction: (v: typeof actionKinds[number]["id"]) => void; navigate:(v:Section)=>void;userId?:string;role?:string }) {
   const today=new Date().toISOString().slice(0,10);
+  const absentToday=new Set((data?.attendance??[]).filter(a=>a.attendance_date===today&&a.status!=="present").map(a=>a.student_id));
+  const totalStudents=data?.students.length??0;
   const metrics = [
-    ["إجمالي الطلاب", data?.students.length ?? 0, Users, "مسجل نشط", "students"],
-    ["الحضور اليوم", data?.attendance.filter((a) => a.attendance_date===today&&a.status === "present").length ?? 0, UserRoundCheck, "طالب حاضر", "attendance"],
+    ["إجمالي الطلاب", totalStudents, Users, "مسجل نشط", "students"],
+    ["الحضور اليوم", Math.max(totalStudents-absentToday.size,0), UserRoundCheck, "حاضر تلقائيًا (غير المسجلين غيابًا)", "attendance"],
+    ["الغياب اليوم", absentToday.size, UserX, "طالب مسجل غيابًا", "attendance"],
     ["حالات التأخر", data?.lateness.filter((a)=>a.late_date===today).length ?? 0, Clock3, "اليوم", "attendance"],
     ["طلاب السلوك الإيجابي", new Set(data?.positives.map(p=>p.student_id)).size, Sparkles, "طلاب حاصلون على نقاط", "positive"],
     ["طلاب لديهم مخالفات", new Set(data?.violations.map(v=>v.student_id)).size, AlertTriangle, "طلاب مسجل عليهم مخالفات", "violations"],
