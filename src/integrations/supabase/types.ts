@@ -2097,6 +2097,18 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      admin_delete_case: {
+        Args: { _case_id: string; _reason?: string }
+        Returns: undefined
+      }
+      admin_reply_case: {
+        Args: { _case_id: string; _notes: string }
+        Returns: undefined
+      }
+      admin_transfer_case: {
+        Args: { _assignee_id: string; _case_id: string; _notes?: string }
+        Returns: undefined
+      }
       can_edit_record: {
         Args: { _created: string; _owner: string }
         Returns: boolean
