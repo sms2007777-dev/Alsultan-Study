@@ -109,7 +109,13 @@ export function BadgesView({ userId, roles }: { userId?: string | undefined; rol
 
   if (query.isLoading) return <Loading />;
 
-  const visibleStudents = students.filter((s) => !search || s.full_name.includes(search) || (s.student_number ?? "").includes(search));
+  const visibleStudents = useMemo(() => {
+    return students.filter((s) => {
+      const matchesGrade = !selectedGradeId || (s.class_id && gradeName(s.class_id) === grades.find((g) => g.id === selectedGradeId)?.name);
+      const matchesSearch = !search || s.full_name.includes(search) || (s.student_number ?? "").includes(search);
+      return matchesGrade && matchesSearch;
+    });
+  }, [students, selectedGradeId, search, grades]);
   const awards = (data?.awards ?? []).filter((a) => !isTeacherOnly || students.some((s) => s.id === a.student_id));
   const activeAwards = awards.filter((a) => a.status === "active");
 
