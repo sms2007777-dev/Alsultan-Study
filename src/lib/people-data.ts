@@ -443,7 +443,7 @@ export async function getReportsData() {
 
 
 export async function getReferralCases() {
-  const { data, error } = await supabase.from("cases").select("id,student_id,title,description,priority,status,referred_by,assigned_to,due_at,resolved_at,created_at,updated_at,referral_reason,problem_details,referrer_action,routed_at,case_type,occurred_at,final_action,final_approved_at,students(full_name,class_id,classes(name,grades(name,school_stages(name)))),referrer:profiles!cases_referred_by_fkey(full_name),assignee:profiles!cases_assigned_to_fkey(full_name)").order("created_at", { ascending: false });
+  const { data, error } = await supabase.from("cases").select("id,student_id,title,description,priority,status,referred_by,assigned_to,due_at,resolved_at,created_at,updated_at,referral_reason,problem_details,referrer_action,routed_at,case_type,occurred_at,final_action,final_approved_at,students(full_name,class_id,classes(name,grade_id,grades(name,school_stages(name)))),referrer:profiles!cases_referred_by_fkey(full_name),assignee:profiles!cases_assigned_to_fkey(full_name)").order("created_at", { ascending: false });
   if (error) throw error;
   return data;
 }
