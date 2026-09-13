@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { CalendarDays, Clock3, FileDown, FileSpreadsheet, Paperclip, Pencil, Plus, Printer, Search, Trash2 } from "lucide-react";
+import { CalendarDays, Clock3, FileDown, FileSpreadsheet, Paperclip, Pencil, Plus, Printer, Search, Trash2, Users } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -147,10 +147,15 @@ export function AttendanceModule({ userId, role }: { userId?: string | undefined
   return <Module title="الغياب والتأخر" subtitle="تسجيل ومتابعة سجلات الغياب والتأخر وربطها بملف الطالب">
     <Tabs value={tab} onValueChange={setTab}>
       <TabsList className="mb-5">
+        <TabsTrigger value="quick"><Users className="ml-1 size-4" /> رصد سريع</TabsTrigger>
         <TabsTrigger value="absence"><CalendarDays className="ml-1 size-4" /> الغياب</TabsTrigger>
         <TabsTrigger value="late"><Clock3 className="ml-1 size-4" /> التأخر</TabsTrigger>
         <TabsTrigger value="stats">الإحصائيات</TabsTrigger>
       </TabsList>
+
+      <TabsContent value="quick">
+        <QuickTab classes={classes.data ?? []} students={students.data ?? []} grades={grades} userId={userId} onSaved={refresh} />
+      </TabsContent>
 
       <TabsContent value="absence">
         <AbsenceTab
