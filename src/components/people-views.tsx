@@ -530,28 +530,40 @@ export function ClassesView() {
 
 export function ClassesSummaryIcon() { return <Users className="size-4" />; }
 
+function isStrongPassword(value: string) {
+  return value.length >= 8 && /[A-Z]/.test(value) && /[a-z]/.test(value) && /\d/.test(value) && /[^A-Za-z0-9]/.test(value);
+}
+
 function PasswordDialog({ target, close }: { target: { id: string; name: string }; close: () => void }) {
   const apply = useServerFn(setStaffPassword);
   const [custom, setCustom] = useState("");
   const [busy, setBusy] = useState(false);
   const [result, setResult] = useState<string | null>(null);
+  const strong = isStrongPassword(custom);
   async function run(useCustom: boolean) {
-    if (useCustom && custom.length < 8) { toast.error("كلمة المرور 8 أحرف فأكثر"); return; }
+    if (useCustom && !strong) { toast.error("كلمة المرور ضعيفة: يجب أن تتضمن 8 أحرف على الأقل، حرف كبير، حرف صغير، رقم، ورمز"); return; }
     setBusy(true);
     try {
       const response = await apply({ data: { staffId: target.id, ...(useCustom ? { password: custom } : {}) } });
       if (!response.ok) { toast.error(response.error); return; }
       setResult(response.password);
       toast.success("تم تعيين كلمة المرور");
-    } catch { toast.error("تعذر تعيين كلمة المرور"); }
+    } catch (e: any) { toast.error(e?.message || "تعذر تعيين كلمة المرور"); }
     finally { setBusy(false); }
   }
   return <Dialog open onOpenChange={(v) => !v && close()}><DialogContent dir="rtl">
     <DialogHeader><DialogTitle>كلمة مرور: {target.name}</DialogTitle></DialogHeader>
     <div className="space-y-4">
-      <div><Label>كلمة مرور مخصصة</Label><Input className="mt-2" value={custom} onChange={(e) => setCustom(e.target.value)} placeholder="8 أحرف فأكثر" /></div>
-      <div className="flex gap-2"><Button disabled={busy} onClick={() => run(true)}>تعيين كلمة المرور</Button><Button variant="outline" disabled={busy} onClick={() => run(false)}>توليد كلمة مرور</Button></div>
-      {result && <div className="rounded-md bg-muted p-4 font-mono" dir="ltr">{result}</div>}
+      <div>
+        <Label>كلمة مرور مخصصة</Label>
+        <Input className="mt-2" value={custom} onChange={(e) => setCustom(e.target.value)} placeholder="مثال: Sultan@2026" />
+        <p className="mt-1 text-xs text-muted-foreground">8 أحرف على الأقل، حرف كبير، حرف صغير، رقم، ورمز خاص.</p>
+      </div>
+      <div className="flex gap-2">
+        <Button disabled={busy || (custom.length > 0 && !strong)} onClick={() => run(true)}>تعيين كلمة المرور</Button>
+        <Button variant="outline" disabled={busy} onClick={() => run(false)}>توليد كلمة مرور</Button>
+      </div>
+      {result && <div className="rounded-md bg-muted p-4 font-mono break-all" dir="ltr">{result}</div>}
       {result && <p className="text-xs text-muted-foreground">انسخها وسلّمها لصاحب الحساب بطريقة آمنة؛ يستطيع الدخول بها مباشرة.</p>}
     </div>
   </DialogContent></Dialog>;

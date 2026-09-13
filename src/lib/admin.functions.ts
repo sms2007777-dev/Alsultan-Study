@@ -54,6 +54,16 @@ export const createTeacher = createServerFn({ method: "POST" })
     return { ok: true as const, email, temporaryPassword };
   });
 
+function isStrongPassword(value: string) {
+  return (
+    value.length >= 8 &&
+    /[A-Z]/.test(value) &&
+    /[a-z]/.test(value) &&
+    /\d/.test(value) &&
+    /[^A-Za-z0-9]/.test(value)
+  );
+}
+
 export const setStaffPassword = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((input) => z.object({
@@ -64,9 +74,22 @@ export const setStaffPassword = createServerFn({ method: "POST" })
     const { data: allowed } = await context.supabase.rpc("has_role", { _user_id: context.userId, _role: "main_admin" });
     if (!allowed) throw new Error("تغيير كلمات المرور متاح للمدير الرئيسي فقط");
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+
+    const { data: profile } = await supabaseAdmin.from("profiles").select("email, full_name").eq("id", data.staffId).maybeSingle();
+    if (!profile?.email) return { ok: false as const, error: "لا يوجد بريد إلكتروني مسجل لهذا الموظف" };
+
     const password = data.password ?? generateTemporaryPassword();
-    const { error } = await supabaseAdmin.auth.admin.updateUserById(data.staffId, { password });
-    if (error) return { ok: false as const, error: "تعذر تعيين كلمة المرور" };
+    if (data.password && !isStrongPassword(data.password)) {
+      return { ok: false as const, error: "كلمة المرور ضعيفة: يجب أن تتضمن 8 أحرف على الأقل، حرف كبير، حرف صغير، رقم، ورمز" };
+    }
+
+    const { data: existingUser, error: getUserError } = await supabaseAdmin.auth.admin.getUserById(data.staffId);
+    if (getUserError || !existingUser?.user) {
+      return { ok: false as const, error: "لا يوجد حساب مصادقة مرتبط بهذا الموظف" };
+    }
+    const { error } = await supabaseAdmin.auth.admin.updateUserById(data.staffId, { password, email_confirm: true });
+    if (error) return { ok: false as const, error: error.message || "تعذر تعيين كلمة المرور" };
+
     await supabaseAdmin.from("profiles").update({ must_change_password: false }).eq("id", data.staffId);
     return { ok: true as const, password };
   });
