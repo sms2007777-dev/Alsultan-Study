@@ -6,7 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { clearLetterheadCache, getLetterhead, removeMinistryLogo, saveLetterhead, uploadMinistryLogo } from "@/lib/letterhead";
+import { clearLetterheadCache, defaultMinistryLogoUrl, getLetterhead, removeMinistryLogo, saveLetterhead, uploadMinistryLogo } from "@/lib/letterhead";
 import { previewOfficialReport } from "@/lib/official-pdf";
 
 const fields = [
@@ -83,7 +83,7 @@ export function LetterheadSettings() {
     try {
       await removeMinistryLogo(logoPath);
       setLogoPath(null);
-      setLogoUrl(null);
+      setLogoUrl(defaultMinistryLogoUrl);
       await saveLetterhead({ schoolId, ...form, ministryLogoPath: null });
       clearLetterheadCache();
       toast.success("تم حذف الشعار");
