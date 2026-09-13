@@ -392,7 +392,7 @@ export async function getReportsData() {
   ]);
   const error = [students, classes, attendance, lateness, positives, violations, cases, profiles, badges].find((result) => result.error)?.error;
   if (error) throw error;
-  return { students: students.data ?? [], classes: classes.data ?? [], attendance: attendance.data ?? [], lateness: lateness.data ?? [], positives: positives.data ?? [], violations: violations.data ?? [], cases: cases.data ?? [], profiles: profiles.data ?? [], badges: badges.data ?? [], school: school.data ?? null };
+  return { students: students.data ?? [], classes: classes.data ?? [], attendance: attendance.data ?? [], lateness: lateness.data ?? [], positives: positives.data ?? [], violations: violations.data ?? [], cases: cases.data ?? [], profiles: profiles.data ?? [], badges: badges.data ?? [], school: school.data ?? null, permits: permits.data ?? [] };
 }
 
 
