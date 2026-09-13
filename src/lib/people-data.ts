@@ -388,6 +388,7 @@ export async function getReportsData() {
     supabase.from("profiles").select("id,full_name"),
     supabase.from("student_badges").select("id,student_id,badge_title,badge_icon,points_granted,awarded_at,status").eq("status", "active"),
     supabase.from("schools").select("name,academic_year_label").limit(1).maybeSingle(),
+    supabase.from("student_permits").select("id,student_id,class_id,entry_date,kind,permit_type,note,recorded_by").eq("is_cancelled", false),
   ]);
   const error = [students, classes, attendance, lateness, positives, violations, cases, profiles, badges].find((result) => result.error)?.error;
   if (error) throw error;
