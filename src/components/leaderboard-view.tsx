@@ -64,9 +64,9 @@ export function LeaderboardView({ userId, roles }: { userId?: string | undefined
       return { name: new Intl.DateTimeFormat("ar-SA", { weekday: "short" }).format(day), شارات: awards.filter((a) => a.awarded_at.slice(0, 10) === key).length };
     });
     return {
-      awards, students, byPoints, byBadges, classes, badgeCounts, teachers, timeline,
-      totalPoints: awards.reduce((sum, a) => sum + a.points_granted, 0),
-      activeStudents: new Set(awards.map((a) => a.student_id)).size,
+      awards, positives, students, byPoints, byBadges, classes, badgeCounts, teachers, timeline,
+      totalPoints: awards.reduce((sum, a) => sum + a.points_granted, 0) + positives.reduce((sum, p) => sum + (p.points ?? 0), 0),
+      activeStudents: new Set([...awards.map((a) => a.student_id), ...positives.map((p) => p.student_id)]).size,
       revoked: data.awards.filter((a) => a.status === "revoked"),
     };
   }, [data, period]);
