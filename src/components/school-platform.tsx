@@ -39,10 +39,11 @@ import { DirectorateBoardView } from "@/components/directorate-view";
 import { StudentProfileView } from "@/components/student-profile";
 import { ReferralsView } from "@/components/referrals-view";
 import { AttendanceModule } from "@/components/attendance-views";
+import { PermitsView } from "@/components/permits-view";
 import { applyPrimaryColor, colorPresets, fontOptions, fontScales, useAppearance } from "@/lib/appearance";
 import { primaryRole, getStaffList, routeCase, acknowledgeCase, getMyNotifications, markNotificationRead } from "@/lib/people-data";
 
-type Section = "dashboard" | "teacher" | "students" | "teachers" | "staff" | "classes" | "attendance" | "positive" | "violations" | "boards" | "motivation" | "badges" | "leaderboard" | "cases" | "communications" | "directorate" | "reports" | "student-file" | "rules" | "settings" | "audit" | "cancelled";
+type Section = "dashboard" | "teacher" | "students" | "teachers" | "staff" | "classes" | "attendance" | "permits" | "positive" | "violations" | "boards" | "motivation" | "badges" | "leaderboard" | "cases" | "communications" | "directorate" | "reports" | "student-file" | "rules" | "settings" | "audit" | "cancelled";
 const navigation = [
   { id: "dashboard" as const, label: "نظرة عامة", icon: Activity },
   { id: "teacher" as const, label: "صفحة المعلم", icon: UserRoundCheck },
@@ -51,6 +52,7 @@ const navigation = [
   { id: "staff" as const, label: "الوكلاء والموجهون", icon: ShieldCheck },
   { id: "classes" as const, label: "الفصول", icon: BookOpenCheck },
   { id: "attendance" as const, label: "الحضور والتأخر", icon: ClipboardCheck },
+  { id: "permits" as const, label: "الاستئذان والملاحظات", icon: ClipboardCheck },
   { id: "positive" as const, label: "السلوكيات الإيجابية", icon: Sparkles },
   { id: "violations" as const, label: "المخالفات", icon: AlertTriangle },
   { id: "boards" as const, label: "لوحات التميز", icon: Award },
@@ -132,6 +134,7 @@ export function SchoolPlatform() {
           {section === "badges" && <BadgesView userId={profile?.id} roles={roles} />}
           {section === "leaderboard" && <LeaderboardView userId={profile?.id} roles={roles} />}
           {section === "cases" && <ReferralsView {...(profile?.id ? { userId: profile.id } : {})} {...(role ? { role } : {})} roles={roles} />}
+          {section === "permits" && <PermitsView userId={profile?.id} />}
           {section === "communications" && <CommunicationsView data={data} />}
           {section === "directorate" && roles.some((r) => ["main_admin","principal","vice_principal","counselor","administrative_staff"].includes(r)) && <DirectorateBoardView />}
           {section === "reports" && roles.some((r) => ["main_admin","principal","vice_principal","counselor","administrative_staff"].includes(r)) && <DetailedReportsView />}

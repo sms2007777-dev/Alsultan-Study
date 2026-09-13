@@ -1778,6 +1778,99 @@ export type Database = {
           },
         ]
       }
+      student_permits: {
+        Row: {
+          cancel_reason: string | null
+          cancelled_at: string | null
+          cancelled_by: string | null
+          class_id: string | null
+          created_at: string
+          edit_reason: string | null
+          entry_date: string
+          id: string
+          is_cancelled: boolean
+          kind: string
+          note: string | null
+          permit_type: string | null
+          recorded_by: string
+          student_id: string
+          updated_at: string
+          updated_by: string | null
+        }
+        Insert: {
+          cancel_reason?: string | null
+          cancelled_at?: string | null
+          cancelled_by?: string | null
+          class_id?: string | null
+          created_at?: string
+          edit_reason?: string | null
+          entry_date?: string
+          id?: string
+          is_cancelled?: boolean
+          kind: string
+          note?: string | null
+          permit_type?: string | null
+          recorded_by: string
+          student_id: string
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Update: {
+          cancel_reason?: string | null
+          cancelled_at?: string | null
+          cancelled_by?: string | null
+          class_id?: string | null
+          created_at?: string
+          edit_reason?: string | null
+          entry_date?: string
+          id?: string
+          is_cancelled?: boolean
+          kind?: string
+          note?: string | null
+          permit_type?: string | null
+          recorded_by?: string
+          student_id?: string
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "student_permits_cancelled_by_fkey"
+            columns: ["cancelled_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "student_permits_class_id_fkey"
+            columns: ["class_id"]
+            isOneToOne: false
+            referencedRelation: "classes"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "student_permits_recorded_by_fkey"
+            columns: ["recorded_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "student_permits_student_id_fkey"
+            columns: ["student_id"]
+            isOneToOne: false
+            referencedRelation: "students"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "student_permits_updated_by_fkey"
+            columns: ["updated_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       student_points_ledger: {
         Row: {
           actor_id: string | null
