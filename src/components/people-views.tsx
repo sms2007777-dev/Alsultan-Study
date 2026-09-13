@@ -250,6 +250,7 @@ export function TeachersView() {
   const [form, setForm] = useState({ fullName: "", nationalId: "", phone: "", email: "" });
   const [busy, setBusy] = useState(false);
   const [assignFor, setAssignFor] = useState<{ id: string; name: string } | null>(null);
+  const [subjectsFor, setSubjectsFor] = useState<{ id: string; name: string } | null>(null);
   const [passwordFor, setPasswordFor] = useState<{ id: string; name: string } | null>(null);
   const [rolesFor, setRolesFor] = useState<{ id: string; name: string; roles: string[]; specialty: string | null } | null>(null);
   const [preview, setPreview] = useState<{ name: string; nationalId: string; phone: string; email: string; error: string | null }[]>([]);
@@ -309,10 +310,11 @@ export function TeachersView() {
     <Button onClick={() => setOpen(true)}><Plus /> إضافة معلم</Button>
     <Button variant="outline" onClick={() => downloadTemplate("نموذج-المعلمين.xlsx", ["الاسم", "رقم الهوية", "رقم الجوال", "البريد الإلكتروني"], { "الاسم": "", "رقم الهوية": "", "رقم الجوال": "", "البريد الإلكتروني": "" })}><Download /> نموذج Excel فارغ</Button>
   </>}>
-    <DataTable headers={["الاسم", "رقم الهوية", "التكليفات", "الفصول المسندة", "إجراءات"]} rows={(teachers.data?.teachers ?? []).map((t) => [
+    <DataTable headers={["الاسم", "رقم الهوية", "التكليفات", "المواد", "الفصول المسندة", "إجراءات"]} rows={(teachers.data?.teachers ?? []).map((t) => [
       t.full_name, t.national_id ?? "—", t.roles.map((r) => roleLabels[r] ?? r).join("، "),
+      subjectLinks.filter((s) => s.staff_id === t.id).map((s) => s.subjects?.name).filter(Boolean).join("، ") || "—",
       assignments.filter((a) => a.staff_id === t.id).map((a) => classList.find((c) => c.id === a.class_id)?.name).filter(Boolean).join("، ") || "لا يوجد",
-      <div key="a" className="flex gap-1"><Button size="sm" variant="outline" onClick={() => setAssignFor({ id: t.id, name: t.full_name })}>إسناد فصول</Button><Button size="sm" variant="outline" onClick={() => setRolesFor({ id: t.id, name: t.full_name, roles: t.roles, specialty: t.staff_specialty })}>التكليفات</Button><Button size="sm" variant="outline" onClick={() => setPasswordFor({ id: t.id, name: t.full_name })}>كلمة المرور</Button><Button size="icon" variant="ghost" aria-label="حذف" onClick={() => remove(t.id)}><Trash2 className="size-4 text-destructive" /></Button></div>,
+      <div key="a" className="flex gap-1"><Button size="sm" variant="outline" onClick={() => setAssignFor({ id: t.id, name: t.full_name })}>إسناد فصول</Button><Button size="sm" variant="outline" onClick={() => setSubjectsFor({ id: t.id, name: t.full_name })}>المواد</Button><Button size="sm" variant="outline" onClick={() => setRolesFor({ id: t.id, name: t.full_name, roles: t.roles, specialty: t.staff_specialty })}>التكليفات</Button><Button size="sm" variant="outline" onClick={() => setPasswordFor({ id: t.id, name: t.full_name })}>كلمة المرور</Button><Button size="icon" variant="ghost" aria-label="حذف" onClick={() => remove(t.id)}><Trash2 className="size-4 text-destructive" /></Button></div>,
     ])} />
 
     <div className="mt-6 rounded-lg border border-dashed p-8 text-center">
