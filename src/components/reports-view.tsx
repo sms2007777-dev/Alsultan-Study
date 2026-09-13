@@ -8,8 +8,8 @@ import { DataTable, Loading, Module } from "@/components/shared-ui";
 import { getReportsData } from "@/lib/people-data";
 import { downloadOfficialReport } from "@/lib/official-pdf";
 
-type ReportKind = "attendance" | "lateness" | "positive" | "violations" | "cases" | "student" | "monthly" | "teachers" | "class-violations" | "permits" | "notes";
-const labels: Record<ReportKind,string>={attendance:"تقرير الغياب",lateness:"تقرير التأخر",positive:"تقرير السلوك الإيجابي",violations:"تقرير المخالفات",cases:"تقرير الإحالات",student:"التقرير الشامل للطالب",monthly:"التقرير الشهري للطالب",teachers:"تقرير تفاعل المعلمين","class-violations":"تقرير مخالفات الفصل",permits:"تقرير الاستئذان",notes:"تقرير الملاحظات"};
+type ReportKind = "attendance" | "lateness" | "positive" | "violations" | "cases" | "student" | "monthly" | "teachers" | "teacher-classes" | "class-violations" | "permits" | "notes";
+const labels: Record<ReportKind,string>={attendance:"تقرير الغياب",lateness:"تقرير التأخر",positive:"تقرير السلوك الإيجابي",violations:"تقرير المخالفات",cases:"تقرير الإحالات",student:"التقرير الشامل للطالب",monthly:"التقرير الشهري للطالب",teachers:"تقرير تفاعل المعلمين","teacher-classes":"تقرير المعلمين وفصولهم","class-violations":"تقرير مخالفات الفصل",permits:"تقرير الاستئذان",notes:"تقرير الملاحظات"};
 const permitTypeText:Record<string,string>={enter_class:"السماح له بدخول الفصل",early_leave:"السماح له بالخروج المبكر من المدرسة",late_entry:"السماح له بالدخول المتأخر للمدرسة",visit_admin:"السماح له بالاستئذان لمراجعة الإدارة",received_by_guardian:"تم استلام الطالب من ولي أمره"};
 const monthLabel=(month:string)=>month?new Intl.DateTimeFormat("ar-SA",{month:"long",year:"numeric"}).format(new Date(`${month}-01T00:00:00`)):"—";
 function termLabel(month:string){const m=Number(month.slice(5,7));if(!m)return "—";if(m>=8&&m<=11)return "الفصل الدراسي الأول";if(m===12||m<=3)return "الفصل الدراسي الثاني";return "الفصل الدراسي الثالث";}
@@ -68,6 +68,36 @@ export function DetailedReportsView(){
       const ranked=[...map.entries()].sort((a,b)=>b[1].records-a[1].records||b[1].points-a[1].points);
       const teacherName=(id:string)=>data.profiles.find(p=>p.id===id)?.full_name??"—";
       return{headers:["الترتيب","المعلم","عدد سجلات السلوك الإيجابي","مجموع النقاط","عدد الطلاب المستفيدين","الفصل","الشهر","الفصل الدراسي"],rows:ranked.map(([id,v],index)=>[index+1,teacherName(id),v.records,v.points,v.studentIds.size,classId==="all"?"كل الفصول":className(classId),monthLabel(month),termLabel(month)]),total:`عدد المعلمين: ${ranked.length} · إجمالي السجلات: ${items.length} · مجموع النقاط: ${items.reduce((s,r)=>s+r.points,0)}`};
+    }
+    if(kind==="teacher-classes"){
+      const teacherIds=[...new Set((data.assignments??[]).map(a=>a.staff_id))];
+      const rows=teacherIds.map(id=>{
+        const myClassIds=(data.assignments??[]).filter(a=>a.staff_id===id&&(classId==="all"||a.class_id===classId)).map(a=>a.class_id);
+        const mySubjects=(data.staffSubjects??[]).filter(s=>s.staff_id===id).map(s=>s.subjects?.name).filter(Boolean).join("، ")||"—";
+        const myStudents=data.students.filter(s=>s.class_id&&myClassIds.includes(s.class_id));
+        const ids=new Set(myStudents.map(s=>s.id));
+        const att=data.attendance.filter(r=>ids.has(r.student_id)&&r.status!=="present"&&inRange(r.attendance_date));
+        const late=data.lateness.filter(r=>ids.has(r.student_id)&&inRange(r.late_date));
+        const pos=data.positives.filter(r=>ids.has(r.student_id)&&inRange(r.awarded_at));
+        const viol=data.violations.filter(r=>ids.has(r.student_id)&&inRange(r.occurred_at));
+        const homeroom=(data.assignments??[]).filter(a=>a.staff_id===id&&a.is_homeroom).map(a=>className(a.class_id)).join("، ")||"—";
+        return{count:myClassIds.length,row:[
+          data.profiles.find(p=>p.id===id)?.full_name??"—",
+          mySubjects,
+          myClassIds.map(c=>className(c)).join("، ")||"—",
+          homeroom,
+          myStudents.length,
+          att.filter(r=>r.status==="absent").length,
+          att.filter(r=>r.status==="excused").length,
+          late.length,
+          duration(late.reduce((sum,r)=>sum+r.minutes_late,0)),
+          pos.length,
+          pos.reduce((sum,r)=>sum+r.points,0),
+          viol.length,
+          viol.reduce((sum,r)=>sum+(r.deduction_points??0),0),
+        ] as (string|number)[]};
+      }).filter(r=>r.count>0).map(r=>r.row).sort((a,b)=>Number(b[4])-Number(a[4]));
+      return{headers:["المعلم","المواد المسندة","الفصول المسندة","فصل الريادة","عدد الطلاب","غياب بدون عذر","غياب بعذر","مرات التأخر","مدة التأخر","سجلات السلوك الإيجابي","نقاط السلوك الإيجابي","عدد المخالفات","درجات الحسم"],rows,total:`عدد المعلمين: ${rows.length} · إجمالي الطلاب المسندين: ${rows.reduce((s,r)=>s+Number(r[4]),0)}`};
     }
     const selected=students.filter(s=>studentId==="all"||s.id===studentId);return{headers:["الطالب","الفصل","الغياب بعذر","الغياب بدون عذر","مرات التأخر","مدة التأخر","النقاط الإيجابية","المخالفات","إجمالي الحسم"],rows:selected.map(s=>{const att=data.attendance.filter(r=>r.student_id===s.id&&r.status!=="present"&&inRange(r.attendance_date));const late=data.lateness.filter(r=>r.student_id===s.id&&inRange(r.late_date));const viol=data.violations.filter(r=>r.student_id===s.id&&inRange(r.occurred_at));const deduction=att.reduce((sum,r)=>sum+(r.deduction_points??0),0)+late.reduce((sum,r)=>sum+(r.deduction_points??0),0)+viol.reduce((sum,r)=>sum+(r.deduction_points??0),0);return[s.full_name,className(s.class_id),att.filter(r=>r.status==="excused").length,att.filter(r=>r.status==="absent").length,late.length,duration(late.reduce((sum,r)=>sum+r.minutes_late,0)),data.positives.filter(r=>r.student_id===s.id&&inRange(r.awarded_at)).reduce((sum,r)=>sum+r.points,0),viol.length,deduction];}),total:`عدد الطلاب: ${selected.length}`};
   },[data,kind,studentId,classId,students,from,to,month]);
