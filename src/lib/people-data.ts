@@ -175,19 +175,63 @@ async function rolesByUser() {
 }
 
 export async function getTeacherList() {
-  const [profiles, roleMap, assignments] = await Promise.all([
+  const [profiles, roleMap, assignments, subjectLinks] = await Promise.all([
     supabase.from("profiles").select("id,full_name,phone,national_id,email,username,is_active,staff_specialty").order("full_name"),
     rolesByUser(),
     supabase.from("staff_class_assignments").select("id,staff_id,class_id,is_homeroom"),
+    supabase.from("staff_subjects").select("id,staff_id,subject_id,subjects(id,name)"),
   ]);
-  const error = profiles.error ?? assignments.error;
+  const error = profiles.error ?? assignments.error ?? subjectLinks.error;
   if (error) throw error;
   return {
     teachers: (profiles.data ?? [])
       .filter((p) => (roleMap.get(p.id) ?? []).includes("teacher"))
       .map((p) => ({ ...p, roles: roleMap.get(p.id) ?? [] })),
     assignments: assignments.data ?? [],
+    subjectLinks: subjectLinks.data ?? [],
   };
+}
+
+/** المواد الدراسية المتاحة للاختيار */
+export async function getSubjects() {
+  const { data, error } = await supabase.from("subjects").select("id,name,is_active").eq("is_active", true).order("name");
+  if (error) throw error;
+  return data;
+}
+
+/** إضافة مادة يدويًا عند عدم وجودها في القائمة */
+export async function createSubject(schoolId: string, name: string) {
+  const { data, error } = await supabase.from("subjects").insert({ school_id: schoolId, name: name.trim() }).select("id,name,is_active").single();
+  if (error) throw error;
+  return data;
+}
+
+/** يحفظ مواد المعلم دفعة واحدة */
+export async function setTeacherSubjects(staffId: string, subjectIds: string[]) {
+  const { data: current, error: readError } = await supabase.from("staff_subjects").select("id,subject_id").eq("staff_id", staffId);
+  if (readError) throw readError;
+  const existing = current ?? [];
+  const removed = existing.filter((row) => !subjectIds.includes(row.subject_id)).map((row) => row.id);
+  const added = subjectIds.filter((id) => !existing.some((row) => row.subject_id === id));
+  if (removed.length) { const { error } = await supabase.from("staff_subjects").delete().in("id", removed); if (error) throw error; }
+  if (added.length) { const { error } = await supabase.from("staff_subjects").insert(added.map((subject_id) => ({ staff_id: staffId, subject_id }))); if (error) throw error; }
+}
+
+/** إسناد سريع: يعتمد كل الفصول المؤشرة دفعة واحدة */
+export async function setTeacherClasses(staffId: string, selections: { classId: string; isHomeroom: boolean }[]) {
+  const { data: current, error: readError } = await supabase.from("staff_class_assignments").select("id,class_id,is_homeroom").eq("staff_id", staffId);
+  if (readError) throw readError;
+  const existing = current ?? [];
+  const removed = existing.filter((row) => !selections.some((s) => s.classId === row.class_id)).map((row) => row.id);
+  const added = selections.filter((s) => !existing.some((row) => row.class_id === s.classId));
+  const changed = selections.filter((s) => existing.some((row) => row.class_id === s.classId && row.is_homeroom !== s.isHomeroom));
+  if (removed.length) { const { error } = await supabase.from("staff_class_assignments").delete().in("id", removed); if (error) throw error; }
+  if (added.length) { const { error } = await supabase.from("staff_class_assignments").insert(added.map((s) => ({ staff_id: staffId, class_id: s.classId, is_homeroom: s.isHomeroom }))); if (error) throw error; }
+  for (const item of changed) {
+    const row = existing.find((r) => r.class_id === item.classId)!;
+    const { error } = await supabase.from("staff_class_assignments").update({ is_homeroom: item.isHomeroom }).eq("id", row.id);
+    if (error) throw error;
+  }
 }
 
 export async function getStaffList() {

@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { CalendarDays, Clock3, FileDown, FileSpreadsheet, Paperclip, Pencil, Plus, Printer, Search, Trash2 } from "lucide-react";
+import { CalendarDays, Clock3, FileDown, FileSpreadsheet, Paperclip, Pencil, Plus, Printer, Search, Trash2, Users } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -147,10 +147,15 @@ export function AttendanceModule({ userId, role }: { userId?: string | undefined
   return <Module title="الغياب والتأخر" subtitle="تسجيل ومتابعة سجلات الغياب والتأخر وربطها بملف الطالب">
     <Tabs value={tab} onValueChange={setTab}>
       <TabsList className="mb-5">
+        <TabsTrigger value="quick"><Users className="ml-1 size-4" /> رصد سريع</TabsTrigger>
         <TabsTrigger value="absence"><CalendarDays className="ml-1 size-4" /> الغياب</TabsTrigger>
         <TabsTrigger value="late"><Clock3 className="ml-1 size-4" /> التأخر</TabsTrigger>
         <TabsTrigger value="stats">الإحصائيات</TabsTrigger>
       </TabsList>
+
+      <TabsContent value="quick">
+        <QuickTab classes={classes.data ?? []} students={students.data ?? []} grades={grades} userId={userId} onSaved={refresh} />
+      </TabsContent>
 
       <TabsContent value="absence">
         <AbsenceTab
@@ -338,6 +343,88 @@ function LatenessTab({ records, loading, onCreate, onEdit, onDelete, canModify, 
 function Stat({ label, value }: { label: string; value: string | number }) {
   return <div className="rounded-lg border bg-card p-4"><p className="text-sm text-muted-foreground">{label}</p><p className="mt-1 text-xl font-black">{value}</p></div>;
 }
+
+/** رصد سريع: اختيار عدة طلاب وتسجيل الغياب أو التأخر لهم دفعة واحدة */
+function QuickTab({ classes, students, grades, userId, onSaved }: {
+  classes: Awaited<ReturnType<typeof getClassList>>;
+  students: Awaited<ReturnType<typeof getStudentList>>;
+  grades: { id: string; name: string }[];
+  userId?: string | undefined;
+  onSaved: () => void;
+}) {
+  const [gradeId, setGradeId] = useState("");
+  const [classId, setClassId] = useState("");
+  const [date, setDate] = useState(today());
+  const [kind, setKind] = useState<"absence" | "late">("absence");
+  const [excused, setExcused] = useState(false);
+  const [absenceType, setAbsenceType] = useState<"full_day" | "period">("full_day");
+  const [lateType, setLateType] = useState<"morning" | "class">("morning");
+  const [period, setPeriod] = useState(1);
+  const [minutes, setMinutes] = useState(15);
+  const [deduction, setDeduction] = useState(0);
+  const [notes, setNotes] = useState("");
+  const [selected, setSelected] = useState<string[]>([]);
+  const [busy, setBusy] = useState(false);
+
+  const classOptions = classes.filter((c) => !gradeId || c.grade_id === gradeId);
+  const classStudents = students.filter((s) => s.class_id === classId && s.status === "active");
+  const toggle = (id: string) => setSelected((prev) => prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]);
+
+  async function submit() {
+    if (!userId) { toast.error("تعذر التعرف على المستخدم"); return; }
+    if (!classId || selected.length === 0) { toast.error("اختر الفصل وحدد الطلاب"); return; }
+    setBusy(true);
+    let done = 0;
+    for (const studentId of selected) {
+      try {
+        if (kind === "absence") {
+          await saveAttendance({ studentId, classId, status: excused ? "excused" : "absent", reason: notes, userId, date, absenceType, periodNumber: absenceType === "period" ? period : null, deduction });
+        } else {
+          await saveLateness({ studentId, classId, minutes, reason: notes, userId, date, lateType, periodNumber: lateType === "class" ? period : null, excused, deduction });
+        }
+        done += 1;
+      } catch { /* تجاهل الطالب الفاشل ومتابعة البقية */ }
+    }
+    setBusy(false);
+    setSelected([]);
+    if (done) { toast.success(`تم تسجيل ${done} ${kind === "absence" ? "غياب" : "تأخر"}`); onSaved(); }
+    else toast.error("تعذر حفظ السجلات");
+  }
+
+  return <div className="space-y-5">
+    <div className="grid gap-3 rounded-lg border bg-card p-4 sm:grid-cols-2 lg:grid-cols-4">
+      <div><Label>الصف</Label><Select value={gradeId} onValueChange={(v) => { setGradeId(v); setClassId(""); setSelected([]); }}><SelectTrigger className="mt-2"><SelectValue placeholder="اختر الصف" /></SelectTrigger><SelectContent>{grades.map((g) => <SelectItem key={g.id} value={g.id}>{g.name}</SelectItem>)}</SelectContent></Select></div>
+      <div><Label>الفصل</Label><Select value={classId} onValueChange={(v) => { setClassId(v); setSelected([]); }}><SelectTrigger className="mt-2"><SelectValue placeholder="اختر الفصل" /></SelectTrigger><SelectContent>{classOptions.map((c) => <SelectItem key={c.id} value={c.id}>{c.name}</SelectItem>)}</SelectContent></Select></div>
+      <div><Label>التاريخ</Label><Input className="mt-2" type="date" value={date} onChange={(e) => setDate(e.target.value)} /></div>
+      <div><Label>نوع الرصد</Label><Select value={kind} onValueChange={(v) => setKind(v as "absence" | "late")}><SelectTrigger className="mt-2"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="absence">غياب</SelectItem><SelectItem value="late">تأخر</SelectItem></SelectContent></Select></div>
+      <div><Label>حالة العذر</Label><Select value={excused ? "excused" : "unexcused"} onValueChange={(v) => setExcused(v === "excused")}><SelectTrigger className="mt-2"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="unexcused">بدون عذر</SelectItem><SelectItem value="excused">بعذر</SelectItem></SelectContent></Select></div>
+      {kind === "absence"
+        ? <div><Label>نوع الغياب</Label><Select value={absenceType} onValueChange={(v) => setAbsenceType(v as "full_day" | "period")}><SelectTrigger className="mt-2"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="full_day">يوم كامل</SelectItem><SelectItem value="period">حصة دراسية</SelectItem></SelectContent></Select></div>
+        : <div><Label>نوع التأخر</Label><Select value={lateType} onValueChange={(v) => setLateType(v as "morning" | "class")}><SelectTrigger className="mt-2"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="morning">تأخر عن الطابور</SelectItem><SelectItem value="class">تأخر عن حصة</SelectItem></SelectContent></Select></div>}
+      {((kind === "absence" && absenceType === "period") || (kind === "late" && lateType === "class")) &&
+        <div><Label>الحصة</Label><Select value={String(period)} onValueChange={(v) => setPeriod(Number(v))}><SelectTrigger className="mt-2"><SelectValue /></SelectTrigger><SelectContent>{periods.map((p) => <SelectItem key={p} value={String(p)}>{periodLabels[p]}</SelectItem>)}</SelectContent></Select></div>}
+      {kind === "late" && <div><Label>مدة التأخر (دقيقة)</Label><Input className="mt-2" type="number" min={1} max={480} value={minutes} onChange={(e) => setMinutes(Number(e.target.value))} /></div>}
+      <div><Label>درجة الحسم</Label><Input className="mt-2" type="number" min={0} max={100} value={deduction} onChange={(e) => setDeduction(Number(e.target.value))} /></div>
+      <div className="sm:col-span-2 lg:col-span-4"><Label>ملاحظات (تُطبق على جميع المحددين)</Label><Textarea className="mt-2" value={notes} onChange={(e) => setNotes(e.target.value)} /></div>
+    </div>
+
+    {!classId ? <p className="rounded-lg border border-dashed p-8 text-center text-sm text-muted-foreground">اختر الصف والفصل لعرض الطلاب.</p> : <>
+      <div className="flex flex-wrap items-center gap-2">
+        <Button variant="outline" size="sm" onClick={() => setSelected(classStudents.map((s) => s.id))}>تحديد الكل</Button>
+        <Button variant="outline" size="sm" onClick={() => setSelected([])}>إلغاء التحديد</Button>
+        <Badge variant="secondary">المحددون: {selected.length} من {classStudents.length}</Badge>
+      </div>
+      <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
+        {classStudents.map((s) => <label key={s.id} className={`flex cursor-pointer items-center gap-3 rounded-lg border p-3 text-sm ${selected.includes(s.id) ? "border-primary bg-primary/5" : ""}`}>
+          <input type="checkbox" className="size-4" checked={selected.includes(s.id)} onChange={() => toggle(s.id)} />
+          <span className="min-w-0 flex-1"><span className="block truncate font-medium">{s.full_name}</span><span className="block text-xs text-muted-foreground">{s.student_number}</span></span>
+        </label>)}
+      </div>
+      <Button className="w-full sm:w-auto" onClick={submit} disabled={busy || selected.length === 0}>{busy ? "جارٍ الحفظ..." : `تسجيل ${kind === "absence" ? "الغياب" : "التأخر"} للمحددين (${selected.length})`}</Button>
+    </>}
+  </div>;
+}
+
 
 function StatsTab({ attendance, lateness, classes }: { attendance: AttendanceRecord[]; lateness: LatenessRecord[]; classes: Awaited<ReturnType<typeof getClassList>> }) {
   const [classId, setClassId] = useState("all");
