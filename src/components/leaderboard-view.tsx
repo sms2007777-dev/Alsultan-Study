@@ -28,18 +28,24 @@ export function LeaderboardView({ userId, roles }: { userId?: string | undefined
     if (!data) return null;
     const start = periodStart(period);
     const awards = data.awards.filter((a) => a.status === "active" && (!start || new Date(a.awarded_at) >= start));
+    const positives = (data.positives ?? []).filter((p) => !p.is_cancelled && (!start || new Date(p.awarded_at ?? p.occurred_on) >= start));
     const className = (id: string | null) => data.classes.find((c) => c.id === id)?.name ?? "—";
     const gradeName = (id: string | null) => (data.classes.find((c) => c.id === id)?.grades as { name?: string } | null)?.name ?? "—";
     const students = data.students.map((s) => {
       const mine = awards.filter((a) => a.student_id === s.id);
+      const minePositive = positives.filter((p) => p.student_id === s.id);
       const last = mine[0];
+      const lastPositive = minePositive[0];
+      const badgePoints = mine.reduce((sum, a) => sum + a.points_granted, 0);
+      const positivePoints = minePositive.reduce((sum, p) => sum + (p.points ?? 0), 0);
       return {
         id: s.id, name: s.full_name, classId: s.class_id, className: className(s.class_id), gradeName: gradeName(s.class_id),
-        points: mine.reduce((sum, a) => sum + a.points_granted, 0), badges: mine.length,
-        last: last ? last.badge_title : "—",
+        points: badgePoints + positivePoints, badgePoints, positivePoints,
+        badges: mine.length, positives: minePositive.length,
+        last: last ? last.badge_title : lastPositive ? lastPositive.category : "—",
       };
     });
-    const byPoints = [...students].filter((s) => s.points > 0 || s.badges > 0).sort((a, b) => b.points - a.points || b.badges - a.badges);
+    const byPoints = [...students].filter((s) => s.points > 0 || s.badges > 0 || s.positives > 0).sort((a, b) => b.points - a.points || b.badges - a.badges);
     const byBadges = [...students].filter((s) => s.badges > 0).sort((a, b) => b.badges - a.badges || b.points - a.points);
     const classes = data.classes.map((c) => {
       const members = students.filter((s) => s.classId === c.id);
@@ -58,9 +64,9 @@ export function LeaderboardView({ userId, roles }: { userId?: string | undefined
       return { name: new Intl.DateTimeFormat("ar-SA", { weekday: "short" }).format(day), شارات: awards.filter((a) => a.awarded_at.slice(0, 10) === key).length };
     });
     return {
-      awards, students, byPoints, byBadges, classes, badgeCounts, teachers, timeline,
-      totalPoints: awards.reduce((sum, a) => sum + a.points_granted, 0),
-      activeStudents: new Set(awards.map((a) => a.student_id)).size,
+      awards, positives, students, byPoints, byBadges, classes, badgeCounts, teachers, timeline,
+      totalPoints: awards.reduce((sum, a) => sum + a.points_granted, 0) + positives.reduce((sum, p) => sum + (p.points ?? 0), 0),
+      activeStudents: new Set([...awards.map((a) => a.student_id), ...positives.map((p) => p.student_id)]).size,
       revoked: data.awards.filter((a) => a.status === "revoked"),
     };
   }, [data, period]);
@@ -135,12 +141,12 @@ export function LeaderboardView({ userId, roles }: { userId?: string | undefined
             <p className="text-4xl">{medals[i]}</p><p className="mt-2 font-black">{s.name}</p>
             <p className="text-xs text-muted-foreground">{s.gradeName} — {s.className}</p>
             <p className="mt-2 text-2xl font-black text-primary">{s.points}</p>
-            <p className="text-xs text-muted-foreground">نقطة · {s.badges} شارة</p>
+            <p className="text-xs text-muted-foreground">نقطة · {s.badges} شارة · {s.positives} سلوك إيجابي</p>
           </div>)}
         </div>
         {reportBar(studentsReport)}
-        <DataTable headers={["الترتيب", "الطالب", "الصف", "الفصل", "النقاط", "عدد الشارات", "آخر شارة"]}
-          rows={stats.byPoints.map((s, i) => [i + 1, s.name, s.gradeName, s.className, <Badge>{s.points}</Badge>, s.badges, s.last])} />
+        <DataTable headers={["الترتيب", "الطالب", "الصف", "الفصل", "مجموع النقاط", "نقاط الشارات", "نقاط السلوك الإيجابي", "عدد الشارات", "آخر تكريم"]}
+          rows={stats.byPoints.map((s, i) => [i + 1, s.name, s.gradeName, s.className, <Badge>{s.points}</Badge>, s.badgePoints, s.positivePoints, s.badges, s.last])} />
       </TabsContent>
 
       <TabsContent value="badges">
