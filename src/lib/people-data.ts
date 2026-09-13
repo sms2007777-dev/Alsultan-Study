@@ -377,7 +377,7 @@ export async function getBoardsData() {
 }
 
 export async function getReportsData() {
-  const [students, classes, attendance, lateness, positives, violations, cases, profiles, badges, school] = await Promise.all([
+  const [students, classes, attendance, lateness, positives, violations, cases, profiles, badges, school, permits] = await Promise.all([
     supabase.from("students").select("id,full_name,student_number,class_id,classes(name,grade_id,grades(name,school_stages(name)))").eq("status", "active"),
     supabase.from("classes").select("id,name,grade_id,grades(name,school_stages(name))"),
     supabase.from("attendance").select("id,student_id,class_id,status,attendance_date,recorded_by,absence_type,period_number,deduction_points,reason").eq("is_cancelled", false),
