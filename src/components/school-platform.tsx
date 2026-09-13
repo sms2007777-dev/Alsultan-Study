@@ -141,6 +141,9 @@ export function SchoolPlatform() {
           {section === "audit" && <AuditView />}
         </>}
       </main>
+      <footer className="border-t py-4 text-center text-sm text-muted-foreground">
+        جميع الحقوق محفوظة — SulTaN AlkhaiBari
+      </footer>
     </div>
     <ActionDialog kind={dialog} setKind={setDialog} students={students.data ?? []} classes={data?.classes ?? []} userId={profile?.id} onSaved={() => { queryClient.invalidateQueries({ queryKey: ["dashboard"] }); setDialog(null); }} />
   </div>;
