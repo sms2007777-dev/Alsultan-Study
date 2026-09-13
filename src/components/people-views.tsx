@@ -258,6 +258,7 @@ export function TeachersView() {
 
   const classList = classes.data ?? [];
   const assignments = teachers.data?.assignments ?? [];
+  const subjectLinks = teachers.data?.subjectLinks ?? [];
 
   async function save() {
     if (!/^\d{10}$/.test(form.nationalId) || !/^05\d{8}$/.test(form.phone) || !form.email.includes("@") || form.fullName.trim().length < 2) {
