@@ -131,8 +131,24 @@ export function BadgesView({ userId, roles }: { userId?: string | undefined; rol
 
       <TabsContent value="grant">
         <div className="grid gap-4 rounded-lg border bg-card p-5 md:grid-cols-2">
-          <div><Label>بحث عن الطالب</Label><Input className="mt-2" value={search} onChange={(e) => setSearch(e.target.value)} placeholder="الاسم أو رقم الطالب" /></div>
-          <div><Label>الطالب</Label><Select value={studentId} onValueChange={setStudentId}><SelectTrigger className="mt-2"><SelectValue placeholder="اختر الطالب" /></SelectTrigger><SelectContent>{visibleStudents.map((s) => <SelectItem key={s.id} value={s.id}>{s.full_name} — {className(s.class_id)}</SelectItem>)}</SelectContent></Select></div>
+          <div>
+            <Label>الصف</Label>
+            <Select value={selectedGradeId} onValueChange={(v) => { setSelectedGradeId(v); setStudentId(""); setSearch(""); }}>
+              <SelectTrigger className="mt-2"><SelectValue placeholder="اختر الصف أولاً" /></SelectTrigger>
+              <SelectContent>{grades.map((g) => <SelectItem key={g.id} value={g.id}>{g.name}</SelectItem>)}</SelectContent>
+            </Select>
+          </div>
+          <div>
+            <Label>بحث عن الطالب</Label>
+            <Input className="mt-2" value={search} onChange={(e) => setSearch(e.target.value)} placeholder={selectedGradeId ? "الاسم أو رقم الطالب داخل الصف" : "اختر الصف أولاً"} disabled={!selectedGradeId} />
+          </div>
+          <div className="md:col-span-2">
+            <Label>الطالب</Label>
+            <Select value={studentId} onValueChange={setStudentId} disabled={!selectedGradeId}>
+              <SelectTrigger className="mt-2"><SelectValue placeholder={visibleStudents.length ? "اختر الطالب" : "لا يوجد طلاب في هذا الصف"} /></SelectTrigger>
+              <SelectContent>{visibleStudents.map((s) => <SelectItem key={s.id} value={s.id}>{s.full_name} — {className(s.class_id)}</SelectItem>)}</SelectContent>
+            </Select>
+          </div>
           <div><Label>الشارة</Label><Select value={badgeId} onValueChange={setBadgeId}><SelectTrigger className="mt-2"><SelectValue placeholder="اختر الشارة" /></SelectTrigger><SelectContent>{(data?.badges ?? []).filter((b) => b.is_active).map((b) => <SelectItem key={b.id} value={b.id}>{b.icon} {b.title} — {b.points} نقطة</SelectItem>)}</SelectContent></Select></div>
           <div className="md:col-span-2"><Label>سبب المنح / ملاحظة</Label><Textarea className="mt-2" value={reason} onChange={(e) => setReason(e.target.value)} placeholder="اكتب الموقف أو السبب الذي استحق عليه الطالب الشارة" /></div>
           <div className="md:col-span-2"><Button disabled={grant.isPending} onClick={() => grant.mutate()}><Award /> منح الشارة</Button></div>
