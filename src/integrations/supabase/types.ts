@@ -2101,6 +2101,10 @@ export type Database = {
         Args: { _case_id: string; _reason?: string }
         Returns: undefined
       }
+      admin_delete_record: {
+        Args: { _entity: string; _id: string; _reason?: string }
+        Returns: undefined
+      }
       admin_reply_case: {
         Args: { _case_id: string; _notes: string }
         Returns: undefined

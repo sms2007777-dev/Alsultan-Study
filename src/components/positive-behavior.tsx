@@ -203,7 +203,7 @@ export function PositiveModule({ userId, canManage = false, roles = [] }: { user
                     setOpen(true);
                   }}><Pencil className="size-4" /></Button>}
                   <RecordActions entity="positive_behaviors" id={r.id} isCancelled={r.is_cancelled}
-                    canCancel={policy.canCancel(r.awarded_by, r.created_at)} canRestore={policy.isAdmin}
+                    canCancel={policy.canCancel(r.awarded_by, r.created_at)} canRestore={policy.isAdmin} canDelete={policy.isMainAdmin}
                     invalidate={[["positive-records"], ["dashboard"], ["boards"], ["student-profile"], ["cancelled-records"]]} />
                   {policy.isAdmin && canManage && <Button size="icon" variant="ghost" aria-label="حذف نهائي" title="حذف نهائي" onClick={() => remove(r.id)}><Trash2 className="size-4 text-destructive" /></Button>}
                 </div>,
@@ -241,7 +241,7 @@ export function PositiveModule({ userId, canManage = false, roles = [] }: { user
                       setOpen(true);
                     }}><Pencil className="size-4" /></Button>}
                     <RecordActions entity="positive_behaviors" id={r.id} isCancelled={r.is_cancelled}
-                      canCancel={policy.canCancel(r.awarded_by, r.created_at)} canRestore={policy.isAdmin}
+                      canCancel={policy.canCancel(r.awarded_by, r.created_at)} canRestore={policy.isAdmin} canDelete={policy.isMainAdmin}
                       invalidate={[["positive-records"], ["dashboard"], ["boards"], ["student-profile"], ["cancelled-records"]]} />
                     {policy.isAdmin && canManage && <Button size="icon" variant="ghost" aria-label="حذف نهائي" title="حذف نهائي" onClick={() => remove(r.id)}><Trash2 className="size-4 text-destructive" /></Button>}
                   </div>
