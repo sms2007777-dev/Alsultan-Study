@@ -155,8 +155,8 @@ export function PositiveModule({ userId, canManage = false, roles = [] }: { user
 
   return <Module title="السلوك الإيجابي" subtitle="منظومة تحفيز متكاملة للطلاب والفصول والمعلمين"
     actions={<Button onClick={openNew}><Plus /> تسجيل سلوك إيجابي</Button>}>
-    <Tabs defaultValue="records" dir="rtl">
-      <TabsList className="flex-nowrap overflow-x-auto pb-1">
+    <Tabs defaultValue="records" dir="rtl" className="max-w-full">
+      <TabsList className="flex-nowrap overflow-x-auto pb-1 max-w-full">
         <TabsTrigger value="records" className="whitespace-nowrap">السجلات</TabsTrigger>
         <TabsTrigger value="students" className="whitespace-nowrap">متصدرو الطلاب</TabsTrigger>
         <TabsTrigger value="classes" className="whitespace-nowrap">متصدرو الفصول</TabsTrigger>
@@ -165,7 +165,7 @@ export function PositiveModule({ userId, canManage = false, roles = [] }: { user
         {canManage && <TabsTrigger value="settings" className="whitespace-nowrap">الإعدادات</TabsTrigger>}
       </TabsList>
 
-      <TabsContent value="records" className="space-y-4">
+      <TabsContent value="records" className="space-y-4 max-w-full overflow-hidden">
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
           <Input placeholder="بحث باسم الطالب أو رقمه" value={filters.search} onChange={(e) => setFilters({ ...filters, search: e.target.value })} className="min-w-0" />
           <Select value={filters.classId} onValueChange={(v) => setFilters({ ...filters, classId: v })}>
@@ -209,23 +209,23 @@ export function PositiveModule({ userId, canManage = false, roles = [] }: { user
                 </div>,
               ])} />
             </div>
-            <div className="md:hidden space-y-3">
+            <div className="md:hidden space-y-3 max-w-full">
               {rows.map((r) => {
                 const student = r.students;
                 const clsLabel = student?.classes ? `${student.classes.grades?.name ?? ""} / ${student.classes.name}` : "—";
-                return <div key={r.id} className="rounded-lg border bg-card p-4 shadow-sm">
+                return <div key={r.id} className="rounded-lg border bg-card p-4 shadow-sm max-w-full overflow-hidden">
                   <div className="flex items-start justify-between gap-2">
-                    <div className="min-w-0">
-                      <p className="truncate font-bold">{student?.full_name ?? "طالب"}</p>
-                      <p className="text-xs text-muted-foreground truncate">{clsLabel}</p>
+                    <div className="min-w-0 flex-1">
+                      <p className="break-words font-bold">{student?.full_name ?? "طالب"}</p>
+                      <p className="text-xs text-muted-foreground break-words">{clsLabel}</p>
                     </div>
-                    <Badge>+{r.points}</Badge>
+                    <Badge className="shrink-0">+{r.points}</Badge>
                   </div>
-                  <div className="mt-2 grid grid-cols-2 gap-2 text-sm">
-                    <div><span className="text-muted-foreground">التاريخ:</span> {formatDate(r.occurred_on)}</div>
-                    <div><span className="text-muted-foreground">السلوك:</span> <span className="line-clamp-1">{r.category}</span></div>
-                    {r.period_number ? <div><span className="text-muted-foreground">الحصة:</span> {r.period_number}</div> : null}
-                    <div><span className="text-muted-foreground">المسجِّل:</span> {teacherName(r.awarded_by)}</div>
+                  <div className="mt-2 grid grid-cols-1 gap-1 text-sm">
+                    <div className="break-words"><span className="text-muted-foreground">التاريخ:</span> {formatDate(r.occurred_on)}</div>
+                    <div className="break-words"><span className="text-muted-foreground">السلوك:</span> {r.category}</div>
+                    {r.period_number ? <div className="break-words"><span className="text-muted-foreground">الحصة:</span> {r.period_number}</div> : null}
+                    <div className="break-words"><span className="text-muted-foreground">المسجِّل:</span> {teacherName(r.awarded_by)}</div>
                   </div>
                   <div className="mt-3 flex flex-wrap items-center gap-2">
                     {r.is_cancelled ? <CancelledBadge reason={r.cancel_reason} /> : <Badge variant="secondary">معتمد</Badge>}
