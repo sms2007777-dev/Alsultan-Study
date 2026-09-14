@@ -13,7 +13,7 @@ import { DataTable, Empty, Loading, Module, downloadTemplate, exportSheet, readS
 import {
   createClassRow, createStudentRow, createSubject, deleteClassRow, deleteStudentRow, ensureClass,
   getClassList, getSchoolContext, getStaffList, getStudentList, getSubjects, getTeacherList, gradeCodeMap, parseGradeLevel,
-  pickCell, sectionLetter, sectionLetters, setTeacherClasses, setTeacherSubjects, updateClassRow, updateStudentRow, upsertStudentsBulk,
+  pickCell, sectionLetter, sectionLetters, setTeacherSubjectClasses, updateClassRow, updateStudentRow, upsertStudentsBulk,
   type StudentInput,
 } from "@/lib/people-data";
 
