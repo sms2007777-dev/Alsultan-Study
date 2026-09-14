@@ -382,14 +382,71 @@ export async function getMotivationSettings() {
   return data;
 }
 
-export async function saveMotivationSettings(input: { schoolId: string; dailyLimit: number; encouragementEnabled: boolean; seasonLabel: string; userId: string; deductViolations?: boolean }) {
+export async function saveMotivationSettings(input: { schoolId: string; dailyLimit: number; encouragementEnabled: boolean; seasonLabel: string; userId: string; deductViolations?: boolean; teacherRankingEnabled?: boolean; teacherPoints?: TeacherPointWeights }) {
   const { error } = await supabase.from("motivation_settings").upsert({
     school_id: input.schoolId, daily_entry_limit: input.dailyLimit,
     encouragement_enabled: input.encouragementEnabled, season_label: input.seasonLabel.trim() || "الفصل الدراسي الحالي",
     ...(input.deductViolations === undefined ? {} : { deduct_violations_from_points: input.deductViolations }),
+    ...(input.teacherRankingEnabled === undefined ? {} : { teacher_ranking_enabled: input.teacherRankingEnabled }),
+    ...(input.teacherPoints === undefined ? {} : { teacher_points: input.teacherPoints }),
     updated_by: input.userId,
   }, { onConflict: "school_id" });
   if (error) throw error;
+}
+
+export type TeacherPointWeights = {
+  attendance: number; lateness: number; violation: number; positive: number;
+  permit: number; referral: number; badge: number; activeDay: number;
+};
+
+export const defaultTeacherPoints: TeacherPointWeights = {
+  attendance: 1, lateness: 1, violation: 2, positive: 3, permit: 1, referral: 4, badge: 3, activeDay: 2,
+};
+
+export const teacherPointLabels: Record<keyof TeacherPointWeights, string> = {
+  attendance: "رصد غياب", lateness: "رصد تأخر", violation: "رصد مخالفة", positive: "رصد سلوك إيجابي",
+  permit: "استئذان أو ملاحظة", referral: "إحالة طلابية", badge: "منح شارة", activeDay: "نقاط المتابعة المستمرة (لكل يوم فيه إدخال)",
+};
+
+export function readTeacherPoints(value: unknown): TeacherPointWeights {
+  const raw = (value ?? {}) as Record<string, unknown>;
+  const out = { ...defaultTeacherPoints };
+  (Object.keys(defaultTeacherPoints) as (keyof TeacherPointWeights)[]).forEach((k) => {
+    const n = Number(raw[k]);
+    if (Number.isFinite(n)) out[k] = n;
+  });
+  return out;
+}
+
+export async function getTeacherRankingData() {
+  const [settings, profiles, roles, attendance, lateness, violations, positives, permits, cases, badges] = await Promise.all([
+    supabase.from("motivation_settings").select("teacher_ranking_enabled,teacher_points,season_label").limit(1).maybeSingle(),
+    supabase.from("profiles").select("id,full_name,staff_specialty").eq("is_active", true),
+    supabase.from("user_roles").select("user_id,role"),
+    supabase.from("attendance").select("recorded_by,attendance_date").eq("is_cancelled", false),
+    supabase.from("lateness").select("recorded_by,late_date").eq("is_cancelled", false),
+    supabase.from("behavior_violations").select("reported_by,occurred_at").eq("is_cancelled", false),
+    supabase.from("positive_behaviors").select("awarded_by,occurred_on").eq("is_cancelled", false),
+    supabase.from("student_permits").select("recorded_by,entry_date").eq("is_cancelled", false),
+    supabase.from("cases").select("referred_by,created_at"),
+    supabase.from("student_badges").select("awarded_by,awarded_at,is_automatic").eq("status", "active"),
+  ]);
+  const error = [settings, profiles, roles, attendance, lateness, violations, positives, permits, cases, badges].find((r) => r.error)?.error;
+  if (error) throw error;
+  return {
+    enabled: settings.data?.teacher_ranking_enabled ?? false,
+    weights: readTeacherPoints(settings.data?.teacher_points),
+    profiles: profiles.data ?? [], roles: roles.data ?? [],
+    entries: [
+      ...(attendance.data ?? []).map((r) => ({ kind: "attendance" as const, actor: r.recorded_by, date: r.attendance_date })),
+      ...(lateness.data ?? []).map((r) => ({ kind: "lateness" as const, actor: r.recorded_by, date: r.late_date })),
+      ...(violations.data ?? []).map((r) => ({ kind: "violation" as const, actor: r.reported_by, date: r.occurred_at })),
+      ...(positives.data ?? []).map((r) => ({ kind: "positive" as const, actor: r.awarded_by, date: r.occurred_on })),
+      ...(permits.data ?? []).map((r) => ({ kind: "permit" as const, actor: r.recorded_by, date: r.entry_date })),
+      ...(cases.data ?? []).map((r) => ({ kind: "referral" as const, actor: r.referred_by, date: r.created_at })),
+      ...(badges.data ?? []).filter((r) => !r.is_automatic && r.awarded_by).map((r) => ({ kind: "badge" as const, actor: r.awarded_by as string, date: r.awarded_at })),
+    ].filter((e) => Boolean(e.actor && e.date)),
+  };
 }
 
 export const classChallengeMilestones = [100, 250, 500, 1000, 2000];
