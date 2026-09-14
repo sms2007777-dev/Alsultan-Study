@@ -10,7 +10,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { DataTable, Loading, Module, formatDate } from "@/components/shared-ui";
 import { getBadgeData, getSavedReports, periodLabels, periodStart, saveReportRecord, type PeriodKey } from "@/lib/badges-data";
-import { getSchoolContext } from "@/lib/people-data";
+import { getSchoolContext, getTeacherRankingData, teacherPointLabels, type TeacherPointWeights } from "@/lib/people-data";
 import { downloadOfficialReport, previewOfficialReport, printOfficialReport, type OfficialReportOptions } from "@/lib/official-pdf";
 
 const medals = ["🥇", "🥈", "🥉"];
