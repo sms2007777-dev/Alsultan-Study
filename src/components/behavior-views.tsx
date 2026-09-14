@@ -118,10 +118,13 @@ export function ViolationsView({ userId, canManage = false, roles = [] }: { user
 
 function ViolationComposer({ userId, students, types, onSaved }: {
   userId: string | undefined;
-  students: { id: string; name: string }[];
+  students: Awaited<ReturnType<typeof getStudentList>>;
   types: Awaited<ReturnType<typeof getBehaviorTypes>>;
   onSaved: () => void;
 }) {
+  const [gradeId, setGradeId] = useState("");
+  const [classId, setClassId] = useState("");
+  const [nameSearch, setNameSearch] = useState("");
   const [studentId, setStudentId] = useState("");
   const [system, setSystem] = useState<string>(violationSystems[0]);
   const [degree, setDegree] = useState(1);
@@ -135,12 +138,37 @@ function ViolationComposer({ userId, students, types, onSaved }: {
 
   const options = types.filter((t) => (t.violation_degree ?? 1) === degree && (t.violation_system ?? "داخل المدرسة") === system);
 
+  const gradeOptions = useMemo(() => {
+    const map = new Map<string, string>();
+    for (const s of students) {
+      if (s.classes?.grade_id && s.classes.grades?.name && !map.has(s.classes.grade_id)) map.set(s.classes.grade_id, s.classes.grades.name);
+    }
+    return Array.from(map.entries()).map(([id, name]) => ({ id, name }));
+  }, [students]);
+
+  const classOptions = useMemo(() => {
+    const map = new Map<string, string>();
+    for (const s of students) {
+      if (s.class_id && s.classes?.name && (!gradeId || s.classes?.grade_id === gradeId) && !map.has(s.class_id)) map.set(s.class_id, s.classes.name);
+    }
+    return Array.from(map.entries()).map(([id, name]) => ({ id, name }));
+  }, [students, gradeId]);
+
+  const filteredStudents = useMemo(() => {
+    let list = students;
+    if (gradeId) list = list.filter((s) => s.classes?.grade_id === gradeId);
+    if (classId) list = list.filter((s) => s.class_id === classId);
+    const q = nameSearch.trim();
+    if (q) list = list.filter((s) => s.full_name.includes(q) || s.student_number.includes(q));
+    return list;
+  }, [students, gradeId, classId, nameSearch]);
+
   function add() {
     if (!studentId) { toast.error("اختر الطالب"); return; }
     if (!category) { toast.error("اختر وصف السلوك"); return; }
     const t = options.find((x) => x.name === category);
     setPending([...pending, {
-      key: `${Date.now()}-${pending.length}`, studentId, studentName: students.find((s) => s.id === studentId)?.name ?? "طالب",
+      key: `${Date.now()}-${pending.length}`, studentId, studentName: students.find((s) => s.id === studentId)?.full_name ?? "طالب",
       system, degree, category, behaviorTypeId: t?.id, guideCategory: t?.guide_category ?? null,
       severity: (t?.severity ?? "medium") as Severity, deduction, occurrence, occurredAt: date, notes,
     }]);
