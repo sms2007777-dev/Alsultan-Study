@@ -422,6 +422,7 @@ export type Database = {
           severity: Database["public"]["Enums"]["severity_level"]
           updated_at: string
           violation_degree: number | null
+          violation_system: string
         }
         Insert: {
           created_at?: string
@@ -436,6 +437,7 @@ export type Database = {
           severity?: Database["public"]["Enums"]["severity_level"]
           updated_at?: string
           violation_degree?: number | null
+          violation_system?: string
         }
         Update: {
           created_at?: string
@@ -450,6 +452,7 @@ export type Database = {
           severity?: Database["public"]["Enums"]["severity_level"]
           updated_at?: string
           violation_degree?: number | null
+          violation_system?: string
         }
         Relationships: [
           {
@@ -478,6 +481,7 @@ export type Database = {
           is_cancelled: boolean
           location: string | null
           occurred_at: string
+          occurrence: number | null
           reported_by: string
           resolution: string | null
           severity: Database["public"]["Enums"]["severity_level"]
@@ -486,6 +490,7 @@ export type Database = {
           updated_at: string
           updated_by: string | null
           violation_degree: number | null
+          violation_system: string | null
         }
         Insert: {
           assigned_to?: string | null
@@ -503,6 +508,7 @@ export type Database = {
           is_cancelled?: boolean
           location?: string | null
           occurred_at?: string
+          occurrence?: number | null
           reported_by: string
           resolution?: string | null
           severity: Database["public"]["Enums"]["severity_level"]
@@ -511,6 +517,7 @@ export type Database = {
           updated_at?: string
           updated_by?: string | null
           violation_degree?: number | null
+          violation_system?: string | null
         }
         Update: {
           assigned_to?: string | null
@@ -528,6 +535,7 @@ export type Database = {
           is_cancelled?: boolean
           location?: string | null
           occurred_at?: string
+          occurrence?: number | null
           reported_by?: string
           resolution?: string | null
           severity?: Database["public"]["Enums"]["severity_level"]
@@ -536,6 +544,7 @@ export type Database = {
           updated_at?: string
           updated_by?: string | null
           violation_degree?: number | null
+          violation_system?: string | null
         }
         Relationships: [
           {
