@@ -411,8 +411,8 @@ export function TeachersView() {
       <Checkbox key="c" checked={selected.has(t.id)} onCheckedChange={(v) => toggleSelect(t.id, v === true)} aria-label={`تحديد ${t.full_name}`} />,
       t.full_name, t.national_id ?? "—", t.roles.map((r) => roleLabels[r] ?? r).join("، "),
       subjectLinks.filter((s) => s.staff_id === t.id).map((s) => s.subjects?.name).filter(Boolean).join("، ") || "—",
-      assignments.filter((a) => a.staff_id === t.id).map((a) => classList.find((c) => c.id === a.class_id)?.name).filter(Boolean).join("، ") || "لا يوجد",
-      <div key="a" className="flex gap-1"><Button size="sm" variant="outline" onClick={() => setAssignFor({ id: t.id, name: t.full_name })}>إسناد فصول</Button><Button size="sm" variant="outline" onClick={() => setSubjectsFor({ id: t.id, name: t.full_name })}>المواد</Button><Button size="sm" variant="outline" onClick={() => setRolesFor({ id: t.id, name: t.full_name, roles: t.roles, specialty: t.staff_specialty })}>التكليفات</Button><Button size="sm" variant="outline" onClick={() => setPasswordFor({ id: t.id, name: t.full_name })}>كلمة المرور</Button><Button size="icon" variant="ghost" aria-label="حذف" onClick={() => remove(t.id, t.full_name)}><Trash2 className="size-4 text-destructive" /></Button></div>,
+      [...new Set(assignments.filter((a) => a.staff_id === t.id).map((a) => classList.find((c) => c.id === a.class_id)?.name).filter(Boolean))].join("، ") || "لا يوجد",
+      <div key="a" className="flex gap-1"><Button size="sm" variant="outline" onClick={() => setAssignFor({ id: t.id, name: t.full_name })}>إسناد المواد والفصول</Button><Button size="sm" variant="outline" onClick={() => setRolesFor({ id: t.id, name: t.full_name, roles: t.roles, specialty: t.staff_specialty })}>التكليفات</Button><Button size="sm" variant="outline" onClick={() => setPasswordFor({ id: t.id, name: t.full_name })}>كلمة المرور</Button><Button size="icon" variant="ghost" aria-label="حذف" onClick={() => remove(t.id, t.full_name)}><Trash2 className="size-4 text-destructive" /></Button></div>,
     ])} />
 
     <div className="mt-6 rounded-lg border border-dashed p-8 text-center">
