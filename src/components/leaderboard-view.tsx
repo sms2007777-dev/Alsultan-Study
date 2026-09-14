@@ -140,6 +140,7 @@ export function LeaderboardView({ userId, roles }: { userId?: string | undefined
         <TabsTrigger value="students">المتصدرون بالنقاط</TabsTrigger>
         <TabsTrigger value="badges">الأكثر شارات</TabsTrigger>
         <TabsTrigger value="classes">ترتيب الفصول</TabsTrigger>
+        {ranking.data?.enabled && <TabsTrigger value="staff">ترتيب المعلمين</TabsTrigger>}
         {isAdmin && <TabsTrigger value="admin">إحصائيات المدير</TabsTrigger>}
         {isAdmin && <TabsTrigger value="reports">التقارير الرسمية</TabsTrigger>}
       </TabsList>
