@@ -269,9 +269,16 @@ export async function removeAssignment(id: string) {
 }
 
 export async function getMyAssignedClasses(userId: string) {
-  const { data, error } = await supabase.from("staff_class_assignments").select("id,class_id,is_homeroom,classes(id,name,grades(name))").eq("staff_id", userId);
+  const { data, error } = await supabase.from("staff_class_assignments").select("id,class_id,is_homeroom,subject_id,classes(id,name,grades(name))").eq("staff_id", userId);
   if (error) throw error;
-  return data;
+  // فصل واحد قد يُسند بأكثر من مادة، فنعرضه مرة واحدة
+  const unique = new Map<string, NonNullable<typeof data>[number]>();
+  for (const row of data ?? []) {
+    const prev = unique.get(row.class_id);
+    if (!prev) unique.set(row.class_id, row);
+    else if (row.is_homeroom && !prev.is_homeroom) unique.set(row.class_id, row);
+  }
+  return [...unique.values()];
 }
 
 export async function getBehaviorTypes() {
