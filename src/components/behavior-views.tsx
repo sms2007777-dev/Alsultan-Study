@@ -190,12 +190,12 @@ function ViolationComposer({ userId, students, types, onSaved }: {
   </div>;
 }
 
-const emptyType = (kind: "positive" | "violation") => ({ name: "", points: kind === "positive" ? 5 : 0, severity: "low" as Severity, degree: 1, guideCategory: "مخالفات طلاب المرحلة الابتدائية", hasDeduction: false, deduction: 1 });
+const emptyType = (kind: "positive" | "violation") => ({ name: "", points: kind === "positive" ? 5 : 0, severity: "low" as Severity, degree: 1, guideCategory: "مخالفات طلاب المرحلة الابتدائية", hasDeduction: false, deduction: 1, system: "داخل المدرسة" });
 
 export function TypesManager({ kind, schoolId, canManage = true }: { kind: "positive" | "violation"; schoolId: string | undefined; canManage?: boolean }) {
   const qc = useQueryClient();
   const types = useQuery({ queryKey: ["behavior-types"], queryFn: getBehaviorTypes });
-  const [form, setForm] = useState<{ id?: string; name: string; points: number; severity: Severity; degree: number; guideCategory: string; hasDeduction: boolean; deduction: number }>(emptyType(kind));
+  const [form, setForm] = useState<{ id?: string; name: string; points: number; severity: Severity; degree: number; guideCategory: string; hasDeduction: boolean; deduction: number; system: string }>(emptyType(kind));
   const items = (types.data ?? []).filter((t) => t.kind === kind);
 
   async function save() {
@@ -205,6 +205,7 @@ export function TypesManager({ kind, schoolId, canManage = true }: { kind: "posi
         ...(form.id ? { id: form.id } : {}), schoolId, kind, name: form.name, points: form.points, severity: form.severity,
         degree: kind === "violation" ? form.degree : null,
         guideCategory: kind === "violation" ? form.guideCategory : null,
+        system: kind === "violation" ? form.system : null,
         deduction: kind === "violation" && form.hasDeduction ? form.deduction : null,
       });
       toast.success("تم الحفظ"); setForm(emptyType(kind));
@@ -215,11 +216,11 @@ export function TypesManager({ kind, schoolId, canManage = true }: { kind: "posi
     try { await deleteBehaviorType(id); toast.success("تم الحذف"); qc.invalidateQueries({ queryKey: ["behavior-types"] }); }
     catch { toast.error("تعذر الحذف"); }
   }
-  const edit = (t: typeof items[number]) => setForm({ id: t.id, name: t.name, points: t.points, severity: t.severity, degree: t.violation_degree ?? 1, guideCategory: t.guide_category ?? "مخالفات طلاب المرحلة الابتدائية", hasDeduction: t.deduction_points != null, deduction: t.deduction_points ?? 1 });
+  const edit = (t: typeof items[number]) => setForm({ id: t.id, name: t.name, points: t.points, severity: t.severity, degree: t.violation_degree ?? 1, guideCategory: t.guide_category ?? "مخالفات طلاب المرحلة الابتدائية", hasDeduction: t.deduction_points != null, deduction: t.deduction_points ?? 1, system: t.violation_system ?? "داخل المدرسة" });
 
   const rows = items.map((t) => kind === "positive"
     ? [t.name, <Badge key="p">+{t.points}</Badge>, t.is_active ? "نشط" : "متوقف", canManage ? actions(t) : "—"]
-    : [`الدرجة ${t.violation_degree ?? 1}`, t.name, t.deduction_points != null ? `حسم ${t.deduction_points} درجة` : "بدون حسم", t.guide_category ?? "—", canManage ? actions(t) : "—"]);
+    : [t.violation_system ?? "داخل المدرسة", violationDegreeLabels[t.violation_degree ?? 1] ?? "—", t.name, t.deduction_points != null ? `حسم ${t.deduction_points} درجة` : "بدون حسم", canManage ? actions(t) : "—"]);
 
   function actions(t: typeof items[number]) {
     return <div key="a" className="flex gap-1">
@@ -229,7 +230,7 @@ export function TypesManager({ kind, schoolId, canManage = true }: { kind: "posi
   }
 
   return <div className="grid gap-5 lg:grid-cols-[1.4fr_1fr]">
-    <DataTable headers={kind === "positive" ? ["السلوك الإيجابي", "النقاط", "الحالة", "إجراءات"] : ["درجة المخالفة", "المخالفة", "درجة الحسم", "الفئة", "إجراءات"]} rows={rows} />
+    <DataTable headers={kind === "positive" ? ["السلوك الإيجابي", "النقاط", "الحالة", "إجراءات"] : ["النظام", "الدرجة", "وصف السلوك", "درجة الحسم", "إجراءات"]} rows={rows} />
     {canManage && <div className="space-y-4 rounded-lg border p-5">
       <h3 className="font-bold">{form.id ? "تعديل البند" : kind === "positive" ? "إضافة سلوك إيجابي" : "إضافة مخالفة"}</h3>
       {kind === "positive"
@@ -238,8 +239,9 @@ export function TypesManager({ kind, schoolId, canManage = true }: { kind: "posi
             <div><Label>النقاط</Label><Input className="mt-2" type="number" min={1} max={100} value={form.points} onChange={(e) => setForm({ ...form, points: Number(e.target.value) })} /></div>
           </>
         : <>
-            <div><Label>درجة المخالفة</Label><Select value={String(form.degree)} onValueChange={(v) => setForm({ ...form, degree: Number(v) })}><SelectTrigger className="mt-2"><SelectValue /></SelectTrigger><SelectContent>{[1,2,3,4,5].map((degree)=><SelectItem key={degree} value={String(degree)}>الدرجة {degree}</SelectItem>)}</SelectContent></Select></div>
-            <div><Label>المخالفة</Label><Input className="mt-2" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} /></div>
+            <div><Label>النظام</Label><Select value={form.system} onValueChange={(v) => setForm({ ...form, system: v })}><SelectTrigger className="mt-2"><SelectValue /></SelectTrigger><SelectContent>{violationSystems.map((s) => <SelectItem key={s} value={s}>{s}</SelectItem>)}</SelectContent></Select></div>
+            <div><Label>الدرجة</Label><Select value={String(form.degree)} onValueChange={(v) => setForm({ ...form, degree: Number(v), guideCategory: Number(v) >= 5 ? "مخالفات تجاه الهيئة التعليمية والإدارية" : form.guideCategory })}><SelectTrigger className="mt-2"><SelectValue /></SelectTrigger><SelectContent>{[1,2,3,4,5,6].map((degree)=><SelectItem key={degree} value={String(degree)}>{violationDegreeLabels[degree]}</SelectItem>)}</SelectContent></Select></div>
+            <div><Label>وصف السلوك</Label><Input className="mt-2" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} /></div>
             <div className="flex items-center justify-between rounded-md border p-3"><Label htmlFor="has-deduction">هل عليها حسم درجات؟</Label><input id="has-deduction" type="checkbox" className="size-4" checked={form.hasDeduction} onChange={(e) => setForm({ ...form, hasDeduction: e.target.checked })} /></div>
             {form.hasDeduction && <div><Label>درجة الحسم</Label><Input className="mt-2" type="number" min={1} max={100} value={form.deduction} onChange={(e) => setForm({ ...form, deduction: Number(e.target.value) })} /></div>}
             <div><Label>فئة الدليل</Label><Select value={form.guideCategory} onValueChange={(v)=>setForm({...form,guideCategory:v})}><SelectTrigger className="mt-2"><SelectValue/></SelectTrigger><SelectContent><SelectItem value="مخالفات طلاب المرحلة الابتدائية">مخالفات طلاب المرحلة الابتدائية</SelectItem><SelectItem value="مخالفات طلاب المرحلة المتوسطة">مخالفات طلاب المرحلة المتوسطة</SelectItem><SelectItem value="مخالفات طلاب المرحلة الثانوية">مخالفات طلاب المرحلة الثانوية</SelectItem><SelectItem value="مخالفات تجاه الهيئة التعليمية والإدارية">تجاه الهيئة التعليمية والإدارية</SelectItem></SelectContent></Select></div>
@@ -322,10 +324,10 @@ export function BehaviorRulesView({ canManage }: { canManage: boolean }) {
   return <Module title="قواعد السلوك والمواظبة" subtitle="بنود المخالفات لكل مرحلة ودرجة، مع التفعيل والتعطيل والتعديل">
     <div className="mb-5 grid gap-3 sm:grid-cols-2 lg:w-2/3">
       <div><Label>المرحلة / الفئة</Label><Select value={category} onValueChange={setCategory}><SelectTrigger className="mt-2"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="all">كل الفئات</SelectItem>{categories.map((c) => <SelectItem key={c} value={c}>{c}</SelectItem>)}</SelectContent></Select></div>
-      <div><Label>الدرجة</Label><Select value={degree} onValueChange={setDegree}><SelectTrigger className="mt-2"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="all">كل الدرجات</SelectItem>{[1,2,3,4,5].map((d) => <SelectItem key={d} value={String(d)}>الدرجة {d}</SelectItem>)}</SelectContent></Select></div>
+      <div><Label>الدرجة</Label><Select value={degree} onValueChange={setDegree}><SelectTrigger className="mt-2"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="all">كل الدرجات</SelectItem>{[1,2,3,4,5,6].map((d) => <SelectItem key={d} value={String(d)}>{violationDegreeLabels[d]}</SelectItem>)}</SelectContent></Select></div>
     </div>
-    <DataTable headers={["درجة المخالفة", "المخالفة", "درجة الحسم", "الفئة", "الحالة"]} rows={filtered.map((t) => [
-      `الدرجة ${t.violation_degree ?? 1}`, t.name, t.deduction_points != null ? `حسم ${t.deduction_points} درجة` : "بدون حسم", t.guide_category ?? "—",
+    <DataTable headers={["النظام", "الدرجة", "وصف السلوك", "درجة الحسم", "الفئة", "الحالة"]} rows={filtered.map((t) => [
+      t.violation_system ?? "داخل المدرسة", violationDegreeLabels[t.violation_degree ?? 1] ?? "—", t.name, t.deduction_points != null ? `حسم ${t.deduction_points} درجة` : "بدون حسم", t.guide_category ?? "—",
       canManage
         ? <label key="s" className="flex items-center gap-2 text-sm"><input type="checkbox" className="size-4" checked={t.is_active} onChange={(e) => toggle(t.id, e.target.checked)} />{t.is_active ? "مفعّل" : "معطّل"}</label>
         : (t.is_active ? "مفعّل" : "معطّل"),
