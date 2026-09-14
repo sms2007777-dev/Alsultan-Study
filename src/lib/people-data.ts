@@ -174,6 +174,18 @@ async function rolesByUser() {
   return map;
 }
 
+export async function getStaffDirectory() {
+  const [profiles, roleMap] = await Promise.all([
+    supabase.from("profiles").select("id,full_name,staff_specialty").order("full_name"),
+    rolesByUser(),
+  ]);
+  if (profiles.error) throw profiles.error;
+  return (profiles.data ?? []).map((p) => {
+    const roles = roleMap.get(p.id) ?? [];
+    return { id: p.id, full_name: p.full_name, roles, role: primaryRole(roles) };
+  });
+}
+
 export async function getTeacherList() {
   const [profiles, roleMap, assignments, subjectLinks] = await Promise.all([
     supabase.from("profiles").select("id,full_name,phone,national_id,email,username,is_active,staff_specialty").order("full_name"),
