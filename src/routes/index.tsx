@@ -40,9 +40,18 @@ function Index() {
   const [branding, setBranding] = useState<{ name: string; logoUrl: string | null }>({ name: "منصة السلطان الذكية", logoUrl: null });
 
   useEffect(() => {
-    supabase.auth.getUser().then(({ data }) => { if (data.user) navigate({ to: "/dashboard", replace: true }); });
+    supabase.auth.getUser().then(({ data }) => { setActiveEmail(data.user?.email ?? null); });
     loadBranding().then(setBranding).catch(() => undefined);
-  }, [loadBranding, navigate]);
+  }, [loadBranding]);
+
+  /** يمنع بقاء جلسة حساب سابق على الجهاز نفسه قبل بدء دخول جديد. */
+  async function clearExistingSession() {
+    const { data } = await supabase.auth.getUser();
+    if (!data.user) return;
+    await supabase.auth.signOut();
+    queryClient.clear();
+    setActiveEmail(null);
+  }
 
   useEffect(() => {
     if (cooldown <= 0) return;
