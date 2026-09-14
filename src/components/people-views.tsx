@@ -63,6 +63,8 @@ export function StudentsView() {
   const [filterClass, setFilterClass] = useState("all");
   const [rawRows, setRawRows] = useState<RawRow[]>([]);
   const [importing, setImporting] = useState(false);
+  const [selected, setSelected] = useState<Set<string>>(new Set());
+  const [bulkDeleting, setBulkDeleting] = useState(false);
 
   const classList = classes.data ?? [];
   const gradeList = context.data?.grades ?? [];
@@ -123,6 +125,26 @@ export function StudentsView() {
   async function remove(id: string) {
     try { await deleteStudentRow(id); toast.success("تم حذف الطالب"); qc.invalidateQueries({ queryKey: ["student-list"] }); }
     catch { toast.error("تعذر حذف الطالب"); }
+  }
+  function toggleSelect(id: string, checked: boolean) {
+    setSelected((current) => { const next = new Set(current); if (checked) next.add(id); else next.delete(id); return next; });
+  }
+  function toggleSelectAll(checked: boolean) {
+    setSelected(checked ? new Set(rows.map((s) => s.id)) : new Set());
+  }
+  async function removeSelected() {
+    if (!selected.size) return;
+    if (!window.confirm(`سيتم حذف ${selected.size} طالبًا نهائيًا مع كل ما يتعلق بهم من سجلات. هل أنت متأكد؟`)) return;
+    setBulkDeleting(true);
+    let failed = 0;
+    for (const id of selected) {
+      try { await deleteStudentRow(id); } catch { failed++; }
+    }
+    setBulkDeleting(false);
+    setSelected(new Set());
+    qc.invalidateQueries({ queryKey: ["student-list"] });
+    qc.invalidateQueries({ queryKey: ["dashboard"] });
+    if (failed) toast.error(`تم الحذف مع تعذر حذف ${failed} طالب`); else toast.success("تم حذف الطلاب المحددين");
   }
   async function onFile(event: React.ChangeEvent<HTMLInputElement>) {
     const file = event.target.files?.[0];
@@ -242,7 +264,25 @@ export function StudentsView() {
     <div className="mb-4">
       <Input placeholder="بحث بالاسم أو رقم الطالب أو رقم الهوية" value={search} onChange={(e) => setSearch(e.target.value)} />
     </div>
-    <DataTable headers={["الاسم", "الصف", "الفصل", "رقم الطالب", "رقم الجوال", "إجراءات"]} rows={rows.map((s) => [
+    <div className="mb-3 flex flex-wrap items-center gap-3">
+      <label className="flex items-center gap-2 text-sm">
+        <Checkbox
+          checked={rows.length > 0 && rows.every((s) => selected.has(s.id))}
+          onCheckedChange={(v) => toggleSelectAll(v === true)}
+          aria-label="تحديد جميع الطلاب"
+        />
+        تحديد الكل ({rows.length})
+      </label>
+      {selected.size > 0 && <>
+        <Badge variant="secondary">{selected.size} محدد</Badge>
+        <Button size="sm" variant="destructive" disabled={bulkDeleting} onClick={removeSelected}>
+          <Trash2 /> {bulkDeleting ? "جارٍ الحذف..." : `حذف المحدد (${selected.size})`}
+        </Button>
+        <Button size="sm" variant="ghost" onClick={() => setSelected(new Set())}>إلغاء التحديد</Button>
+      </>}
+    </div>
+    <DataTable headers={["تحديد", "الاسم", "الصف", "الفصل", "رقم الطالب", "رقم الجوال", "إجراءات"]} rows={rows.map((s) => [
+      <Checkbox key="c" checked={selected.has(s.id)} onCheckedChange={(v) => toggleSelect(s.id, v === true)} aria-label={`تحديد ${s.full_name}`} />,
       s.full_name, s.classes?.grades?.name ?? "—", s.classes?.name ?? "غير مسند", s.national_id ?? s.student_number, s.phone ?? "—",
       <div key="a" className="flex gap-1"><Button size="icon" variant="ghost" aria-label="تعديل" onClick={() => openEdit(s)}><Pencil className="size-4" /></Button><Button size="icon" variant="ghost" aria-label="حذف" onClick={() => remove(s.id)}><Trash2 className="size-4 text-destructive" /></Button></div>,
     ])} />
