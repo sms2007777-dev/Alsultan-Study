@@ -12,7 +12,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/u
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { DataTable, Empty, Loading, Module, formatDate } from "@/components/shared-ui";
 import { CancelledBadge, RecordActions, useRecordPolicy } from "@/components/record-actions";
-import { addPositive, addViolation, severityLabels, type Severity } from "@/lib/school-data";
+import { addPositive, addViolation, addViolations, occurrenceLabels, severityLabels, violationDegreeLabels, violationSystems, type Severity } from "@/lib/school-data";
 import {
   deleteBehaviorType, setBehaviorTypeActive, deletePositiveRecord, deleteViolationRecord, getBehaviorTypes, getBoardsData,
   getPositiveRecords, getSchoolContext, getStudentList, getViolationRecords, saveBehaviorType,
@@ -23,6 +23,12 @@ function useStudents() {
   return useQuery({ queryKey: ["student-list"], queryFn: getStudentList });
 }
 
+type PendingViolation = {
+  key: string; studentId: string; studentName: string; system: string; degree: number;
+  category: string; behaviorTypeId?: string | undefined; guideCategory?: string | null | undefined; severity: Severity;
+  deduction: number | null; occurrence: number; occurredAt: string; notes: string;
+};
+
 export function ViolationsView({ userId, canManage = false, roles = [] }: { userId: string | undefined; canManage?: boolean; roles?: string[] }) {
   const qc = useQueryClient();
   const students = useStudents();
@@ -31,7 +37,7 @@ export function ViolationsView({ userId, canManage = false, roles = [] }: { user
   const context = useQuery({ queryKey: ["school-context"], queryFn: getSchoolContext });
   const [open, setOpen] = useState(false);
   const [editId, setEditId] = useState<string | null>(null);
-  const [form, setForm] = useState<{ studentId: string; category: string; description: string; severity: Severity; status: string; degree: number; deduction: number | null }>({ studentId: "", category: "", description: "", severity: "medium", status: "open", degree: 1, deduction: null });
+  const [editForm, setEditForm] = useState<{ category: string; description: string; severity: Severity; status: string; degree: number; deduction: number | null; system: string; occurrence: number }>({ category: "", description: "", severity: "medium", status: "open", degree: 1, deduction: null, system: violationSystems[0], occurrence: 1 });
 
   const policy = useRecordPolicy(roles, userId);
   const [editReason, setEditReason] = useState("");
@@ -39,21 +45,19 @@ export function ViolationsView({ userId, canManage = false, roles = [] }: { user
   const violationTypes = (types.data ?? []).filter((t) => t.kind === "violation" && t.is_active);
   const studentName = (id: string) => students.data?.find((s) => s.id === id)?.full_name ?? "طالب";
 
-  function openNew() { const first = violationTypes[0]; setEditId(null); setForm({ studentId: "", category: first?.name ?? "", description: "", severity: first?.severity ?? "medium", status: "open", degree: first?.violation_degree ?? 1, deduction: first?.deduction_points ?? null }); setOpen(true); }
-  async function save() {
-    if (!userId) return;
-    if (!editId && !form.studentId) { toast.error("اختر الطالب"); return; }
-    if (!form.category.trim()) { toast.error("اختر نوع المخالفة"); return; }
+  async function saveEdit() {
+    if (!userId || !editId) return;
+    if (!editForm.category.trim()) { toast.error("اختر وصف السلوك"); return; }
+    if (!editReason.trim()) { toast.error("يرجى كتابة سبب التعديل"); return; }
+    if (!window.confirm("هل أنت متأكد من تعديل هذا السجل؟ سيتم تحديث البيانات والإحصائيات المرتبطة به.")) return;
     try {
-      if (editId) {
-        if (!editReason.trim()) { toast.error("يرجى كتابة سبب التعديل"); return; }
-        if (!window.confirm("هل أنت متأكد من تعديل هذا السجل؟ سيتم تحديث البيانات والإحصائيات المرتبطة به.")) return;
-        await updateViolationRecord(editId, { category: form.category, description: form.description, severity: form.severity, status: form.status, degree: form.degree, deduction: form.deduction, ...(userId ? { userId } : {}), editReason });
-      }
-      else { const selected = violationTypes.find((type) => type.name === form.category); await addViolation({ studentId: form.studentId, category: form.category, description: form.description || form.category, severity: form.severity, userId, degree: form.degree, deduction: form.deduction, ...(selected ? { behaviorTypeId: selected.id, guideCategory: selected.guide_category } : {}) }); }
-      toast.success("تم حفظ المخالفة"); setOpen(false); setEditReason("");
-      qc.invalidateQueries({ queryKey: ["violation-records"] }); qc.invalidateQueries({ queryKey: ["dashboard"] }); qc.invalidateQueries({ queryKey: ["boards"] });
+      await updateViolationRecord(editId, { category: editForm.category, description: editForm.description, severity: editForm.severity, status: editForm.status, degree: editForm.degree, deduction: editForm.deduction, system: editForm.system, occurrence: editForm.occurrence, userId, editReason });
+      toast.success("تم حفظ المخالفة"); setOpen(false); setEditId(null); setEditReason("");
+      invalidate();
     } catch { toast.error("تعذر الحفظ"); }
+  }
+  function invalidate() {
+    qc.invalidateQueries({ queryKey: ["violation-records"] }); qc.invalidateQueries({ queryKey: ["dashboard"] }); qc.invalidateQueries({ queryKey: ["boards"] });
   }
   async function remove(id: string) {
     try { await deleteViolationRecord(id); toast.success("تم الحذف"); qc.invalidateQueries({ queryKey: ["violation-records"] }); qc.invalidateQueries({ queryKey: ["boards"] }); }
@@ -61,18 +65,21 @@ export function ViolationsView({ userId, canManage = false, roles = [] }: { user
   }
 
   if (records.isLoading) return <Loading />;
-  return <Module title="المخالفات" subtitle="سجل مستقل للمخالفات السلوكية بدرجات الخطورة" actions={<Button onClick={openNew}><Plus /> تسجيل مخالفة</Button>}>
+  return <Module title="المخالفات" subtitle="تسجيل المخالفات حسب النظام والدرجة وسلوك الدليل ومرة التكرار" actions={<Button onClick={() => { setEditId(null); setOpen(true); }}><Plus /> تسجيل مخالفة</Button>}>
     <Tabs defaultValue="records" dir="rtl">
       <TabsList><TabsTrigger value="records">السجلات</TabsTrigger><TabsTrigger value="types">أنواع المخالفات</TabsTrigger></TabsList>
       <TabsContent value="records">
         <div className="mb-3 flex justify-end"><Button variant={showCancelled ? "secondary" : "outline"} size="sm" onClick={() => setShowCancelled(!showCancelled)}>{showCancelled ? "إخفاء الملغاة" : "عرض السجلات الملغاة"}</Button></div>
-        <DataTable headers={["درجة المخالفة", "المخالفة", "درجة الحسم", "الطالب", "الخطورة", "الحالة", "التاريخ", "الاعتماد", "إجراءات"]} rows={(records.data ?? []).filter((r) => showCancelled || !r.is_cancelled).map((r) => [
-          `الدرجة ${r.violation_degree ?? 1}`, r.category, r.deduction_points != null ? `حسم ${r.deduction_points} درجة` : "بدون حسم",
-          studentName(r.student_id), <Badge key="s" variant={r.severity === "critical" || r.severity === "high" ? "destructive" : "outline"}>{severityLabels[r.severity]}</Badge>,
+        <DataTable headers={["النظام", "الدرجة", "وصف السلوك", "درجة الحسم", "مرة التكرار", "الطالب", "الحالة", "التاريخ", "الاعتماد", "إجراءات"]} rows={(records.data ?? []).filter((r) => showCancelled || !r.is_cancelled).map((r) => [
+          r.violation_system ?? "داخل المدرسة",
+          violationDegreeLabels[r.violation_degree ?? 1] ?? `الدرجة ${r.violation_degree ?? 1}`, r.category,
+          r.deduction_points != null ? `حسم ${r.deduction_points} درجة` : "بدون حسم",
+          r.occurrence ? occurrenceLabels[r.occurrence] : "—",
+          studentName(r.student_id),
           r.status === "open" ? "مفتوحة" : "تمت المعالجة", formatDate(r.occurred_at),
           r.is_cancelled ? <CancelledBadge key="c" reason={r.cancel_reason} /> : <Badge key="c" variant="secondary">معتمد</Badge>,
           <div key="a" className="flex gap-1">
-            {!r.is_cancelled && policy.canEdit(r.reported_by, r.created_at) && <Button size="icon" variant="ghost" aria-label="تعديل" title="تعديل" onClick={() => { setEditId(r.id); setEditReason(""); setForm({ studentId: r.student_id, category: r.category, description: r.description, severity: r.severity, status: r.status, degree: r.violation_degree ?? 1, deduction: r.deduction_points }); setOpen(true); }}><Pencil className="size-4" /></Button>}
+            {!r.is_cancelled && policy.canEdit(r.reported_by, r.created_at) && <Button size="icon" variant="ghost" aria-label="تعديل" title="تعديل" onClick={() => { setEditId(r.id); setEditReason(""); setEditForm({ category: r.category, description: r.description, severity: r.severity, status: r.status, degree: r.violation_degree ?? 1, deduction: r.deduction_points, system: r.violation_system ?? violationSystems[0], occurrence: r.occurrence ?? 1 }); setOpen(true); }}><Pencil className="size-4" /></Button>}
             <RecordActions entity="behavior_violations" id={r.id} isCancelled={r.is_cancelled}
               canCancel={policy.canCancel(r.reported_by, r.created_at)} canRestore={policy.isAdmin} canDelete={policy.isMainAdmin}
               invalidate={[["violation-records"], ["dashboard"], ["boards"], ["student-profile"], ["cancelled-records"]]} />
@@ -83,28 +90,112 @@ export function ViolationsView({ userId, canManage = false, roles = [] }: { user
       <TabsContent value="types"><TypesManager kind="violation" schoolId={context.data?.school?.id} canManage={canManage} /></TabsContent>
     </Tabs>
 
-    <Dialog open={open} onOpenChange={setOpen}><DialogContent dir="rtl"><DialogHeader><DialogTitle>{editId ? "تعديل مخالفة" : "تسجيل مخالفة"}</DialogTitle></DialogHeader>
-      <div className="space-y-4">
-        {!editId && <div><Label>الطالب</Label><Select value={form.studentId} onValueChange={(v) => setForm({ ...form, studentId: v })}><SelectTrigger className="mt-2"><SelectValue placeholder="اختر الطالب" /></SelectTrigger><SelectContent>{(students.data ?? []).map((s) => <SelectItem key={s.id} value={s.id}>{s.full_name}</SelectItem>)}</SelectContent></Select></div>}
-        <div><Label>درجة المخالفة</Label><Select value={String(form.degree)} onValueChange={(v) => setForm({ ...form, degree: Number(v) })}><SelectTrigger className="mt-2"><SelectValue /></SelectTrigger><SelectContent>{[1,2,3,4,5].map((d) => <SelectItem key={d} value={String(d)}>الدرجة {d}</SelectItem>)}</SelectContent></Select></div>
-        <div><Label>المخالفة</Label><Select value={form.category} onValueChange={(v) => { const t = violationTypes.find((x) => x.name === v); setForm({ ...form, category: v, severity: t?.severity ?? form.severity, degree: t?.violation_degree ?? form.degree, deduction: t?.deduction_points ?? null }); }}><SelectTrigger className="mt-2"><SelectValue placeholder="اختر المخالفة" /></SelectTrigger><SelectContent>{violationTypes.filter((t) => (t.violation_degree ?? 1) === form.degree).map((t) => <SelectItem key={t.id} value={t.name}>{t.name}</SelectItem>)}</SelectContent></Select></div>
-        <div className="grid grid-cols-2 gap-3 rounded-md border p-3"><div className="flex items-center gap-2"><input id="rec-deduction" type="checkbox" className="size-4" checked={form.deduction != null} onChange={(e) => setForm({ ...form, deduction: e.target.checked ? 1 : null })} /><Label htmlFor="rec-deduction">عليها حسم</Label></div>{form.deduction != null && <Input type="number" min={1} max={100} value={form.deduction} onChange={(e) => setForm({ ...form, deduction: Number(e.target.value) })} />}</div>
-        <div><Label>درجة الخطورة</Label><Select value={form.severity} onValueChange={(v) => setForm({ ...form, severity: v as Severity })}><SelectTrigger className="mt-2"><SelectValue /></SelectTrigger><SelectContent>{Object.entries(severityLabels).map(([value, label]) => <SelectItem key={value} value={value}>{label}</SelectItem>)}</SelectContent></Select></div>
-        {editId && <div><Label>الحالة</Label><Select value={form.status} onValueChange={(v) => setForm({ ...form, status: v })}><SelectTrigger className="mt-2"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="open">مفتوحة</SelectItem><SelectItem value="resolved">تمت المعالجة</SelectItem></SelectContent></Select></div>}
-        <div><Label>الوصف</Label><Textarea className="mt-2" value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} /></div>
-        {editId && <div><Label>سبب التعديل</Label><Textarea className="mt-2" value={editReason} onChange={(e) => setEditReason(e.target.value)} placeholder="مثال: تصحيح نوع المخالفة" /></div>}
-        <Button className="w-full" onClick={save}>حفظ</Button>
-      </div>
-    </DialogContent></Dialog>
+    <Dialog open={open} onOpenChange={(v) => { setOpen(v); if (!v) setEditId(null); }}>
+      <DialogContent dir="rtl" className="max-h-[90vh] overflow-y-auto">
+        <DialogHeader><DialogTitle>{editId ? "تعديل مخالفة" : "تسجيل مخالفة"}</DialogTitle></DialogHeader>
+        {editId
+          ? <div className="space-y-4">
+              <div><Label>النظام</Label><Select value={editForm.system} onValueChange={(v) => setEditForm({ ...editForm, system: v })}><SelectTrigger className="mt-2"><SelectValue /></SelectTrigger><SelectContent>{violationSystems.map((s) => <SelectItem key={s} value={s}>{s}</SelectItem>)}</SelectContent></Select></div>
+              <div><Label>الدرجة</Label><Select value={String(editForm.degree)} onValueChange={(v) => setEditForm({ ...editForm, degree: Number(v) })}><SelectTrigger className="mt-2"><SelectValue /></SelectTrigger><SelectContent>{[1,2,3,4,5,6].map((d) => <SelectItem key={d} value={String(d)}>{violationDegreeLabels[d]}</SelectItem>)}</SelectContent></Select></div>
+              <div><Label>وصف السلوك</Label><Select value={editForm.category} onValueChange={(v) => { const t = violationTypes.find((x) => x.name === v); setEditForm({ ...editForm, category: v, severity: t?.severity ?? editForm.severity, deduction: t?.deduction_points ?? editForm.deduction }); }}><SelectTrigger className="mt-2"><SelectValue placeholder="اختر وصف السلوك" /></SelectTrigger><SelectContent>{violationTypes.filter((t) => (t.violation_degree ?? 1) === editForm.degree && (t.violation_system ?? "داخل المدرسة") === editForm.system).map((t) => <SelectItem key={t.id} value={t.name}>{t.name}</SelectItem>)}</SelectContent></Select></div>
+              <div><Label>درجة الحسم</Label><Input className="mt-2" type="number" min={0} max={100} value={editForm.deduction ?? 0} onChange={(e) => setEditForm({ ...editForm, deduction: Number(e.target.value) || null })} /></div>
+              <div><Label>مرة التكرار</Label><Select value={String(editForm.occurrence)} onValueChange={(v) => setEditForm({ ...editForm, occurrence: Number(v) })}><SelectTrigger className="mt-2"><SelectValue /></SelectTrigger><SelectContent>{[1,2,3,4].map((o) => <SelectItem key={o} value={String(o)}>{occurrenceLabels[o]}</SelectItem>)}</SelectContent></Select></div>
+              <div><Label>الحالة</Label><Select value={editForm.status} onValueChange={(v) => setEditForm({ ...editForm, status: v })}><SelectTrigger className="mt-2"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="open">مفتوحة</SelectItem><SelectItem value="resolved">تمت المعالجة</SelectItem></SelectContent></Select></div>
+              <div><Label>ملاحظات</Label><Textarea className="mt-2" value={editForm.description} onChange={(e) => setEditForm({ ...editForm, description: e.target.value })} /></div>
+              <div><Label>سبب التعديل</Label><Textarea className="mt-2" value={editReason} onChange={(e) => setEditReason(e.target.value)} placeholder="مثال: تصحيح وصف السلوك" /></div>
+              <Button className="w-full" onClick={saveEdit}>حفظ</Button>
+            </div>
+          : <ViolationComposer
+              userId={userId}
+              students={(students.data ?? []).map((s) => ({ id: s.id, name: s.full_name }))}
+              types={violationTypes}
+              onSaved={() => { invalidate(); setOpen(false); }}
+            />}
+      </DialogContent>
+    </Dialog>
   </Module>;
 }
 
-const emptyType = (kind: "positive" | "violation") => ({ name: "", points: kind === "positive" ? 5 : 0, severity: "low" as Severity, degree: 1, guideCategory: "مخالفات طلاب المرحلة الابتدائية", hasDeduction: false, deduction: 1 });
+function ViolationComposer({ userId, students, types, onSaved }: {
+  userId: string | undefined;
+  students: { id: string; name: string }[];
+  types: Awaited<ReturnType<typeof getBehaviorTypes>>;
+  onSaved: () => void;
+}) {
+  const [studentId, setStudentId] = useState("");
+  const [system, setSystem] = useState<string>(violationSystems[0]);
+  const [degree, setDegree] = useState(1);
+  const [category, setCategory] = useState("");
+  const [deduction, setDeduction] = useState<number | null>(null);
+  const [occurrence, setOccurrence] = useState(1);
+  const [date, setDate] = useState(() => new Date().toISOString().slice(0, 10));
+  const [notes, setNotes] = useState("");
+  const [pending, setPending] = useState<PendingViolation[]>([]);
+  const [busy, setBusy] = useState(false);
+
+  const options = types.filter((t) => (t.violation_degree ?? 1) === degree && (t.violation_system ?? "داخل المدرسة") === system);
+
+  function add() {
+    if (!studentId) { toast.error("اختر الطالب"); return; }
+    if (!category) { toast.error("اختر وصف السلوك"); return; }
+    const t = options.find((x) => x.name === category);
+    setPending([...pending, {
+      key: `${Date.now()}-${pending.length}`, studentId, studentName: students.find((s) => s.id === studentId)?.name ?? "طالب",
+      system, degree, category, behaviorTypeId: t?.id, guideCategory: t?.guide_category ?? null,
+      severity: (t?.severity ?? "medium") as Severity, deduction, occurrence, occurredAt: date, notes,
+    }]);
+    setCategory(""); setDeduction(null); setNotes("");
+    toast.success("تمت إضافة المخالفة إلى القائمة");
+  }
+
+  async function save() {
+    if (!userId) return;
+    if (!pending.length) { toast.error("أضف مخالفة واحدة على الأقل"); return; }
+    setBusy(true);
+    try {
+      await addViolations(pending.map((p) => ({
+        studentId: p.studentId, category: p.category, description: p.notes || p.category, severity: p.severity,
+        userId, behaviorTypeId: p.behaviorTypeId, degree: p.degree, guideCategory: p.guideCategory,
+        deduction: p.deduction, system: p.system, occurrence: p.occurrence,
+        occurredAt: new Date(`${p.occurredAt}T08:00:00`).toISOString(),
+      })));
+      toast.success("تم حفظ المخالفات");
+      setPending([]); onSaved();
+    } catch { toast.error("تعذر الحفظ"); } finally { setBusy(false); }
+  }
+
+  return <div className="space-y-4">
+    <div><Label>الطالب</Label><Select value={studentId} onValueChange={setStudentId}><SelectTrigger className="mt-2"><SelectValue placeholder="اختر الطالب" /></SelectTrigger><SelectContent>{students.map((s) => <SelectItem key={s.id} value={s.id}>{s.name}</SelectItem>)}</SelectContent></Select></div>
+    <div><Label>النظام</Label><Select value={system} onValueChange={(v) => { setSystem(v); setCategory(""); setDeduction(null); }}><SelectTrigger className="mt-2"><SelectValue /></SelectTrigger><SelectContent>{violationSystems.map((s) => <SelectItem key={s} value={s}>{s}</SelectItem>)}</SelectContent></Select></div>
+    <div><Label>الدرجة</Label><Select value={String(degree)} onValueChange={(v) => { setDegree(Number(v)); setCategory(""); setDeduction(null); }}><SelectTrigger className="mt-2"><SelectValue /></SelectTrigger><SelectContent>{[1,2,3,4,5,6].map((d) => <SelectItem key={d} value={String(d)}>{violationDegreeLabels[d]}</SelectItem>)}</SelectContent></Select></div>
+    <div><Label>وصف السلوك</Label><Select value={category} onValueChange={(v) => { setCategory(v); setDeduction(options.find((t) => t.name === v)?.deduction_points ?? null); }}><SelectTrigger className="mt-2"><SelectValue placeholder={options.length ? "اختر وصف السلوك" : "لا توجد بنود لهذه الدرجة"} /></SelectTrigger><SelectContent>{options.map((t) => <SelectItem key={t.id} value={t.name}>{t.name}</SelectItem>)}</SelectContent></Select></div>
+    <div><Label>درجة الحسم</Label><Input className="mt-2" type="number" min={0} max={100} value={deduction ?? 0} onChange={(e) => setDeduction(Number(e.target.value) || null)} /></div>
+    <div><Label>مرة التكرار</Label><Select value={String(occurrence)} onValueChange={(v) => setOccurrence(Number(v))}><SelectTrigger className="mt-2"><SelectValue /></SelectTrigger><SelectContent>{[1,2,3,4].map((o) => <SelectItem key={o} value={String(o)}>{occurrenceLabels[o]}</SelectItem>)}</SelectContent></Select></div>
+    <div><Label>التاريخ</Label><Input className="mt-2" type="date" value={date} onChange={(e) => setDate(e.target.value)} /></div>
+    <div><Label>ملاحظات (اختياري)</Label><Textarea className="mt-2" value={notes} onChange={(e) => setNotes(e.target.value)} /></div>
+    <Button variant="outline" className="w-full" onClick={add}><Plus className="size-4" /> إضافة المخالفة</Button>
+
+    {pending.length > 0 && <div className="space-y-2 rounded-lg border p-3">
+      <p className="text-sm font-bold">المخالفات المضافة ({pending.length})</p>
+      {pending.map((p) => <div key={p.key} className="flex items-start justify-between gap-2 rounded-md bg-muted/40 p-2 text-xs">
+        <div className="space-y-1">
+          <p className="font-bold">{p.studentName} — {p.category}</p>
+          <p className="text-muted-foreground">{p.system} · {violationDegreeLabels[p.degree]} · {occurrenceLabels[p.occurrence]} · {p.deduction != null ? `حسم ${p.deduction}` : "بدون حسم"} · {p.occurredAt}</p>
+        </div>
+        <Button size="icon" variant="ghost" aria-label="إزالة" onClick={() => setPending(pending.filter((x) => x.key !== p.key))}><Trash2 className="size-4 text-destructive" /></Button>
+      </div>)}
+    </div>}
+
+    <Button className="w-full" onClick={save} disabled={busy}>{busy ? "جارٍ الحفظ..." : "حفظ"}</Button>
+  </div>;
+}
+
+const emptyType = (kind: "positive" | "violation") => ({ name: "", points: kind === "positive" ? 5 : 0, severity: "low" as Severity, degree: 1, guideCategory: "مخالفات طلاب المرحلة الابتدائية", hasDeduction: false, deduction: 1, system: "داخل المدرسة" });
 
 export function TypesManager({ kind, schoolId, canManage = true }: { kind: "positive" | "violation"; schoolId: string | undefined; canManage?: boolean }) {
   const qc = useQueryClient();
   const types = useQuery({ queryKey: ["behavior-types"], queryFn: getBehaviorTypes });
-  const [form, setForm] = useState<{ id?: string; name: string; points: number; severity: Severity; degree: number; guideCategory: string; hasDeduction: boolean; deduction: number }>(emptyType(kind));
+  const [form, setForm] = useState<{ id?: string; name: string; points: number; severity: Severity; degree: number; guideCategory: string; hasDeduction: boolean; deduction: number; system: string }>(emptyType(kind));
   const items = (types.data ?? []).filter((t) => t.kind === kind);
 
   async function save() {
@@ -114,6 +205,7 @@ export function TypesManager({ kind, schoolId, canManage = true }: { kind: "posi
         ...(form.id ? { id: form.id } : {}), schoolId, kind, name: form.name, points: form.points, severity: form.severity,
         degree: kind === "violation" ? form.degree : null,
         guideCategory: kind === "violation" ? form.guideCategory : null,
+        system: kind === "violation" ? form.system : null,
         deduction: kind === "violation" && form.hasDeduction ? form.deduction : null,
       });
       toast.success("تم الحفظ"); setForm(emptyType(kind));
@@ -124,11 +216,11 @@ export function TypesManager({ kind, schoolId, canManage = true }: { kind: "posi
     try { await deleteBehaviorType(id); toast.success("تم الحذف"); qc.invalidateQueries({ queryKey: ["behavior-types"] }); }
     catch { toast.error("تعذر الحذف"); }
   }
-  const edit = (t: typeof items[number]) => setForm({ id: t.id, name: t.name, points: t.points, severity: t.severity, degree: t.violation_degree ?? 1, guideCategory: t.guide_category ?? "مخالفات طلاب المرحلة الابتدائية", hasDeduction: t.deduction_points != null, deduction: t.deduction_points ?? 1 });
+  const edit = (t: typeof items[number]) => setForm({ id: t.id, name: t.name, points: t.points, severity: t.severity, degree: t.violation_degree ?? 1, guideCategory: t.guide_category ?? "مخالفات طلاب المرحلة الابتدائية", hasDeduction: t.deduction_points != null, deduction: t.deduction_points ?? 1, system: t.violation_system ?? "داخل المدرسة" });
 
   const rows = items.map((t) => kind === "positive"
     ? [t.name, <Badge key="p">+{t.points}</Badge>, t.is_active ? "نشط" : "متوقف", canManage ? actions(t) : "—"]
-    : [`الدرجة ${t.violation_degree ?? 1}`, t.name, t.deduction_points != null ? `حسم ${t.deduction_points} درجة` : "بدون حسم", t.guide_category ?? "—", canManage ? actions(t) : "—"]);
+    : [t.violation_system ?? "داخل المدرسة", violationDegreeLabels[t.violation_degree ?? 1] ?? "—", t.name, t.deduction_points != null ? `حسم ${t.deduction_points} درجة` : "بدون حسم", canManage ? actions(t) : "—"]);
 
   function actions(t: typeof items[number]) {
     return <div key="a" className="flex gap-1">
@@ -138,7 +230,7 @@ export function TypesManager({ kind, schoolId, canManage = true }: { kind: "posi
   }
 
   return <div className="grid gap-5 lg:grid-cols-[1.4fr_1fr]">
-    <DataTable headers={kind === "positive" ? ["السلوك الإيجابي", "النقاط", "الحالة", "إجراءات"] : ["درجة المخالفة", "المخالفة", "درجة الحسم", "الفئة", "إجراءات"]} rows={rows} />
+    <DataTable headers={kind === "positive" ? ["السلوك الإيجابي", "النقاط", "الحالة", "إجراءات"] : ["النظام", "الدرجة", "وصف السلوك", "درجة الحسم", "إجراءات"]} rows={rows} />
     {canManage && <div className="space-y-4 rounded-lg border p-5">
       <h3 className="font-bold">{form.id ? "تعديل البند" : kind === "positive" ? "إضافة سلوك إيجابي" : "إضافة مخالفة"}</h3>
       {kind === "positive"
@@ -147,8 +239,9 @@ export function TypesManager({ kind, schoolId, canManage = true }: { kind: "posi
             <div><Label>النقاط</Label><Input className="mt-2" type="number" min={1} max={100} value={form.points} onChange={(e) => setForm({ ...form, points: Number(e.target.value) })} /></div>
           </>
         : <>
-            <div><Label>درجة المخالفة</Label><Select value={String(form.degree)} onValueChange={(v) => setForm({ ...form, degree: Number(v) })}><SelectTrigger className="mt-2"><SelectValue /></SelectTrigger><SelectContent>{[1,2,3,4,5].map((degree)=><SelectItem key={degree} value={String(degree)}>الدرجة {degree}</SelectItem>)}</SelectContent></Select></div>
-            <div><Label>المخالفة</Label><Input className="mt-2" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} /></div>
+            <div><Label>النظام</Label><Select value={form.system} onValueChange={(v) => setForm({ ...form, system: v })}><SelectTrigger className="mt-2"><SelectValue /></SelectTrigger><SelectContent>{violationSystems.map((s) => <SelectItem key={s} value={s}>{s}</SelectItem>)}</SelectContent></Select></div>
+            <div><Label>الدرجة</Label><Select value={String(form.degree)} onValueChange={(v) => setForm({ ...form, degree: Number(v), guideCategory: Number(v) >= 5 ? "مخالفات تجاه الهيئة التعليمية والإدارية" : form.guideCategory })}><SelectTrigger className="mt-2"><SelectValue /></SelectTrigger><SelectContent>{[1,2,3,4,5,6].map((degree)=><SelectItem key={degree} value={String(degree)}>{violationDegreeLabels[degree]}</SelectItem>)}</SelectContent></Select></div>
+            <div><Label>وصف السلوك</Label><Input className="mt-2" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} /></div>
             <div className="flex items-center justify-between rounded-md border p-3"><Label htmlFor="has-deduction">هل عليها حسم درجات؟</Label><input id="has-deduction" type="checkbox" className="size-4" checked={form.hasDeduction} onChange={(e) => setForm({ ...form, hasDeduction: e.target.checked })} /></div>
             {form.hasDeduction && <div><Label>درجة الحسم</Label><Input className="mt-2" type="number" min={1} max={100} value={form.deduction} onChange={(e) => setForm({ ...form, deduction: Number(e.target.value) })} /></div>}
             <div><Label>فئة الدليل</Label><Select value={form.guideCategory} onValueChange={(v)=>setForm({...form,guideCategory:v})}><SelectTrigger className="mt-2"><SelectValue/></SelectTrigger><SelectContent><SelectItem value="مخالفات طلاب المرحلة الابتدائية">مخالفات طلاب المرحلة الابتدائية</SelectItem><SelectItem value="مخالفات طلاب المرحلة المتوسطة">مخالفات طلاب المرحلة المتوسطة</SelectItem><SelectItem value="مخالفات طلاب المرحلة الثانوية">مخالفات طلاب المرحلة الثانوية</SelectItem><SelectItem value="مخالفات تجاه الهيئة التعليمية والإدارية">تجاه الهيئة التعليمية والإدارية</SelectItem></SelectContent></Select></div>
@@ -231,10 +324,10 @@ export function BehaviorRulesView({ canManage }: { canManage: boolean }) {
   return <Module title="قواعد السلوك والمواظبة" subtitle="بنود المخالفات لكل مرحلة ودرجة، مع التفعيل والتعطيل والتعديل">
     <div className="mb-5 grid gap-3 sm:grid-cols-2 lg:w-2/3">
       <div><Label>المرحلة / الفئة</Label><Select value={category} onValueChange={setCategory}><SelectTrigger className="mt-2"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="all">كل الفئات</SelectItem>{categories.map((c) => <SelectItem key={c} value={c}>{c}</SelectItem>)}</SelectContent></Select></div>
-      <div><Label>الدرجة</Label><Select value={degree} onValueChange={setDegree}><SelectTrigger className="mt-2"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="all">كل الدرجات</SelectItem>{[1,2,3,4,5].map((d) => <SelectItem key={d} value={String(d)}>الدرجة {d}</SelectItem>)}</SelectContent></Select></div>
+      <div><Label>الدرجة</Label><Select value={degree} onValueChange={setDegree}><SelectTrigger className="mt-2"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="all">كل الدرجات</SelectItem>{[1,2,3,4,5,6].map((d) => <SelectItem key={d} value={String(d)}>{violationDegreeLabels[d]}</SelectItem>)}</SelectContent></Select></div>
     </div>
-    <DataTable headers={["درجة المخالفة", "المخالفة", "درجة الحسم", "الفئة", "الحالة"]} rows={filtered.map((t) => [
-      `الدرجة ${t.violation_degree ?? 1}`, t.name, t.deduction_points != null ? `حسم ${t.deduction_points} درجة` : "بدون حسم", t.guide_category ?? "—",
+    <DataTable headers={["النظام", "الدرجة", "وصف السلوك", "درجة الحسم", "الفئة", "الحالة"]} rows={filtered.map((t) => [
+      t.violation_system ?? "داخل المدرسة", violationDegreeLabels[t.violation_degree ?? 1] ?? "—", t.name, t.deduction_points != null ? `حسم ${t.deduction_points} درجة` : "بدون حسم", t.guide_category ?? "—",
       canManage
         ? <label key="s" className="flex items-center gap-2 text-sm"><input type="checkbox" className="size-4" checked={t.is_active} onChange={(e) => toggle(t.id, e.target.checked)} />{t.is_active ? "مفعّل" : "معطّل"}</label>
         : (t.is_active ? "مفعّل" : "معطّل"),
