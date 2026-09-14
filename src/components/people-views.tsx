@@ -24,6 +24,10 @@ import { supabase } from "@/integrations/supabase/client";
 
 const emptyStudent: StudentInput = { fullName: "", nationalId: "", phone: "", classId: null, studentNumber: "" };
 
+function toWesternDigits(value: string): string {
+  return value.replace(/[٠-٩]/g, (d) => String("٠١٢٣٤٥٦٧٨٩".indexOf(d))).replace(/[۰-۹]/g, (d) => String("۰۱۲۳۴۵۶۷۸۹".indexOf(d)));
+}
+
 type RawRow = { number: string; name: string; gradeCode: string; sectionCode: string; phone: string };
 type ImportRow = RawRow & {
   gradeId: string | null; gradeName: string; letter: string; existing: boolean; error: string | null;
@@ -454,7 +458,7 @@ export function StaffView() {
   const [rolesFor,setRolesFor]=useState<{id:string;name:string;roles:string[];specialty:string|null}|null>(null);
   const [form,setForm]=useState({fullName:"",nationalId:"",phone:"",email:"",role:"vice_principal" as "vice_principal"|"counselor",specialty:"student_affairs" as "student_affairs"|"educational_affairs"|"school_affairs"|"student_guidance"});
   const specialtyLabels: Record<string,string>={student_affairs:"شؤون الطلاب",educational_affairs:"الشؤون التعليمية",school_affairs:"الشؤون المدرسية",student_guidance:"التوجيه الطلابي"};
-  async function save(){if(!form.email.includes("@")||!/^\d{10}$/.test(form.nationalId)||!/^05\d{8}$/.test(form.phone)){toast.error("أكمل البيانات الصحيحة");return;}setBusy(true);try{const result=await create({data:{...form}});if(!result.ok){toast.error(result.error);return;}setCredentials({email:result.email,password:result.temporaryPassword});setOpen(false);qc.invalidateQueries({queryKey:["staff-list"]});toast.success("تم إنشاء الحساب");}catch{toast.error("تعذر إنشاء الحساب");}finally{setBusy(false)}}
+  async function save(){const cleaned={...form,fullName:form.fullName.trim(),email:form.email.trim(),nationalId:toWesternDigits(form.nationalId).replace(/\D/g,""),phone:toWesternDigits(form.phone).replace(/\D/g,"")};if(!cleaned.fullName){toast.error("أدخل اسم الموجه أو الوكيل");return;}if(!cleaned.email.includes("@")){toast.error("أدخل بريدًا إلكترونيًا صحيحًا");return;}if(!/^\d{10}$/.test(cleaned.nationalId)){toast.error("رقم الهوية يجب أن يكون 10 أرقام");return;}if(!/^05\d{8}$/.test(cleaned.phone)){toast.error("رقم الجوال يجب أن يبدأ بـ 05 ويتكون من 10 أرقام");return;}setBusy(true);try{const result=await create({data:{...cleaned}});if(!result.ok){toast.error(result.error);return;}setCredentials({email:result.email,password:result.temporaryPassword});setOpen(false);qc.invalidateQueries({queryKey:["staff-list"]});toast.success("تم إنشاء الحساب");}catch{toast.error("تعذر إنشاء الحساب");}finally{setBusy(false)}}
   async function drop(id:string){try{await remove({data:{teacherId:id}});qc.invalidateQueries({queryKey:["staff-list"]});toast.success("تم حذف الحساب");}catch{toast.error("تعذر حذف الحساب")}}
   return <Module title="الوكلاء والموجهون الطلابيون" subtitle="إدارة حسابات الوكلاء بتخصصاتهم والموجهين الطلابيين" actions={<Button onClick={()=>setOpen(true)}><Plus/> إضافة حساب</Button>}>
     <DataTable headers={["الاسم","الدور","التخصص","البريد","الجوال","إجراءات"]} rows={(staff.data??[]).map(item=>[item.full_name,item.roles.map(r=>roleLabels[r]??r).join("، "),specialtyLabels[item.staff_specialty??""]??"—",item.email,item.phone??"—",<div key="d" className="flex gap-1"><Button size="sm" variant="outline" onClick={()=>setRolesFor({id:item.id,name:item.full_name,roles:item.roles,specialty:item.staff_specialty})}>التكليفات</Button><Button size="sm" variant="outline" onClick={()=>setPasswordFor({id:item.id,name:item.full_name})}>كلمة المرور</Button><Button size="icon" variant="ghost" aria-label="حذف" onClick={()=>drop(item.id)}><Trash2 className="size-4 text-destructive"/></Button></div>])}/>
