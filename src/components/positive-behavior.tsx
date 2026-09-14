@@ -458,6 +458,19 @@ function MotivationSettings({ schoolId, userId, current, onSaved }: {
       <div><Label htmlFor="ded">حسم درجات المخالفات من نقاط السلوك الإيجابي</Label><p className="mt-1 text-xs text-muted-foreground">عند التفعيل تُخصم درجة الحسم المحددة لكل مخالفة من رصيد الطالب، ويظهر صافي النقاط في لوحة المتصدرين وملف الطالب.</p></div>
       <Switch id="ded" checked={deductViolations} onCheckedChange={setDeductViolations} />
     </div>
+    <div className="rounded-md border p-3">
+      <div className="flex items-center justify-between">
+        <div><Label htmlFor="rank">نقاط ترتيب المعلمين في الإدخالات والمتابعة المستمرة</Label><p className="mt-1 text-xs text-muted-foreground">عند التشغيل تظهر لوحة «ترتيب المعلمين» في لوحة المتصدرين، وتُحتسب نقاط لكل إدخال ونقاط إضافية لكل يوم فيه متابعة.</p></div>
+        <Switch id="rank" checked={rankingEnabled} onCheckedChange={setRankingEnabled} />
+      </div>
+      {rankingEnabled && <div className="mt-4 grid gap-3 sm:grid-cols-2">
+        {(Object.keys(weights) as (keyof TeacherPointWeights)[]).map((key) => <div key={key}>
+          <Label className="text-xs">{teacherPointLabels[key]}</Label>
+          <Input className="mt-1" type="number" min={0} max={100} value={weights[key]}
+            onChange={(e) => setWeights({ ...weights, [key]: Number(e.target.value) || 0 })} />
+        </div>)}
+      </div>}
+    </div>
     <Button className="w-full" onClick={save}>حفظ الإعدادات</Button>
   </div>;
 }
