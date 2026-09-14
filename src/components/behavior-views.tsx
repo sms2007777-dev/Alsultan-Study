@@ -25,7 +25,7 @@ function useStudents() {
 
 type PendingViolation = {
   key: string; studentId: string; studentName: string; system: string; degree: number;
-  category: string; behaviorTypeId?: string; guideCategory?: string | null; severity: Severity;
+  category: string; behaviorTypeId?: string | undefined; guideCategory?: string | null | undefined; severity: Severity;
   deduction: number | null; occurrence: number; occurredAt: string; notes: string;
 };
 
