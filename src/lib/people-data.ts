@@ -299,8 +299,8 @@ export async function getBehaviorTypes() {
   return data;
 }
 
-export async function saveBehaviorType(input: { id?: string; schoolId: string; kind: "positive" | "violation"; name: string; points: number; severity: Severity; degree?: number | null; guideCategory?: string | null; deduction?: number | null }) {
-  const payload = { school_id: input.schoolId, kind: input.kind, name: input.name.trim(), points: input.points, severity: input.severity, violation_degree: input.degree ?? null, guide_category: input.guideCategory?.trim() || null, deduction_points: input.deduction ?? null };
+export async function saveBehaviorType(input: { id?: string; schoolId: string; kind: "positive" | "violation"; name: string; points: number; severity: Severity; degree?: number | null; guideCategory?: string | null; deduction?: number | null; system?: string | null }) {
+  const payload = { school_id: input.schoolId, kind: input.kind, name: input.name.trim(), points: input.points, severity: input.severity, violation_degree: input.degree ?? null, guide_category: input.guideCategory?.trim() || null, deduction_points: input.deduction ?? null, ...(input.kind === "violation" ? { violation_system: input.system || "داخل المدرسة" } : {}) };
   const { error } = input.id
     ? await supabase.from("behavior_types").update(payload).eq("id", input.id)
     : await supabase.from("behavior_types").insert(payload);
