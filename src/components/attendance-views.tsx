@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { CalendarDays, Clock3, FileDown, FileSpreadsheet, Paperclip, Pencil, Plus, Printer, Search, Trash2, Users } from "lucide-react";
+import { CalendarDays, Clock3, FileDown, FileSpreadsheet, Paperclip, Pencil, Plus, Printer, Search, ShieldCheck, Trash2, Users } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
