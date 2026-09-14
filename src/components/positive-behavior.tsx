@@ -18,6 +18,7 @@ import { getExcuseUrl, uploadExcuseFile } from "@/lib/school-data";
 import {
   countTeacherEntriesForDay, deletePositiveRecord, findDuplicatePositive, getBehaviorTypes, getMotivationSettings,
   getPositiveRecords, getSchoolContext, getStudentList, getTeacherList, savePositiveRecord, saveMotivationSettings,
+  readTeacherPoints, teacherPointLabels, type TeacherPointWeights,
   updatePositiveRecord,
 } from "@/lib/people-data";
 
@@ -257,7 +258,7 @@ export function PositiveModule({ userId, canManage = false, roles = [] }: { user
       <TabsContent value="types"><TypesManager kind="positive" schoolId={context.data?.school?.id} canManage={canManage} /></TabsContent>
       {canManage && <TabsContent value="settings">
         <MotivationSettings schoolId={context.data?.school?.id} userId={userId}
-          current={settings.data} onSaved={() => qc.invalidateQueries({ queryKey: ["motivation-settings"] })} />
+          current={settings.data} onSaved={() => { qc.invalidateQueries({ queryKey: ["motivation-settings"] }); qc.invalidateQueries({ queryKey: ["teacher-ranking"] }); }} />
       </TabsContent>}
     </Tabs>
 
@@ -430,17 +431,19 @@ function TeacherLeaders({ records, nameOf }: { records: Rec[]; nameOf: (id: stri
 
 function MotivationSettings({ schoolId, userId, current, onSaved }: {
   schoolId: string | undefined; userId: string | undefined;
-  current: { daily_entry_limit: number; encouragement_enabled: boolean; season_label: string; deduct_violations_from_points?: boolean } | null | undefined;
+  current: { daily_entry_limit: number; encouragement_enabled: boolean; season_label: string; deduct_violations_from_points?: boolean; teacher_ranking_enabled?: boolean; teacher_points?: unknown } | null | undefined;
   onSaved: () => void;
 }) {
   const [dailyLimit, setDailyLimit] = useState(current?.daily_entry_limit ?? 20);
   const [encouragement, setEncouragement] = useState(current?.encouragement_enabled ?? true);
   const [deductViolations, setDeductViolations] = useState(current?.deduct_violations_from_points ?? true);
   const [season, setSeason] = useState(current?.season_label ?? "الفصل الدراسي الحالي");
+  const [rankingEnabled, setRankingEnabled] = useState(current?.teacher_ranking_enabled ?? false);
+  const [weights, setWeights] = useState<TeacherPointWeights>(readTeacherPoints(current?.teacher_points));
 
   async function save() {
     if (!schoolId || !userId) return;
-    try { await saveMotivationSettings({ schoolId, dailyLimit, encouragementEnabled: encouragement, seasonLabel: season, userId, deductViolations }); toast.success("تم حفظ الإعدادات"); onSaved(); }
+    try { await saveMotivationSettings({ schoolId, dailyLimit, encouragementEnabled: encouragement, seasonLabel: season, userId, deductViolations, teacherRankingEnabled: rankingEnabled, teacherPoints: weights }); toast.success("تم حفظ الإعدادات"); onSaved(); }
     catch { toast.error("تعذر الحفظ، الصلاحية للمدير الرئيسي"); }
   }
 
@@ -454,6 +457,19 @@ function MotivationSettings({ schoolId, userId, current, onSaved }: {
     <div className="flex items-center justify-between rounded-md border p-3">
       <div><Label htmlFor="ded">حسم درجات المخالفات من نقاط السلوك الإيجابي</Label><p className="mt-1 text-xs text-muted-foreground">عند التفعيل تُخصم درجة الحسم المحددة لكل مخالفة من رصيد الطالب، ويظهر صافي النقاط في لوحة المتصدرين وملف الطالب.</p></div>
       <Switch id="ded" checked={deductViolations} onCheckedChange={setDeductViolations} />
+    </div>
+    <div className="rounded-md border p-3">
+      <div className="flex items-center justify-between">
+        <div><Label htmlFor="rank">نقاط ترتيب المعلمين في الإدخالات والمتابعة المستمرة</Label><p className="mt-1 text-xs text-muted-foreground">عند التشغيل تظهر لوحة «ترتيب المعلمين» في لوحة المتصدرين، وتُحتسب نقاط لكل إدخال ونقاط إضافية لكل يوم فيه متابعة.</p></div>
+        <Switch id="rank" checked={rankingEnabled} onCheckedChange={setRankingEnabled} />
+      </div>
+      {rankingEnabled && <div className="mt-4 grid gap-3 sm:grid-cols-2">
+        {(Object.keys(weights) as (keyof TeacherPointWeights)[]).map((key) => <div key={key}>
+          <Label className="text-xs">{teacherPointLabels[key]}</Label>
+          <Input className="mt-1" type="number" min={0} max={100} value={weights[key]}
+            onChange={(e) => setWeights({ ...weights, [key]: Number(e.target.value) || 0 })} />
+        </div>)}
+      </div>}
     </div>
     <Button className="w-full" onClick={save}>حفظ الإعدادات</Button>
   </div>;
