@@ -146,9 +146,11 @@ export function AttendanceModule({ userId, role }: { userId?: string | undefined
 
   return <Module title="الغياب والتأخر" subtitle="تسجيل ومتابعة سجلات الغياب والتأخر وربطها بملف الطالب">
     <Tabs value={tab} onValueChange={setTab}>
-      <TabsList className="mb-5">
+      <TabsList className="mb-5 flex-wrap">
         <TabsTrigger value="quick"><Users className="ml-1 size-4" /> رصد سريع</TabsTrigger>
         <TabsTrigger value="absence"><CalendarDays className="ml-1 size-4" /> الغياب</TabsTrigger>
+        <TabsTrigger value="periods">غياب الحصص</TabsTrigger>
+        <TabsTrigger value="daily">الغياب اليومي للفصول</TabsTrigger>
         <TabsTrigger value="late"><Clock3 className="ml-1 size-4" /> التأخر</TabsTrigger>
         <TabsTrigger value="stats">الإحصائيات</TabsTrigger>
       </TabsList>
