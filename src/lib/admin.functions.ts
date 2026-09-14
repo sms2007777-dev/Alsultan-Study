@@ -28,12 +28,31 @@ export const createTeacher = createServerFn({ method: "POST" })
     if (!school) return { ok: false as const, error: "لم يتم إعداد بيانات المدرسة" };
 
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-    const email = data.email;
+    const email = data.email.trim().toLowerCase();
+
+    const { data: nationalIdTaken } = await supabaseAdmin.from("profiles").select("id, full_name").eq("national_id", data.nationalId).maybeSingle();
+    if (nationalIdTaken) return { ok: false as const, error: `رقم الهوية مسجل مسبقًا باسم "${nationalIdTaken.full_name}" — احذفه أولًا من صفحة المعلمين إذا كان خطأً` };
+
+    const { data: emailTaken } = await supabaseAdmin.from("profiles").select("id, full_name").eq("email", email).maybeSingle();
+    if (emailTaken) return { ok: false as const, error: `البريد الإلكتروني مستخدم مسبقًا باسم "${emailTaken.full_name}"، استخدم بريدًا آخر` };
+
     const temporaryPassword = generateTemporaryPassword();
     const { data: created, error: authError } = await supabaseAdmin.auth.admin.createUser({
       email, password: temporaryPassword, email_confirm: true,
     });
-    if (authError || !created.user) return { ok: false as const, error: "تعذر إنشاء الحساب، تحقق من عدم تكرار رقم الهوية" };
+    if (authError || !created.user) {
+      const msg = authError?.message ?? "";
+      if (/already been registered|already exists|duplicate/i.test(msg)) {
+        // حساب مصادقة يتيم من محاولة سابقة غير مكتملة: نحذفه ونخبر المستخدم بإعادة المحاولة
+        try {
+          const { data: list } = await supabaseAdmin.auth.admin.listUsers({ page: 1, perPage: 1000 });
+          const orphan = list?.users?.find((u) => u.email?.toLowerCase() === email);
+          if (orphan) await supabaseAdmin.auth.admin.deleteUser(orphan.id);
+        } catch { /* تجاهل */ }
+        return { ok: false as const, error: "وجد حساب غير مكتمل بنفس البريد من محاولة سابقة، تم تنظيفه — أعد الإضافة الآن" };
+      }
+      return { ok: false as const, error: `تعذر إنشاء حساب الدخول: ${msg || "خطأ غير متوقع"}` };
+    }
 
     const userId = created.user.id;
     const { error: profileError } = await supabaseAdmin.from("profiles").insert({
