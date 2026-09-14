@@ -464,6 +464,17 @@ export function TeachersView() {
     {passwordFor && <PasswordDialog target={passwordFor} close={() => setPasswordFor(null)} />}
     {rolesFor && <RolesDialog target={rolesFor} close={() => setRolesFor(null)} onChanged={() => qc.invalidateQueries({ queryKey: ["teacher-list"] })} />}
     {assignFor && <AssignDialog teacher={assignFor} close={() => setAssignFor(null)} classList={classList} assignments={assignments} onChanged={() => qc.invalidateQueries({ queryKey: ["teacher-list"] })} />}
+    {editFor && <Dialog open onOpenChange={(value) => !value && setEditFor(null)}><DialogContent dir="rtl"><DialogHeader><DialogTitle>تعديل بيانات المعلم: {editFor.fullName}</DialogTitle></DialogHeader>
+      <div className="space-y-4">
+        <div><Label>الاسم</Label><Input className="mt-2" value={editFor.fullName} onChange={(e) => setEditFor({ ...editFor, fullName: e.target.value })} /></div>
+        <div><Label>رقم الهوية</Label><Input className="mt-2" inputMode="numeric" value={editFor.nationalId} onChange={(e) => setEditFor({ ...editFor, nationalId: e.target.value })} /></div>
+        <div><Label>رقم الجوال</Label><Input className="mt-2" inputMode="tel" placeholder="05xxxxxxxx" value={editFor.phone} onChange={(e) => setEditFor({ ...editFor, phone: e.target.value })} /></div>
+        <div><Label>البريد الإلكتروني</Label><Input className="mt-2" type="email" value={editFor.email} onChange={(e) => setEditFor({ ...editFor, email: e.target.value })} /></div>
+        <p className="text-xs text-muted-foreground">عند تغيير البريد الإلكتروني يستخدم المعلم البريد الجديد مع كلمة المرور نفسها للدخول.</p>
+        <Button className="w-full" onClick={saveEdit} disabled={editBusy}>{editBusy ? "جارٍ الحفظ..." : "حفظ التعديلات"}</Button>
+      </div>
+    </DialogContent></Dialog>}
+  </Module>;
     
   </Module>;
 }
