@@ -40,7 +40,7 @@ export async function getDashboardData() {
   const [students, attendance, lateness, violations, positives, cases, classes, school, profiles] =
     await Promise.all([
       supabase.from("students").select("id,full_name,student_number,class_id,status").eq("status", "active"),
-      supabase.from("attendance").select("id,status,student_id,class_id,attendance_date,recorded_by").eq("is_cancelled", false),
+      supabase.from("attendance").select("id,status,student_id,class_id,attendance_date,recorded_by,absence_type,period_number").eq("is_cancelled", false),
       supabase.from("lateness").select("id,minutes_late,student_id,class_id,late_date,recorded_by").eq("is_cancelled", false),
       supabase.from("behavior_violations").select("id,severity,status,created_at,student_id,reported_by").eq("is_cancelled", false).order("created_at", { ascending: false }).limit(300),
       supabase.from("positive_behaviors").select("id,points,awarded_at,student_id,awarded_by").eq("is_cancelled", false).order("awarded_at", { ascending: false }).limit(300),
