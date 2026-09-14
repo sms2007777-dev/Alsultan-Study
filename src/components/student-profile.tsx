@@ -2,6 +2,7 @@ import { useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { FileDown, FileSpreadsheet, Printer } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { DataTable, Loading, Module } from "@/components/shared-ui";
@@ -31,6 +32,9 @@ function inTerm(date: string, term: TermKey) {
 
 export function StudentProfileView() {
   const students = useQuery({ queryKey: ["student-list"], queryFn: getStudentList });
+  const [gradeId, setGradeId] = useState("");
+  const [classId, setClassId] = useState("");
+  const [nameSearch, setNameSearch] = useState("");
   const [studentId, setStudentId] = useState("");
   const [term, setTerm] = useState<TermKey>("all");
   const profile = useQuery({
@@ -38,6 +42,31 @@ export function StudentProfileView() {
     queryFn: () => getStudentProfile(studentId),
     enabled: Boolean(studentId),
   });
+
+  const gradeOptions = useMemo(() => {
+    const map = new Map<string, string>();
+    for (const s of students.data ?? []) {
+      if (s.classes?.grade_id && s.classes.grades?.name && !map.has(s.classes.grade_id)) map.set(s.classes.grade_id, s.classes.grades.name);
+    }
+    return Array.from(map.entries()).map(([id, name]) => ({ id, name }));
+  }, [students.data]);
+
+  const classOptions = useMemo(() => {
+    const map = new Map<string, string>();
+    for (const s of students.data ?? []) {
+      if (s.class_id && s.classes?.name && (!gradeId || s.classes?.grade_id === gradeId) && !map.has(s.class_id)) map.set(s.class_id, s.classes.name);
+    }
+    return Array.from(map.entries()).map(([id, name]) => ({ id, name }));
+  }, [students.data, gradeId]);
+
+  const filteredStudents = useMemo(() => {
+    let list = students.data ?? [];
+    if (gradeId) list = list.filter((s) => s.classes?.grade_id === gradeId);
+    if (classId) list = list.filter((s) => s.class_id === classId);
+    const q = nameSearch.trim();
+    if (q) list = list.filter((s) => s.full_name.includes(q) || s.student_number.includes(q));
+    return list;
+  }, [students.data, gradeId, classId, nameSearch]);
 
   const data = profile.data;
   const view = useMemo(() => {
@@ -124,8 +153,11 @@ export function StudentProfileView() {
   }
 
   return <Module title="ملف الطالب" subtitle="ملخص شامل للغياب والتأخر والمخالفات والسلوك الإيجابي مع تقارير فصلية">
-    <div className="mb-5 grid gap-3 rounded-lg border bg-card p-4 md:grid-cols-2">
-      <div><Label>الطالب</Label><Select value={studentId} onValueChange={setStudentId}><SelectTrigger className="mt-2"><SelectValue placeholder="اختر الطالب" /></SelectTrigger><SelectContent>{(students.data ?? []).map((s) => <SelectItem key={s.id} value={s.id}>{s.full_name}</SelectItem>)}</SelectContent></Select></div>
+    <div className="mb-5 grid gap-3 rounded-lg border bg-card p-4 md:grid-cols-2 lg:grid-cols-3">
+      <div><Label>الصف</Label><Select value={gradeId} onValueChange={(v) => { setGradeId(v); setClassId(""); setStudentId(""); }}><SelectTrigger className="mt-2"><SelectValue placeholder="اختر الصف" /></SelectTrigger><SelectContent><SelectItem value="">الكل</SelectItem>{gradeOptions.map((g) => <SelectItem key={g.id} value={g.id}>{g.name}</SelectItem>)}</SelectContent></Select></div>
+      <div><Label>الفصل</Label><Select value={classId} onValueChange={(v) => { setClassId(v); setStudentId(""); }}><SelectTrigger className="mt-2"><SelectValue placeholder={gradeId ? "اختر الفصل" : "اختر الصف أولًا"} /></SelectTrigger><SelectContent><SelectItem value="">الكل</SelectItem>{classOptions.map((c) => <SelectItem key={c.id} value={c.id}>{c.name}</SelectItem>)}</SelectContent></Select></div>
+      <div><Label>البحث بالاسم أو الرقم</Label><Input className="mt-2" value={nameSearch} onChange={(e) => setNameSearch(e.target.value)} placeholder="اكتب اسم الطالب أو رقمه" /></div>
+      <div><Label>الطالب</Label><Select value={studentId} onValueChange={setStudentId}><SelectTrigger className="mt-2"><SelectValue placeholder={gradeId || classId || nameSearch ? "اختر الطالب" : "اختر الصف أو الفصل أو اكتب اسمًا"} /></SelectTrigger><SelectContent>{filteredStudents.map((s) => <SelectItem key={s.id} value={s.id}>{s.full_name} — {s.student_number}{s.classes?.name ? ` (${s.classes.name})` : ""}</SelectItem>)}{!filteredStudents.length && <div className="p-3 text-center text-sm text-muted-foreground">لا يوجد طلاب مطابقون</div>}</SelectContent></Select></div>
       <div><Label>الفصل الدراسي</Label><Select value={term} onValueChange={(v) => setTerm(v as TermKey)}><SelectTrigger className="mt-2"><SelectValue /></SelectTrigger><SelectContent>{Object.entries(terms).map(([k, t]) => <SelectItem key={k} value={k}>{t.label}</SelectItem>)}</SelectContent></Select></div>
     </div>
 
