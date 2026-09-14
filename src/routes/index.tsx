@@ -67,6 +67,7 @@ function Index() {
     if (!email.trim()) return;
     setBusy(true); setError(""); setNotice("");
     try {
+      await clearExistingSession();
       const result = await sendOtp({ data: { email: email.trim().toLowerCase() } });
       if (!result.ok) { setError(result.error); return; }
       setStep("code");
@@ -84,6 +85,7 @@ function Index() {
     if (token.length !== 6) { setError("أدخل الرمز المكوّن من 6 أرقام"); return; }
     setBusy(true); setError(""); setNotice("");
     try {
+      await clearExistingSession();
       const gate = await canVerify({ data: { email: cleanEmail } });
       if (!gate.allowed) { setError("تم إيقاف المحاولات مؤقتًا لمدة 15 دقيقة، حاول لاحقًا"); return; }
       const { data, error: verifyError } = await supabase.auth.verifyOtp({ email: cleanEmail, token, type: "email" });
