@@ -109,7 +109,12 @@ export function SchoolPlatform() {
   const title = navigation.find((item) => item.id === section)?.label ?? "نظرة عامة";
 
   async function signOut() {
-    await queryClient.cancelQueries(); queryClient.clear(); await supabase.auth.signOut(); navigate({ to: "/", replace: true });
+    await queryClient.cancelQueries();
+    queryClient.clear();
+    await supabase.auth.signOut({ scope: "local" }).catch(() => undefined);
+    await supabase.auth.signOut().catch(() => undefined);
+    // إعادة تحميل كاملة حتى لا تبقى بيانات المستخدم السابق في الذاكرة
+    window.location.replace("/");
   }
   return <div dir="rtl" className="min-h-screen bg-background text-foreground">
     <aside className="fixed inset-y-0 right-0 z-40 hidden w-64 border-l bg-sidebar lg:block">
