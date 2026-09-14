@@ -168,6 +168,14 @@ export function AttendanceModule({ userId, role }: { userId?: string | undefined
         />
       </TabsContent>
 
+      <TabsContent value="periods">
+        <PeriodAbsenceTab records={attendance.data ?? []} loading={attendance.isLoading} />
+      </TabsContent>
+
+      <TabsContent value="daily">
+        <DailyAbsenceBoard records={attendance.data ?? []} loading={attendance.isLoading} />
+      </TabsContent>
+
       <TabsContent value="late">
         <LatenessTab
           records={lateness.data ?? []} loading={lateness.isLoading}
