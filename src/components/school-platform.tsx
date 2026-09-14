@@ -182,12 +182,17 @@ function Sidebar({ logoUrl, schoolName, profileName, role, roleCode, roles, sect
 
 function Dashboard({ data, onAction, navigate, userId, role }: { data: Awaited<ReturnType<typeof getDashboardData>> | undefined; onAction: (v: typeof actionKinds[number]["id"]) => void; navigate:(v:Section)=>void;userId?:string;role?:string }) {
   const today=new Date().toISOString().slice(0,10);
-  const absentToday=new Set((data?.attendance??[]).filter(a=>a.attendance_date===today&&a.status!=="present").map(a=>a.student_id));
+  const absences=(data?.attendance??[]).filter(a=>a.status!=="present");
+  const isPeriod=(a:{absence_type?:string|null})=>(a.absence_type??"full_day")==="period";
+  const fullDayToday=absences.filter(a=>a.attendance_date===today&&!isPeriod(a));
+  const periodToday=absences.filter(a=>a.attendance_date===today&&isPeriod(a));
+  const fullDayStudentsToday=new Set(fullDayToday.map(a=>a.student_id));
   const totalStudents=data?.students.length??0;
   const metrics = [
     ["إجمالي الطلاب", totalStudents, Users, "مسجل نشط", "students"],
-    ["الحضور اليوم", Math.max(totalStudents-absentToday.size,0), UserRoundCheck, "حاضر تلقائيًا (غير المسجلين غيابًا)", "attendance"],
-    ["الغياب اليوم", absentToday.size, UserX, "طالب مسجل غيابًا", "attendance"],
+    ["الحضور اليوم", Math.max(totalStudents-fullDayStudentsToday.size,0), UserRoundCheck, "حاضر تلقائيًا (غير المسجلين غيابًا ليوم كامل)", "attendance"],
+    ["غياب يوم كامل اليوم", fullDayStudentsToday.size, UserX, "طالب غائب اليوم الكامل", "attendance"],
+    ["غياب عن الحصص اليوم", periodToday.length, ClipboardCheck, `${new Set(periodToday.map(a=>a.student_id)).size} طالب · من رصد المعلمين والوكيل والموجه`, "attendance"],
     ["حالات التأخر", data?.lateness.filter((a)=>a.late_date===today).length ?? 0, Clock3, "اليوم", "attendance"],
     ["طلاب السلوك الإيجابي", new Set(data?.positives.map(p=>p.student_id)).size, Sparkles, "طلاب حاصلون على نقاط", "positive"],
     ["طلاب لديهم مخالفات", new Set(data?.violations.map(v=>v.student_id)).size, AlertTriangle, "طلاب مسجل عليهم مخالفات", "violations"],
