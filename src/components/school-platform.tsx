@@ -182,12 +182,17 @@ function Sidebar({ logoUrl, schoolName, profileName, role, roleCode, roles, sect
 
 function Dashboard({ data, onAction, navigate, userId, role }: { data: Awaited<ReturnType<typeof getDashboardData>> | undefined; onAction: (v: typeof actionKinds[number]["id"]) => void; navigate:(v:Section)=>void;userId?:string;role?:string }) {
   const today=new Date().toISOString().slice(0,10);
-  const absentToday=new Set((data?.attendance??[]).filter(a=>a.attendance_date===today&&a.status!=="present").map(a=>a.student_id));
+  const absences=(data?.attendance??[]).filter(a=>a.status!=="present");
+  const isPeriod=(a:{absence_type?:string|null})=>(a.absence_type??"full_day")==="period";
+  const fullDayToday=absences.filter(a=>a.attendance_date===today&&!isPeriod(a));
+  const periodToday=absences.filter(a=>a.attendance_date===today&&isPeriod(a));
+  const fullDayStudentsToday=new Set(fullDayToday.map(a=>a.student_id));
   const totalStudents=data?.students.length??0;
   const metrics = [
     ["إجمالي الطلاب", totalStudents, Users, "مسجل نشط", "students"],
-    ["الحضور اليوم", Math.max(totalStudents-absentToday.size,0), UserRoundCheck, "حاضر تلقائيًا (غير المسجلين غيابًا)", "attendance"],
-    ["الغياب اليوم", absentToday.size, UserX, "طالب مسجل غيابًا", "attendance"],
+    ["الحضور اليوم", Math.max(totalStudents-fullDayStudentsToday.size,0), UserRoundCheck, "حاضر تلقائيًا (غير المسجلين غيابًا ليوم كامل)", "attendance"],
+    ["غياب يوم كامل اليوم", fullDayStudentsToday.size, UserX, "طالب غائب اليوم الكامل", "attendance"],
+    ["غياب عن الحصص اليوم", periodToday.length, ClipboardCheck, `${new Set(periodToday.map(a=>a.student_id)).size} طالب · من رصد المعلمين والوكيل والموجه`, "attendance"],
     ["حالات التأخر", data?.lateness.filter((a)=>a.late_date===today).length ?? 0, Clock3, "اليوم", "attendance"],
     ["طلاب السلوك الإيجابي", new Set(data?.positives.map(p=>p.student_id)).size, Sparkles, "طلاب حاصلون على نقاط", "positive"],
     ["طلاب لديهم مخالفات", new Set(data?.violations.map(v=>v.student_id)).size, AlertTriangle, "طلاب مسجل عليهم مخالفات", "violations"],
@@ -201,7 +206,8 @@ function Dashboard({ data, onAction, navigate, userId, role }: { data: Awaited<R
   const repeatedStudents=(data?.students??[]).map(student=>({id:student.id,name:student.full_name,count:(data?.cases.filter(c=>c.student_id===student.id).length??0)})).filter(s=>s.count>0).sort((a,b)=>b.count-a.count).slice(0,5);
   const badgeBoard=useQuery({queryKey:["dashboard-badges"],queryFn:getBadgeData});
   const studentMeta=(id:string)=>{const s=data?.students.find(x=>x.id===id);return{name:s?.full_name??"طالب",cls:className(data,s?.class_id??null)};};
-  const topAbsent=(data?.students??[]).map(s=>({id:s.id,name:s.full_name,cls:className(data,s.class_id),count:(data?.attendance.filter(a=>a.student_id===s.id&&a.status!=="present").length??0)})).filter(s=>s.count>0).sort((a,b)=>b.count-a.count).slice(0,10);
+  const topAbsent=(data?.students??[]).map(s=>({id:s.id,name:s.full_name,cls:className(data,s.class_id),count:absences.filter(a=>a.student_id===s.id&&!isPeriod(a)).length})).filter(s=>s.count>0).sort((a,b)=>b.count-a.count).slice(0,10);
+  const topPeriodAbsent=(data?.students??[]).map(s=>({id:s.id,name:s.full_name,cls:className(data,s.class_id),count:absences.filter(a=>a.student_id===s.id&&isPeriod(a)).length})).filter(s=>s.count>0).sort((a,b)=>b.count-a.count).slice(0,10);
   const topLate=(data?.students??[]).map(s=>({id:s.id,name:s.full_name,cls:className(data,s.class_id),count:(data?.lateness.filter(l=>l.student_id===s.id).length??0),minutes:(data?.lateness.filter(l=>l.student_id===s.id).reduce((sum,l)=>sum+l.minutes_late,0)??0)})).filter(s=>s.count>0).sort((a,b)=>b.count-a.count||b.minutes-a.minutes).slice(0,10);
   const topViolators=(data?.students??[]).map(s=>({id:s.id,name:s.full_name,cls:className(data,s.class_id),count:(data?.violations.filter(v=>v.student_id===s.id).length??0)})).filter(s=>s.count>0).sort((a,b)=>b.count-a.count).slice(0,10);
   const pointLeaders=(data?.students??[]).map(s=>({id:s.id,name:s.full_name,cls:className(data,s.class_id),points:(data?.positives.filter(p=>p.student_id===s.id).reduce((sum,p)=>sum+p.points,0)??0)})).filter(s=>s.points>0).sort((a,b)=>b.points-a.points).slice(0,5);
@@ -212,7 +218,7 @@ function Dashboard({ data, onAction, navigate, userId, role }: { data: Awaited<R
     <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">{metrics.map(([label, value, Icon, note,target]) => <button type="button" onClick={()=>navigate(target)} key={label} className="rounded-lg border bg-card p-5 text-right transition hover:-translate-y-0.5 hover:border-primary hover:shadow-sm"><div className="flex items-start justify-between"><div><p className="text-sm text-muted-foreground">{label}</p><p className="mt-2 text-3xl font-black">{value}</p><p className="mt-1 text-xs text-muted-foreground">{note}</p></div><div className="rounded-md bg-secondary p-3 text-primary"><Icon className="size-5" /></div></div></button>)}</div>
     <section><div className="mb-3 flex items-center justify-between"><h3 className="font-bold">إجراءات سريعة</h3></div><div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-5">{actionKinds.map((a) => <Button key={a.id} variant="outline" className="h-auto justify-start gap-3 py-4" onClick={() => onAction(a.id)}><a.icon className="size-5 text-primary" /><span>{a.label}</span></Button>)}</div></section>
     <div className="grid gap-5 lg:grid-cols-3">
-      {([{title:"الطلاب الأكثر غيابًا",rows:topAbsent.map(s=>({...s,badge:`${s.count} غياب`})),target:"attendance" as Section,empty:"لا توجد حالات غياب مسجلة."},{title:"الطلاب الأكثر تأخرًا",rows:topLate.map(s=>({...s,badge:`${s.count} تأخر · ${s.minutes} دقيقة`})),target:"attendance" as Section,empty:"لا توجد حالات تأخر مسجلة."},{title:"الطلاب الأكثر مخالفات",rows:topViolators.map(s=>({...s,badge:`${s.count} مخالفة`})),target:"violations" as Section,empty:"لا توجد مخالفات مسجلة."}]).map(card=><section key={card.title} className="rounded-lg border bg-card p-5">
+      {([{title:"الطلاب الأكثر غيابًا (يوم كامل)",rows:topAbsent.map(s=>({...s,badge:`${s.count} يوم`})),target:"attendance" as Section,empty:"لا توجد حالات غياب يوم كامل."},{title:"الطلاب الأكثر غيابًا عن الحصص",rows:topPeriodAbsent.map(s=>({...s,badge:`${s.count} حصة`})),target:"attendance" as Section,empty:"لا توجد حالات غياب عن الحصص."},{title:"الطلاب الأكثر تأخرًا",rows:topLate.map(s=>({...s,badge:`${s.count} تأخر · ${s.minutes} دقيقة`})),target:"attendance" as Section,empty:"لا توجد حالات تأخر مسجلة."},{title:"الطلاب الأكثر مخالفات",rows:topViolators.map(s=>({...s,badge:`${s.count} مخالفة`})),target:"violations" as Section,empty:"لا توجد مخالفات مسجلة."}]).map(card=><section key={card.title} className="rounded-lg border bg-card p-5">
         <h3 className="font-bold">{card.title}</h3><p className="mt-1 text-xs text-muted-foreground">أعلى ١٠ طلاب</p>
         <div className="mt-4 space-y-2">{card.rows.map((s,i)=><button type="button" key={s.id} onClick={()=>navigate(card.target)} className="flex w-full items-center gap-3 rounded-md bg-muted p-3 text-right transition hover:border-primary">
           <span className="grid size-7 shrink-0 place-items-center rounded-md bg-background text-xs font-bold">{i+1}</span>
