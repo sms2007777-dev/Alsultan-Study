@@ -476,10 +476,12 @@ export async function getViolationRecords() {
   return data;
 }
 
-export async function updateViolationRecord(id: string, input: { category: string; description: string; severity: Severity; status: string; degree?: number | null; deduction?: number | null; occurredAt?: string; userId?: string; editReason?: string | null }) {
+export async function updateViolationRecord(id: string, input: { category: string; description: string; severity: Severity; status: string; degree?: number | null; deduction?: number | null; occurredAt?: string; userId?: string; editReason?: string | null; system?: string | null; occurrence?: number | null }) {
   const { error } = await supabase.from("behavior_violations").update({
     category: input.category, description: input.description, severity: input.severity, status: input.status,
     violation_degree: input.degree ?? null, deduction_points: input.deduction ?? null,
+    ...(input.system !== undefined ? { violation_system: input.system } : {}),
+    ...(input.occurrence !== undefined ? { occurrence: input.occurrence } : {}),
     ...(input.occurredAt ? { occurred_at: new Date(input.occurredAt).toISOString() } : {}),
     ...(input.userId ? { updated_by: input.userId } : {}),
     edit_reason: input.editReason?.trim() || null,
