@@ -171,6 +171,10 @@ export function LeaderboardView({ userId, roles }: { userId?: string | undefined
           rows={stats.classes.map((c, i) => [i + 1, c.name, c.grade, c.points, c.average, c.badges, c.distinguished])} />
       </TabsContent>
 
+      {ranking.data?.enabled && <TabsContent value="staff">
+        <StaffRanking data={ranking.data} period={period} base={base} reportBar={reportBar} />
+      </TabsContent>}
+
       {isAdmin && <TabsContent value="admin">
         <div className="mb-5 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
           {[["إجمالي الشارات", stats.awards.length], ["إجمالي النقاط", stats.totalPoints], ["الطلاب الحاصلون", stats.activeStudents], ["أكثر شارة منحًا", stats.badgeCounts[0]?.title ?? "—"]].map(([label, value]) => <div key={String(label)} className="rounded-lg border bg-card p-5"><p className="text-sm text-muted-foreground">{label}</p><p className="mt-2 text-2xl font-black">{value}</p></div>)}
