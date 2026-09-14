@@ -353,7 +353,7 @@ export function TeachersView() {
     try { await removeTeacher({ data: { teacherId: id } }); toast.success("تم حذف المعلم"); qc.invalidateQueries({ queryKey: ["teacher-list"] }); }
     catch { toast.error("تعذر حذف المعلم"); }
   }
-  function openEdit(t: typeof (teachers.data?.teachers ?? [])[number]) {
+  function openEdit(t: Awaited<ReturnType<typeof getTeacherList>>["teachers"][number]) {
     setEditFor({ id: t.id, fullName: t.full_name, nationalId: t.national_id ?? "", phone: t.phone ?? "", email: t.email ?? "" });
   }
   async function saveEdit() {
