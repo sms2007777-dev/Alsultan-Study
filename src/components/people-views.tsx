@@ -264,7 +264,25 @@ export function StudentsView() {
     <div className="mb-4">
       <Input placeholder="بحث بالاسم أو رقم الطالب أو رقم الهوية" value={search} onChange={(e) => setSearch(e.target.value)} />
     </div>
-    <DataTable headers={["الاسم", "الصف", "الفصل", "رقم الطالب", "رقم الجوال", "إجراءات"]} rows={rows.map((s) => [
+    <div className="mb-3 flex flex-wrap items-center gap-3">
+      <label className="flex items-center gap-2 text-sm">
+        <Checkbox
+          checked={rows.length > 0 && rows.every((s) => selected.has(s.id))}
+          onCheckedChange={(v) => toggleSelectAll(v === true)}
+          aria-label="تحديد جميع الطلاب"
+        />
+        تحديد الكل ({rows.length})
+      </label>
+      {selected.size > 0 && <>
+        <Badge variant="secondary">{selected.size} محدد</Badge>
+        <Button size="sm" variant="destructive" disabled={bulkDeleting} onClick={removeSelected}>
+          <Trash2 /> {bulkDeleting ? "جارٍ الحذف..." : `حذف المحدد (${selected.size})`}
+        </Button>
+        <Button size="sm" variant="ghost" onClick={() => setSelected(new Set())}>إلغاء التحديد</Button>
+      </>}
+    </div>
+    <DataTable headers={["تحديد", "الاسم", "الصف", "الفصل", "رقم الطالب", "رقم الجوال", "إجراءات"]} rows={rows.map((s) => [
+      <Checkbox key="c" checked={selected.has(s.id)} onCheckedChange={(v) => toggleSelect(s.id, v === true)} aria-label={`تحديد ${s.full_name}`} />,
       s.full_name, s.classes?.grades?.name ?? "—", s.classes?.name ?? "غير مسند", s.national_id ?? s.student_number, s.phone ?? "—",
       <div key="a" className="flex gap-1"><Button size="icon" variant="ghost" aria-label="تعديل" onClick={() => openEdit(s)}><Pencil className="size-4" /></Button><Button size="icon" variant="ghost" aria-label="حذف" onClick={() => remove(s.id)}><Trash2 className="size-4 text-destructive" /></Button></div>,
     ])} />
