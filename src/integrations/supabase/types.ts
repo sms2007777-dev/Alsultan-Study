@@ -1032,6 +1032,8 @@ export type Database = {
           season_ends_on: string | null
           season_label: string
           season_starts_on: string | null
+          teacher_points: Json
+          teacher_ranking_enabled: boolean
           updated_at: string
           updated_by: string | null
           weekly_points_cap: number | null
@@ -1046,6 +1048,8 @@ export type Database = {
           season_ends_on?: string | null
           season_label?: string
           season_starts_on?: string | null
+          teacher_points?: Json
+          teacher_ranking_enabled?: boolean
           updated_at?: string
           updated_by?: string | null
           weekly_points_cap?: number | null
@@ -1060,6 +1064,8 @@ export type Database = {
           season_ends_on?: string | null
           season_label?: string
           season_starts_on?: string | null
+          teacher_points?: Json
+          teacher_ranking_enabled?: boolean
           updated_at?: string
           updated_by?: string | null
           weekly_points_cap?: number | null
