@@ -126,6 +126,26 @@ export function StudentsView() {
     try { await deleteStudentRow(id); toast.success("تم حذف الطالب"); qc.invalidateQueries({ queryKey: ["student-list"] }); }
     catch { toast.error("تعذر حذف الطالب"); }
   }
+  function toggleSelect(id: string, checked: boolean) {
+    setSelected((current) => { const next = new Set(current); if (checked) next.add(id); else next.delete(id); return next; });
+  }
+  function toggleSelectAll(checked: boolean) {
+    setSelected(checked ? new Set(rows.map((s) => s.id)) : new Set());
+  }
+  async function removeSelected() {
+    if (!selected.size) return;
+    if (!window.confirm(`سيتم حذف ${selected.size} طالبًا نهائيًا مع كل ما يتعلق بهم من سجلات. هل أنت متأكد؟`)) return;
+    setBulkDeleting(true);
+    let failed = 0;
+    for (const id of selected) {
+      try { await deleteStudentRow(id); } catch { failed++; }
+    }
+    setBulkDeleting(false);
+    setSelected(new Set());
+    qc.invalidateQueries({ queryKey: ["student-list"] });
+    qc.invalidateQueries({ queryKey: ["dashboard"] });
+    if (failed) toast.error(`تم الحذف مع تعذر حذف ${failed} طالب`); else toast.success("تم حذف الطلاب المحددين");
+  }
   async function onFile(event: React.ChangeEvent<HTMLInputElement>) {
     const file = event.target.files?.[0];
     if (!file) return;
