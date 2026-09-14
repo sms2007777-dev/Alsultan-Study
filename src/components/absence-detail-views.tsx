@@ -1,0 +1,197 @@
+import { useMemo, useState } from "react";
+import { useQuery } from "@tanstack/react-query";
+import { FileDown, FileSpreadsheet, Printer } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Badge } from "@/components/ui/badge";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { DataTable, Loading } from "@/components/shared-ui";
+import { getStaffDirectory, getClassList, getSchoolContext } from "@/lib/people-data";
+import { roleLabels } from "@/lib/school-data";
+import { downloadOfficialReport } from "@/lib/official-pdf";
+import type { AttendanceRecord } from "@/lib/school-data";
+
+const periodLabels: Record<number, string> = { 1: "الحصة الأولى", 2: "الحصة الثانية", 3: "الحصة الثالثة", 4: "الحصة الرابعة", 5: "الحصة الخامسة", 6: "الحصة السادسة", 7: "الحصة السابعة" };
+const isPeriod = (r: AttendanceRecord) => (r.absence_type ?? "full_day") === "period";
+const timeText = (value: string | null | undefined) =>
+  value ? new Intl.DateTimeFormat("ar-SA", { hour: "2-digit", minute: "2-digit" }).format(new Date(value)) : "—";
+
+function useLookups() {
+  const staff = useQuery({ queryKey: ["staff-directory"], queryFn: getStaffDirectory });
+  const classes = useQuery({ queryKey: ["class-list"], queryFn: getClassList });
+  const context = useQuery({ queryKey: ["school-context"], queryFn: getSchoolContext });
+  const recorder = (id: string | null) => {
+    const person = staff.data?.find((p) => p.id === id);
+    if (!person) return { name: "—", role: "—" };
+    return { name: person.full_name, role: person.roles.map((r) => roleLabels[r] ?? r).join("، ") || "—" };
+  };
+  return { staff, classes, context, recorder };
+}
+
+async function exportExcel(name: string, headers: string[], rows: (string | number)[][]) {
+  const XLSX = await import("xlsx");
+  const sheet = XLSX.utils.aoa_to_sheet([headers, ...rows]);
+  const book = XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(book, sheet, "التقرير");
+  XLSX.writeFile(book, `${name}.xlsx`);
+}
+
+export function PeriodAbsenceTab({ records, loading }: { records: AttendanceRecord[]; loading: boolean }) {
+  const { classes, context, recorder } = useLookups();
+  const [gradeId, setGradeId] = useState("all");
+  const [classId, setClassId] = useState("all");
+  const [period, setPeriod] = useState("all");
+  const [from, setFrom] = useState("");
+  const [to, setTo] = useState("");
+  const [search, setSearch] = useState("");
+
+  const classList = classes.data ?? [];
+  const grades = useMemo(() => {
+    const map = new Map<string, string>();
+    classList.forEach((c) => { if (c.grade_id) map.set(c.grade_id, c.grades?.name ?? "—"); });
+    return [...map.entries()].map(([id, name]) => ({ id, name }));
+  }, [classList]);
+  const scopedClasses = gradeId === "all" ? classList : classList.filter((c) => c.grade_id === gradeId);
+
+  const rows = useMemo(() => records.filter((r) => {
+    if (r.is_cancelled || r.status === "present" || !isPeriod(r)) return false;
+    if (classId !== "all" && r.class_id !== classId) return false;
+    if (gradeId !== "all" && !scopedClasses.some((c) => c.id === r.class_id)) return false;
+    if (period !== "all" && String(r.period_number ?? "") !== period) return false;
+    if (from && r.attendance_date < from) return false;
+    if (to && r.attendance_date > to) return false;
+    const text = `${r.students?.full_name ?? ""} ${r.students?.student_number ?? ""} ${r.students?.classes?.name ?? ""}`;
+    if (search && !text.includes(search.trim())) return false;
+    return true;
+  }).sort((a, b) => b.attendance_date.localeCompare(a.attendance_date) || (a.period_number ?? 0) - (b.period_number ?? 0)), [records, classId, gradeId, period, from, to, search, scopedClasses]);
+
+  const headers = ["الطالب", "الصف/الفصل", "التاريخ", "الحصة", "وقت الرصد", "نوع العذر", "السبب", "درجة الحسم", "الراصد", "صفة الراصد"];
+  const exportRows = rows.map((r) => {
+    const who = recorder(r.recorded_by);
+    return [
+      r.students?.full_name ?? "—",
+      `${r.students?.classes?.grades?.name ?? "—"} / ${r.students?.classes?.name ?? "—"}`,
+      r.attendance_date,
+      r.period_number ? periodLabels[r.period_number] ?? `الحصة ${r.period_number}` : "—",
+      timeText(r.recorded_at),
+      r.status === "excused" ? "بعذر" : "بدون عذر",
+      r.reason || "—",
+      r.deduction_points ?? 0,
+      who.name,
+      who.role,
+    ] as (string | number)[];
+  });
+  const summary = `عدد سجلات غياب الحصص: ${rows.length} · الطلاب: ${new Set(rows.map((r) => r.student_id)).size} · مجموع الحسم: ${rows.reduce((s, r) => s + (r.deduction_points ?? 0), 0)}`;
+
+  async function pdf() {
+    await downloadOfficialReport({
+      title: "تقرير غياب الحصص المفصل",
+      schoolName: context.data?.school?.name ?? null,
+      academicYear: context.data?.school?.academic_year_label ?? null,
+      subtitle: `${from || "البداية"} إلى ${to || "اليوم"}`,
+      headers, rows: exportRows, summary: [summary],
+    });
+  }
+
+  if (loading) return <Loading />;
+
+  return <div>
+    <div className="mb-4 grid gap-3 rounded-lg border bg-card p-4 md:grid-cols-3">
+      <div><Label>الصف</Label><Select value={gradeId} onValueChange={(v) => { setGradeId(v); setClassId("all"); }}><SelectTrigger className="mt-2"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="all">كل الصفوف</SelectItem>{grades.map((g) => <SelectItem key={g.id} value={g.id}>{g.name}</SelectItem>)}</SelectContent></Select></div>
+      <div><Label>الفصل</Label><Select value={classId} onValueChange={setClassId}><SelectTrigger className="mt-2"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="all">كل الفصول</SelectItem>{scopedClasses.map((c) => <SelectItem key={c.id} value={c.id}>{c.name}</SelectItem>)}</SelectContent></Select></div>
+      <div><Label>الحصة</Label><Select value={period} onValueChange={setPeriod}><SelectTrigger className="mt-2"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="all">كل الحصص</SelectItem>{[1, 2, 3, 4, 5, 6, 7].map((p) => <SelectItem key={p} value={String(p)}>{periodLabels[p]}</SelectItem>)}</SelectContent></Select></div>
+      <div><Label>من تاريخ</Label><Input className="mt-2" type="date" value={from} onChange={(e) => setFrom(e.target.value)} /></div>
+      <div><Label>إلى تاريخ</Label><Input className="mt-2" type="date" value={to} onChange={(e) => setTo(e.target.value)} /></div>
+      <div><Label>بحث بالطالب</Label><Input className="mt-2" placeholder="الاسم أو رقم الطالب" value={search} onChange={(e) => setSearch(e.target.value)} /></div>
+    </div>
+    <div className="mb-4 flex flex-wrap items-center gap-2">
+      <Button onClick={() => exportExcel("غياب الحصص", headers, exportRows)}><FileSpreadsheet /> Excel</Button>
+      <Button variant="outline" onClick={pdf}><FileDown /> PDF</Button>
+      <Button variant="outline" onClick={() => window.print()}><Printer /> طباعة</Button>
+      <span className="mr-auto text-sm font-bold">{summary}</span>
+    </div>
+    <DataTable headers={headers} rows={rows.map((r) => {
+      const who = recorder(r.recorded_by);
+      return [
+        <span key="n"><span className="font-medium">{r.students?.full_name ?? "—"}</span><span className="block text-xs text-muted-foreground">{r.students?.student_number ?? "—"}</span></span>,
+        `${r.students?.classes?.grades?.name ?? "—"} / ${r.students?.classes?.name ?? "—"}`,
+        r.attendance_date,
+        <Badge key="p" variant="outline">{r.period_number ? periodLabels[r.period_number] ?? `الحصة ${r.period_number}` : "—"}</Badge>,
+        timeText(r.recorded_at),
+        <Badge key="e" variant={r.status === "excused" ? "secondary" : "destructive"}>{r.status === "excused" ? "بعذر" : "بدون عذر"}</Badge>,
+        r.reason || "—",
+        r.deduction_points ?? 0,
+        who.name,
+        <span key="r" className="text-xs text-muted-foreground">{who.role}</span>,
+      ];
+    })} />
+  </div>;
+}
+
+export function DailyAbsenceBoard({ records, loading }: { records: AttendanceRecord[]; loading: boolean }) {
+  const { classes, context } = useLookups();
+  const [date, setDate] = useState(() => new Date().toISOString().slice(0, 10));
+  const [gradeId, setGradeId] = useState("all");
+  const classList = classes.data ?? [];
+  const grades = useMemo(() => {
+    const map = new Map<string, string>();
+    classList.forEach((c) => { if (c.grade_id) map.set(c.grade_id, c.grades?.name ?? "—"); });
+    return [...map.entries()].map(([id, name]) => ({ id, name }));
+  }, [classList]);
+
+  const dayRecords = records.filter((r) => !r.is_cancelled && r.status !== "present" && r.attendance_date === date);
+  const scoped = gradeId === "all" ? classList : classList.filter((c) => c.grade_id === gradeId);
+
+  const board = scoped.map((c) => {
+    const mine = dayRecords.filter((r) => r.class_id === c.id);
+    const fullDay = mine.filter((r) => !isPeriod(r));
+    const periodsMissed = mine.filter(isPeriod);
+    return {
+      id: c.id,
+      grade: c.grades?.name ?? "—",
+      name: c.name,
+      fullDay,
+      periodsMissed,
+      periodsText: [...new Set(periodsMissed.map((r) => r.period_number).filter(Boolean))].sort((a, b) => (a ?? 0) - (b ?? 0)).map((p) => periodLabels[p as number] ?? `الحصة ${p}`).join("، ") || "—",
+      namesText: fullDay.map((r) => r.students?.full_name ?? "—").join("، ") || "—",
+    };
+  }).filter((c) => c.fullDay.length || c.periodsMissed.length);
+
+  const headers = ["الصف", "الفصل", "غياب يوم كامل", "أسماء الغائبين", "سجلات غياب الحصص", "الحصص المفقودة"];
+  const exportRows = board.map((c) => [c.grade, c.name, c.fullDay.length, c.namesText, c.periodsMissed.length, c.periodsText] as (string | number)[]);
+  const summary = `التاريخ: ${date} · غياب يوم كامل: ${board.reduce((s, c) => s + c.fullDay.length, 0)} · غياب حصص: ${board.reduce((s, c) => s + c.periodsMissed.length, 0)}`;
+
+  async function pdf() {
+    await downloadOfficialReport({
+      title: "غياب اليوم الكامل حسب الصف والفصل",
+      schoolName: context.data?.school?.name ?? null,
+      academicYear: context.data?.school?.academic_year_label ?? null,
+      subtitle: date,
+      headers, rows: exportRows, summary: [summary],
+    });
+  }
+
+  if (loading) return <Loading />;
+
+  return <div>
+    <div className="mb-4 grid gap-3 rounded-lg border bg-card p-4 md:grid-cols-2">
+      <div><Label>التاريخ</Label><Input className="mt-2" type="date" value={date} onChange={(e) => setDate(e.target.value)} /></div>
+      <div><Label>الصف</Label><Select value={gradeId} onValueChange={setGradeId}><SelectTrigger className="mt-2"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="all">كل الصفوف</SelectItem>{grades.map((g) => <SelectItem key={g.id} value={g.id}>{g.name}</SelectItem>)}</SelectContent></Select></div>
+    </div>
+    <div className="mb-4 flex flex-wrap items-center gap-2">
+      <Button onClick={() => exportExcel("غياب اليوم الكامل", headers, exportRows)}><FileSpreadsheet /> Excel</Button>
+      <Button variant="outline" onClick={pdf}><FileDown /> PDF</Button>
+      <Button variant="outline" onClick={() => window.print()}><Printer /> طباعة</Button>
+      <span className="mr-auto text-sm font-bold">{summary}</span>
+    </div>
+    <DataTable headers={headers} rows={board.map((c) => [
+      c.grade, c.name,
+      <Badge key="f" variant={c.fullDay.length ? "destructive" : "secondary"}>{c.fullDay.length}</Badge>,
+      <span key="s" className="text-xs">{c.namesText}</span>,
+      c.periodsMissed.length,
+      <span key="p" className="text-xs text-muted-foreground">{c.periodsText}</span>,
+    ])} />
+    {!board.length && <p className="mt-4 text-sm text-muted-foreground">لا توجد حالات غياب مسجلة في هذا التاريخ.</p>}
+  </div>;
+}
