@@ -29,6 +29,8 @@ export function LeaderboardView({ userId, roles }: { userId?: string | undefined
     const start = periodStart(period);
     const awards = data.awards.filter((a) => a.status === "active" && (!start || new Date(a.awarded_at) >= start));
     const positives = (data.positives ?? []).filter((p) => !p.is_cancelled && (!start || new Date(p.awarded_at ?? p.occurred_on) >= start));
+    const deductOn = data.deductViolations !== false;
+    const violations = (data.violations ?? []).filter((v) => !start || new Date(v.occurred_at) >= start);
     const className = (id: string | null) => data.classes.find((c) => c.id === id)?.name ?? "—";
     const gradeName = (id: string | null) => (data.classes.find((c) => c.id === id)?.grades as { name?: string } | null)?.name ?? "—";
     const students = data.students.map((s) => {
@@ -38,9 +40,10 @@ export function LeaderboardView({ userId, roles }: { userId?: string | undefined
       const lastPositive = minePositive[0];
       const badgePoints = mine.reduce((sum, a) => sum + a.points_granted, 0);
       const positivePoints = minePositive.reduce((sum, p) => sum + (p.points ?? 0), 0);
+      const deducted = deductOn ? violations.filter((v) => v.student_id === s.id).reduce((sum, v) => sum + (v.deduction_points ?? 0), 0) : 0;
       return {
         id: s.id, name: s.full_name, classId: s.class_id, className: className(s.class_id), gradeName: gradeName(s.class_id),
-        points: badgePoints + positivePoints, badgePoints, positivePoints,
+        points: badgePoints + positivePoints - deducted, badgePoints, positivePoints, deducted,
         badges: mine.length, positives: minePositive.length,
         last: last ? last.badge_title : lastPositive ? lastPositive.category : "—",
       };
