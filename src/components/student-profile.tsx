@@ -152,8 +152,11 @@ export function StudentProfileView() {
   }
 
   return <Module title="ملف الطالب" subtitle="ملخص شامل للغياب والتأخر والمخالفات والسلوك الإيجابي مع تقارير فصلية">
-    <div className="mb-5 grid gap-3 rounded-lg border bg-card p-4 md:grid-cols-2">
-      <div><Label>الطالب</Label><Select value={studentId} onValueChange={setStudentId}><SelectTrigger className="mt-2"><SelectValue placeholder="اختر الطالب" /></SelectTrigger><SelectContent>{(students.data ?? []).map((s) => <SelectItem key={s.id} value={s.id}>{s.full_name}</SelectItem>)}</SelectContent></Select></div>
+    <div className="mb-5 grid gap-3 rounded-lg border bg-card p-4 md:grid-cols-2 lg:grid-cols-3">
+      <div><Label>الصف</Label><Select value={gradeId} onValueChange={(v) => { setGradeId(v); setClassId(""); setStudentId(""); }}><SelectTrigger className="mt-2"><SelectValue placeholder="اختر الصف" /></SelectTrigger><SelectContent><SelectItem value="">الكل</SelectItem>{gradeOptions.map((g) => <SelectItem key={g.id} value={g.id}>{g.name}</SelectItem>)}</SelectContent></Select></div>
+      <div><Label>الفصل</Label><Select value={classId} onValueChange={(v) => { setClassId(v); setStudentId(""); }}><SelectTrigger className="mt-2"><SelectValue placeholder={gradeId ? "اختر الفصل" : "اختر الصف أولًا"} /></SelectTrigger><SelectContent><SelectItem value="">الكل</SelectItem>{classOptions.map((c) => <SelectItem key={c.id} value={c.id}>{c.name}</SelectItem>)}</SelectContent></Select></div>
+      <div><Label>البحث بالاسم أو الرقم</Label><Input className="mt-2" value={nameSearch} onChange={(e) => setNameSearch(e.target.value)} placeholder="اكتب اسم الطالب أو رقمه" /></div>
+      <div><Label>الطالب</Label><Select value={studentId} onValueChange={setStudentId}><SelectTrigger className="mt-2"><SelectValue placeholder={gradeId || classId || nameSearch ? "اختر الطالب" : "اختر الصف أو الفصل أو اكتب اسمًا"} /></SelectTrigger><SelectContent>{filteredStudents.map((s) => <SelectItem key={s.id} value={s.id}>{s.full_name} — {s.student_number}{s.classes?.name ? ` (${s.classes.name})` : ""}</SelectItem>)}{!filteredStudents.length && <div className="p-3 text-center text-sm text-muted-foreground">لا يوجد طلاب مطابقون</div>}</SelectContent></Select></div>
       <div><Label>الفصل الدراسي</Label><Select value={term} onValueChange={(v) => setTerm(v as TermKey)}><SelectTrigger className="mt-2"><SelectValue /></SelectTrigger><SelectContent>{Object.entries(terms).map(([k, t]) => <SelectItem key={k} value={k}>{t.label}</SelectItem>)}</SelectContent></Select></div>
     </div>
 
