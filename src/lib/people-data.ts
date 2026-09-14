@@ -178,7 +178,7 @@ export async function getTeacherList() {
   const [profiles, roleMap, assignments, subjectLinks] = await Promise.all([
     supabase.from("profiles").select("id,full_name,phone,national_id,email,username,is_active,staff_specialty").order("full_name"),
     rolesByUser(),
-    supabase.from("staff_class_assignments").select("id,staff_id,class_id,is_homeroom"),
+    supabase.from("staff_class_assignments").select("id,staff_id,class_id,is_homeroom,subject_id"),
     supabase.from("staff_subjects").select("id,staff_id,subject_id,subjects(id,name)"),
   ]);
   const error = profiles.error ?? assignments.error ?? subjectLinks.error;
