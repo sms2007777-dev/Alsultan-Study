@@ -23,7 +23,7 @@ export const Route = createFileRoute("/")({
 });
 
 function Index() {
-  const navigate = useNavigate();
+  
   const sendOtp = useServerFn(requestLoginOtp);
   const canVerify = useServerFn(checkOtpAllowed);
   const recordVerify = useServerFn(recordOtpVerification);
@@ -128,6 +128,15 @@ function Index() {
         <div className="mb-9 lg:hidden"><BrandMark logoUrl={branding.logoUrl}/><p className="mt-3 text-xl font-black">{branding.name}</p></div>
         <p className="text-sm font-semibold text-primary">مرحبًا بعودتك</p>
         <h2 className="mt-2 text-3xl font-black">تسجيل الدخول</h2>
+
+        {activeEmail && <div className="mt-4 rounded-md border bg-muted/60 p-3 text-sm">
+          <p className="font-semibold">يوجد حساب مفتوح على هذا الجهاز: {activeEmail}</p>
+          <p className="mt-1 text-muted-foreground">تابع بحسابك أو أغلق الحساب المفتوح قبل الدخول ببريدك.</p>
+          <div className="mt-3 flex flex-wrap gap-2">
+            <Button size="sm" onClick={() => window.location.replace("/dashboard")}>متابعة بهذا الحساب</Button>
+            <Button size="sm" variant="outline" onClick={async () => { await clearExistingSession(); setStep("email"); setCode(""); setError(""); setNotice(""); }}>إغلاق الحساب والدخول بحساب آخر</Button>
+          </div>
+        </div>}
 
         {mode === "otp" ? <>
           <p className="mt-2 text-sm text-muted-foreground">أدخل بريدك المسجّل في المنصة ليصلك رمز دخول مكوّن من 6 أرقام.</p>
