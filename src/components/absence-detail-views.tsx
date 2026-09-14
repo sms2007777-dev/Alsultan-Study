@@ -7,7 +7,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { DataTable, Loading } from "@/components/shared-ui";
-import { getStaffDirectory, getClassList, getSchoolContext } from "@/lib/people-data";
+import { getStaffDirectory, getClassList, getSchoolContext, getStudentList } from "@/lib/people-data";
 import { roleLabels } from "@/lib/school-data";
 import { downloadOfficialReport } from "@/lib/official-pdf";
 import type { AttendanceRecord } from "@/lib/school-data";
@@ -193,5 +193,90 @@ export function DailyAbsenceBoard({ records, loading }: { records: AttendanceRec
       <span key="p" className="text-xs text-muted-foreground">{c.periodsText}</span>,
     ])} />
     {!board.length && <p className="mt-4 text-sm text-muted-foreground">لا توجد حالات غياب مسجلة في هذا التاريخ.</p>}
+  </div>;
+}
+
+export function NoAbsenceTab({ records, loading }: { records: AttendanceRecord[]; loading: boolean }) {
+  const { classes, context } = useLookups();
+  const students = useQuery({ queryKey: ["student-list"], queryFn: getStudentList });
+  const [gradeId, setGradeId] = useState("all");
+  const [classId, setClassId] = useState("all");
+  const [scope, setScope] = useState<"all" | "full" | "period">("all");
+  const [from, setFrom] = useState("");
+  const [to, setTo] = useState("");
+  const [search, setSearch] = useState("");
+
+  const classList = classes.data ?? [];
+  const grades = useMemo(() => {
+    const map = new Map<string, string>();
+    classList.forEach((c) => { if (c.grade_id) map.set(c.grade_id, c.grades?.name ?? "—"); });
+    return [...map.entries()].map(([id, name]) => ({ id, name }));
+  }, [classList]);
+  const scopedClasses = gradeId === "all" ? classList : classList.filter((c) => c.grade_id === gradeId);
+
+  const absentIds = useMemo(() => {
+    const set = new Set<string>();
+    records.forEach((r) => {
+      if (r.is_cancelled || r.status === "present") return;
+      if (scope === "full" && isPeriod(r)) return;
+      if (scope === "period" && !isPeriod(r)) return;
+      if (from && r.attendance_date < from) return;
+      if (to && r.attendance_date > to) return;
+      set.add(r.student_id);
+    });
+    return set;
+  }, [records, scope, from, to]);
+
+  const rows = useMemo(() => (students.data ?? []).filter((s) => {
+    if (s.status && s.status !== "active") return false;
+    if (absentIds.has(s.id)) return false;
+    if (classId !== "all" && s.class_id !== classId) return false;
+    if (gradeId !== "all" && !scopedClasses.some((c) => c.id === s.class_id)) return false;
+    const text = `${s.full_name} ${s.student_number ?? ""} ${s.classes?.name ?? ""}`;
+    if (search && !text.includes(search.trim())) return false;
+    return true;
+  }), [students.data, absentIds, classId, gradeId, scopedClasses, search]);
+
+  const scopeText = scope === "full" ? "بدون غياب يوم كامل" : scope === "period" ? "بدون غياب حصص" : "بدون أي غياب";
+  const headers = ["م", "الطالب", "رقم الطالب", "الصف", "الفصل", "الحالة"];
+  const exportRows = rows.map((s, i) => [i + 1, s.full_name, s.student_number ?? "—", s.classes?.grades?.name ?? "—", s.classes?.name ?? "—", scopeText] as (string | number)[]);
+  const summary = `عدد الطلاب ${scopeText}: ${rows.length} · الفترة: ${from || "البداية"} إلى ${to || "اليوم"}`;
+
+  async function pdf() {
+    await downloadOfficialReport({
+      title: "تقرير الطلاب المنضبطين بدون غياب",
+      schoolName: context.data?.school?.name ?? null,
+      academicYear: context.data?.school?.academic_year_label ?? null,
+      subtitle: `${scopeText} — ${from || "البداية"} إلى ${to || "اليوم"}`,
+      headers, rows: exportRows, summary: [summary],
+    });
+  }
+
+  if (loading || students.isLoading) return <Loading />;
+
+  return <div>
+    <div className="mb-4 grid gap-3 rounded-lg border bg-card p-4 md:grid-cols-3">
+      <div><Label>الصف</Label><Select value={gradeId} onValueChange={(v) => { setGradeId(v); setClassId("all"); }}><SelectTrigger className="mt-2"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="all">كل الصفوف</SelectItem>{grades.map((g) => <SelectItem key={g.id} value={g.id}>{g.name}</SelectItem>)}</SelectContent></Select></div>
+      <div><Label>الفصل</Label><Select value={classId} onValueChange={setClassId}><SelectTrigger className="mt-2"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="all">كل الفصول</SelectItem>{scopedClasses.map((c) => <SelectItem key={c.id} value={c.id}>{c.name}</SelectItem>)}</SelectContent></Select></div>
+      <div><Label>نوع الحصر</Label><Select value={scope} onValueChange={(v) => setScope(v as "all" | "full" | "period")}><SelectTrigger className="mt-2"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="all">بدون أي غياب</SelectItem><SelectItem value="full">بدون غياب يوم كامل</SelectItem><SelectItem value="period">بدون غياب حصص</SelectItem></SelectContent></Select></div>
+      <div><Label>من تاريخ</Label><Input className="mt-2" type="date" value={from} onChange={(e) => setFrom(e.target.value)} /></div>
+      <div><Label>إلى تاريخ</Label><Input className="mt-2" type="date" value={to} onChange={(e) => setTo(e.target.value)} /></div>
+      <div><Label>بحث بالطالب</Label><Input className="mt-2" placeholder="الاسم أو رقم الطالب" value={search} onChange={(e) => setSearch(e.target.value)} /></div>
+    </div>
+    <div className="mb-4 flex flex-wrap items-center gap-2">
+      <Button onClick={() => exportExcel("الطلاب بدون غياب", headers, exportRows)}><FileSpreadsheet /> Excel</Button>
+      <Button variant="outline" onClick={pdf}><FileDown /> PDF</Button>
+      <Button variant="outline" onClick={() => window.print()}><Printer /> طباعة</Button>
+      <span className="mr-auto text-sm font-bold">{summary}</span>
+    </div>
+    <DataTable headers={headers} rows={rows.map((s, i) => [
+      i + 1,
+      <span key="n"><span className="font-medium">{s.full_name}</span></span>,
+      s.student_number ?? "—",
+      s.classes?.grades?.name ?? "—",
+      s.classes?.name ?? "—",
+      <Badge key="b" variant="secondary">{scopeText}</Badge>,
+    ])} />
+    {!rows.length && <p className="mt-4 text-sm text-muted-foreground">لا يوجد طلاب مطابقون للحصر المحدد.</p>}
   </div>;
 }
