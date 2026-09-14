@@ -391,11 +391,24 @@ export function TeachersView() {
     <Button onClick={() => setOpen(true)}><Plus /> إضافة معلم</Button>
     <Button variant="outline" onClick={() => downloadTemplate("نموذج-المعلمين.xlsx", ["الاسم", "رقم الهوية", "رقم الجوال", "البريد الإلكتروني"], { "الاسم": "", "رقم الهوية": "", "رقم الجوال": "", "البريد الإلكتروني": "" })}><Download /> نموذج Excel فارغ</Button>
   </>}>
-    <DataTable headers={["الاسم", "رقم الهوية", "التكليفات", "المواد", "الفصول المسندة", "إجراءات"]} rows={(teachers.data?.teachers ?? []).map((t) => [
+    {selected.size > 0 && <div className="mb-3 flex flex-wrap items-center gap-2 rounded-lg border bg-muted/40 p-3">
+      <Badge variant="secondary">{selected.size} محدد</Badge>
+      <Button size="sm" variant="destructive" onClick={removeSelected} disabled={bulkDeleting}>
+        <Trash2 /> {bulkDeleting ? "جارٍ الحذف..." : `حذف المحدد (${selected.size})`}
+      </Button>
+      <Button size="sm" variant="ghost" onClick={() => setSelected(new Set())}>إلغاء التحديد</Button>
+    </div>}
+    <DataTable headers={[
+      <Checkbox key="all"
+        checked={(teachers.data?.teachers.length ?? 0) > 0 && (teachers.data?.teachers ?? []).every((t) => selected.has(t.id))}
+        onCheckedChange={(v) => setSelected(v === true ? new Set((teachers.data?.teachers ?? []).map((t) => t.id)) : new Set())}
+        aria-label="تحديد الكل" />,
+      "الاسم", "رقم الهوية", "التكليفات", "المواد", "الفصول المسندة", "إجراءات"]} rows={(teachers.data?.teachers ?? []).map((t) => [
+      <Checkbox key="c" checked={selected.has(t.id)} onCheckedChange={(v) => toggleSelect(t.id, v === true)} aria-label={`تحديد ${t.full_name}`} />,
       t.full_name, t.national_id ?? "—", t.roles.map((r) => roleLabels[r] ?? r).join("، "),
       subjectLinks.filter((s) => s.staff_id === t.id).map((s) => s.subjects?.name).filter(Boolean).join("، ") || "—",
       assignments.filter((a) => a.staff_id === t.id).map((a) => classList.find((c) => c.id === a.class_id)?.name).filter(Boolean).join("، ") || "لا يوجد",
-      <div key="a" className="flex gap-1"><Button size="sm" variant="outline" onClick={() => setAssignFor({ id: t.id, name: t.full_name })}>إسناد فصول</Button><Button size="sm" variant="outline" onClick={() => setSubjectsFor({ id: t.id, name: t.full_name })}>المواد</Button><Button size="sm" variant="outline" onClick={() => setRolesFor({ id: t.id, name: t.full_name, roles: t.roles, specialty: t.staff_specialty })}>التكليفات</Button><Button size="sm" variant="outline" onClick={() => setPasswordFor({ id: t.id, name: t.full_name })}>كلمة المرور</Button><Button size="icon" variant="ghost" aria-label="حذف" onClick={() => remove(t.id)}><Trash2 className="size-4 text-destructive" /></Button></div>,
+      <div key="a" className="flex gap-1"><Button size="sm" variant="outline" onClick={() => setAssignFor({ id: t.id, name: t.full_name })}>إسناد فصول</Button><Button size="sm" variant="outline" onClick={() => setSubjectsFor({ id: t.id, name: t.full_name })}>المواد</Button><Button size="sm" variant="outline" onClick={() => setRolesFor({ id: t.id, name: t.full_name, roles: t.roles, specialty: t.staff_specialty })}>التكليفات</Button><Button size="sm" variant="outline" onClick={() => setPasswordFor({ id: t.id, name: t.full_name })}>كلمة المرور</Button><Button size="icon" variant="ghost" aria-label="حذف" onClick={() => remove(t.id, t.full_name)}><Trash2 className="size-4 text-destructive" /></Button></div>,
     ])} />
 
     <div className="mt-6 rounded-lg border border-dashed p-8 text-center">
