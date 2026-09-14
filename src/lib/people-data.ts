@@ -457,7 +457,7 @@ export async function getReportsData() {
   const [students, classes, attendance, lateness, positives, violations, cases, profiles, badges, school, permits, assignments, staffSubjects] = await Promise.all([
     supabase.from("students").select("id,full_name,student_number,class_id,classes(name,grade_id,grades(name,school_stages(name)))").eq("status", "active"),
     supabase.from("classes").select("id,name,grade_id,grades(name,school_stages(name))"),
-    supabase.from("attendance").select("id,student_id,class_id,status,attendance_date,recorded_by,absence_type,period_number,deduction_points,reason").eq("is_cancelled", false),
+    supabase.from("attendance").select("id,student_id,class_id,status,attendance_date,recorded_at,recorded_by,absence_type,period_number,deduction_points,reason").eq("is_cancelled", false),
     supabase.from("lateness").select("id,student_id,class_id,late_date,late_type,period_number,minutes_late,recorded_by,excused,deduction_points,reason").eq("is_cancelled", false),
     supabase.from("positive_behaviors").select("id,student_id,category,points,awarded_at,awarded_by").eq("is_cancelled", false),
     supabase.from("behavior_violations").select("id,student_id,category,severity,status,occurred_at,reported_by,violation_degree,guide_category,deduction_points").eq("is_cancelled", false),
