@@ -475,8 +475,6 @@ export function TeachersView() {
       </div>
     </DialogContent></Dialog>}
   </Module>;
-    
-  </Module>;
 }
 
 export function StaffView() {
