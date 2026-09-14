@@ -21,6 +21,7 @@ export function LeaderboardView({ userId, roles }: { userId?: string | undefined
   const query = useQuery({ queryKey: ["badges-data"], queryFn: getBadgeData });
   const context = useQuery({ queryKey: ["school-context"], queryFn: getSchoolContext });
   const saved = useQuery({ queryKey: ["saved-reports"], queryFn: getSavedReports, enabled: isAdmin });
+  const ranking = useQuery({ queryKey: ["teacher-ranking"], queryFn: getTeacherRankingData });
   const [period, setPeriod] = useState<PeriodKey>("all");
   const data = query.data;
 
