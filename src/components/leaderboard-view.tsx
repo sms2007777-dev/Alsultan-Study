@@ -68,7 +68,8 @@ export function LeaderboardView({ userId, roles }: { userId?: string | undefined
     });
     return {
       awards, positives, students, byPoints, byBadges, classes, badgeCounts, teachers, timeline,
-      totalPoints: awards.reduce((sum, a) => sum + a.points_granted, 0) + positives.reduce((sum, p) => sum + (p.points ?? 0), 0),
+      totalDeducted: students.reduce((sum, s) => sum + s.deducted, 0),
+      totalPoints: awards.reduce((sum, a) => sum + a.points_granted, 0) + positives.reduce((sum, p) => sum + (p.points ?? 0), 0) - students.reduce((sum, s) => sum + s.deducted, 0),
       activeStudents: new Set([...awards.map((a) => a.student_id), ...positives.map((p) => p.student_id)]).size,
       revoked: data.awards.filter((a) => a.status === "revoked"),
     };
