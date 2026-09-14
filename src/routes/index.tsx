@@ -1,5 +1,6 @@
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useEffect, useState, type FormEvent } from "react";
+import { useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { GraduationCap, LockKeyhole, MailCheck, ShieldCheck } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
@@ -22,7 +23,7 @@ export const Route = createFileRoute("/")({
 });
 
 function Index() {
-  const navigate = useNavigate();
+  
   const sendOtp = useServerFn(requestLoginOtp);
   const canVerify = useServerFn(checkOtpAllowed);
   const recordVerify = useServerFn(recordOtpVerification);
@@ -38,11 +39,22 @@ function Index() {
   const [busy, setBusy] = useState(false);
   const [cooldown, setCooldown] = useState(0);
   const [branding, setBranding] = useState<{ name: string; logoUrl: string | null }>({ name: "منصة السلطان الذكية", logoUrl: null });
+  const [activeEmail, setActiveEmail] = useState<string | null>(null);
+  const queryClient = useQueryClient();
 
   useEffect(() => {
-    supabase.auth.getUser().then(({ data }) => { if (data.user) navigate({ to: "/dashboard", replace: true }); });
+    supabase.auth.getUser().then(({ data }) => { setActiveEmail(data.user?.email ?? null); });
     loadBranding().then(setBranding).catch(() => undefined);
-  }, [loadBranding, navigate]);
+  }, [loadBranding]);
+
+  /** يمنع بقاء جلسة حساب سابق على الجهاز نفسه قبل بدء دخول جديد. */
+  async function clearExistingSession() {
+    const { data } = await supabase.auth.getUser();
+    if (!data.user) return;
+    await supabase.auth.signOut();
+    queryClient.clear();
+    setActiveEmail(null);
+  }
 
   useEffect(() => {
     if (cooldown <= 0) return;
@@ -55,6 +67,7 @@ function Index() {
     if (!email.trim()) return;
     setBusy(true); setError(""); setNotice("");
     try {
+      await clearExistingSession();
       const result = await sendOtp({ data: { email: email.trim().toLowerCase() } });
       if (!result.ok) { setError(result.error); return; }
       setStep("code");
@@ -72,6 +85,7 @@ function Index() {
     if (token.length !== 6) { setError("أدخل الرمز المكوّن من 6 أرقام"); return; }
     setBusy(true); setError(""); setNotice("");
     try {
+      await clearExistingSession();
       const gate = await canVerify({ data: { email: cleanEmail } });
       if (!gate.allowed) { setError("تم إيقاف المحاولات مؤقتًا لمدة 15 دقيقة، حاول لاحقًا"); return; }
       const { data, error: verifyError } = await supabase.auth.verifyOtp({ email: cleanEmail, token, type: "email" });
@@ -84,7 +98,9 @@ function Index() {
         return;
       }
       await recordVerify({ data: { email: cleanEmail, success: true, userId: data.user.id } });
-      navigate({ to: "/dashboard", replace: true });
+      queryClient.clear();
+      // دخول بصفحة جديدة تمامًا حتى لا تبقى أي بيانات من حساب سابق في الذاكرة
+      window.location.replace("/dashboard");
     } catch {
       setError("تعذر التحقق من الرمز، حاول مرة أخرى");
     } finally { setBusy(false); }
@@ -93,9 +109,11 @@ function Index() {
   async function passwordLogin(event: FormEvent) {
     event.preventDefault();
     setBusy(true); setError("");
+    await clearExistingSession();
     const { error: authError } = await supabase.auth.signInWithPassword({ email: email.trim(), password });
     if (authError) { setError("البريد الإلكتروني أو كلمة المرور غير صحيحة"); setBusy(false); return; }
-    navigate({ to: "/dashboard", replace: true });
+    queryClient.clear();
+    window.location.replace("/dashboard");
   }
 
   return <main dir="rtl" className="grid min-h-screen lg:grid-cols-[1.1fr_.9fr]">
@@ -110,6 +128,15 @@ function Index() {
         <div className="mb-9 lg:hidden"><BrandMark logoUrl={branding.logoUrl}/><p className="mt-3 text-xl font-black">{branding.name}</p></div>
         <p className="text-sm font-semibold text-primary">مرحبًا بعودتك</p>
         <h2 className="mt-2 text-3xl font-black">تسجيل الدخول</h2>
+
+        {activeEmail && <div className="mt-4 rounded-md border bg-muted/60 p-3 text-sm">
+          <p className="font-semibold">يوجد حساب مفتوح على هذا الجهاز: {activeEmail}</p>
+          <p className="mt-1 text-muted-foreground">تابع بحسابك أو أغلق الحساب المفتوح قبل الدخول ببريدك.</p>
+          <div className="mt-3 flex flex-wrap gap-2">
+            <Button size="sm" onClick={() => window.location.replace("/dashboard")}>متابعة بهذا الحساب</Button>
+            <Button size="sm" variant="outline" onClick={async () => { await clearExistingSession(); setStep("email"); setCode(""); setError(""); setNotice(""); }}>إغلاق الحساب والدخول بحساب آخر</Button>
+          </div>
+        </div>}
 
         {mode === "otp" ? <>
           <p className="mt-2 text-sm text-muted-foreground">أدخل بريدك المسجّل في المنصة ليصلك رمز دخول مكوّن من 6 أرقام.</p>
