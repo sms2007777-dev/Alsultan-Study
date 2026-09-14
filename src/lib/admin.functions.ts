@@ -62,7 +62,10 @@ export const createTeacher = createServerFn({ method: "POST" })
     });
     if (profileError) {
       await supabaseAdmin.auth.admin.deleteUser(userId);
-      return { ok: false as const, error: "تعذر حفظ بيانات المعلم" };
+      const msg = /duplicate|unique/i.test(profileError.message)
+        ? "رقم الهوية أو اسم المستخدم مسجل مسبقًا"
+        : `تعذر حفظ بيانات المعلم: ${profileError.message}`;
+      return { ok: false as const, error: msg };
     }
     const { error: roleError } = await supabaseAdmin.from("user_roles").insert({ user_id: userId, role: data.role });
     if (roleError) {
