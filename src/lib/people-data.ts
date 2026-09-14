@@ -178,7 +178,7 @@ export async function getTeacherList() {
   const [profiles, roleMap, assignments, subjectLinks] = await Promise.all([
     supabase.from("profiles").select("id,full_name,phone,national_id,email,username,is_active,staff_specialty").order("full_name"),
     rolesByUser(),
-    supabase.from("staff_class_assignments").select("id,staff_id,class_id,is_homeroom"),
+    supabase.from("staff_class_assignments").select("id,staff_id,class_id,is_homeroom,subject_id"),
     supabase.from("staff_subjects").select("id,staff_id,subject_id,subjects(id,name)"),
   ]);
   const error = profiles.error ?? assignments.error ?? subjectLinks.error;
@@ -234,6 +234,19 @@ export async function setTeacherClasses(staffId: string, selections: { classId: 
   }
 }
 
+/** إسناد احترافي: لكل مادة مجموعة فصول، ويُحفظ الجميع دفعة واحدة */
+export async function setTeacherSubjectClasses(
+  staffId: string,
+  groups: { subjectId: string; classes: { classId: string; isHomeroom: boolean }[] }[],
+) {
+  const rows = groups.flatMap((g) => g.classes.map((c) => ({ staff_id: staffId, class_id: c.classId, subject_id: g.subjectId, is_homeroom: c.isHomeroom })));
+  const del = await supabase.from("staff_class_assignments").delete().eq("staff_id", staffId);
+  if (del.error) throw del.error;
+  if (rows.length) { const { error } = await supabase.from("staff_class_assignments").insert(rows); if (error) throw error; }
+  const subjectIds = [...new Set(groups.filter((g) => g.subjectId).map((g) => g.subjectId))];
+  await setTeacherSubjects(staffId, subjectIds);
+}
+
 export async function getStaffList() {
   const [profiles, roleMap] = await Promise.all([
     supabase.from("profiles").select("id,full_name,phone,national_id,email,is_active,staff_specialty").order("full_name"),
@@ -256,9 +269,16 @@ export async function removeAssignment(id: string) {
 }
 
 export async function getMyAssignedClasses(userId: string) {
-  const { data, error } = await supabase.from("staff_class_assignments").select("id,class_id,is_homeroom,classes(id,name,grades(name))").eq("staff_id", userId);
+  const { data, error } = await supabase.from("staff_class_assignments").select("id,class_id,is_homeroom,subject_id,classes(id,name,grades(name))").eq("staff_id", userId);
   if (error) throw error;
-  return data;
+  // فصل واحد قد يُسند بأكثر من مادة، فنعرضه مرة واحدة
+  const unique = new Map<string, NonNullable<typeof data>[number]>();
+  for (const row of data ?? []) {
+    const prev = unique.get(row.class_id);
+    if (!prev) unique.set(row.class_id, row);
+    else if (row.is_homeroom && !prev.is_homeroom) unique.set(row.class_id, row);
+  }
+  return [...unique.values()];
 }
 
 export async function getBehaviorTypes() {

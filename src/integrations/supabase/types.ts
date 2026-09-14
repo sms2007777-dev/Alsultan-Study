@@ -1618,6 +1618,7 @@ export type Database = {
           id: string
           is_homeroom: boolean
           staff_id: string
+          subject_id: string | null
         }
         Insert: {
           class_id: string
@@ -1625,6 +1626,7 @@ export type Database = {
           id?: string
           is_homeroom?: boolean
           staff_id: string
+          subject_id?: string | null
         }
         Update: {
           class_id?: string
@@ -1632,6 +1634,7 @@ export type Database = {
           id?: string
           is_homeroom?: boolean
           staff_id?: string
+          subject_id?: string | null
         }
         Relationships: [
           {
@@ -1646,6 +1649,13 @@ export type Database = {
             columns: ["staff_id"]
             isOneToOne: false
             referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "staff_class_assignments_subject_id_fkey"
+            columns: ["subject_id"]
+            isOneToOne: false
+            referencedRelation: "subjects"
             referencedColumns: ["id"]
           },
         ]
