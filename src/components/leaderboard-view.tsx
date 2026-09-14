@@ -148,8 +148,8 @@ export function LeaderboardView({ userId, roles }: { userId?: string | undefined
           </div>)}
         </div>
         {reportBar(studentsReport)}
-        <DataTable headers={["الترتيب", "الطالب", "الصف", "الفصل", "مجموع النقاط", "نقاط الشارات", "نقاط السلوك الإيجابي", "عدد الشارات", "آخر تكريم"]}
-          rows={stats.byPoints.map((s, i) => [i + 1, s.name, s.gradeName, s.className, <Badge>{s.points}</Badge>, s.badgePoints, s.positivePoints, s.badges, s.last])} />
+        <DataTable headers={["الترتيب", "الطالب", "الصف", "الفصل", "صافي النقاط", "نقاط الشارات", "نقاط السلوك الإيجابي", "المحسوم من المخالفات", "عدد الشارات", "آخر تكريم"]}
+          rows={stats.byPoints.map((s, i) => [i + 1, s.name, s.gradeName, s.className, <Badge>{s.points}</Badge>, s.badgePoints, s.positivePoints, s.deducted ? `- ${s.deducted}` : "—", s.badges, s.last])} />
       </TabsContent>
 
       <TabsContent value="badges">
