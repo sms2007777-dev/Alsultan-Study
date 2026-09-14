@@ -18,6 +18,7 @@ import { getExcuseUrl, uploadExcuseFile } from "@/lib/school-data";
 import {
   countTeacherEntriesForDay, deletePositiveRecord, findDuplicatePositive, getBehaviorTypes, getMotivationSettings,
   getPositiveRecords, getSchoolContext, getStudentList, getTeacherList, savePositiveRecord, saveMotivationSettings,
+  readTeacherPoints, teacherPointLabels, type TeacherPointWeights,
   updatePositiveRecord,
 } from "@/lib/people-data";
 
