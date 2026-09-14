@@ -8,8 +8,8 @@ import { DataTable, Loading, Module } from "@/components/shared-ui";
 import { getReportsData } from "@/lib/people-data";
 import { downloadOfficialReport } from "@/lib/official-pdf";
 
-type ReportKind = "attendance" | "absence-detail" | "absence-by-class" | "lateness" | "positive" | "violations" | "cases" | "student" | "monthly" | "teachers" | "teacher-classes" | "class-violations" | "permits" | "notes";
-const labels: Record<ReportKind,string>={attendance:"تقرير الغياب","absence-detail":"تقرير الغياب المفصل حسب الموعد","absence-by-class":"تقرير الغياب حسب الصف والفصل",lateness:"تقرير التأخر",positive:"تقرير السلوك الإيجابي",violations:"تقرير المخالفات",cases:"تقرير الإحالات",student:"التقرير الشامل للطالب",monthly:"التقرير الشهري للطالب",teachers:"تقرير تفاعل المعلمين","teacher-classes":"تقرير المعلمين وفصولهم","class-violations":"تقرير مخالفات الفصل",permits:"تقرير الاستئذان",notes:"تقرير الملاحظات"};
+type ReportKind = "attendance" | "absence-detail" | "absence-by-class" | "no-absence" | "lateness" | "positive" | "violations" | "cases" | "student" | "monthly" | "teachers" | "teacher-classes" | "class-violations" | "permits" | "notes";
+const labels: Record<ReportKind,string>={attendance:"تقرير الغياب","absence-detail":"تقرير الغياب المفصل حسب الموعد","absence-by-class":"تقرير الغياب حسب الصف والفصل","no-absence":"تقرير الطلاب بدون غياب",lateness:"تقرير التأخر",positive:"تقرير السلوك الإيجابي",violations:"تقرير المخالفات",cases:"تقرير الإحالات",student:"التقرير الشامل للطالب",monthly:"التقرير الشهري للطالب",teachers:"تقرير تفاعل المعلمين","teacher-classes":"تقرير المعلمين وفصولهم","class-violations":"تقرير مخالفات الفصل",permits:"تقرير الاستئذان",notes:"تقرير الملاحظات"};
 const permitTypeText:Record<string,string>={enter_class:"السماح له بدخول الفصل",early_leave:"السماح له بالخروج المبكر من المدرسة",late_entry:"السماح له بالدخول المتأخر للمدرسة",visit_admin:"السماح له بالاستئذان لمراجعة الإدارة",received_by_guardian:"تم استلام الطالب من ولي أمره"};
 const monthLabel=(month:string)=>month?new Intl.DateTimeFormat("ar-SA",{month:"long",year:"numeric"}).format(new Date(`${month}-01T00:00:00`)):"—";
 function termLabel(month:string){const m=Number(month.slice(5,7));if(!m)return "—";if(m>=8&&m<=11)return "الفصل الدراسي الأول";if(m===12||m<=3)return "الفصل الدراسي الثاني";return "الفصل الدراسي الثالث";}
@@ -81,6 +81,13 @@ export function DetailedReportsView(){
     }
 
 
+    if(kind==="no-absence"){
+      const absentIds=new Set(data.attendance.filter(r=>r.status!=="present"&&inRange(r.attendance_date)).map(r=>r.student_id));
+      const scoped=students.filter(s=>!absentIds.has(s.id)&&(studentId==="all"||s.id===studentId));
+      const gradeOf=(id:string|null)=>((data.classes.find(c=>c.id===id)?.grades as {name?:string}|null)?.name)??"—";
+      const rows=scoped.map((s,index)=>[index+1,s.full_name,s.student_number??"—",gradeOf(s.class_id),className(s.class_id),"بدون غياب"] as (string|number)[]);
+      return{headers:["م","الطالب","رقم الطالب","الصف","الفصل","الحالة"],rows,total:`عدد الطلاب بدون غياب: ${rows.length} من ${students.length}`};
+    }
     if(kind==="teachers"){
       const items=data.positives.filter(r=>inMonth(r.awarded_at)&&(classId==="all"||students.some(s=>s.id===r.student_id)));
       const map=new Map<string,{records:number;points:number;studentIds:Set<string>}>();

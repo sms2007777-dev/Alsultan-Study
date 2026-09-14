@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { CalendarDays, Clock3, FileDown, FileSpreadsheet, Paperclip, Pencil, Plus, Printer, Search, Trash2, Users } from "lucide-react";
+import { CalendarDays, Clock3, FileDown, FileSpreadsheet, Paperclip, Pencil, Plus, Printer, Search, ShieldCheck, Trash2, Users } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -12,7 +12,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { DataTable, Loading, Module } from "@/components/shared-ui";
 import { CancelledBadge, RecordActions, useRecordPolicy } from "@/components/record-actions";
-import { PeriodAbsenceTab, DailyAbsenceBoard } from "@/components/absence-detail-views";
+import { PeriodAbsenceTab, DailyAbsenceBoard, NoAbsenceTab } from "@/components/absence-detail-views";
 import { getStudentList, getClassList } from "@/lib/people-data";
 import {
   listAttendanceRecords, listLatenessRecords, saveAttendance, saveLateness,
@@ -152,6 +152,7 @@ export function AttendanceModule({ userId, role }: { userId?: string | undefined
         <TabsTrigger value="absence"><CalendarDays className="ml-1 size-4" /> الغياب</TabsTrigger>
         <TabsTrigger value="periods">غياب الحصص</TabsTrigger>
         <TabsTrigger value="daily">الغياب اليومي للفصول</TabsTrigger>
+        <TabsTrigger value="no-absence"><ShieldCheck className="ml-1 size-4" /> طلاب بدون غياب</TabsTrigger>
         <TabsTrigger value="late"><Clock3 className="ml-1 size-4" /> التأخر</TabsTrigger>
         <TabsTrigger value="stats">الإحصائيات</TabsTrigger>
       </TabsList>
@@ -175,6 +176,10 @@ export function AttendanceModule({ userId, role }: { userId?: string | undefined
 
       <TabsContent value="daily">
         <DailyAbsenceBoard records={attendance.data ?? []} loading={attendance.isLoading} />
+      </TabsContent>
+
+      <TabsContent value="no-absence">
+        <NoAbsenceTab records={attendance.data ?? []} loading={attendance.isLoading} />
       </TabsContent>
 
       <TabsContent value="late">
