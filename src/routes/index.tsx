@@ -98,7 +98,9 @@ function Index() {
         return;
       }
       await recordVerify({ data: { email: cleanEmail, success: true, userId: data.user.id } });
-      navigate({ to: "/dashboard", replace: true });
+      queryClient.clear();
+      // دخول بصفحة جديدة تمامًا حتى لا تبقى أي بيانات من حساب سابق في الذاكرة
+      window.location.replace("/dashboard");
     } catch {
       setError("تعذر التحقق من الرمز، حاول مرة أخرى");
     } finally { setBusy(false); }
@@ -107,9 +109,11 @@ function Index() {
   async function passwordLogin(event: FormEvent) {
     event.preventDefault();
     setBusy(true); setError("");
+    await clearExistingSession();
     const { error: authError } = await supabase.auth.signInWithPassword({ email: email.trim(), password });
     if (authError) { setError("البريد الإلكتروني أو كلمة المرور غير صحيحة"); setBusy(false); return; }
-    navigate({ to: "/dashboard", replace: true });
+    queryClient.clear();
+    window.location.replace("/dashboard");
   }
 
   return <main dir="rtl" className="grid min-h-screen lg:grid-cols-[1.1fr_.9fr]">
