@@ -174,6 +174,18 @@ async function rolesByUser() {
   return map;
 }
 
+export async function getStaffDirectory() {
+  const [profiles, roleMap] = await Promise.all([
+    supabase.from("profiles").select("id,full_name,staff_specialty").order("full_name"),
+    rolesByUser(),
+  ]);
+  if (profiles.error) throw profiles.error;
+  return (profiles.data ?? []).map((p) => {
+    const roles = roleMap.get(p.id) ?? [];
+    return { id: p.id, full_name: p.full_name, roles, role: primaryRole(roles) };
+  });
+}
+
 export async function getTeacherList() {
   const [profiles, roleMap, assignments, subjectLinks] = await Promise.all([
     supabase.from("profiles").select("id,full_name,phone,national_id,email,username,is_active,staff_specialty").order("full_name"),
@@ -370,10 +382,11 @@ export async function getMotivationSettings() {
   return data;
 }
 
-export async function saveMotivationSettings(input: { schoolId: string; dailyLimit: number; encouragementEnabled: boolean; seasonLabel: string; userId: string }) {
+export async function saveMotivationSettings(input: { schoolId: string; dailyLimit: number; encouragementEnabled: boolean; seasonLabel: string; userId: string; deductViolations?: boolean }) {
   const { error } = await supabase.from("motivation_settings").upsert({
     school_id: input.schoolId, daily_entry_limit: input.dailyLimit,
     encouragement_enabled: input.encouragementEnabled, season_label: input.seasonLabel.trim() || "الفصل الدراسي الحالي",
+    ...(input.deductViolations === undefined ? {} : { deduct_violations_from_points: input.deductViolations }),
     updated_by: input.userId,
   }, { onConflict: "school_id" });
   if (error) throw error;
@@ -444,7 +457,7 @@ export async function getReportsData() {
   const [students, classes, attendance, lateness, positives, violations, cases, profiles, badges, school, permits, assignments, staffSubjects] = await Promise.all([
     supabase.from("students").select("id,full_name,student_number,class_id,classes(name,grade_id,grades(name,school_stages(name)))").eq("status", "active"),
     supabase.from("classes").select("id,name,grade_id,grades(name,school_stages(name))"),
-    supabase.from("attendance").select("id,student_id,class_id,status,attendance_date,recorded_by,absence_type,period_number,deduction_points,reason").eq("is_cancelled", false),
+    supabase.from("attendance").select("id,student_id,class_id,status,attendance_date,recorded_at,recorded_by,absence_type,period_number,deduction_points,reason").eq("is_cancelled", false),
     supabase.from("lateness").select("id,student_id,class_id,late_date,late_type,period_number,minutes_late,recorded_by,excused,deduction_points,reason").eq("is_cancelled", false),
     supabase.from("positive_behaviors").select("id,student_id,category,points,awarded_at,awarded_by").eq("is_cancelled", false),
     supabase.from("behavior_violations").select("id,student_id,category,severity,status,occurred_at,reported_by,violation_degree,guide_category,deduction_points").eq("is_cancelled", false),

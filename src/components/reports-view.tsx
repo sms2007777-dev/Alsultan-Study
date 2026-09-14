@@ -8,8 +8,8 @@ import { DataTable, Loading, Module } from "@/components/shared-ui";
 import { getReportsData } from "@/lib/people-data";
 import { downloadOfficialReport } from "@/lib/official-pdf";
 
-type ReportKind = "attendance" | "lateness" | "positive" | "violations" | "cases" | "student" | "monthly" | "teachers" | "teacher-classes" | "class-violations" | "permits" | "notes";
-const labels: Record<ReportKind,string>={attendance:"تقرير الغياب",lateness:"تقرير التأخر",positive:"تقرير السلوك الإيجابي",violations:"تقرير المخالفات",cases:"تقرير الإحالات",student:"التقرير الشامل للطالب",monthly:"التقرير الشهري للطالب",teachers:"تقرير تفاعل المعلمين","teacher-classes":"تقرير المعلمين وفصولهم","class-violations":"تقرير مخالفات الفصل",permits:"تقرير الاستئذان",notes:"تقرير الملاحظات"};
+type ReportKind = "attendance" | "absence-detail" | "absence-by-class" | "lateness" | "positive" | "violations" | "cases" | "student" | "monthly" | "teachers" | "teacher-classes" | "class-violations" | "permits" | "notes";
+const labels: Record<ReportKind,string>={attendance:"تقرير الغياب","absence-detail":"تقرير الغياب المفصل حسب الموعد","absence-by-class":"تقرير الغياب حسب الصف والفصل",lateness:"تقرير التأخر",positive:"تقرير السلوك الإيجابي",violations:"تقرير المخالفات",cases:"تقرير الإحالات",student:"التقرير الشامل للطالب",monthly:"التقرير الشهري للطالب",teachers:"تقرير تفاعل المعلمين","teacher-classes":"تقرير المعلمين وفصولهم","class-violations":"تقرير مخالفات الفصل",permits:"تقرير الاستئذان",notes:"تقرير الملاحظات"};
 const permitTypeText:Record<string,string>={enter_class:"السماح له بدخول الفصل",early_leave:"السماح له بالخروج المبكر من المدرسة",late_entry:"السماح له بالدخول المتأخر للمدرسة",visit_admin:"السماح له بالاستئذان لمراجعة الإدارة",received_by_guardian:"تم استلام الطالب من ولي أمره"};
 const monthLabel=(month:string)=>month?new Intl.DateTimeFormat("ar-SA",{month:"long",year:"numeric"}).format(new Date(`${month}-01T00:00:00`)):"—";
 function termLabel(month:string){const m=Number(month.slice(5,7));if(!m)return "—";if(m>=8&&m<=11)return "الفصل الدراسي الأول";if(m===12||m<=3)return "الفصل الدراسي الثاني";return "الفصل الدراسي الثالث";}
@@ -60,6 +60,26 @@ export function DetailedReportsView(){
       const rows=ranked.map((s,index)=>{const items=data.violations.filter(r=>r.student_id===s.id&&inMonth(r.occurred_at));return[index+1,s.full_name,className(s.class_id),items.length,items.reduce((sum,r)=>sum+(r.deduction_points??0),0),items.map(r=>r.category).join("، ")||"—",monthLabel(month),termLabel(month)] as (string|number)[];});
       return{headers:["الترتيب","الطالب","الفصل","عدد المخالفات","درجات الحسم","أنواع المخالفات","الشهر","الفصل الدراسي"],rows,total:`${classId==="all"?"كل الفصول":className(classId)} · ${monthLabel(month)} · ${termLabel(month)} · إجمالي المخالفات: ${rows.reduce((s,r)=>s+Number(r[3]),0)}`};
     }
+    if(kind==="absence-detail"){
+      const gradeOf=(id:string|null)=>((data.classes.find(c=>c.id===id)?.grades as {name?:string}|null)?.name)??"—";
+      const recorder=(id:string|null)=>data.profiles.find(p=>p.id===id)?.full_name??"—";
+      const items=data.attendance.filter(r=>r.status!=="present"&&include(r.student_id)&&inRange(r.attendance_date)).sort((a,b)=>b.attendance_date.localeCompare(a.attendance_date));
+      const timeOf=(v:string|null|undefined)=>v?new Intl.DateTimeFormat("ar-SA",{hour:"2-digit",minute:"2-digit"}).format(new Date(v)):"—";
+      return{headers:["الطالب","الصف","الفصل","التاريخ","الموعد","وقت الرصد","نوع العذر","السبب","درجة الحسم","الراصد"],rows:items.map(r=>[studentName(r.student_id),gradeOf(r.class_id),className(r.class_id),r.attendance_date,(r.absence_type??"full_day")==="period"?`الحصة ${r.period_number??"—"}`:"يوم كامل",timeOf((r as {recorded_at?:string|null}).recorded_at),r.status==="excused"?"بعذر":"بدون عذر",r.reason??"—",r.deduction_points??0,recorder(r.recorded_by)]),total:`إجمالي السجلات: ${items.length} · يوم كامل: ${items.filter(r=>(r.absence_type??"full_day")!=="period").length} · حصص: ${items.filter(r=>r.absence_type==="period").length} · مجموع الحسم: ${items.reduce((s,r)=>s+(r.deduction_points??0),0)}`};
+    }
+    if(kind==="absence-by-class"){
+      const items=data.attendance.filter(r=>r.status!=="present"&&include(r.student_id)&&inRange(r.attendance_date));
+      const scopedClasses=data.classes.filter(c=>classId==="all"||c.id===classId);
+      const rows=scopedClasses.map(c=>{
+        const mine=items.filter(r=>r.class_id===c.id);
+        const full=mine.filter(r=>(r.absence_type??"full_day")!=="period");
+        const per=mine.filter(r=>r.absence_type==="period");
+        const periodsText=[...new Set(per.map(r=>r.period_number).filter(Boolean))].sort((a,b)=>Number(a)-Number(b)).map(p=>`الحصة ${p}`).join("، ")||"—";
+        return[((c.grades as {name?:string}|null)?.name)??"—",c.name,full.length,per.length,periodsText,new Set(mine.map(r=>r.student_id)).size,mine.filter(r=>r.status==="excused").length,mine.filter(r=>r.status==="absent").length,mine.reduce((s,r)=>s+(r.deduction_points??0),0)] as (string|number)[];
+      }).filter(r=>Number(r[2])||Number(r[3])).sort((a,b)=>Number(b[2])+Number(b[3])-(Number(a[2])+Number(a[3])));
+      return{headers:["الصف","الفصل","غياب يوم كامل","غياب حصص","الحصص المفقودة","عدد الطلاب","بعذر","بدون عذر","مجموع الحسم"],rows,total:`عدد الفصول: ${rows.length} · يوم كامل: ${rows.reduce((s,r)=>s+Number(r[2]),0)} · حصص: ${rows.reduce((s,r)=>s+Number(r[3]),0)}`};
+    }
+
 
     if(kind==="teachers"){
       const items=data.positives.filter(r=>inMonth(r.awarded_at)&&(classId==="all"||students.some(s=>s.id===r.student_id)));

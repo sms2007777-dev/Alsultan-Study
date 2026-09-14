@@ -12,6 +12,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { DataTable, Loading, Module } from "@/components/shared-ui";
 import { CancelledBadge, RecordActions, useRecordPolicy } from "@/components/record-actions";
+import { PeriodAbsenceTab, DailyAbsenceBoard } from "@/components/absence-detail-views";
 import { getStudentList, getClassList } from "@/lib/people-data";
 import {
   listAttendanceRecords, listLatenessRecords, saveAttendance, saveLateness,
@@ -146,9 +147,11 @@ export function AttendanceModule({ userId, role }: { userId?: string | undefined
 
   return <Module title="الغياب والتأخر" subtitle="تسجيل ومتابعة سجلات الغياب والتأخر وربطها بملف الطالب">
     <Tabs value={tab} onValueChange={setTab}>
-      <TabsList className="mb-5">
+      <TabsList className="mb-5 flex-wrap">
         <TabsTrigger value="quick"><Users className="ml-1 size-4" /> رصد سريع</TabsTrigger>
         <TabsTrigger value="absence"><CalendarDays className="ml-1 size-4" /> الغياب</TabsTrigger>
+        <TabsTrigger value="periods">غياب الحصص</TabsTrigger>
+        <TabsTrigger value="daily">الغياب اليومي للفصول</TabsTrigger>
         <TabsTrigger value="late"><Clock3 className="ml-1 size-4" /> التأخر</TabsTrigger>
         <TabsTrigger value="stats">الإحصائيات</TabsTrigger>
       </TabsList>
@@ -164,6 +167,14 @@ export function AttendanceModule({ userId, role }: { userId?: string | undefined
           onDelete={(id) => removeRecord("absence", id)} canModify={canModify}
           onAttachment={openAttachment} policy={policy}
         />
+      </TabsContent>
+
+      <TabsContent value="periods">
+        <PeriodAbsenceTab records={attendance.data ?? []} loading={attendance.isLoading} />
+      </TabsContent>
+
+      <TabsContent value="daily">
+        <DailyAbsenceBoard records={attendance.data ?? []} loading={attendance.isLoading} />
       </TabsContent>
 
       <TabsContent value="late">

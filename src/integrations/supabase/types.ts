@@ -1025,6 +1025,7 @@ export type Database = {
         Row: {
           created_at: string
           daily_entry_limit: number
+          deduct_violations_from_points: boolean
           encouragement_enabled: boolean
           id: string
           school_id: string
@@ -1038,6 +1039,7 @@ export type Database = {
         Insert: {
           created_at?: string
           daily_entry_limit?: number
+          deduct_violations_from_points?: boolean
           encouragement_enabled?: boolean
           id?: string
           school_id: string
@@ -1051,6 +1053,7 @@ export type Database = {
         Update: {
           created_at?: string
           daily_entry_limit?: number
+          deduct_violations_from_points?: boolean
           encouragement_enabled?: boolean
           id?: string
           school_id?: string

@@ -430,16 +430,17 @@ function TeacherLeaders({ records, nameOf }: { records: Rec[]; nameOf: (id: stri
 
 function MotivationSettings({ schoolId, userId, current, onSaved }: {
   schoolId: string | undefined; userId: string | undefined;
-  current: { daily_entry_limit: number; encouragement_enabled: boolean; season_label: string } | null | undefined;
+  current: { daily_entry_limit: number; encouragement_enabled: boolean; season_label: string; deduct_violations_from_points?: boolean } | null | undefined;
   onSaved: () => void;
 }) {
   const [dailyLimit, setDailyLimit] = useState(current?.daily_entry_limit ?? 20);
   const [encouragement, setEncouragement] = useState(current?.encouragement_enabled ?? true);
+  const [deductViolations, setDeductViolations] = useState(current?.deduct_violations_from_points ?? true);
   const [season, setSeason] = useState(current?.season_label ?? "الفصل الدراسي الحالي");
 
   async function save() {
     if (!schoolId || !userId) return;
-    try { await saveMotivationSettings({ schoolId, dailyLimit, encouragementEnabled: encouragement, seasonLabel: season, userId }); toast.success("تم حفظ الإعدادات"); onSaved(); }
+    try { await saveMotivationSettings({ schoolId, dailyLimit, encouragementEnabled: encouragement, seasonLabel: season, userId, deductViolations }); toast.success("تم حفظ الإعدادات"); onSaved(); }
     catch { toast.error("تعذر الحفظ، الصلاحية للمدير الرئيسي"); }
   }
 
@@ -449,6 +450,10 @@ function MotivationSettings({ schoolId, userId, current, onSaved }: {
     <div className="flex items-center justify-between rounded-md border p-3">
       <div><Label htmlFor="enc">السماح بكتابة رسالة تشجيعية اختيارية</Label><p className="mt-1 text-xs text-muted-foreground">يكتبها المعلم أو وكيل المدرسة أو الموجه الطلابي عند التسجيل، ولا تُنشأ أي رسالة تلقائية.</p></div>
       <Switch id="enc" checked={encouragement} onCheckedChange={setEncouragement} />
+    </div>
+    <div className="flex items-center justify-between rounded-md border p-3">
+      <div><Label htmlFor="ded">حسم درجات المخالفات من نقاط السلوك الإيجابي</Label><p className="mt-1 text-xs text-muted-foreground">عند التفعيل تُخصم درجة الحسم المحددة لكل مخالفة من رصيد الطالب، ويظهر صافي النقاط في لوحة المتصدرين وملف الطالب.</p></div>
+      <Switch id="ded" checked={deductViolations} onCheckedChange={setDeductViolations} />
     </div>
     <Button className="w-full" onClick={save}>حفظ الإعدادات</Button>
   </div>;
