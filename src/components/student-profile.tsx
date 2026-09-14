@@ -31,6 +31,9 @@ function inTerm(date: string, term: TermKey) {
 
 export function StudentProfileView() {
   const students = useQuery({ queryKey: ["student-list"], queryFn: getStudentList });
+  const [gradeId, setGradeId] = useState("");
+  const [classId, setClassId] = useState("");
+  const [nameSearch, setNameSearch] = useState("");
   const [studentId, setStudentId] = useState("");
   const [term, setTerm] = useState<TermKey>("all");
   const profile = useQuery({
@@ -38,6 +41,31 @@ export function StudentProfileView() {
     queryFn: () => getStudentProfile(studentId),
     enabled: Boolean(studentId),
   });
+
+  const gradeOptions = useMemo(() => {
+    const map = new Map<string, string>();
+    for (const s of students.data ?? []) {
+      if (s.classes?.grade_id && s.classes.grades?.name && !map.has(s.classes.grade_id)) map.set(s.classes.grade_id, s.classes.grades.name);
+    }
+    return Array.from(map.entries()).map(([id, name]) => ({ id, name }));
+  }, [students.data]);
+
+  const classOptions = useMemo(() => {
+    const map = new Map<string, string>();
+    for (const s of students.data ?? []) {
+      if (s.class_id && s.classes?.name && (!gradeId || s.classes?.grade_id === gradeId) && !map.has(s.class_id)) map.set(s.class_id, s.classes.name);
+    }
+    return Array.from(map.entries()).map(([id, name]) => ({ id, name }));
+  }, [students.data, gradeId]);
+
+  const filteredStudents = useMemo(() => {
+    let list = students.data ?? [];
+    if (gradeId) list = list.filter((s) => s.classes?.grade_id === gradeId);
+    if (classId) list = list.filter((s) => s.class_id === classId);
+    const q = nameSearch.trim();
+    if (q) list = list.filter((s) => s.full_name.includes(q) || s.student_number.includes(q));
+    return list;
+  }, [students.data, gradeId, classId, nameSearch]);
 
   const data = profile.data;
   const view = useMemo(() => {
