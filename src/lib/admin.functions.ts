@@ -76,6 +76,50 @@ export const createTeacher = createServerFn({ method: "POST" })
     return { ok: true as const, email, temporaryPassword };
   });
 
+export const updateTeacher = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input) => z.object({
+    teacherId: z.string().uuid(),
+    fullName: z.string().min(2).max(120),
+    nationalId: z.string().regex(/^\d{10}$/),
+    phone: z.string().regex(/^05\d{8}$/),
+    email: z.string().email(),
+  }).parse(input))
+  .handler(async ({ data, context }) => {
+    const { data: allowed } = await context.supabase.rpc("has_role", { _user_id: context.userId, _role: "main_admin" });
+    if (!allowed) throw new Error("تعديل بيانات المعلمين متاح للمدير الرئيسي فقط");
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+
+    const { data: current } = await supabaseAdmin.from("profiles").select("id, full_name, email, national_id, username").eq("id", data.teacherId).maybeSingle();
+    if (!current) return { ok: false as const, error: "لم يتم العثور على بيانات هذا المعلم" };
+
+    const email = data.email.trim().toLowerCase();
+    if (email !== current.email) {
+      const { data: emailTaken } = await supabaseAdmin.from("profiles").select("id, full_name").eq("email", email).neq("id", data.teacherId).maybeSingle();
+      if (emailTaken) return { ok: false as const, error: `البريد الإلكتروني مستخدم مسبقًا باسم "${emailTaken.full_name}"` };
+      const { error: authError } = await supabaseAdmin.auth.admin.updateUserById(data.teacherId, { email, email_confirm: true });
+      if (authError) return { ok: false as const, error: "تعذر تحديث البريد الإلكتروني في حساب الدخول، قد يكون مستخدمًا هناك" };
+    }
+    if (data.nationalId !== current.national_id) {
+      const { data: idTaken } = await supabaseAdmin.from("profiles").select("id, full_name").eq("national_id", data.nationalId).neq("id", data.teacherId).maybeSingle();
+      if (idTaken) return { ok: false as const, error: `رقم الهوية مسجل مسبقًا باسم "${idTaken.full_name}"` };
+    }
+
+    const payload: { full_name: string; phone: string; national_id: string; email: string; username?: string } = {
+      full_name: data.fullName.trim(),
+      phone: data.phone,
+      national_id: data.nationalId,
+      email,
+    };
+    if (current.national_id !== data.nationalId) payload.username = `t${data.nationalId}`;
+    const { error } = await supabaseAdmin.from("profiles").update(payload).eq("id", data.teacherId);
+    if (error) {
+      const msg = /duplicate|unique/i.test(error.message) ? "رقم الهوية أو اسم المستخدم مسجل مسبقًا" : error.message;
+      return { ok: false as const, error: `تعذر حفظ التعديلات: ${msg}` };
+    }
+    return { ok: true as const };
+  });
+
 function isStrongPassword(value: string) {
   return (
     value.length >= 8 &&
