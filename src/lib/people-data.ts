@@ -370,10 +370,11 @@ export async function getMotivationSettings() {
   return data;
 }
 
-export async function saveMotivationSettings(input: { schoolId: string; dailyLimit: number; encouragementEnabled: boolean; seasonLabel: string; userId: string }) {
+export async function saveMotivationSettings(input: { schoolId: string; dailyLimit: number; encouragementEnabled: boolean; seasonLabel: string; userId: string; deductViolations?: boolean }) {
   const { error } = await supabase.from("motivation_settings").upsert({
     school_id: input.schoolId, daily_entry_limit: input.dailyLimit,
     encouragement_enabled: input.encouragementEnabled, season_label: input.seasonLabel.trim() || "الفصل الدراسي الحالي",
+    ...(input.deductViolations === undefined ? {} : { deduct_violations_from_points: input.deductViolations }),
     updated_by: input.userId,
   }, { onConflict: "school_id" });
   if (error) throw error;
