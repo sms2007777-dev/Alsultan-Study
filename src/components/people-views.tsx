@@ -63,6 +63,8 @@ export function StudentsView() {
   const [filterClass, setFilterClass] = useState("all");
   const [rawRows, setRawRows] = useState<RawRow[]>([]);
   const [importing, setImporting] = useState(false);
+  const [selected, setSelected] = useState<Set<string>>(new Set());
+  const [bulkDeleting, setBulkDeleting] = useState(false);
 
   const classList = classes.data ?? [];
   const gradeList = context.data?.grades ?? [];
