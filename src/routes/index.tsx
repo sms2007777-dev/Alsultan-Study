@@ -1,5 +1,6 @@
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useEffect, useState, type FormEvent } from "react";
+import { useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { GraduationCap, LockKeyhole, MailCheck, ShieldCheck } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
@@ -38,6 +39,8 @@ function Index() {
   const [busy, setBusy] = useState(false);
   const [cooldown, setCooldown] = useState(0);
   const [branding, setBranding] = useState<{ name: string; logoUrl: string | null }>({ name: "منصة السلطان الذكية", logoUrl: null });
+  const [activeEmail, setActiveEmail] = useState<string | null>(null);
+  const queryClient = useQueryClient();
 
   useEffect(() => {
     supabase.auth.getUser().then(({ data }) => { setActiveEmail(data.user?.email ?? null); });
