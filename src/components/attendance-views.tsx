@@ -12,6 +12,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { DataTable, Loading, Module } from "@/components/shared-ui";
 import { CancelledBadge, RecordActions, useRecordPolicy } from "@/components/record-actions";
+import { PeriodAbsenceTab, DailyAbsenceBoard } from "@/components/absence-detail-views";
 import { getStudentList, getClassList } from "@/lib/people-data";
 import {
   listAttendanceRecords, listLatenessRecords, saveAttendance, saveLateness,
