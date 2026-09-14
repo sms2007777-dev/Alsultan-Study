@@ -204,3 +204,54 @@ export function LeaderboardView({ userId, roles }: { userId?: string | undefined
     </Tabs>
   </Module>;
 }
+
+const roleLabels: Record<string, string> = {
+  main_admin: "المدير الرئيسي", principal: "مدير المدرسة", vice_principal: "وكيل",
+  counselor: "موجه طلابي", teacher: "معلم", administrative_staff: "إداري",
+};
+
+function StaffRanking({ data, period, base, reportBar }: {
+  data: Awaited<ReturnType<typeof getTeacherRankingData>>;
+  period: PeriodKey;
+  base: { schoolName: string; academicYear: string | null; subtitle: string };
+  reportBar: (options: OfficialReportOptions) => React.ReactNode;
+}) {
+  const rows = useMemo(() => {
+    const start = periodStart(period);
+    const entries = data.entries.filter((e) => !start || new Date(e.date) >= start);
+    const w = data.weights;
+    return data.profiles.map((p) => {
+      const mine = entries.filter((e) => e.actor === p.id);
+      const counts = (Object.keys(w) as (keyof TeacherPointWeights)[]).reduce((acc, k) => {
+        acc[k] = k === "activeDay" ? new Set(mine.map((e) => String(e.date).slice(0, 10))).size : mine.filter((e) => e.kind === k).length;
+        return acc;
+      }, {} as Record<keyof TeacherPointWeights, number>);
+      const points = (Object.keys(w) as (keyof TeacherPointWeights)[]).reduce((sum, k) => sum + counts[k] * w[k], 0);
+      const role = data.roles.filter((r) => r.user_id === p.id).map((r) => roleLabels[r.role] ?? r.role).join("، ");
+      return { id: p.id, name: p.full_name, role: role || "—", total: mine.length, counts, points };
+    }).filter((t) => t.total > 0).sort((a, b) => b.points - a.points || b.total - a.total);
+  }, [data, period]);
+
+  const keys = Object.keys(data.weights) as (keyof TeacherPointWeights)[];
+  const report: OfficialReportOptions = {
+    ...base, title: "تقرير ترتيب المعلمين في الإدخالات والمتابعة المستمرة",
+    headers: ["الترتيب", "الاسم", "الصفة", ...keys.map((k) => teacherPointLabels[k]), "إجمالي النقاط"],
+    rows: rows.map((t, i) => [i + 1, t.name, t.role, ...keys.map((k) => t.counts[k]), t.points]),
+    summary: [`عدد المشمولين: ${rows.length}`, `إجمالي النقاط: ${rows.reduce((s, t) => s + t.points, 0)}`],
+  };
+
+  if (rows.length === 0) return <p className="text-sm text-muted-foreground">لا توجد إدخالات ضمن الفترة المختارة.</p>;
+  return <div>
+    <div className="mb-5 grid gap-3 sm:grid-cols-3">
+      {rows.slice(0, 3).map((t, i) => <div key={t.id} className={`rounded-lg border bg-card p-5 text-center ${i === 0 ? "border-primary shadow-sm sm:-translate-y-2" : ""}`}>
+        <p className="text-4xl">{medals[i]}</p><p className="mt-2 font-black">{t.name}</p>
+        <p className="text-xs text-muted-foreground">{t.role}</p>
+        <p className="mt-2 text-2xl font-black text-primary">{t.points}</p>
+        <p className="text-xs text-muted-foreground">نقطة · {t.total} إدخال</p>
+      </div>)}
+    </div>
+    {reportBar(report)}
+    <DataTable headers={["الترتيب", "الاسم", "الصفة", ...keys.map((k) => teacherPointLabels[k]), "إجمالي النقاط"]}
+      rows={rows.map((t, i) => [i + 1, t.name, t.role, ...keys.map((k) => t.counts[k]), <Badge key="p">{t.points}</Badge>])} />
+  </div>;
+}
