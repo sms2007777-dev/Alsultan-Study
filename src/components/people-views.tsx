@@ -311,11 +311,14 @@ export function TeachersView() {
   const classes = useQuery({ queryKey: ["class-list"], queryFn: getClassList });
   const addTeacher = useServerFn(createTeacher);
   const removeTeacher = useServerFn(deleteTeacher);
+  const update = useServerFn(updateTeacher);
   const [open, setOpen] = useState(false);
   const [form, setForm] = useState({ fullName: "", nationalId: "", phone: "", email: "" });
   const [busy, setBusy] = useState(false);
   const [assignFor, setAssignFor] = useState<{ id: string; name: string } | null>(null);
-  
+
+  const [editFor, setEditFor] = useState<{ id: string; fullName: string; nationalId: string; phone: string; email: string } | null>(null);
+  const [editBusy, setEditBusy] = useState(false);
   const [passwordFor, setPasswordFor] = useState<{ id: string; name: string } | null>(null);
   const [rolesFor, setRolesFor] = useState<{ id: string; name: string; roles: string[]; specialty: string | null } | null>(null);
   const [preview, setPreview] = useState<{ name: string; nationalId: string; phone: string; email: string; error: string | null }[]>([]);
