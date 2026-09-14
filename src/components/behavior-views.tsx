@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { AlertTriangle, Award, Medal, Pencil, Plus, ShieldAlert, Sparkles, Trash2 } from "lucide-react";
 import { toast } from "sonner";
@@ -107,7 +107,7 @@ export function ViolationsView({ userId, canManage = false, roles = [] }: { user
             </div>
           : <ViolationComposer
               userId={userId}
-              students={(students.data ?? []).map((s) => ({ id: s.id, name: s.full_name }))}
+              students={students.data ?? []}
               types={violationTypes}
               onSaved={() => { invalidate(); setOpen(false); }}
             />}
@@ -118,10 +118,13 @@ export function ViolationsView({ userId, canManage = false, roles = [] }: { user
 
 function ViolationComposer({ userId, students, types, onSaved }: {
   userId: string | undefined;
-  students: { id: string; name: string }[];
+  students: Awaited<ReturnType<typeof getStudentList>>;
   types: Awaited<ReturnType<typeof getBehaviorTypes>>;
   onSaved: () => void;
 }) {
+  const [gradeId, setGradeId] = useState("");
+  const [classId, setClassId] = useState("");
+  const [nameSearch, setNameSearch] = useState("");
   const [studentId, setStudentId] = useState("");
   const [system, setSystem] = useState<string>(violationSystems[0]);
   const [degree, setDegree] = useState(1);
@@ -135,12 +138,37 @@ function ViolationComposer({ userId, students, types, onSaved }: {
 
   const options = types.filter((t) => (t.violation_degree ?? 1) === degree && (t.violation_system ?? "داخل المدرسة") === system);
 
+  const gradeOptions = useMemo(() => {
+    const map = new Map<string, string>();
+    for (const s of students) {
+      if (s.classes?.grade_id && s.classes.grades?.name && !map.has(s.classes.grade_id)) map.set(s.classes.grade_id, s.classes.grades.name);
+    }
+    return Array.from(map.entries()).map(([id, name]) => ({ id, name }));
+  }, [students]);
+
+  const classOptions = useMemo(() => {
+    const map = new Map<string, string>();
+    for (const s of students) {
+      if (s.class_id && s.classes?.name && (!gradeId || s.classes?.grade_id === gradeId) && !map.has(s.class_id)) map.set(s.class_id, s.classes.name);
+    }
+    return Array.from(map.entries()).map(([id, name]) => ({ id, name }));
+  }, [students, gradeId]);
+
+  const filteredStudents = useMemo(() => {
+    let list = students;
+    if (gradeId) list = list.filter((s) => s.classes?.grade_id === gradeId);
+    if (classId) list = list.filter((s) => s.class_id === classId);
+    const q = nameSearch.trim();
+    if (q) list = list.filter((s) => s.full_name.includes(q) || s.student_number.includes(q));
+    return list;
+  }, [students, gradeId, classId, nameSearch]);
+
   function add() {
     if (!studentId) { toast.error("اختر الطالب"); return; }
     if (!category) { toast.error("اختر وصف السلوك"); return; }
     const t = options.find((x) => x.name === category);
     setPending([...pending, {
-      key: `${Date.now()}-${pending.length}`, studentId, studentName: students.find((s) => s.id === studentId)?.name ?? "طالب",
+      key: `${Date.now()}-${pending.length}`, studentId, studentName: students.find((s) => s.id === studentId)?.full_name ?? "طالب",
       system, degree, category, behaviorTypeId: t?.id, guideCategory: t?.guide_category ?? null,
       severity: (t?.severity ?? "medium") as Severity, deduction, occurrence, occurredAt: date, notes,
     }]);
@@ -165,7 +193,10 @@ function ViolationComposer({ userId, students, types, onSaved }: {
   }
 
   return <div className="space-y-4">
-    <div><Label>الطالب</Label><Select value={studentId} onValueChange={setStudentId}><SelectTrigger className="mt-2"><SelectValue placeholder="اختر الطالب" /></SelectTrigger><SelectContent>{students.map((s) => <SelectItem key={s.id} value={s.id}>{s.name}</SelectItem>)}</SelectContent></Select></div>
+    <div><Label>الطالب</Label><Select value={studentId} onValueChange={setStudentId}><SelectTrigger className="mt-2"><SelectValue placeholder={gradeId || classId || nameSearch ? "اختر الطالب" : "اختر الصف أو الفصل أو اكتب اسمًا"} /></SelectTrigger><SelectContent>{filteredStudents.map((s) => <SelectItem key={s.id} value={s.id}>{s.full_name} — {s.student_number}{s.classes?.name ? ` (${s.classes.name})` : ""}</SelectItem>)}{!filteredStudents.length && <div className="p-3 text-center text-sm text-muted-foreground">لا يوجد طلاب مطابقون</div>}</SelectContent></Select></div>
+    <div><Label>الصف</Label><Select value={gradeId} onValueChange={(v) => { setGradeId(v); setClassId(""); setStudentId(""); }}><SelectTrigger className="mt-2"><SelectValue placeholder="اختر الصف" /></SelectTrigger><SelectContent><SelectItem value="">الكل</SelectItem>{gradeOptions.map((g) => <SelectItem key={g.id} value={g.id}>{g.name}</SelectItem>)}</SelectContent></Select></div>
+    <div><Label>الفصل</Label><Select value={classId} onValueChange={(v) => { setClassId(v); setStudentId(""); }}><SelectTrigger className="mt-2"><SelectValue placeholder={gradeId ? "اختر الفصل" : "اختر الصف أولًا"} /></SelectTrigger><SelectContent><SelectItem value="">الكل</SelectItem>{classOptions.map((c) => <SelectItem key={c.id} value={c.id}>{c.name}</SelectItem>)}</SelectContent></Select></div>
+    <div><Label>البحث بالاسم أو الرقم</Label><Input className="mt-2" value={nameSearch} onChange={(e) => setNameSearch(e.target.value)} placeholder="اكتب اسم الطالب أو رقمه" /></div>
     <div><Label>النظام</Label><Select value={system} onValueChange={(v) => { setSystem(v); setCategory(""); setDeduction(null); }}><SelectTrigger className="mt-2"><SelectValue /></SelectTrigger><SelectContent>{violationSystems.map((s) => <SelectItem key={s} value={s}>{s}</SelectItem>)}</SelectContent></Select></div>
     <div><Label>الدرجة</Label><Select value={String(degree)} onValueChange={(v) => { setDegree(Number(v)); setCategory(""); setDeduction(null); }}><SelectTrigger className="mt-2"><SelectValue /></SelectTrigger><SelectContent>{[1,2,3,4,5,6].map((d) => <SelectItem key={d} value={String(d)}>{violationDegreeLabels[d]}</SelectItem>)}</SelectContent></Select></div>
     <div><Label>وصف السلوك</Label><Select value={category} onValueChange={(v) => { setCategory(v); setDeduction(options.find((t) => t.name === v)?.deduction_points ?? null); }}><SelectTrigger className="mt-2"><SelectValue placeholder={options.length ? "اختر وصف السلوك" : "لا توجد بنود لهذه الدرجة"} /></SelectTrigger><SelectContent>{options.map((t) => <SelectItem key={t.id} value={t.name}>{t.name}</SelectItem>)}</SelectContent></Select></div>
