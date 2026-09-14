@@ -29,7 +29,7 @@ function Index() {
   const recordVerify = useServerFn(recordOtpVerification);
   const loadBranding = useServerFn(getPublicSchoolBranding);
 
-  const [mode, setMode] = useState<"otp" | "password">("otp");
+  const [mode, setMode] = useState<"otp" | "password">("password");
   const [step, setStep] = useState<"email" | "code">("email");
   const [email, setEmail] = useState("");
   const [code, setCode] = useState("");
@@ -110,7 +110,7 @@ function Index() {
     event.preventDefault();
     setBusy(true); setError("");
     await clearExistingSession();
-    const { error: authError } = await supabase.auth.signInWithPassword({ email: email.trim(), password });
+    const { error: authError } = await supabase.auth.signInWithPassword({ email: email.trim().toLowerCase(), password });
     if (authError) { setError("البريد الإلكتروني أو كلمة المرور غير صحيحة"); setBusy(false); return; }
     queryClient.clear();
     window.location.replace("/dashboard");
@@ -153,7 +153,7 @@ function Index() {
           </form>}
           {notice && <p className="mt-4 flex items-start gap-2 rounded-md bg-primary/10 p-3 text-sm text-primary"><MailCheck className="mt-0.5 size-4 shrink-0"/>{notice}</p>}
         </> : <form onSubmit={passwordLogin}>
-          <p className="mt-2 text-sm text-muted-foreground">دخول احتياطي بكلمة المرور للمدير الرئيسي.</p>
+          <p className="mt-2 text-sm text-muted-foreground">صفحة دخول موحّدة لجميع المستخدمين: أدخل بريدك المسجّل في المنصة وكلمة المرور.</p>
           <div className="mt-8 space-y-5">
             <div><Label htmlFor="admin-email">البريد الإلكتروني</Label><Input id="admin-email" type="email" autoComplete="email" value={email} onChange={(e)=>setEmail(e.target.value)} className="mt-2 h-11" required/></div>
             <div><Label htmlFor="password">كلمة المرور</Label><Input id="password" type="password" autoComplete="current-password" value={password} onChange={(e)=>setPassword(e.target.value)} className="mt-2 h-11" required/></div>
@@ -165,9 +165,9 @@ function Index() {
 
         <div className="mt-6 space-y-2 border-t pt-5 text-sm">
           <button type="button" className="text-primary" onClick={()=>{setMode(mode==="otp"?"password":"otp");setError("");setNotice("");setStep("email");setCode("")}}>
-            {mode==="otp"?"الدخول بكلمة المرور (للمدير الرئيسي)":"الدخول برمز البريد الإلكتروني"}
+            {mode==="otp"?"الدخول بالبريد وكلمة المرور":"نسيت كلمة المرور؟ الدخول برمز يصل إلى بريدك"}
           </button>
-          <p className="text-muted-foreground">لا أستطيع الدخول؟ استخدم رمز البريد الإلكتروني، وإن لم يكن بريدك مسجلًا تواصل مع المدير الرئيسي لتحديثه.</p>
+          <p className="text-muted-foreground">إن لم تعرف كلمة المرور استخدم رمز البريد الإلكتروني، وإن لم يكن بريدك مسجلًا تواصل مع المدير الرئيسي لتحديثه.</p>
         </div>
       </div>
     </section>
