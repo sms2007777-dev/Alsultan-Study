@@ -107,7 +107,7 @@ export function ViolationsView({ userId, canManage = false, roles = [] }: { user
             </div>
           : <ViolationComposer
               userId={userId}
-              students={(students.data ?? []).map((s) => ({ id: s.id, name: s.full_name }))}
+              students={students.data ?? []}
               types={violationTypes}
               onSaved={() => { invalidate(); setOpen(false); }}
             />}
