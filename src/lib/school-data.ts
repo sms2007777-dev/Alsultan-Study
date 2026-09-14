@@ -283,8 +283,35 @@ export async function getExcuseUrl(path: string) {
   return data.signedUrl;
 }
 
-export async function addViolation(input: { studentId: string; category: string; description: string; severity: Severity; userId: string; behaviorTypeId?: string; degree?: number | null; guideCategory?: string | null; deduction?: number | null }) {
-  const { error } = await supabase.from("behavior_violations").insert({ student_id: input.studentId, category: input.category, description: input.description, severity: input.severity, reported_by: input.userId, behavior_type_id: input.behaviorTypeId ?? null, violation_degree: input.degree ?? null, guide_category: input.guideCategory ?? null, deduction_points: input.deduction ?? null });
+export const violationSystems = ["داخل المدرسة", "التعليم الإلكتروني"] as const;
+export const violationDegreeLabels: Record<number, string> = {
+  1: "الدرجة الأولى", 2: "الدرجة الثانية", 3: "الدرجة الثالثة", 4: "الدرجة الرابعة",
+  5: "مخالفات تجاه الهيئة التعليمية والإدارية (الخامسة)", 6: "مخالفات تجاه الهيئة التعليمية والإدارية (السادسة)",
+};
+export const occurrenceLabels: Record<number, string> = {
+  1: "الإجراء الأول - أول مرة", 2: "الإجراء الثاني - ثاني مرة", 3: "الإجراء الثالث - ثالث مرة", 4: "الإجراء الرابع - رابع مرة",
+};
+
+export type ViolationInput = { studentId: string; category: string; description: string; severity: Severity; userId: string; behaviorTypeId?: string; degree?: number | null; guideCategory?: string | null; deduction?: number | null; system?: string | null; occurrence?: number | null; occurredAt?: string };
+
+function violationRow(input: ViolationInput) {
+  return {
+    student_id: input.studentId, category: input.category, description: input.description, severity: input.severity,
+    reported_by: input.userId, behavior_type_id: input.behaviorTypeId ?? null, violation_degree: input.degree ?? null,
+    guide_category: input.guideCategory ?? null, deduction_points: input.deduction ?? null,
+    violation_system: input.system ?? null, occurrence: input.occurrence ?? null,
+    ...(input.occurredAt ? { occurred_at: new Date(input.occurredAt).toISOString() } : {}),
+  };
+}
+
+export async function addViolation(input: ViolationInput) {
+  const { error } = await supabase.from("behavior_violations").insert(violationRow(input));
+  if (error) throw error;
+}
+
+export async function addViolations(items: ViolationInput[]) {
+  if (!items.length) return;
+  const { error } = await supabase.from("behavior_violations").insert(items.map(violationRow));
   if (error) throw error;
 }
 
