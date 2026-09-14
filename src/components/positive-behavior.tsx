@@ -430,17 +430,19 @@ function TeacherLeaders({ records, nameOf }: { records: Rec[]; nameOf: (id: stri
 
 function MotivationSettings({ schoolId, userId, current, onSaved }: {
   schoolId: string | undefined; userId: string | undefined;
-  current: { daily_entry_limit: number; encouragement_enabled: boolean; season_label: string; deduct_violations_from_points?: boolean } | null | undefined;
+  current: { daily_entry_limit: number; encouragement_enabled: boolean; season_label: string; deduct_violations_from_points?: boolean; teacher_ranking_enabled?: boolean; teacher_points?: unknown } | null | undefined;
   onSaved: () => void;
 }) {
   const [dailyLimit, setDailyLimit] = useState(current?.daily_entry_limit ?? 20);
   const [encouragement, setEncouragement] = useState(current?.encouragement_enabled ?? true);
   const [deductViolations, setDeductViolations] = useState(current?.deduct_violations_from_points ?? true);
   const [season, setSeason] = useState(current?.season_label ?? "الفصل الدراسي الحالي");
+  const [rankingEnabled, setRankingEnabled] = useState(current?.teacher_ranking_enabled ?? false);
+  const [weights, setWeights] = useState<TeacherPointWeights>(readTeacherPoints(current?.teacher_points));
 
   async function save() {
     if (!schoolId || !userId) return;
-    try { await saveMotivationSettings({ schoolId, dailyLimit, encouragementEnabled: encouragement, seasonLabel: season, userId, deductViolations }); toast.success("تم حفظ الإعدادات"); onSaved(); }
+    try { await saveMotivationSettings({ schoolId, dailyLimit, encouragementEnabled: encouragement, seasonLabel: season, userId, deductViolations, teacherRankingEnabled: rankingEnabled, teacherPoints: weights }); toast.success("تم حفظ الإعدادات"); onSaved(); }
     catch { toast.error("تعذر الحفظ، الصلاحية للمدير الرئيسي"); }
   }
 
