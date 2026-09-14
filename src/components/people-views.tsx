@@ -353,6 +353,25 @@ export function TeachersView() {
     try { await removeTeacher({ data: { teacherId: id } }); toast.success("تم حذف المعلم"); qc.invalidateQueries({ queryKey: ["teacher-list"] }); }
     catch { toast.error("تعذر حذف المعلم"); }
   }
+  function openEdit(t: typeof (teachers.data?.teachers ?? [])[number]) {
+    setEditFor({ id: t.id, fullName: t.full_name, nationalId: t.national_id ?? "", phone: t.phone ?? "", email: t.email ?? "" });
+  }
+  async function saveEdit() {
+    if (!editFor) return;
+    const cleaned = { fullName: editFor.fullName.trim(), nationalId: editFor.nationalId.trim(), phone: editFor.phone.trim(), email: editFor.email.trim() };
+    if (!/^\d{10}$/.test(cleaned.nationalId) || !/^05\d{8}$/.test(cleaned.phone) || !cleaned.email.includes("@") || cleaned.fullName.length < 2) {
+      toast.error("تأكد من الاسم ورقم الهوية (10 أرقام) والجوال (05xxxxxxxx) والبريد الإلكتروني"); return;
+    }
+    setEditBusy(true);
+    try {
+      const result = await update({ data: { teacherId: editFor.id, ...cleaned } });
+      if (!result.ok) { toast.error(result.error); return; }
+      toast.success("تم تحديث بيانات المعلم");
+      setEditFor(null);
+      qc.invalidateQueries({ queryKey: ["teacher-list"] });
+      qc.invalidateQueries({ queryKey: ["staff-list"] });
+    } catch { toast.error("تعذر تحديث بيانات المعلم"); } finally { setEditBusy(false); }
+  }
   async function removeSelected() {
     if (!selected.size) return;
     if (!window.confirm(`سيتم حذف ${selected.size} معلمًا نهائيًا مع حسابات دخولهم وكل إسناداتهم. هل أنت متأكد؟`)) return;
