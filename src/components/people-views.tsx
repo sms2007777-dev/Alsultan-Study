@@ -19,7 +19,7 @@ import {
 
 import { roleLabels } from "@/lib/school-data";
 import { Checkbox } from "@/components/ui/checkbox";
-import { createTeacher, deleteTeacher, setStaffPassword, setStaffRoles } from "@/lib/admin.functions";
+import { createTeacher, deleteTeacher, setStaffPassword, setStaffRoles, updateTeacher } from "@/lib/admin.functions";
 import { supabase } from "@/integrations/supabase/client";
 
 const emptyStudent: StudentInput = { fullName: "", nationalId: "", phone: "", classId: null, studentNumber: "" };
@@ -311,11 +311,14 @@ export function TeachersView() {
   const classes = useQuery({ queryKey: ["class-list"], queryFn: getClassList });
   const addTeacher = useServerFn(createTeacher);
   const removeTeacher = useServerFn(deleteTeacher);
+  const update = useServerFn(updateTeacher);
   const [open, setOpen] = useState(false);
   const [form, setForm] = useState({ fullName: "", nationalId: "", phone: "", email: "" });
   const [busy, setBusy] = useState(false);
   const [assignFor, setAssignFor] = useState<{ id: string; name: string } | null>(null);
-  
+
+  const [editFor, setEditFor] = useState<{ id: string; fullName: string; nationalId: string; phone: string; email: string } | null>(null);
+  const [editBusy, setEditBusy] = useState(false);
   const [passwordFor, setPasswordFor] = useState<{ id: string; name: string } | null>(null);
   const [rolesFor, setRolesFor] = useState<{ id: string; name: string; roles: string[]; specialty: string | null } | null>(null);
   const [preview, setPreview] = useState<{ name: string; nationalId: string; phone: string; email: string; error: string | null }[]>([]);
@@ -349,6 +352,25 @@ export function TeachersView() {
     if (!window.confirm(`سيتم حذف المعلم "${name}" نهائيًا مع حساب دخوله وكل إسناداته. هل أنت متأكد؟`)) return;
     try { await removeTeacher({ data: { teacherId: id } }); toast.success("تم حذف المعلم"); qc.invalidateQueries({ queryKey: ["teacher-list"] }); }
     catch { toast.error("تعذر حذف المعلم"); }
+  }
+  function openEdit(t: Awaited<ReturnType<typeof getTeacherList>>["teachers"][number]) {
+    setEditFor({ id: t.id, fullName: t.full_name, nationalId: t.national_id ?? "", phone: t.phone ?? "", email: t.email ?? "" });
+  }
+  async function saveEdit() {
+    if (!editFor) return;
+    const cleaned = { fullName: editFor.fullName.trim(), nationalId: editFor.nationalId.trim(), phone: editFor.phone.trim(), email: editFor.email.trim() };
+    if (!/^\d{10}$/.test(cleaned.nationalId) || !/^05\d{8}$/.test(cleaned.phone) || !cleaned.email.includes("@") || cleaned.fullName.length < 2) {
+      toast.error("تأكد من الاسم ورقم الهوية (10 أرقام) والجوال (05xxxxxxxx) والبريد الإلكتروني"); return;
+    }
+    setEditBusy(true);
+    try {
+      const result = await update({ data: { teacherId: editFor.id, ...cleaned } });
+      if (!result.ok) { toast.error(result.error); return; }
+      toast.success("تم تحديث بيانات المعلم");
+      setEditFor(null);
+      qc.invalidateQueries({ queryKey: ["teacher-list"] });
+      qc.invalidateQueries({ queryKey: ["staff-list"] });
+    } catch { toast.error("تعذر تحديث بيانات المعلم"); } finally { setEditBusy(false); }
   }
   async function removeSelected() {
     if (!selected.size) return;
@@ -412,7 +434,7 @@ export function TeachersView() {
       t.full_name, t.national_id ?? "—", t.roles.map((r) => roleLabels[r] ?? r).join("، "),
       subjectLinks.filter((s) => s.staff_id === t.id).map((s) => s.subjects?.name).filter(Boolean).join("، ") || "—",
       [...new Set(assignments.filter((a) => a.staff_id === t.id).map((a) => classList.find((c) => c.id === a.class_id)?.name).filter(Boolean))].join("، ") || "لا يوجد",
-      <div key="a" className="flex gap-1"><Button size="sm" variant="outline" onClick={() => setAssignFor({ id: t.id, name: t.full_name })}>إسناد المواد والفصول</Button><Button size="sm" variant="outline" onClick={() => setRolesFor({ id: t.id, name: t.full_name, roles: t.roles, specialty: t.staff_specialty })}>التكليفات</Button><Button size="sm" variant="outline" onClick={() => setPasswordFor({ id: t.id, name: t.full_name })}>كلمة المرور</Button><Button size="icon" variant="ghost" aria-label="حذف" onClick={() => remove(t.id, t.full_name)}><Trash2 className="size-4 text-destructive" /></Button></div>,
+      <div key="a" className="flex gap-1"><Button size="sm" variant="outline" onClick={() => setAssignFor({ id: t.id, name: t.full_name })}>إسناد المواد والفصول</Button><Button size="sm" variant="outline" onClick={() => setRolesFor({ id: t.id, name: t.full_name, roles: t.roles, specialty: t.staff_specialty })}>التكليفات</Button><Button size="sm" variant="outline" onClick={() => setPasswordFor({ id: t.id, name: t.full_name })}>كلمة المرور</Button><Button size="icon" variant="ghost" aria-label="تعديل" onClick={() => openEdit(t)}><Pencil className="size-4" /></Button><Button size="icon" variant="ghost" aria-label="حذف" onClick={() => remove(t.id, t.full_name)}><Trash2 className="size-4 text-destructive" /></Button></div>,
     ])} />
 
     <div className="mt-6 rounded-lg border border-dashed p-8 text-center">
@@ -442,7 +464,16 @@ export function TeachersView() {
     {passwordFor && <PasswordDialog target={passwordFor} close={() => setPasswordFor(null)} />}
     {rolesFor && <RolesDialog target={rolesFor} close={() => setRolesFor(null)} onChanged={() => qc.invalidateQueries({ queryKey: ["teacher-list"] })} />}
     {assignFor && <AssignDialog teacher={assignFor} close={() => setAssignFor(null)} classList={classList} assignments={assignments} onChanged={() => qc.invalidateQueries({ queryKey: ["teacher-list"] })} />}
-    
+    {editFor && <Dialog open onOpenChange={(value) => !value && setEditFor(null)}><DialogContent dir="rtl"><DialogHeader><DialogTitle>تعديل بيانات المعلم: {editFor.fullName}</DialogTitle></DialogHeader>
+      <div className="space-y-4">
+        <div><Label>الاسم</Label><Input className="mt-2" value={editFor.fullName} onChange={(e) => setEditFor({ ...editFor, fullName: e.target.value })} /></div>
+        <div><Label>رقم الهوية</Label><Input className="mt-2" inputMode="numeric" value={editFor.nationalId} onChange={(e) => setEditFor({ ...editFor, nationalId: e.target.value })} /></div>
+        <div><Label>رقم الجوال</Label><Input className="mt-2" inputMode="tel" placeholder="05xxxxxxxx" value={editFor.phone} onChange={(e) => setEditFor({ ...editFor, phone: e.target.value })} /></div>
+        <div><Label>البريد الإلكتروني</Label><Input className="mt-2" type="email" value={editFor.email} onChange={(e) => setEditFor({ ...editFor, email: e.target.value })} /></div>
+        <p className="text-xs text-muted-foreground">عند تغيير البريد الإلكتروني يستخدم المعلم البريد الجديد مع كلمة المرور نفسها للدخول.</p>
+        <Button className="w-full" onClick={saveEdit} disabled={editBusy}>{editBusy ? "جارٍ الحفظ..." : "حفظ التعديلات"}</Button>
+      </div>
+    </DialogContent></Dialog>}
   </Module>;
 }
 
