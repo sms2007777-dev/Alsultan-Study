@@ -24,6 +24,10 @@ import { supabase } from "@/integrations/supabase/client";
 
 const emptyStudent: StudentInput = { fullName: "", nationalId: "", phone: "", classId: null, studentNumber: "" };
 
+function toWesternDigits(value: string): string {
+  return value.replace(/[٠-٩]/g, (d) => String("٠١٢٣٤٥٦٧٨٩".indexOf(d))).replace(/[۰-۹]/g, (d) => String("۰۱۲۳۴۵۶۷۸۹".indexOf(d)));
+}
+
 type RawRow = { number: string; name: string; gradeCode: string; sectionCode: string; phone: string };
 type ImportRow = RawRow & {
   gradeId: string | null; gradeName: string; letter: string; existing: boolean; error: string | null;
