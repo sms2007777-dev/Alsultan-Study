@@ -316,6 +316,12 @@ export function TeachersView() {
   const [rolesFor, setRolesFor] = useState<{ id: string; name: string; roles: string[]; specialty: string | null } | null>(null);
   const [preview, setPreview] = useState<{ name: string; nationalId: string; phone: string; email: string; error: string | null }[]>([]);
   const [credentials, setCredentials] = useState<{ email: string; password: string } | null>(null);
+  const [selected, setSelected] = useState<Set<string>>(new Set());
+  const [bulkDeleting, setBulkDeleting] = useState(false);
+
+  function toggleSelect(id: string, value: boolean) {
+    setSelected((prev) => { const next = new Set(prev); if (value) next.add(id); else next.delete(id); return next; });
+  }
 
   const classList = classes.data ?? [];
   const assignments = teachers.data?.assignments ?? [];
@@ -335,9 +341,22 @@ export function TeachersView() {
       qc.invalidateQueries({ queryKey: ["teacher-list"] });
     } catch { toast.error("تعذر إضافة المعلم"); } finally { setBusy(false); }
   }
-  async function remove(id: string) {
+  async function remove(id: string, name: string) {
+    if (!window.confirm(`سيتم حذف المعلم "${name}" نهائيًا مع حساب دخوله وكل إسناداته. هل أنت متأكد؟`)) return;
     try { await removeTeacher({ data: { teacherId: id } }); toast.success("تم حذف المعلم"); qc.invalidateQueries({ queryKey: ["teacher-list"] }); }
     catch { toast.error("تعذر حذف المعلم"); }
+  }
+  async function removeSelected() {
+    if (!selected.size) return;
+    if (!window.confirm(`سيتم حذف ${selected.size} معلمًا نهائيًا مع حسابات دخولهم وكل إسناداتهم. هل أنت متأكد؟`)) return;
+    setBulkDeleting(true);
+    let done = 0;
+    for (const id of selected) {
+      try { await removeTeacher({ data: { teacherId: id } }); done += 1; } catch { /* متابعة البقية */ }
+    }
+    setBulkDeleting(false); setSelected(new Set());
+    toast.success(`تم حذف ${done} معلمًا`);
+    qc.invalidateQueries({ queryKey: ["teacher-list"] });
   }
   async function onFile(event: React.ChangeEvent<HTMLInputElement>) {
     const file = event.target.files?.[0];
