@@ -234,6 +234,19 @@ export async function setTeacherClasses(staffId: string, selections: { classId: 
   }
 }
 
+/** إسناد احترافي: لكل مادة مجموعة فصول، ويُحفظ الجميع دفعة واحدة */
+export async function setTeacherSubjectClasses(
+  staffId: string,
+  groups: { subjectId: string; classes: { classId: string; isHomeroom: boolean }[] }[],
+) {
+  const rows = groups.flatMap((g) => g.classes.map((c) => ({ staff_id: staffId, class_id: c.classId, subject_id: g.subjectId, is_homeroom: c.isHomeroom })));
+  const del = await supabase.from("staff_class_assignments").delete().eq("staff_id", staffId);
+  if (del.error) throw del.error;
+  if (rows.length) { const { error } = await supabase.from("staff_class_assignments").insert(rows); if (error) throw error; }
+  const subjectIds = [...new Set(groups.filter((g) => g.subjectId).map((g) => g.subjectId))];
+  await setTeacherSubjects(staffId, subjectIds);
+}
+
 export async function getStaffList() {
   const [profiles, roleMap] = await Promise.all([
     supabase.from("profiles").select("id,full_name,phone,national_id,email,is_active,staff_specialty").order("full_name"),
