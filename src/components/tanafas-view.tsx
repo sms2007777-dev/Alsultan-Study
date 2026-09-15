@@ -323,7 +323,7 @@ function RecordTab({ data, computed, userId }: { data: TanafasData; computed: Ta
             {n} · {scoreLabels[n]}
           </Button>)}
         </div>
-        <p className="text-xs text-muted-foreground">التقييم من ١ (مقبول) إلى ٥ (ممتاز). الأزرار أعلاه تُطبَّق على الطلاب المحددين، أو على جميع طلاب القائمة عند عدم التحديد.</p>
+        <p className="text-xs text-muted-foreground">التقييم من ١ (مقبول) إلى ٥ (متميز). الأزرار أعلاه تُطبَّق على الطلاب المحددين، أو على جميع طلاب القائمة عند عدم التحديد.</p>
       </div>
       <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">{students.map((s) => {
         const row = doneRows.get(s.id);
