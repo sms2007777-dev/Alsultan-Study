@@ -153,7 +153,43 @@ export async function removeAchievements(ids: string[]) {
   if (error) throw error;
 }
 
-type TableName = "tanafas_stages" | "tanafas_grades" | "tanafas_subjects" | "tanafas_outcomes" | "tanafas_indicators" | "tanafas_badges";
+type TableName = "tanafas_stages" | "tanafas_grades" | "tanafas_subjects" | "tanafas_subdomains" | "tanafas_outcomes" | "tanafas_indicators" | "tanafas_badges";
+
+const duplicateMessage = "يوجد سجل مطابق محفوظ مسبقًا بنفس البيانات.";
+
+function wrapError(error: { code?: string; message: string }): Error {
+  if (error.code === "23505") return new Error(duplicateMessage);
+  return new Error(error.message);
+}
+
+/** حفظ المادة/المجال (المادة هي المجال نفسه) */
+export async function saveSubject(input: { id?: string; name: string; icon?: string; orderIndex: number; isActive?: boolean; schoolId?: string | null }) {
+  const name = input.name.trim();
+  if (!name) throw new Error("اكتب اسم المادة / المجال");
+  const row = { name, icon: input.icon?.trim() || "📘", order_index: input.orderIndex, is_active: input.isActive ?? true };
+  const { error } = input.id
+    ? await supabase.from("tanafas_subjects").update(row).eq("id", input.id)
+    : await supabase.from("tanafas_subjects").insert({ ...row, school_id: input.schoolId ?? null });
+  if (error) throw wrapError(error);
+}
+
+/** حفظ المجال الفرعي تحت المادة/المجال */
+export async function saveSubdomain(input: { id?: string; subjectId: string; name: string; orderIndex: number; isActive?: boolean; userId?: string | undefined }) {
+  const name = input.name.trim();
+  if (!input.subjectId) throw new Error("اختر المادة / المجال أولًا");
+  if (!name) throw new Error("اكتب اسم المجال الفرعي");
+  const row = { subject_id: input.subjectId, name, order_index: input.orderIndex, is_active: input.isActive ?? true };
+  const { error } = input.id
+    ? await supabase.from("tanafas_subdomains").update(row).eq("id", input.id)
+    : await supabase.from("tanafas_subdomains").insert({ ...row, created_by: input.userId ?? null });
+  if (error) throw wrapError(error);
+}
+
+/** إعادة ترتيب عناصر أي مستوى */
+export async function reorderRow(table: TableName, id: string, orderIndex: number) {
+  const { error } = await supabase.from(table).update({ order_index: orderIndex } as never).eq("id", id);
+  if (error) throw error;
+}
 
 export async function saveCatalogRow(table: TableName, values: Record<string, unknown>, id?: string) {
   const query = id
