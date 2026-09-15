@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { FileDown, Printer, ShieldCheck, Sparkles } from "lucide-react";
+import { FileDown, Printer } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Label } from "@/components/ui/label";
@@ -205,5 +205,3 @@ function Podium({ rank, title, rate, caption }: { rank: number; title: string; r
     <Badge className={`mt-3 ${level.tone}`}>{level.icon ? `${level.icon} ` : ""}{level.label}</Badge>
   </div>;
 }
-
-export const DisciplineIcons = { ShieldCheck, Sparkles };
