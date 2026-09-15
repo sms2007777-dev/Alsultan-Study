@@ -39,6 +39,7 @@ import { LeaderboardView } from "@/components/leaderboard-view";
 import { DetailedReportsView } from "@/components/reports-view";
 import { MyReportsView } from "@/components/my-reports";
 import { ParticipationView } from "@/components/participation-view";
+import { AlertsView } from "@/components/alerts-view";
 import { LetterheadSettings } from "@/components/letterhead-settings";
 import { DirectorateBoardView } from "@/components/directorate-view";
 import { StudentProfileView } from "@/components/student-profile";
@@ -49,7 +50,7 @@ import { applyPrimaryColor, colorPresets, fontOptions, fontScales, useAppearance
 import { primaryRole, getStaffList, routeCase, acknowledgeCase, getMyNotifications, markNotificationRead, getBehaviorTypes } from "@/lib/people-data";
 import { logicalAbsenceDays, logicalFullDayAbsences, logicalPeriodAbsences } from "@/lib/attendance-analytics";
 
-type Section = "dashboard" | "teacher" | "students" | "teachers" | "staff" | "classes" | "attendance" | "permits" | "participation" | "positive" | "violations" | "boards" | "motivation" | "badges" | "leaderboard" | "cases" | "communications" | "directorate" | "reports" | "my-reports" | "student-file" | "rules" | "settings" | "audit" | "cancelled";
+type Section = "dashboard" | "teacher" | "students" | "teachers" | "staff" | "classes" | "alerts" | "attendance" | "permits" | "participation" | "positive" | "violations" | "boards" | "motivation" | "badges" | "leaderboard" | "cases" | "communications" | "directorate" | "reports" | "my-reports" | "student-file" | "rules" | "settings" | "audit" | "cancelled";
 const navigation = [
   { id: "dashboard" as const, label: "نظرة عامة", icon: Activity },
   { id: "teacher" as const, label: "صفحة المعلم", icon: UserRoundCheck },
@@ -57,6 +58,7 @@ const navigation = [
   { id: "teachers" as const, label: "المعلمون", icon: GraduationCap },
   { id: "staff" as const, label: "الوكلاء والموجهون", icon: ShieldCheck },
   { id: "classes" as const, label: "الفصول", icon: BookOpenCheck },
+  { id: "alerts" as const, label: "التنبيهات الفورية", icon: Bell },
   { id: "attendance" as const, label: "الحضور والتأخر", icon: ClipboardCheck },
   { id: "permits" as const, label: "الاستئذان والملاحظات", icon: ClipboardCheck },
   { id: "participation" as const, label: "المشاركة الصفية", icon: Hand },
@@ -93,7 +95,7 @@ export function SchoolPlatform() {
   useEffect(() => { document.documentElement.classList.toggle("dark", dark); }, [dark]);
   useEffect(() => {
     const refresh = () => {
-      for (const key of [["dashboard"], ["referrals"], ["notifications"], ["my-notifications"], ["boards"], ["motivation-board"], ["badges-data"], ["dashboard-badges"], ["reports-data"], ["directorate"], ["attendance-records"], ["lateness-records"], ["positive-records"], ["violation-records"], ["permits"], ["student-profile"], ["student-list"], ["cancelled-records"], ["my-records"], ["participation-records"], ["participation-today"], ["participation-day"]]) {
+      for (const key of [["dashboard"], ["referrals"], ["notifications"], ["my-notifications"], ["school-alerts"], ["boards"], ["motivation-board"], ["badges-data"], ["dashboard-badges"], ["reports-data"], ["directorate"], ["attendance-records"], ["lateness-records"], ["positive-records"], ["violation-records"], ["permits"], ["student-profile"], ["student-list"], ["cancelled-records"], ["my-records"], ["participation-records"], ["participation-today"], ["participation-day"]]) {
         queryClient.invalidateQueries({ queryKey: key });
       }
     };
@@ -141,6 +143,7 @@ export function SchoolPlatform() {
       <main className="mx-auto max-w-[1500px] p-4 md:p-8">
         {dashboard.isLoading ? <Loading /> : dashboard.error ? <Empty title="تعذر تحميل البيانات" subtitle="تحقق من الاتصال ثم حاول مجددًا." /> : <>
           {section === "dashboard" && <Dashboard data={data} onAction={setDialog} navigate={setSection} {...(profile?.id ? { userId: profile.id } : {})} {...(role ? { role } : {})} />}
+          {section === "alerts" && <AlertsView userId={profile?.id} />}
           {section === "attendance" && <AttendanceModule {...(profile?.id ? { userId: profile.id } : {})} {...(role ? { role } : {})} />}
           {section === "teacher" && <TeacherWorkspace userId={profile?.id} />}
           {section === "students" && <StudentsView />}
@@ -181,6 +184,7 @@ function Sidebar({ logoUrl, schoolName, profileName, role, roleCode, roles, sect
     if(code==="student")return ["dashboard","boards","motivation","leaderboard"].includes(item.id);
     if(item.id==="rules")return code!=="student";
     if(code==="teacher")return ["dashboard","teacher","attendance","participation","positive","violations","boards","motivation","badges","leaderboard","cases","my-reports","student-file","rules"].includes(item.id);
+    if(item.id==="alerts")return code==="main_admin"||code==="principal";
     if(item.id==="participation")return code==="main_admin"||code==="principal";
     if(item.id==="audit"||item.id==="cancelled")return code==="main_admin"||code==="principal";
     if(item.id==="settings"||item.id==="staff"||item.id==="teachers")return code==="main_admin";
