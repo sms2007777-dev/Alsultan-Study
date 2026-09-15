@@ -155,6 +155,7 @@ export function SchoolPlatform() {
           {section === "communications" && <CommunicationsView data={data} />}
           {section === "directorate" && roles.some((r) => ["main_admin","principal","vice_principal","counselor","administrative_staff"].includes(r)) && <DirectorateBoardView />}
           {section === "reports" && roles.some((r) => ["main_admin","principal","vice_principal","counselor","administrative_staff"].includes(r)) && <DetailedReportsView />}
+          {section === "my-reports" && <MyReportsView userId={profile?.id} canSeeAll={roles.some((r) => ["main_admin","principal"].includes(r))} teacherName={profile?.full_name} />}
           {section === "student-file" && <StudentProfileView />}
           {section === "rules" && <BehaviorRulesView canManage={roles.includes("main_admin")} />}
           {section === "settings" && <SettingsView school={data?.school} canManageTheme={roles.includes("main_admin")} onSaved={()=>queryClient.invalidateQueries({queryKey:["dashboard"]})} />}
@@ -175,7 +176,7 @@ function Sidebar({ logoUrl, schoolName, profileName, role, roleCode, roles, sect
   const allowed=(code:string,item:typeof navigation[number])=>{
     if(code==="student")return ["dashboard","boards","motivation","leaderboard"].includes(item.id);
     if(item.id==="rules")return code!=="student";
-    if(code==="teacher")return ["dashboard","teacher","attendance","positive","violations","boards","motivation","badges","leaderboard","cases","student-file","rules"].includes(item.id);
+    if(code==="teacher")return ["dashboard","teacher","attendance","positive","violations","boards","motivation","badges","leaderboard","cases","my-reports","student-file","rules"].includes(item.id);
     if(item.id==="audit"||item.id==="cancelled")return code==="main_admin"||code==="principal";
     if(item.id==="settings"||item.id==="staff"||item.id==="teachers")return code==="main_admin";
     return true;
