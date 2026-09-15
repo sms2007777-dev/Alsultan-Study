@@ -16,7 +16,7 @@ import { confirmAction } from "@/components/ui/confirm-dialog";
 import { runAction } from "@/lib/action-feedback";
 import { downloadOfficialReport, printOfficialReport } from "@/lib/official-pdf";
 import {
-  awardIndicator, computeTanafas, conditionLabels, deleteCatalogRow, earnedBadges, getTanafasData, levelFor,
+  awardIndicator, awardOutcome, computeTanafas, conditionLabels, deleteCatalogRow, earnedBadges, getTanafasData, levelFor,
   removeAchievement, removeAchievements, saveCatalogRow, saveTanafasContentBundle, saveTanafasSettings,
   type TanafasComputed, type TanafasData, type TanafasFilters, type TanafasLevel,
 } from "@/lib/tanafas-data";
@@ -45,7 +45,7 @@ export function TanafasView({ userId, roles }: { userId: string | undefined; rol
       <p className="text-lg font-black text-primary">«{quote}»</p>
       <p className="mt-1 text-sm text-muted-foreground">برنامج تحفيزي لرفع التحصيل وإتقان نواتج التعلم ومؤشرات الأداء.</p>
     </div>
-    <ScopeFilters data={data} filters={filters} setFilters={setFilters} />
+    <OverviewPanel data={data} computed={computed} />
     <Tabs defaultValue={isStudent ? "student" : canRecord ? "record" : "heroes"} dir="rtl" className="mt-5">
       <TabsList className="flex h-auto w-full justify-start gap-1 overflow-x-auto whitespace-nowrap p-1 sm:flex-wrap sm:justify-center [&>*]:shrink-0 [&>*]:text-xs sm:[&>*]:text-sm">
         {canRecord && <TabsTrigger value="record">⚡ الرصد السريع</TabsTrigger>}
@@ -67,16 +67,39 @@ export function TanafasView({ userId, roles }: { userId: string | undefined; rol
   </Module>;
 }
 
-function ScopeFilters({ data, filters, setFilters }: { data: TanafasData; filters: TanafasFilters; setFilters: (f: TanafasFilters) => void }) {
-  const grades = data.grades.filter((g) => !filters.stageId || g.stage_id === filters.stageId);
-  const classes = [...new Map(data.students.filter((s) => s.class_id).map((s) => [s.class_id!, [s.grade_name, s.class_name].filter(Boolean).join(" / ")])).entries()];
-  return <div className="grid gap-3 rounded-lg border p-4 sm:grid-cols-2 lg:grid-cols-6">
-    <div><Label>المرحلة</Label><Select value={filters.stageId ?? "all"} onValueChange={(v) => setFilters({ ...filters, stageId: v === "all" ? undefined : v, gradeId: undefined })}><SelectTrigger><SelectValue /></SelectTrigger><SelectContent><SelectItem value="all">الكل</SelectItem>{data.stages.map((s) => <SelectItem key={s.id} value={s.id}>{s.name}</SelectItem>)}</SelectContent></Select></div>
-    <div><Label>الصف</Label><Select value={filters.gradeId ?? "all"} onValueChange={(v) => setFilters({ ...filters, gradeId: v === "all" ? undefined : v })}><SelectTrigger><SelectValue /></SelectTrigger><SelectContent><SelectItem value="all">الكل</SelectItem>{grades.map((g) => <SelectItem key={g.id} value={g.id}>{g.name}</SelectItem>)}</SelectContent></Select></div>
-    <div><Label>المادة</Label><Select value={filters.subjectId ?? "all"} onValueChange={(v) => setFilters({ ...filters, subjectId: v === "all" ? undefined : v })}><SelectTrigger><SelectValue /></SelectTrigger><SelectContent><SelectItem value="all">الكل</SelectItem>{data.subjects.map((s) => <SelectItem key={s.id} value={s.id}>{s.icon} {s.name}</SelectItem>)}</SelectContent></Select></div>
-    <div><Label>الفصل</Label><Select value={filters.classId ?? "all"} onValueChange={(v) => setFilters({ ...filters, classId: v === "all" ? undefined : v })}><SelectTrigger><SelectValue /></SelectTrigger><SelectContent><SelectItem value="all">الكل</SelectItem>{classes.map(([id, name]) => <SelectItem key={id} value={id}>{name}</SelectItem>)}</SelectContent></Select></div>
-    <div><Label>من تاريخ</Label><Input type="date" value={filters.from ?? ""} onChange={(e) => setFilters({ ...filters, from: e.target.value || undefined })} /></div>
-    <div><Label>إلى تاريخ</Label><Input type="date" value={filters.to ?? ""} onChange={(e) => setFilters({ ...filters, to: e.target.value || undefined })} /></div>
+/** لوحة إحصائيات تنافس مع المتصدرين طلابًا وفصولًا */
+function OverviewPanel({ data, computed }: { data: TanafasData; computed: TanafasComputed }) {
+  const topStudents = computed.students.filter((s) => s.points > 0).slice(0, 5);
+  const topClasses = computed.classes.filter((c) => c.points > 0).slice(0, 5);
+  return <div className="space-y-4">
+    <Stats items={[
+      ["الطلاب المشاركون", computed.totals.participants],
+      ["إجمالي النقاط", computed.totals.points],
+      ["المؤشرات المنجزة", computed.totals.achieved],
+      ["نسبة المشاركة", `${computed.totals.participationRate}%`],
+    ]} />
+    <div className="grid gap-4 lg:grid-cols-2">
+      <section className="rounded-xl border bg-card p-4">
+        <h3 className="mb-3 font-bold">🏅 المتصدرون في النقاط — الطلاب</h3>
+        {topStudents.length ? <ol className="space-y-2">{topStudents.map((s, i) => <li key={s.id} className="flex items-center justify-between gap-2 rounded-lg border p-3">
+          <div className="min-w-0">
+            <p className="break-words font-bold leading-relaxed">{medals[i] ?? `${i + 1}.`} {s.name}</p>
+            <p className="break-words text-xs text-muted-foreground">{[s.gradeName, s.className].filter(Boolean).join(" / ")} · {levelFor(s.points, data.settings.levels).icon} {levelFor(s.points, data.settings.levels).name}</p>
+          </div>
+          <span className="shrink-0 text-lg font-black text-primary">{s.points}</span>
+        </li>)}</ol> : <p className="text-sm text-muted-foreground">لا توجد نقاط مرصودة بعد.</p>}
+      </section>
+      <section className="rounded-xl border bg-card p-4">
+        <h3 className="mb-3 font-bold">🏫 المتصدرون في النقاط — الفصول</h3>
+        {topClasses.length ? <ol className="space-y-2">{topClasses.map((c, i) => <li key={c.id} className="flex items-center justify-between gap-2 rounded-lg border p-3">
+          <div className="min-w-0">
+            <p className="break-words font-bold leading-relaxed">{medals[i] ?? `${i + 1}.`} {c.name}</p>
+            <p className="text-xs text-muted-foreground">{c.participants} مشاركًا · متوسط {c.average} نقطة</p>
+          </div>
+          <span className="shrink-0 text-lg font-black text-primary">{c.points}</span>
+        </li>)}</ol> : <p className="text-sm text-muted-foreground">لا توجد فصول لها نقاط بعد.</p>}
+      </section>
+    </div>
   </div>;
 }
 
@@ -115,7 +138,7 @@ function RecordTab({ data, computed, userId }: { data: TanafasData; computed: Ta
   const [subjectId, setSubjectId] = useState("");
   const [subdomainId, setSubdomainId] = useState("");
   const [outcomeId, setOutcomeId] = useState("");
-  const [indicatorId, setIndicatorId] = useState("");
+  
   const [classId, setClassId] = useState("");
   const [contentSearch, setContentSearch] = useState("");
   const [search, setSearch] = useState("");
@@ -136,13 +159,26 @@ function RecordTab({ data, computed, userId }: { data: TanafasData; computed: Ta
   const indicators = data.indicators
     .filter((i) => i.is_active && i.outcome_id === outcomeId)
     .sort((a, b) => a.order_index - b.order_index);
-  const indicator = data.indicators.find((i) => i.id === indicatorId);
+  const outcome = data.outcomes.find((o) => o.id === outcomeId);
+  const indicatorIds = indicators.map((i) => i.id);
   const inGrade = data.students.filter((s) => s.class_id && s.grade_id === gradeId);
   const scopedStudents = gradeId && inGrade.length ? inGrade : data.students.filter((s) => s.class_id);
   const classes = [...new Map(scopedStudents.map((s) => [s.class_id ?? "", [s.grade_name, s.class_name].filter(Boolean).join(" / ")])).entries()]
     .sort((a, b) => a[1].localeCompare(b[1], "ar"));
 
-  const doneRows = useMemo(() => new Map(data.achievements.filter((a) => a.indicator_id === indicatorId).map((a) => [a.student_id, a])), [data.achievements, indicatorId]);
+  /** رصد الناتج كوحدة واحدة: تجميع كل مؤشرات الناتج لكل طالب */
+  const doneRows = useMemo(() => {
+    const ids = new Set(data.indicators.filter((i) => i.outcome_id === outcomeId).map((i) => i.id));
+    const map = new Map<string, { ids: string[]; points: number }>();
+    for (const a of data.achievements) {
+      if (!ids.has(a.indicator_id)) continue;
+      const row = map.get(a.student_id) ?? { ids: [], points: a.points };
+      row.ids.push(a.id);
+      row.points = Math.max(row.points, a.points);
+      map.set(a.student_id, row);
+    }
+    return map;
+  }, [data.achievements, data.indicators, outcomeId]);
   const students = useMemo(() => {
     const term = search.trim().toLowerCase();
     return scopedStudents
@@ -155,18 +191,18 @@ function RecordTab({ data, computed, userId }: { data: TanafasData; computed: Ta
 
   async function submit(ids: string[], score: number) {
     if (!userId) return;
-    if (!indicator) { toast.error("اختر المؤشر أولًا"); return; }
+    if (!outcome || !indicatorIds.length) { toast.error("اختر ناتج التعلم أولًا"); return; }
     if (!ids.length) { toast.error("حدد طالبًا واحدًا على الأقل"); return; }
-    if (ids.length > 1 && !(await confirmAction({ title: "رصد التقييم", description: `سيتم منح ${score} نقاط (${scoreLabels[score]}) لعدد ${ids.length} طالب.`, confirmLabel: "رصد الإنجاز", cancelLabel: "إلغاء" }))) return;
+    if (ids.length > 1 && !(await confirmAction({ title: "رصد التقييم", description: `سيتم منح ${score} نقاط (${scoreLabels[score]}) لعدد ${ids.length} طالب على ناتج التعلم بجميع مؤشراته (${indicatorIds.length}).`, confirmLabel: "رصد الإنجاز", cancelLabel: "إلغاء" }))) return;
     setSaving(true);
     const result = await runAction(
       {
-        key: `tanafas:${indicatorId}:${score}:${ids.join(",").slice(0, 60)}`,
+        key: `tanafas:${outcomeId}:${score}:${ids.join(",").slice(0, 60)}`,
         success: "تم رصد التقييم بنجاح",
         error: "تعذر رصد الإنجاز",
-        summary: [{ label: "المؤشر", value: indicator.title }, { label: "عدد الطلاب", value: ids.length }, { label: "التقييم", value: `${score} — ${scoreLabels[score]}` }],
+        summary: [{ label: "ناتج التعلم", value: outcome.title }, { label: "عدد المؤشرات", value: indicatorIds.length }, { label: "عدد الطلاب", value: ids.length }, { label: "التقييم", value: `${score} — ${scoreLabels[score]}` }],
       },
-      () => awardIndicator({ indicatorId, points: score, teacherId: userId, overwrite: true, students: ids.map((id) => ({ id, classId: data.students.find((s) => s.id === id)?.class_id ?? null })) }),
+      () => awardOutcome({ indicatorIds, points: score, teacherId: userId, students: ids.map((id) => ({ id, classId: data.students.find((s) => s.id === id)?.class_id ?? null })) }),
     );
     setSaving(false);
     if (result.ok) { setSelected(new Set()); qc.invalidateQueries({ queryKey: ["tanafas"] }); }
@@ -175,16 +211,16 @@ function RecordTab({ data, computed, userId }: { data: TanafasData; computed: Ta
   async function undo(studentId: string) {
     const row = doneRows.get(studentId);
     if (!row) return;
-    if (!(await confirmAction({ title: "حذف التقييم", description: "سيتم حذف تقييم هذا المؤشر للطالب وخصم نقاطه.", confirmLabel: "حذف", cancelLabel: "إلغاء", destructive: true }))) return;
-    await runAction({ key: `tanafas-undo:${row.id}`, success: "تم حذف التقييم" }, () => removeAchievement(row.id));
+    if (!(await confirmAction({ title: "حذف التقييم", description: "سيتم حذف تقييم هذا الناتج للطالب وخصم نقاطه.", confirmLabel: "حذف", cancelLabel: "إلغاء", destructive: true }))) return;
+    await runAction({ key: `tanafas-undo:${studentId}:${outcomeId}`, success: "تم حذف التقييم" }, () => removeAchievements(row.ids));
     qc.invalidateQueries({ queryKey: ["tanafas"] });
   }
 
   async function clearAll() {
-    const ids = students.map((s) => doneRows.get(s.id)?.id).filter((v): v is string => Boolean(v));
+    const ids = students.flatMap((s) => doneRows.get(s.id)?.ids ?? []);
     if (!ids.length) { toast.error("لا توجد تقييمات لحذفها"); return; }
-    if (!(await confirmAction({ title: "حذف تقييمات الجميع", description: `سيتم حذف ${ids.length} تقييمًا لهذا المؤشر.`, confirmLabel: "حذف الكل", cancelLabel: "إلغاء", destructive: true }))) return;
-    await runAction({ key: `tanafas-clear:${indicatorId}`, success: "تم حذف تقييمات الجميع" }, () => removeAchievements(ids));
+    if (!(await confirmAction({ title: "حذف تقييمات الجميع", description: `سيتم حذف ${ids.length} تقييمًا لهذا الناتج.`, confirmLabel: "حذف الكل", cancelLabel: "إلغاء", destructive: true }))) return;
+    await runAction({ key: `tanafas-clear:${outcomeId}`, success: "تم حذف تقييمات الجميع" }, () => removeAchievements(ids));
     setSelected(new Set());
     qc.invalidateQueries({ queryKey: ["tanafas"] });
   }
@@ -227,30 +263,29 @@ function RecordTab({ data, computed, userId }: { data: TanafasData; computed: Ta
 
   return <div className="mt-4 space-y-5">
     <div className="rounded-lg border bg-card p-3">
-      <p className="mb-2 text-xs font-bold text-muted-foreground">🎓 الصف ← 📚 المادة / المجال ← 📂 المجال الفرعي ← 🎯 ناتج التعلم ← 🔢 المؤشر ← 🏫 الفصل</p>
+      <p className="mb-2 text-xs font-bold text-muted-foreground">🎓 الصف ← 📚 المادة / المجال ← 📂 المجال الفرعي ← 🎯 ناتج التعلم ← 🏫 الفصل</p>
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-        <div><Label>🎓 الصف</Label><Select value={gradeId} onValueChange={(v) => { setGradeId(v); setSubjectId(""); setSubdomainId(""); setOutcomeId(""); setIndicatorId(""); setClassId(""); }}><SelectTrigger className={triggerWrap}><SelectValue placeholder="اختر الصف" /></SelectTrigger><SelectContent>{data.grades.filter((g) => g.is_active).map((g) => <SelectItem key={g.id} value={g.id} className={itemWrap}>{g.name}</SelectItem>)}</SelectContent></Select></div>
-        <div><Label>📚 المادة / المجال</Label><Select value={subjectId} disabled={!gradeId} onValueChange={(v) => { setSubjectId(v); setSubdomainId(""); setOutcomeId(""); setIndicatorId(""); }}><SelectTrigger className={triggerWrap}><SelectValue placeholder="اختر المجال" /></SelectTrigger><SelectContent>{subjects.map((s) => <SelectItem key={s.id} value={s.id} className={itemWrap}>{s.icon} {s.name}</SelectItem>)}</SelectContent></Select></div>
-        <div><Label>📂 المجال الفرعي</Label><Select value={subdomainId} onValueChange={(v) => { setSubdomainId(v); setOutcomeId(""); setIndicatorId(""); }}><SelectTrigger className={triggerWrap}><SelectValue placeholder="اختر المجال الفرعي" /></SelectTrigger><SelectContent>{subdomains.map((d) => <SelectItem key={d.id} value={d.id} className={itemWrap}>{d.name}</SelectItem>)}</SelectContent></Select></div>
-        <div className="sm:col-span-2"><Label>🎯 ناتج التعلم</Label><Select value={outcomeId} onValueChange={(v) => { setOutcomeId(v); setIndicatorId(""); }}><SelectTrigger className={triggerWrap}><SelectValue placeholder="اختر الناتج" /></SelectTrigger><SelectContent className="max-w-[min(92vw,42rem)]">{outcomes.map((o) => <SelectItem key={o.id} value={o.id} className={itemWrap}>{o.title}</SelectItem>)}</SelectContent></Select></div>
+        <div><Label>🎓 الصف</Label><Select value={gradeId} onValueChange={(v) => { setGradeId(v); setSubjectId(""); setSubdomainId(""); setOutcomeId(""); setClassId(""); }}><SelectTrigger className={triggerWrap}><SelectValue placeholder="اختر الصف" /></SelectTrigger><SelectContent>{data.grades.filter((g) => g.is_active).map((g) => <SelectItem key={g.id} value={g.id} className={itemWrap}>{g.name}</SelectItem>)}</SelectContent></Select></div>
+        <div><Label>📚 المادة / المجال</Label><Select value={subjectId} disabled={!gradeId} onValueChange={(v) => { setSubjectId(v); setSubdomainId(""); setOutcomeId(""); }}><SelectTrigger className={triggerWrap}><SelectValue placeholder="اختر المجال" /></SelectTrigger><SelectContent>{subjects.map((s) => <SelectItem key={s.id} value={s.id} className={itemWrap}>{s.icon} {s.name}</SelectItem>)}</SelectContent></Select></div>
+        <div><Label>📂 المجال الفرعي</Label><Select value={subdomainId} onValueChange={(v) => { setSubdomainId(v); setOutcomeId(""); }}><SelectTrigger className={triggerWrap}><SelectValue placeholder="اختر المجال الفرعي" /></SelectTrigger><SelectContent>{subdomains.map((d) => <SelectItem key={d.id} value={d.id} className={itemWrap}>{d.name}</SelectItem>)}</SelectContent></Select></div>
+        <div className="sm:col-span-2"><Label>🎯 ناتج التعلم</Label><Select value={outcomeId} onValueChange={setOutcomeId}><SelectTrigger className={triggerWrap}><SelectValue placeholder="اختر الناتج" /></SelectTrigger><SelectContent className="max-w-[min(92vw,42rem)]">{outcomes.map((o) => <SelectItem key={o.id} value={o.id} className={itemWrap}>{o.title}</SelectItem>)}</SelectContent></Select></div>
         <div><Label>🏫 الفصل</Label><Select value={classId} onValueChange={setClassId}><SelectTrigger className={triggerWrap}><SelectValue placeholder="اختر الفصل" /></SelectTrigger><SelectContent>{classes.length ? classes.map(([id, name]) => <SelectItem key={id} value={id} className={itemWrap}>{name}</SelectItem>) : <div className="p-2 text-xs text-muted-foreground">لا توجد فصول مسجلة</div>}</SelectContent></Select></div>
         <div className="sm:col-span-2 lg:col-span-3"><Label>بحث سريع في نواتج التعلم</Label><div className="relative"><Search className="absolute right-3 top-2.5 size-4 text-muted-foreground" /><Input className="pr-9" placeholder="اكتب جزءًا من ناتج التعلم" value={contentSearch} onChange={(e) => setContentSearch(e.target.value)} /></div></div>
       </div>
       {outcomeId && <div className="mt-3 rounded-lg border bg-muted/40 p-3">
-        <p className="mb-2 text-xs font-bold text-muted-foreground">🔢 مؤشرات هذا الناتج ({indicators.length}) — اختر المؤشر للرصد</p>
+        <p className="mb-2 text-xs font-bold text-muted-foreground">🔢 مؤشرات هذا الناتج ({indicators.length}) — الرصد يشملها جميعًا دفعة واحدة</p>
         {indicators.length ? <div className="grid gap-2 sm:grid-cols-2">{indicators.map((i, idx) => {
           const done = data.achievements.filter((a) => a.indicator_id === i.id).length;
-          return <button key={i.id} type="button" onClick={() => setIndicatorId(i.id)}
-            className={`rounded-lg border p-3 text-right leading-relaxed transition ${indicatorId === i.id ? "border-primary bg-primary/10" : "bg-card hover:bg-muted"}`}>
+          return <div key={i.id} className="rounded-lg border bg-card p-3 text-right leading-relaxed">
             <span className="block text-sm font-bold" style={{ display: "-webkit-box", WebkitLineClamp: 3, WebkitBoxOrient: "vertical", overflow: "hidden" }}>{idx + 1}. {i.title}</span>
             <span className="mt-1 block text-xs text-muted-foreground">⭐ {i.points} نقطة · تم رصده لـ {done} طالب</span>
-          </button>;
+          </div>;
         })}</div> : <p className="text-sm text-muted-foreground">لا توجد مؤشرات محفوظة لهذا الناتج — أضفها من إدارة المحتوى.</p>}
       </div>}
-      {indicator && <p className="mt-2 text-xs leading-relaxed text-muted-foreground">المؤشر المختار: <span className="font-bold text-foreground">{indicator.title}</span> — ⭐ نقاط الناتج المحفوظة: <span className="font-bold text-primary">{indicator.points}</span>، والتقييم أدناه يمنح من ١ إلى ٥ نقاط.</p>}
+      {outcome && <p className="mt-2 text-xs leading-relaxed text-muted-foreground">الناتج المختار: <span className="font-bold text-foreground">{outcome.title}</span> — يُرصد التقييم من ١ إلى ٥ على جميع مؤشراته ({indicators.length}) دفعة واحدة.</p>}
     </div>
 
-    {!indicatorId ? <Empty title="اختر المؤشر للبدء" subtitle="الصف ← المادة / المجال ← المجال الفرعي ← ناتج التعلم ← المؤشر ← رصد الطلاب." /> : <>
+    {!outcomeId || !indicators.length ? <Empty title="اختر ناتج التعلم للبدء" subtitle="الصف ← المادة / المجال ← المجال الفرعي ← ناتج التعلم ← رصد الطلاب." /> : <>
       <div className="space-y-3 rounded-lg border bg-muted/40 p-3">
         <div className="relative"><Search className="absolute right-3 top-2.5 size-4 text-muted-foreground" /><Input className="pr-9" placeholder="بحث باسم الطالب أو رقمه" value={search} onChange={(e) => setSearch(e.target.value)} /></div>
         <div className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap">
