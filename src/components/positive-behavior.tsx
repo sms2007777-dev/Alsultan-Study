@@ -110,7 +110,7 @@ export function PositiveModule({ userId, canManage = false, roles = [] }: { user
     setSaving(true);
     try {
       if (editId) {
-        if (!editReason.trim()) { toast.error("يرجى كتابة سبب التعديل"); setSaving(false); return; }
+        
         if (!(await confirmAction({ destructive: true, title: "هل أنت متأكد من تعديل هذا السجل؟ سيتم تحديث البيانات والإحصائيات المرتبطة به." }))) { setSaving(false); return; }
         await updatePositiveRecord(editId, {
           editReason,
@@ -312,7 +312,7 @@ export function PositiveModule({ userId, canManage = false, roles = [] }: { user
           <div><Label>النقاط</Label><Input className="mt-2" type="number" min={1} max={100} value={form.points} onChange={(e) => setForm({ ...form, points: Number(e.target.value) })} /></div>
           <div><Label>وصف الموقف</Label><Textarea className="mt-2" value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} /></div>
           {canWriteEncouragement && <div><Label>رسالة تشجيعية (اختيارية — يكتبها المعلم أو الوكيل أو الموجه الطلابي)</Label><Textarea className="mt-2" placeholder="اكتب رسالة تشجيعية للطالب إن رغبت" value={form.encouragement} onChange={(e) => setForm({ ...form, encouragement: e.target.value })} /></div>}
-          {editId && <div><Label>سبب التعديل</Label><Textarea className="mt-2" value={editReason} onChange={(e) => setEditReason(e.target.value)} placeholder="مثال: تصحيح عدد النقاط" /></div>}
+          {editId && <div><Label>سبب التعديل (اختياري)</Label><Textarea className="mt-2" value={editReason} onChange={(e) => setEditReason(e.target.value)} placeholder="مثال: تصحيح عدد النقاط" /></div>}
           <div><Label>مرفق (صورة أو مستند)</Label>
             <Input className="mt-2" type="file" accept="image/*,.pdf" onChange={(e) => { const file = e.target.files?.[0]; if (file) void upload(file); }} />
             {form.attachmentPath && <p className="mt-1 text-xs text-muted-foreground">تم إرفاق ملف</p>}

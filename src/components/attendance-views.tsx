@@ -608,7 +608,7 @@ function RecordDialog({ kind, form, setForm, onClose, grades, classes, students,
     }
     if (form.deduction < 0) { toast.error("درجة الحسم يجب ألا تكون سالبة"); return; }
     if (form.id) {
-      if (!form.editReason.trim()) { toast.error("يرجى كتابة سبب التعديل"); return; }
+      
       if (!(await confirmAction({ destructive: true, title: "هل أنت متأكد من تعديل هذا السجل؟ سيتم تحديث البيانات والإحصائيات المرتبطة به." }))) return;
     }
     setBusy(true);
@@ -682,7 +682,7 @@ function RecordDialog({ kind, form, setForm, onClose, grades, classes, students,
         <div><Label>درجة الخصم</Label><Input className="mt-2" type="number" min={0} step="0.5" value={form.deduction} onChange={(e) => set("deduction", Number(e.target.value))} /></div>
         <div><Label>مرفق العذر (اختياري)</Label><Input className="mt-2" type="file" accept="image/*,application/pdf" onChange={(e) => setFile(e.target.files?.[0] ?? null)} /></div>
         <div className="sm:col-span-2"><Label>ملاحظات (اختياري)</Label><Textarea className="mt-2" value={form.notes} onChange={(e) => set("notes", e.target.value)} rows={3} /></div>
-        {form.id && <div className="sm:col-span-2"><Label>سبب التعديل</Label><Textarea className="mt-2" value={form.editReason} onChange={(e) => set("editReason", e.target.value)} rows={2} placeholder="مثال: تصحيح رقم الحصة" /></div>}
+        {form.id && <div className="sm:col-span-2"><Label>سبب التعديل (اختياري)</Label><Textarea className="mt-2" value={form.editReason} onChange={(e) => set("editReason", e.target.value)} rows={2} placeholder="مثال: تصحيح رقم الحصة" /></div>}
       </div>
       <DialogFooter className="gap-2">
         <Button variant="outline" onClick={onClose}>إلغاء</Button>

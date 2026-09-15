@@ -51,7 +51,7 @@ export function ViolationsView({ userId, canManage = false, roles = [] }: { user
   async function saveEdit() {
     if (!userId || !editId) return;
     if (!editForm.category.trim()) { toast.error("اختر وصف السلوك"); return; }
-    if (!editReason.trim()) { toast.error("يرجى كتابة سبب التعديل"); return; }
+    
     if (!(await confirmAction({ destructive: true, title: "هل أنت متأكد من تعديل هذا السجل؟ سيتم تحديث البيانات والإحصائيات المرتبطة به." }))) return;
     try {
       await updateViolationRecord(editId, { category: editForm.category, description: editForm.description, severity: editForm.severity, status: editForm.status, degree: editForm.degree, deduction: editForm.deduction, system: editForm.system, occurrence: editForm.occurrence, periodNumber: editForm.periodNumber, userId, editReason });
@@ -107,7 +107,7 @@ export function ViolationsView({ userId, canManage = false, roles = [] }: { user
               <div><Label>رقم الحصة (اختياري)</Label><Select value={editForm.periodNumber == null ? "none" : String(editForm.periodNumber)} onValueChange={(v) => setEditForm({ ...editForm, periodNumber: v === "none" ? null : Number(v) })}><SelectTrigger className="mt-2"><SelectValue placeholder="اختر الحصة" /></SelectTrigger><SelectContent><SelectItem value="none">بدون تحديد</SelectItem>{[1,2,3,4,5,6,7,8].map((p) => <SelectItem key={p} value={String(p)}>الحصة {p}</SelectItem>)}</SelectContent></Select></div>
               <div><Label>الحالة</Label><Select value={editForm.status} onValueChange={(v) => setEditForm({ ...editForm, status: v })}><SelectTrigger className="mt-2"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="open">مفتوحة</SelectItem><SelectItem value="resolved">تمت المعالجة</SelectItem></SelectContent></Select></div>
               <div><Label>ملاحظات</Label><Textarea className="mt-2" value={editForm.description} onChange={(e) => setEditForm({ ...editForm, description: e.target.value })} /></div>
-              <div><Label>سبب التعديل</Label><Textarea className="mt-2" value={editReason} onChange={(e) => setEditReason(e.target.value)} placeholder="مثال: تصحيح وصف السلوك" /></div>
+              <div><Label>سبب التعديل (اختياري)</Label><Textarea className="mt-2" value={editReason} onChange={(e) => setEditReason(e.target.value)} placeholder="مثال: تصحيح وصف السلوك" /></div>
               <Button className="w-full" onClick={saveEdit}>حفظ</Button>
             </div>
           : <ViolationComposer
