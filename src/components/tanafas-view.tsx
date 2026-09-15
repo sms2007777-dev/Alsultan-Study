@@ -58,7 +58,7 @@ export function TanafasView({ userId, roles }: { userId: string | undefined; rol
       </TabsList>
       {canRecord && <TabsContent value="record"><RecordTab data={data} computed={computed} userId={userId} /></TabsContent>}
       <TabsContent value="heroes"><HeroesTab data={data} computed={computed} /></TabsContent>
-      <TabsContent value="classes"><ClassesTab computed={computed} /></TabsContent>
+      <TabsContent value="classes"><ClassesTab data={data} computed={computed} /></TabsContent>
       <TabsContent value="student"><StudentTab data={data} computed={computed} /></TabsContent>
       {!isStudent && <TabsContent value="analysis"><AnalysisTab computed={computed} /></TabsContent>}
       {!isStudent && <TabsContent value="reports"><ReportsTab data={data} computed={computed} canManage={canManage} /></TabsContent>}
@@ -188,7 +188,33 @@ function RecordTab({ data, computed, userId }: { data: TanafasData; computed: Ta
 // ================= أبطال تنافس =================
 function HeroesTab({ data, computed }: { data: TanafasData; computed: TanafasComputed }) {
   const top = computed.students.filter((s) => s.points > 0);
+
+  const heroesReport = () => {
+    const headers = ["المركز", "الاسم", "الصف / الفصل", "المؤشرات", "النقاط", "المستوى والشارات"];
+    const rows: (string | number)[][] = [];
+    rows.push(["", "👨‍🎓 أبطال الطلاب", "", "", "", ""]);
+    top.forEach((s, i) => {
+      const level = levelFor(s.points, data.settings.levels);
+      const badges = earnedBadges(s, data.badges).map((b) => `${b.icon} ${b.title}`).join(" · ") || "—";
+      rows.push([`${medals[i] ?? i + 1}`, s.name, [s.gradeName, s.className].filter(Boolean).join(" / "), s.achieved, s.points, `${level.icon} ${level.name} — ${badges}`]);
+    });
+    rows.push(["", "🏫 أبطال الفصول", "", "", "", ""]);
+    computed.classes.forEach((c, i) => {
+      rows.push([`${medals[i] ?? i + 1}`, c.name, `${c.members} طالب · ${c.participants} مشارك`, c.achieved, c.points, `متوسط ${c.average} — الأعلى: ${c.top || "—"}`]);
+    });
+    return {
+      title: "لوحة أبطال تنافس — الطلاب والفصول",
+      headers,
+      rows,
+      summary: [`عدد المشاركين: ${computed.totals.participants}`, `المؤشرات المنجزة: ${computed.totals.achieved}`, `إجمالي النقاط: ${computed.totals.points}`, `نسبة الإنجاز: ${computed.totals.completionRate}%`],
+    };
+  };
+
   return <div className="mt-4 space-y-5">
+    <div className="flex flex-wrap justify-end gap-2">
+      <Button onClick={() => downloadOfficialReport(heroesReport())}><FileDown /> تصدير لوحة الأبطال PDF</Button>
+      <Button variant="outline" onClick={() => printOfficialReport(heroesReport())}><Printer /> طباعة</Button>
+    </div>
     <Stats items={[["الطلاب المشاركون", computed.totals.participants], ["إجمالي النقاط", computed.totals.points], ["المؤشرات المنجزة", computed.totals.achieved], ["نسبة الإنجاز", `${computed.totals.completionRate}%`]]} />
     <Podium rows={top.map((s) => ({ name: s.name, note: [s.gradeName, s.className].filter(Boolean).join(" / "), points: s.points }))} />
     <DataTable headers={["المركز", "الطالب", "الصف / الفصل", "المؤشرات", "النقاط", "المستوى"]}
@@ -209,12 +235,65 @@ function HeroesTab({ data, computed }: { data: TanafasData; computed: TanafasCom
   </div>;
 }
 
-function ClassesTab({ computed }: { computed: TanafasComputed }) {
+function ClassesTab({ data, computed }: { data: TanafasData; computed: TanafasComputed }) {
   return <div className="mt-4 space-y-5">
     <Podium rows={computed.classes.map((c) => ({ name: c.name, note: `${c.members} طالب · متوسط ${c.average}`, points: c.points }))} />
     <DataTable headers={["المركز", "الفصل", "عدد الطلاب", "المشاركون", "المؤشرات المنجزة", "متوسط النقاط", "مجموع النقاط", "أكثر الطلاب إنجازًا"]}
       rows={computed.classes.map((c, i) => [i + 1, c.name, c.members, c.participants, c.achieved, c.average, c.points, c.top || "—"])} />
+    <ClassBoard data={data} computed={computed} />
   </div>;
+}
+
+// ================= اللوحة الفصلية =================
+function ClassBoard({ data, computed }: { data: TanafasData; computed: TanafasComputed }) {
+  const [classId, setClassId] = useState(computed.classes[0]?.id ?? "");
+  const current = computed.classes.find((c) => c.id === classId) ?? computed.classes[0];
+  const activeId = current?.id ?? "";
+
+  const students = useMemo(() => computed.students.filter((s) => s.classId === activeId), [computed.students, activeId]);
+  const topIndicators = useMemo(() => {
+    const counts = new Map<string, number>();
+    for (const a of computed.achievements) {
+      if (a.class_id !== activeId) continue;
+      counts.set(a.indicator_id, (counts.get(a.indicator_id) ?? 0) + 1);
+    }
+    return [...counts.entries()]
+      .map(([id, count]) => {
+        const indicator = data.indicators.find((i) => i.id === id);
+        const outcome = data.outcomes.find((o) => o.id === indicator?.outcome_id);
+        const subject = data.subjects.find((su) => su.id === outcome?.subject_id);
+        return { id, title: indicator?.title ?? "—", subject: subject ? `${subject.icon} ${subject.name}` : "—", outcome: outcome?.title ?? "—", count, rate: students.length ? Math.round((count / students.length) * 100) : 0 };
+      })
+      .sort((a, b) => b.count - a.count)
+      .slice(0, 10);
+  }, [computed.achievements, data, activeId, students.length]);
+
+  if (!computed.classes.length) return <Empty title="لا توجد بيانات فصول" subtitle="ابدأ برصد إنجازات المؤشرات." />;
+
+  const report = {
+    title: `اللوحة الفصلية في تنافس — ${current?.name ?? ""}`,
+    headers: ["المركز", "الطالب", "رقم الطالب", "المؤشرات", "النقاط", "المستوى"],
+    rows: students.map((s, i) => [i + 1, s.name, s.number, s.achieved, s.points, levelFor(s.points, data.settings.levels).name] as (string | number)[]),
+    summary: [`مجموع نقاط الفصل: ${current?.points ?? 0}`, `عدد الطلاب: ${current?.members ?? 0}`, `المشاركون: ${current?.participants ?? 0}`, `متوسط النقاط: ${current?.average ?? 0}`],
+  };
+
+  return <section className="rounded-xl border bg-card p-4">
+    <div className="mb-4 flex flex-wrap items-end gap-3">
+      <div className="min-w-56 flex-1">
+        <Label>🏫 اللوحة الفصلية</Label>
+        <Select value={activeId} onValueChange={setClassId}><SelectTrigger><SelectValue /></SelectTrigger><SelectContent>{computed.classes.map((c) => <SelectItem key={c.id} value={c.id}>{c.name}</SelectItem>)}</SelectContent></Select>
+      </div>
+      <Button onClick={() => downloadOfficialReport(report)}><FileDown /> PDF</Button>
+      <Button variant="outline" onClick={() => printOfficialReport(report)}><Printer /> طباعة</Button>
+    </div>
+    <Stats items={[["مجموع نقاط الفصل", current?.points ?? 0], ["عدد الطلاب", current?.members ?? 0], ["المشاركون", current?.participants ?? 0], ["متوسط النقاط", current?.average ?? 0]]} />
+    <div className="mt-4 grid gap-5 lg:grid-cols-2">
+      <Panel title="🎖 ترتيب طلاب الفصل" headers={["المركز", "الطالب", "المؤشرات", "النقاط", "المستوى"]}
+        rows={students.map((s, i) => [`${medals[i] ?? i + 1}`, s.name, s.achieved, s.points, `${levelFor(s.points, data.settings.levels).icon} ${levelFor(s.points, data.settings.levels).name}`])} />
+      <Panel title="📈 أعلى المؤشرات إنجازًا في الفصل" headers={["المؤشر", "المادة", "منجزون", "النسبة"]}
+        rows={topIndicators.map((i) => [i.title, i.subject, i.count, `${i.rate}%`])} />
+    </div>
+  </section>;
 }
 
 // ================= لوحة الطالب =================
