@@ -84,6 +84,13 @@ const navigation = [
   { id: "settings" as const, label: "الإعدادات", icon: Settings },
 ];
 
+/** قراءة القسم المفتوح من رابط الصفحة حتى لا يعود المستخدم للرئيسية عند التحديث */
+function readSectionFromUrl(): Section {
+  if (typeof window === "undefined") return "dashboard";
+  const value = new URLSearchParams(window.location.search).get("s");
+  return navigation.some((item) => item.id === value) ? (value as Section) : "dashboard";
+}
+
 export function SchoolPlatform() {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
