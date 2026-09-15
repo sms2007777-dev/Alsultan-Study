@@ -189,7 +189,6 @@ function Sidebar({ logoUrl, schoolName, profileName, role, roleCode, roles, sect
 function Dashboard({ data, onAction, navigate, userId, role }: { data: Awaited<ReturnType<typeof getDashboardData>> | undefined; onAction: (v: typeof actionKinds[number]["id"]) => void; navigate:(v:Section)=>void;userId?:string;role?:string }) {
   const today=new Date().toISOString().slice(0,10);
   const absences=(data?.attendance??[]).filter(a=>a.status!=="present");
-  const isPeriod=(a:{absence_type?:string|null})=>(a.absence_type??"full_day")==="period";
   const fullDayToday=logicalFullDayAbsences(absences.filter(a=>a.attendance_date===today));
   const periodToday=logicalPeriodAbsences(absences.filter(a=>a.attendance_date===today));
   const absentStudentsToday=logicalAbsenceDays(absences.filter(a=>a.attendance_date===today));
