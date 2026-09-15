@@ -184,9 +184,9 @@ export function SchoolPlatform() {
 function Sidebar({ logoUrl, schoolName, profileName, role, roleCode, roles, section, setSection, signOut }: { logoUrl?: string | null | undefined; schoolName?: string | undefined; profileName: string | undefined; role: string; roleCode: string | undefined; roles?: string[]; section: Section; setSection: (s: Section) => void; signOut: () => void }) {
   const codes = roles && roles.length ? roles : roleCode ? [roleCode] : [];
   const allowed=(code:string,item:typeof navigation[number])=>{
-    if(code==="student")return ["dashboard","boards","motivation","leaderboard"].includes(item.id);
+    if(code==="student")return ["dashboard","boards","motivation","leaderboard","discipline"].includes(item.id);
     if(item.id==="rules")return code!=="student";
-    if(code==="teacher")return ["dashboard","teacher","attendance","participation","positive","violations","boards","motivation","badges","leaderboard","cases","my-reports","student-file","rules"].includes(item.id);
+    if(code==="teacher")return ["dashboard","teacher","discipline","attendance","participation","positive","violations","boards","motivation","badges","leaderboard","cases","my-reports","student-file","rules"].includes(item.id);
     if(item.id==="alerts")return code==="main_admin"||code==="principal";
     if(item.id==="participation")return code==="main_admin"||code==="principal";
     if(item.id==="audit"||item.id==="cancelled")return code==="main_admin"||code==="principal";
@@ -237,6 +237,7 @@ function Dashboard({ data, onAction, navigate, userId, role }: { data: Awaited<R
   const badgeLeaders=Object.entries(badgeAwards.reduce<Record<string,{count:number;points:number}>>((acc,a)=>{const row=acc[a.student_id]??(acc[a.student_id]={count:0,points:0});row.count+=1;row.points+=a.points_granted;return acc;},{})).map(([id,v])=>({id,...studentMeta(id),...v})).sort((a,b)=>b.count-a.count||b.points-a.points).slice(0,5);
   const classRanking=(data?.classes??[]).map(c=>({id:c.id,name:c.name.includes(c.grades?.name??"￼")?c.name:`${c.grades?.name??""} / ${c.name}`.trim(),points:(data?.positives.filter(p=>data.students.find(s=>s.id===p.student_id)?.class_id===c.id).reduce((sum,p)=>sum+p.points,0)??0),members:(data?.students.filter(s=>s.class_id===c.id).length??0)})).filter(c=>c.members>0).sort((a,b)=>b.points-a.points).slice(0,10);
   return <div className="space-y-7"><section><p className="text-sm text-muted-foreground">متابعة يومية دقيقة لأداء المدرسة</p><h2 className="mt-1 text-2xl font-black md:text-3xl">صباح الخير، هذه صورة اليوم</h2></section>
+    <DisciplineSummaryCard onOpen={()=>navigate("discipline")} />
     <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">{metrics.map(([label, value, Icon, note,target]) => <button type="button" onClick={()=>navigate(target)} key={label} className="rounded-lg border bg-card p-5 text-right transition hover:-translate-y-0.5 hover:border-primary hover:shadow-sm"><div className="flex items-start justify-between"><div><p className="text-sm text-muted-foreground">{label}</p><p className="mt-2 text-3xl font-black">{value}</p><p className="mt-1 text-xs text-muted-foreground">{note}</p></div><div className="rounded-md bg-secondary p-3 text-primary"><Icon className="size-5" /></div></div></button>)}</div>
     <section><div className="mb-3 flex items-center justify-between"><h3 className="font-bold">إجراءات سريعة</h3></div><div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-5">{actionKinds.map((a) => <Button key={a.id} variant="outline" className="h-auto justify-start gap-3 py-4" onClick={() => onAction(a.id)}><a.icon className="size-5 text-primary" /><span>{a.label}</span></Button>)}</div></section>
     <div className="grid gap-5 lg:grid-cols-3">
