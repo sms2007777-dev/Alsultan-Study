@@ -276,7 +276,7 @@ export function TypesManager({ kind, schoolId, canManage = true }: { kind: "posi
   function actions(t: typeof items[number]) {
     return <div key="a" className="flex gap-1">
       <Button size="icon" variant="ghost" aria-label="تعديل" onClick={() => edit(t)}><Pencil className="size-4" /></Button>
-      <Button size="icon" variant="ghost" aria-label="حذف" onClick={() => remove(t.id)}><Trash2 className="size-4 text-destructive" /></Button>
+      <Button size="icon" variant="ghost" aria-label="حذف" onClick={() => remove(t.id, t.name)}><Trash2 className="size-4 text-destructive" /></Button>
     </div>;
   }
 
