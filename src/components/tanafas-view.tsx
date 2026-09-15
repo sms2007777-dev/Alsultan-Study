@@ -47,7 +47,7 @@ export function TanafasView({ userId, roles }: { userId: string | undefined; rol
     </div>
     <ScopeFilters data={data} filters={filters} setFilters={setFilters} />
     <Tabs defaultValue={isStudent ? "student" : canRecord ? "record" : "heroes"} dir="rtl" className="mt-5">
-      <TabsList className="flex-wrap">
+      <TabsList className="flex h-auto w-full justify-start gap-1 overflow-x-auto whitespace-nowrap p-1 sm:flex-wrap sm:justify-center [&>*]:shrink-0 [&>*]:text-xs sm:[&>*]:text-sm">
         {canRecord && <TabsTrigger value="record">⚡ الرصد السريع</TabsTrigger>}
         <TabsTrigger value="heroes">🏆 أبطال تنافس</TabsTrigger>
         <TabsTrigger value="classes">🏫 تنافس الفصول</TabsTrigger>
