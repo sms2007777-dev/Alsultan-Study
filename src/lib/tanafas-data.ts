@@ -335,8 +335,8 @@ export function computeTanafas(data: TanafasData, filters: TanafasFilters = {}) 
     const outcome = outcomeById.get(indicator.outcome_id);
     if (!outcome) return false;
     if (filters.subjectId && outcome.subject_id !== filters.subjectId) return false;
-    if (filters.gradeId && outcome.grade_id !== filters.gradeId) return false;
-    if (filters.stageId) {
+    if (filters.gradeId && outcome.grade_id && outcome.grade_id !== filters.gradeId) return false;
+    if (filters.stageId && outcome.grade_id) {
       const grade = data.grades.find((g) => g.id === outcome.grade_id);
       if (!grade || grade.stage_id !== filters.stageId) return false;
     }
