@@ -179,7 +179,7 @@ export function levelFor(points: number, levels: TanafasLevel[]) {
   return current;
 }
 
-export type TanafasFilters = { stageId?: string; gradeId?: string; subjectId?: string; classId?: string; from?: string; to?: string };
+export type TanafasFilters = { stageId?: string | undefined; gradeId?: string | undefined; subjectId?: string | undefined; classId?: string | undefined; from?: string | undefined; to?: string | undefined };
 
 export type StudentStat = {
   id: string;
