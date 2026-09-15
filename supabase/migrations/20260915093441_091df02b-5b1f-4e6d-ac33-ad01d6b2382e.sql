@@ -1,0 +1,1 @@
+REVOKE EXECUTE ON FUNCTION public.notify_admins_instant() FROM PUBLIC, anon, authenticated;
