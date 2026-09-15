@@ -209,7 +209,7 @@ export function SchoolPlatform() {
   </div>;
 }
 
-function Sidebar({ logoUrl, schoolName, profileName, role, roleCode, roles, section, setSection, signOut }: { logoUrl?: string | null | undefined; schoolName?: string | undefined; profileName: string | undefined; role: string; roleCode: string | undefined; roles?: string[]; section: Section; setSection: (s: Section) => void; signOut: () => void }) {
+function Sidebar({ logoUrl, schoolName, profileName, role, roleCode, roles, canTanafas = true, section, setSection, signOut }: { logoUrl?: string | null | undefined; schoolName?: string | undefined; profileName: string | undefined; role: string; roleCode: string | undefined; roles?: string[]; canTanafas?: boolean; section: Section; setSection: (s: Section) => void; signOut: () => void }) {
   const codes = roles && roles.length ? roles : roleCode ? [roleCode] : [];
   const allowed=(code:string,item:typeof navigation[number])=>{
     if(code==="student")return ["dashboard","boards","motivation","leaderboard","discipline","tanafas"].includes(item.id);
