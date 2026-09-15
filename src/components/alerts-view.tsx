@@ -9,12 +9,13 @@ import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { notifySuccess, notifyError } from "@/lib/action-feedback";
 
-export type AlertKind = "attendance" | "violation" | "participation" | "other";
+export type AlertKind = "attendance" | "violation" | "participation" | "tanafas" | "other";
 
 const kindLabels: Record<AlertKind, string> = {
   attendance: "غياب",
   violation: "مخالفة سلوكية",
   participation: "مشاركة صفية",
+  tanafas: "إنجاز تنافس",
   other: "أخرى",
 };
 
@@ -22,6 +23,7 @@ const kindColors: Record<AlertKind, string> = {
   attendance: "bg-amber-500/15 text-amber-700 dark:text-amber-300",
   violation: "bg-destructive/15 text-destructive",
   participation: "bg-emerald-500/15 text-emerald-700 dark:text-emerald-300",
+  tanafas: "bg-primary/15 text-primary",
   other: "bg-muted text-muted-foreground",
 };
 
@@ -31,6 +33,7 @@ function parseKind(body: string): AlertKind {
   if (body.includes("[attendance:")) return "attendance";
   if (body.includes("[violation:")) return "violation";
   if (body.includes("[participation:")) return "participation";
+  if (body.includes("[tanafas:")) return "tanafas";
   return "other";
 }
 
