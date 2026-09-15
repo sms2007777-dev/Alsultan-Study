@@ -169,7 +169,7 @@ export async function saveOutcomeWithIndicators(input: {
   points: number;
   splitPoints: boolean;
   indicators: { id?: string; title: string }[];
-  userId?: string;
+  userId?: string | undefined;
 }) {
   const list = input.indicators.map((i) => ({ ...i, title: i.title.trim() })).filter((i) => i.title);
   if (!input.title.trim()) throw new Error("اكتب ناتج التعلم");
