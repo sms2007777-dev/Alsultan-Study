@@ -104,7 +104,10 @@ function OverviewPanel({ data, computed, canDelete }: { data: TanafasData; compu
             <p className="break-words font-bold leading-relaxed">{medals[i] ?? `${i + 1}.`} {s.name}</p>
             <p className="break-words text-xs text-muted-foreground">{[s.gradeName, s.className].filter(Boolean).join(" / ")} · {levelFor(s.points, data.settings.levels).icon} {levelFor(s.points, data.settings.levels).name}</p>
           </div>
-          <span className="shrink-0 text-lg font-black text-primary">{s.points}</span>
+          <div className="flex shrink-0 items-center gap-1">
+            <span className="text-lg font-black text-primary">{s.points}</span>
+            {canDelete && <Button size="icon" variant="ghost" className="text-destructive" aria-label="حذف نقاط الطالب" onClick={() => clearPoints("student", s.id, s.name)}><Trash2 className="h-4 w-4" /></Button>}
+          </div>
         </li>)}</ol> : <p className="text-sm text-muted-foreground">لا توجد نقاط مرصودة بعد.</p>}
       </section>
       <section className="rounded-xl border bg-card p-4">
