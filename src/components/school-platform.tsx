@@ -55,34 +55,43 @@ import { logicalAbsenceDays, logicalFullDayAbsences, logicalPeriodAbsences } fro
 type Section = "dashboard" | "teacher" | "students" | "teachers" | "staff" | "classes" | "discipline" | "alerts" | "attendance" | "permits" | "participation" | "tanafas" | "positive" | "violations" | "boards" | "motivation" | "badges" | "leaderboard" | "cases" | "communications" | "directorate" | "reports" | "my-reports" | "student-file" | "rules" | "settings" | "audit" | "cancelled";
 const navigation = [
   { id: "dashboard" as const, label: "نظرة عامة", icon: Activity },
-  { id: "teacher" as const, label: "صفحة المعلم", icon: UserRoundCheck },
+  { id: "alerts" as const, label: "التنبيهات", icon: Bell },
   { id: "students" as const, label: "الطلاب", icon: Users },
   { id: "teachers" as const, label: "المعلمون", icon: GraduationCap },
   { id: "staff" as const, label: "الوكلاء والموجهون", icon: ShieldCheck },
-  { id: "classes" as const, label: "الفصول", icon: BookOpenCheck },
-  { id: "discipline" as const, label: "🏆 لوحة الانضباط", icon: ShieldCheck },
-  { id: "alerts" as const, label: "التنبيهات الفورية", icon: Bell },
+  { id: "classes" as const, label: "إدارة الفصول", icon: BookOpenCheck },
   { id: "attendance" as const, label: "الحضور والتأخر", icon: ClipboardCheck },
   { id: "permits" as const, label: "الاستئذان والملاحظات", icon: ClipboardCheck },
-  { id: "participation" as const, label: "المشاركة الصفية", icon: Hand },
-  { id: "tanafas" as const, label: "🏆 تنافس", icon: Trophy },
-  { id: "positive" as const, label: "السلوكيات الإيجابية", icon: Sparkles },
   { id: "violations" as const, label: "المخالفات", icon: AlertTriangle },
-  { id: "boards" as const, label: "لوحات التميز", icon: Award },
+  { id: "boards" as const, label: "لوحة التميز", icon: Award },
   { id: "motivation" as const, label: "لوحة التحفيز", icon: Trophy },
-  { id: "badges" as const, label: "🏅 الشارات", icon: Medal },
-  { id: "leaderboard" as const, label: "🏆 لوحة المتصدرين", icon: Trophy },
+  { id: "badges" as const, label: "الشارات", icon: Medal },
+  { id: "leaderboard" as const, label: "لوحة المتصدرين", icon: Trophy },
+  { id: "directorate" as const, label: "لوحة المديرية", icon: Trophy },
+  { id: "reports" as const, label: "التقارير", icon: FileSpreadsheet },
+  { id: "teacher" as const, label: "صفحة المعلم", icon: UserRoundCheck },
+  { id: "discipline" as const, label: "لوحة الانضباط", icon: ShieldCheck },
+  { id: "participation" as const, label: "المشاركة الصفية", icon: Hand },
+  { id: "tanafas" as const, label: "تنافس", icon: Trophy },
+  { id: "positive" as const, label: "السلوكيات الإيجابية", icon: Sparkles },
   { id: "cases" as const, label: "الحالات والإحالات", icon: FolderKanban },
   { id: "communications" as const, label: "تواصل أولياء الأمور", icon: MessageCircle },
-  { id: "directorate" as const, label: "لوحة المديرية", icon: Trophy },
-  { id: "my-reports" as const, label: "التقارير", icon: FileSpreadsheet },
-  { id: "reports" as const, label: "التقارير العامة", icon: FileSpreadsheet },
   { id: "student-file" as const, label: "ملف الطالب", icon: UserRoundCheck },
   { id: "rules" as const, label: "قواعد السلوك", icon: BookOpenCheck },
   { id: "cancelled" as const, label: "السجلات الملغاة", icon: Undo2 },
   { id: "audit" as const, label: "سجل التدقيق", icon: ShieldCheck },
   { id: "settings" as const, label: "الإعدادات", icon: Settings },
 ];
+
+/** تجميع الأيقونات في مجموعات مرتبة داخل القائمة الجانبية */
+const navGroups: { id: string; label: string; icon: typeof Activity; items: Section[] }[] = [
+  { id: "g-users", label: "إدارة المستخدمين", icon: Users, items: ["students", "teachers", "staff"] },
+  { id: "g-discipline", label: "الانضباط المدرسي", icon: ShieldCheck, items: ["attendance", "permits", "violations"] },
+  { id: "g-motivation", label: "التحفيز", icon: Trophy, items: ["boards", "motivation", "badges", "leaderboard", "directorate"] },
+];
+const groupedIds = new Set<string>(navGroups.flatMap((g) => g.items));
+const topOrder: Section[] = ["dashboard", "alerts"];
+
 
 /** قراءة القسم المفتوح من رابط الصفحة حتى لا يعود المستخدم للرئيسية عند التحديث */
 function readSectionFromUrl(): Section {
