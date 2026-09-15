@@ -199,10 +199,15 @@ export async function saveCatalogRow(table: TableName, values: Record<string, un
   if (error) throw error;
 }
 
+/**
+ * حفظ ناتج التعلم ومؤشراته تحت المجال الفرعي.
+ * التسلسل: المادة/المجال ← المجال الفرعي ← ناتج التعلم ← المؤشر ← نقاط الناتج.
+ */
 export async function saveOutcomeWithIndicators(input: {
   outcomeId?: string;
-  gradeId: string;
+  subdomainId: string;
   subjectId: string;
+  gradeId?: string | null;
   title: string;
   description?: string | null;
   orderIndex: number;
@@ -212,21 +217,29 @@ export async function saveOutcomeWithIndicators(input: {
   userId?: string | undefined;
 }) {
   const list = input.indicators.map((i) => ({ ...i, title: i.title.trim() })).filter((i) => i.title);
+  if (!input.subdomainId) throw new Error("اختر المجال الفرعي");
   if (!input.title.trim()) throw new Error("اكتب ناتج التعلم");
   if (!list.length) throw new Error("أضف مؤشرًا واحدًا على الأقل");
+  const seen = new Set<string>();
+  for (const item of list) {
+    const key = item.title.toLowerCase();
+    if (seen.has(key)) throw new Error(`المؤشر «${item.title}» مكرر داخل هذا الناتج.`);
+    seen.add(key);
+  }
 
   let outcomeId = input.outcomeId;
   const outcomeRow = {
-    grade_id: input.gradeId, subject_id: input.subjectId, title: input.title.trim(),
-    description: input.description?.trim() || null, order_index: input.orderIndex, is_active: true,
+    subdomain_id: input.subdomainId, subject_id: input.subjectId, grade_id: input.gradeId ?? null,
+    title: input.title.trim(), description: input.description?.trim() || null,
+    order_index: input.orderIndex, is_active: true,
   };
   if (outcomeId) {
     const { error } = await supabase.from("tanafas_outcomes").update(outcomeRow).eq("id", outcomeId);
-    if (error) throw error;
+    if (error) throw wrapError(error);
   } else {
     const { data, error } = await supabase.from("tanafas_outcomes")
       .insert({ ...outcomeRow, created_by: input.userId ?? null }).select("id").single();
-    if (error) throw error;
+    if (error) throw wrapError(error);
     outcomeId = data.id;
   }
 
@@ -237,16 +250,40 @@ export async function saveOutcomeWithIndicators(input: {
   for (const [index, item] of existing.entries()) {
     const { error } = await supabase.from("tanafas_indicators")
       .update({ title: item.title, points: base, order_index: index + 1, is_active: true }).eq("id", item.id!);
-    if (error) throw error;
+    if (error) throw wrapError(error);
   }
   if (fresh.length) {
     const { error } = await supabase.from("tanafas_indicators").insert(fresh.map((item, index) => ({
       outcome_id: outcomeId!, title: item.title, description: null, points: base,
       order_index: existing.length + index + 1, is_active: true, created_by: input.userId ?? null,
     })));
-    if (error) throw error;
+    if (error) throw wrapError(error);
   }
   return outcomeId!;
+}
+
+/** حذف مؤشر واحد من ناتج التعلم */
+export async function deleteIndicator(id: string) {
+  const { error } = await supabase.from("tanafas_indicators").delete().eq("id", id);
+  if (error) throw error;
+}
+
+/** عدد سجلات الرصد المرتبطة بعنصر قبل الحذف */
+export async function countAchievementsFor(scope: { subjectId?: string; subdomainId?: string; outcomeId?: string; indicatorId?: string }, data: TanafasData) {
+  const outcomeIds = new Set(
+    data.outcomes
+      .filter((o) =>
+        (scope.outcomeId ? o.id === scope.outcomeId : true) &&
+        (scope.subdomainId ? o.subdomain_id === scope.subdomainId : true) &&
+        (scope.subjectId ? o.subject_id === scope.subjectId : true))
+      .map((o) => o.id),
+  );
+  const indicatorIds = new Set(
+    data.indicators
+      .filter((i) => (scope.indicatorId ? i.id === scope.indicatorId : outcomeIds.has(i.outcome_id)))
+      .map((i) => i.id),
+  );
+  return data.achievements.filter((a) => indicatorIds.has(a.indicator_id)).length;
 }
 
 export async function deleteCatalogRow(table: TableName, id: string) {
