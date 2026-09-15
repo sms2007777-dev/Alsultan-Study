@@ -45,6 +45,7 @@ export function PositiveModule({ userId, canManage = false, roles = [] }: { user
 
 
   const [open, setOpen] = useState(false);
+  const [customType, setCustomType] = useState(false);
   const [editId, setEditId] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [form, setForm] = useState({ ...emptyForm });
