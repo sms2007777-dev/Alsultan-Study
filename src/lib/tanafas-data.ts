@@ -201,13 +201,17 @@ export async function saveTanafasContentBundle(input: {
 
   const existingSubdomain = await supabase
     .from("tanafas_subdomains")
-    .select("id")
+    .select("id,is_active")
     .eq("subject_id", input.subjectId)
     .ilike("name", subdomainName)
     .maybeSingle();
   if (existingSubdomain.error) throw existingSubdomain.error;
 
   let subdomainId = existingSubdomain.data?.id;
+  if (subdomainId && !existingSubdomain.data?.is_active) {
+    const { error } = await supabase.from("tanafas_subdomains").update({ is_active: true }).eq("id", subdomainId);
+    if (error) throw error;
+  }
   if (!subdomainId) {
     const countResult = await supabase
       .from("tanafas_subdomains")
