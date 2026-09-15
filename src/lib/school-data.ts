@@ -282,7 +282,7 @@ export const occurrenceLabels: Record<number, string> = {
   1: "الإجراء الأول - أول مرة", 2: "الإجراء الثاني - ثاني مرة", 3: "الإجراء الثالث - ثالث مرة", 4: "الإجراء الرابع - رابع مرة",
 };
 
-export type ViolationInput = { studentId: string; category: string; description: string; severity: Severity; userId: string; behaviorTypeId?: string | undefined; degree?: number | null | undefined; guideCategory?: string | null | undefined; deduction?: number | null | undefined; system?: string | null | undefined; occurrence?: number | null | undefined; occurredAt?: string | undefined };
+export type ViolationInput = { studentId: string; category: string; description: string; severity: Severity; userId: string; behaviorTypeId?: string | undefined; degree?: number | null | undefined; guideCategory?: string | null | undefined; deduction?: number | null | undefined; system?: string | null | undefined; occurrence?: number | null | undefined; periodNumber?: number | null | undefined; occurredAt?: string | undefined };
 
 function violationRow(input: ViolationInput) {
   return {
