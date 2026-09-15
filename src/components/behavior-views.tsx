@@ -27,7 +27,7 @@ function useStudents() {
 type PendingViolation = {
   key: string; studentId: string; studentName: string; system: string; degree: number;
   category: string; behaviorTypeId?: string | undefined; guideCategory?: string | null | undefined; severity: Severity;
-  deduction: number | null; occurrence: number; occurredAt: string; notes: string;
+  deduction: number | null; occurrence: number; periodNumber: number | null; occurredAt: string; notes: string;
 };
 
 export function ViolationsView({ userId, canManage = false, roles = [] }: { userId: string | undefined; canManage?: boolean; roles?: string[] }) {
@@ -38,7 +38,7 @@ export function ViolationsView({ userId, canManage = false, roles = [] }: { user
   const context = useQuery({ queryKey: ["school-context"], queryFn: getSchoolContext });
   const [open, setOpen] = useState(false);
   const [editId, setEditId] = useState<string | null>(null);
-  const [editForm, setEditForm] = useState<{ category: string; description: string; severity: Severity; status: string; degree: number; deduction: number | null; system: string; occurrence: number }>({ category: "", description: "", severity: "medium", status: "open", degree: 1, deduction: null, system: violationSystems[0], occurrence: 1 });
+  const [editForm, setEditForm] = useState<{ category: string; description: string; severity: Severity; status: string; degree: number; deduction: number | null; system: string; occurrence: number; periodNumber: number | null }>({ category: "", description: "", severity: "medium", status: "open", degree: 1, deduction: null, system: violationSystems[0], occurrence: 1, periodNumber: null });
 
   const policy = useRecordPolicy(roles, userId);
   const [editReason, setEditReason] = useState("");
@@ -52,7 +52,7 @@ export function ViolationsView({ userId, canManage = false, roles = [] }: { user
     if (!editReason.trim()) { toast.error("يرجى كتابة سبب التعديل"); return; }
     if (!window.confirm("هل أنت متأكد من تعديل هذا السجل؟ سيتم تحديث البيانات والإحصائيات المرتبطة به.")) return;
     try {
-      await updateViolationRecord(editId, { category: editForm.category, description: editForm.description, severity: editForm.severity, status: editForm.status, degree: editForm.degree, deduction: editForm.deduction, system: editForm.system, occurrence: editForm.occurrence, userId, editReason });
+      await updateViolationRecord(editId, { category: editForm.category, description: editForm.description, severity: editForm.severity, status: editForm.status, degree: editForm.degree, deduction: editForm.deduction, system: editForm.system, occurrence: editForm.occurrence, periodNumber: editForm.periodNumber, userId, editReason });
       toast.success("تم حفظ المخالفة"); setOpen(false); setEditId(null); setEditReason("");
       invalidate();
     } catch { toast.error("تعذر الحفظ"); }
@@ -71,11 +71,12 @@ export function ViolationsView({ userId, canManage = false, roles = [] }: { user
       <TabsList><TabsTrigger value="records">السجلات</TabsTrigger><TabsTrigger value="types">أنواع المخالفات</TabsTrigger></TabsList>
       <TabsContent value="records">
         <div className="mb-3 flex justify-end"><Button variant={showCancelled ? "secondary" : "outline"} size="sm" onClick={() => setShowCancelled(!showCancelled)}>{showCancelled ? "إخفاء الملغاة" : "عرض السجلات الملغاة"}</Button></div>
-        <DataTable headers={["النظام", "الدرجة", "وصف السلوك", "درجة الحسم", "مرة التكرار", "الطالب", "الحالة", "التاريخ", "الاعتماد", "إجراءات"]} rows={(records.data ?? []).filter((r) => showCancelled || !r.is_cancelled).map((r) => [
+        <DataTable headers={["النظام", "الدرجة", "وصف السلوك", "درجة الحسم", "مرة التكرار", "الحصة", "الطالب", "الحالة", "التاريخ", "الاعتماد", "إجراءات"]} rows={(records.data ?? []).filter((r) => showCancelled || !r.is_cancelled).map((r) => [
           r.violation_system ?? "داخل المدرسة",
           violationDegreeLabels[r.violation_degree ?? 1] ?? `الدرجة ${r.violation_degree ?? 1}`, r.category,
           r.deduction_points != null ? `حسم ${r.deduction_points} درجة` : "بدون حسم",
           r.occurrence ? occurrenceLabels[r.occurrence] : "—",
+          r.period_number ? `الحصة ${r.period_number}` : "—",
           studentName(r.student_id),
           r.status === "open" ? "مفتوحة" : "تمت المعالجة", formatDate(r.occurred_at),
           r.is_cancelled ? <CancelledBadge key="c" reason={r.cancel_reason} /> : <Badge key="c" variant="secondary">معتمد</Badge>,
@@ -132,6 +133,7 @@ function ViolationComposer({ userId, students, types, onSaved }: {
   const [category, setCategory] = useState("");
   const [deduction, setDeduction] = useState<number | null>(null);
   const [occurrence, setOccurrence] = useState(1);
+  const [periodNumber, setPeriodNumber] = useState<number | null>(null);
   const [date, setDate] = useState(() => new Date().toISOString().slice(0, 10));
   const [notes, setNotes] = useState("");
   const [pending, setPending] = useState<PendingViolation[]>([]);
@@ -170,7 +172,7 @@ function ViolationComposer({ userId, students, types, onSaved }: {
     return {
       key: `${Date.now()}-${pending.length}`, studentId, studentName: students.find((s) => s.id === studentId)?.full_name ?? "طالب",
       system, degree, category, behaviorTypeId: t?.id, guideCategory: t?.guide_category ?? null,
-      severity: (t?.severity ?? "medium") as Severity, deduction, occurrence, occurredAt: date, notes,
+      severity: (t?.severity ?? "medium") as Severity, deduction, occurrence, periodNumber, occurredAt: date, notes,
     };
   }
 
@@ -197,7 +199,7 @@ function ViolationComposer({ userId, students, types, onSaved }: {
       await addViolations(list.map((p) => ({
         studentId: p.studentId, category: p.category, description: p.notes || p.category, severity: p.severity,
         userId, behaviorTypeId: p.behaviorTypeId, degree: p.degree, guideCategory: p.guideCategory,
-        deduction: p.deduction, system: p.system, occurrence: p.occurrence,
+        deduction: p.deduction, system: p.system, occurrence: p.occurrence, periodNumber: p.periodNumber,
         occurredAt: new Date(`${p.occurredAt}T08:00:00`).toISOString(),
       })));
       toast.success("تم حفظ المخالفات");
@@ -215,6 +217,7 @@ function ViolationComposer({ userId, students, types, onSaved }: {
     <div><Label>وصف السلوك</Label><Select value={category} onValueChange={(v) => { setCategory(v); setDeduction(options.find((t) => t.name === v)?.deduction_points ?? null); }}><SelectTrigger className="mt-2"><SelectValue placeholder={options.length ? "اختر وصف السلوك" : "لا توجد بنود لهذه الدرجة"} /></SelectTrigger><SelectContent>{options.map((t) => <SelectItem key={t.id} value={t.name}>{t.name}</SelectItem>)}</SelectContent></Select></div>
     <div><Label>درجة الحسم</Label><Input className="mt-2" type="number" min={0} max={100} value={deduction ?? 0} onChange={(e) => setDeduction(Number(e.target.value) || null)} /></div>
     <div><Label>مرة التكرار</Label><Select value={String(occurrence)} onValueChange={(v) => setOccurrence(Number(v))}><SelectTrigger className="mt-2"><SelectValue /></SelectTrigger><SelectContent>{[1,2,3,4].map((o) => <SelectItem key={o} value={String(o)}>{occurrenceLabels[o]}</SelectItem>)}</SelectContent></Select></div>
+    <div><Label>رقم الحصة (اختياري)</Label><Select value={periodNumber == null ? "none" : String(periodNumber)} onValueChange={(v) => setPeriodNumber(v === "none" ? null : Number(v))}><SelectTrigger className="mt-2"><SelectValue placeholder="اختر الحصة" /></SelectTrigger><SelectContent><SelectItem value="none">بدون تحديد</SelectItem>{[1,2,3,4,5,6,7,8].map((p) => <SelectItem key={p} value={String(p)}>الحصة {p}</SelectItem>)}</SelectContent></Select></div>
     <div><Label>التاريخ</Label><Input className="mt-2" type="date" value={date} onChange={(e) => setDate(e.target.value)} /></div>
     <div><Label>ملاحظات (اختياري)</Label><Textarea className="mt-2" value={notes} onChange={(e) => setNotes(e.target.value)} /></div>
     <Button variant="outline" className="w-full" onClick={add}><Plus className="size-4" /> إضافة المخالفة</Button>
@@ -224,7 +227,7 @@ function ViolationComposer({ userId, students, types, onSaved }: {
       {pending.map((p) => <div key={p.key} className="flex items-start justify-between gap-2 rounded-md bg-muted/40 p-2 text-xs">
         <div className="space-y-1">
           <p className="font-bold">{p.studentName} — {p.category}</p>
-          <p className="text-muted-foreground">{p.system} · {violationDegreeLabels[p.degree]} · {occurrenceLabels[p.occurrence]} · {p.deduction != null ? `حسم ${p.deduction}` : "بدون حسم"} · {p.occurredAt}</p>
+          <p className="text-muted-foreground">{p.system} · {violationDegreeLabels[p.degree]} · {occurrenceLabels[p.occurrence]} · {p.periodNumber ? `الحصة ${p.periodNumber}` : "بدون حصة"} · {p.deduction != null ? `حسم ${p.deduction}` : "بدون حسم"} · {p.occurredAt}</p>
         </div>
         <Button size="icon" variant="ghost" aria-label="إزالة" onClick={() => setPending(pending.filter((x) => x.key !== p.key))}><Trash2 className="size-4 text-destructive" /></Button>
       </div>)}
