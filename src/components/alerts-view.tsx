@@ -9,12 +9,13 @@ import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { notifySuccess, notifyError } from "@/lib/action-feedback";
 
-export type AlertKind = "attendance" | "violation" | "participation" | "other";
+export type AlertKind = "attendance" | "violation" | "participation" | "tanafas" | "other";
 
 const kindLabels: Record<AlertKind, string> = {
   attendance: "غياب",
   violation: "مخالفة سلوكية",
   participation: "مشاركة صفية",
+  tanafas: "إنجاز تنافس",
   other: "أخرى",
 };
 
@@ -22,6 +23,7 @@ const kindColors: Record<AlertKind, string> = {
   attendance: "bg-amber-500/15 text-amber-700 dark:text-amber-300",
   violation: "bg-destructive/15 text-destructive",
   participation: "bg-emerald-500/15 text-emerald-700 dark:text-emerald-300",
+  tanafas: "bg-primary/15 text-primary",
   other: "bg-muted text-muted-foreground",
 };
 
@@ -31,6 +33,7 @@ function parseKind(body: string): AlertKind {
   if (body.includes("[attendance:")) return "attendance";
   if (body.includes("[violation:")) return "violation";
   if (body.includes("[participation:")) return "participation";
+  if (body.includes("[tanafas:")) return "tanafas";
   return "other";
 }
 
@@ -83,6 +86,7 @@ export function AlertsView({ userId }: { userId: string | undefined }) {
       attendance: list.filter((a) => a.kind === "attendance").length,
       violation: list.filter((a) => a.kind === "violation").length,
       participation: list.filter((a) => a.kind === "participation").length,
+      tanafas: list.filter((a) => a.kind === "tanafas").length,
     };
   }, [alerts.data]);
 
@@ -103,7 +107,7 @@ export function AlertsView({ userId }: { userId: string | undefined }) {
     <div className="flex flex-wrap items-center justify-between gap-3">
       <div>
         <h2 className="flex items-center gap-2 text-xl font-black"><Bell className="size-5" /> التنبيهات الفورية</h2>
-        <p className="text-sm text-muted-foreground">تنبيه مباشر عند تسجيل غياب أو مخالفة أو مشاركة صفية.</p>
+        <p className="text-sm text-muted-foreground">تنبيه مباشر عند تسجيل غياب أو مخالفة أو مشاركة صفية أو إنجاز في تنافس.</p>
       </div>
       <div className="flex gap-2">
         <Button variant="outline" onClick={() => alerts.refetch()} disabled={alerts.isFetching}><RefreshCw className="size-4" /> تحديث</Button>
@@ -111,8 +115,8 @@ export function AlertsView({ userId }: { userId: string | undefined }) {
       </div>
     </div>
 
-    <div className="grid grid-cols-2 gap-3 md:grid-cols-5">
-      {[["الإجمالي", counts.total], ["غير مقروء", counts.unread], ["غياب", counts.attendance], ["مخالفات", counts.violation], ["مشاركة صفية", counts.participation]].map(([label, value]) =>
+    <div className="grid grid-cols-2 gap-3 md:grid-cols-6">
+      {[["الإجمالي", counts.total], ["غير مقروء", counts.unread], ["غياب", counts.attendance], ["مخالفات", counts.violation], ["مشاركة صفية", counts.participation], ["إنجاز تنافس", counts.tanafas]].map(([label, value]) =>
         <div key={String(label)} className="rounded-lg border p-4">
           <p className="text-xs text-muted-foreground">{label}</p>
           <p className="text-2xl font-black">{value}</p>
@@ -129,6 +133,7 @@ export function AlertsView({ userId }: { userId: string | undefined }) {
             <SelectItem value="attendance">غياب</SelectItem>
             <SelectItem value="violation">مخالفة سلوكية</SelectItem>
             <SelectItem value="participation">مشاركة صفية</SelectItem>
+            <SelectItem value="tanafas">إنجاز تنافس</SelectItem>
           </SelectContent>
         </Select>
       </div>
