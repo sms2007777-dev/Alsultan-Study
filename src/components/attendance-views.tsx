@@ -199,7 +199,7 @@ export function AttendanceModule({ userId, role }: { userId?: string | undefined
 
 function Toolbar({ search, setSearch, filters, onCreate, createLabel }: { search: string; setSearch: (v: string) => void; filters: React.ReactNode; onCreate: () => void; createLabel: string }) {
   return <div className="mb-4 grid gap-3 rounded-lg border bg-card p-4 md:grid-cols-[1fr_auto]">
-    <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+    <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
       <div className="relative"><Search className="absolute right-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" /><Input className="pr-9" placeholder="بحث بالاسم أو الفصل أو التاريخ" value={search} onChange={(e) => setSearch(e.target.value)} /></div>
       {filters}
     </div>
@@ -249,6 +249,7 @@ function AbsenceTab({ records, loading, onCreate, onEdit, canModify, onAttachmen
 
   return <div>
     <Toolbar search={search} setSearch={setSearch} onCreate={onCreate} createLabel="تسجيل غياب" filters={<>
+      <Input type="date" value={date} onChange={(e) => setDate(e.target.value)} title="عرض الغائبين في تاريخ محدد" aria-label="البحث بالتاريخ" />
       <Select value={excuse} onValueChange={setExcuse}><SelectTrigger><SelectValue /></SelectTrigger><SelectContent><SelectItem value="all">كل حالات العذر</SelectItem><SelectItem value="excused">غياب بعذر</SelectItem><SelectItem value="unexcused">غياب بدون عذر</SelectItem></SelectContent></Select>
       <Select value={type} onValueChange={setType}><SelectTrigger><SelectValue /></SelectTrigger><SelectContent><SelectItem value="all">كل الأنواع</SelectItem><SelectItem value="full_day">يوم كامل</SelectItem><SelectItem value="period">حصة دراسية</SelectItem></SelectContent></Select>
       <Button variant={showCancelled ? "secondary" : "outline"} onClick={() => setShowCancelled(!showCancelled)}>{showCancelled ? "إخفاء الملغاة" : "عرض السجلات الملغاة"}</Button>
