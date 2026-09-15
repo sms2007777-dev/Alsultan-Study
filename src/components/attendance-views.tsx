@@ -297,9 +297,11 @@ function LatenessTab({ records, loading, onCreate, onEdit, canModify, onAttachme
   const [search, setSearch] = useState("");
   const [excuse, setExcuse] = useState("all");
   const [type, setType] = useState("all");
+  const [date, setDate] = useState("");
   const [showCancelled, setShowCancelled] = useState(false);
 
   const rows = useMemo(() => records.filter((r) => {
+    if (date && r.late_date !== date) return false;
     const info = studentText(r);
     const text = `${info.name} ${info.number} ${info.className} ${info.grade} ${r.late_date}`;
     if (search && !text.includes(search.trim())) return false;
@@ -308,7 +310,7 @@ function LatenessTab({ records, loading, onCreate, onEdit, canModify, onAttachme
     if (type !== "all" && (r.late_type ?? "morning") !== type) return false;
     if (!showCancelled && r.is_cancelled) return false;
     return true;
-  }), [records, search, excuse, type]);
+  }), [records, search, excuse, type, date, showCancelled]);
 
   const active = rows.filter((r) => !r.is_cancelled);
 
@@ -316,6 +318,7 @@ function LatenessTab({ records, loading, onCreate, onEdit, canModify, onAttachme
 
   return <div>
     <Toolbar search={search} setSearch={setSearch} onCreate={onCreate} createLabel="تسجيل تأخر" filters={<>
+      <Input type="date" value={date} onChange={(e) => setDate(e.target.value)} title="عرض المتأخرين في تاريخ محدد" aria-label="البحث بالتاريخ" />
       <Select value={excuse} onValueChange={setExcuse}><SelectTrigger><SelectValue /></SelectTrigger><SelectContent><SelectItem value="all">كل حالات العذر</SelectItem><SelectItem value="excused">بعذر</SelectItem><SelectItem value="unexcused">بدون عذر</SelectItem></SelectContent></Select>
       <Select value={type} onValueChange={setType}><SelectTrigger><SelectValue /></SelectTrigger><SelectContent><SelectItem value="all">كل الأنواع</SelectItem><SelectItem value="morning">تأخر عن الطابور</SelectItem><SelectItem value="class">تأخر عن حصة</SelectItem></SelectContent></Select>
       <Button variant={showCancelled ? "secondary" : "outline"} onClick={() => setShowCancelled(!showCancelled)}>{showCancelled ? "إخفاء الملغاة" : "عرض السجلات الملغاة"}</Button>
