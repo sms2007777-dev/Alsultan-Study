@@ -30,6 +30,7 @@ export type TanafasStudent = {
   full_name: string;
   student_number: string;
   class_id: string | null;
+  grade_id: string | null;
   class_name: string;
   grade_name: string;
 };
@@ -68,7 +69,7 @@ export async function getTanafasData() {
     supabase.from("tanafas_badges").select("*").order("order_index"),
     supabase.from("tanafas_settings").select("*").limit(1).maybeSingle(),
     supabase.from("tanafas_achievements").select("id,student_id,indicator_id,class_id,points,note,teacher_id,achieved_at,profiles!tanafas_achievements_teacher_id_fkey(full_name)").order("achieved_at", { ascending: false }).limit(20000),
-    supabase.from("students").select("id,full_name,student_number,class_id,classes(name,grades(name))").eq("status", "active").limit(5000),
+    supabase.from("students").select("id,full_name,student_number,class_id,classes(name,grade_id,grades(name))").eq("status", "active").limit(5000),
   ]);
 
   const first = [stages, grades, subjects, subdomains, outcomes, indicators, badges, achievements, students].find((r) => r.error);
@@ -107,6 +108,7 @@ export async function getTanafasData() {
       full_name: s.full_name,
       student_number: s.student_number,
       class_id: s.class_id,
+      grade_id: s.classes?.grade_id ?? null,
       class_name: s.classes?.name ?? "",
       grade_name: s.classes?.grades?.name ?? "",
     })),
@@ -188,6 +190,7 @@ export async function saveSubdomain(input: { id?: string; subjectId: string; nam
 
 /** حفظ النموذج اليدوي الكامل وإرجاع العناصر المحفوظة للرصد السريع. */
 export async function saveTanafasContentBundle(input: {
+  gradeId: string;
   subjectId: string;
   subdomainName: string;
   outcomeTitle: string;
@@ -195,6 +198,7 @@ export async function saveTanafasContentBundle(input: {
   indicators: { title: string }[];
   userId?: string | undefined;
 }) {
+  if (!input.gradeId) throw new Error("اختر الصف");
   if (!input.subjectId) throw new Error("اختر المجال");
   const subdomainName = input.subdomainName.trim();
   if (!subdomainName) throw new Error("اكتب المجال الفرعي");
@@ -244,6 +248,7 @@ export async function saveTanafasContentBundle(input: {
   const outcomeId = await saveOutcomeWithIndicators({
     subdomainId,
     subjectId: input.subjectId,
+    gradeId: input.gradeId,
     title: input.outcomeTitle,
     orderIndex: (outcomeCount.count ?? 0) + 1,
     points: input.points,
