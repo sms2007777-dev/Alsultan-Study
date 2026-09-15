@@ -8,7 +8,7 @@ import {
   Activity, AlertTriangle, Award, Bell, BookOpenCheck, CheckCircle2, ChevronLeft, ClipboardCheck,
   Clock3, FileDown, FileSpreadsheet, FolderKanban, GraduationCap, Menu, MessageCircle,
   Moon, Plus, Settings, ShieldCheck, Sparkles, Sun, Upload, UserRoundCheck, Users, Download, ImagePlus, Trash2,
-  Undo2, Trophy, Medal,
+  Undo2, Trophy, Medal, Hand,
 } from "lucide-react";
 
 import { toast } from "sonner";
@@ -37,6 +37,7 @@ import { BadgesView } from "@/components/badges-view";
 import { LeaderboardView } from "@/components/leaderboard-view";
 import { DetailedReportsView } from "@/components/reports-view";
 import { MyReportsView } from "@/components/my-reports";
+import { ParticipationView } from "@/components/participation-view";
 import { LetterheadSettings } from "@/components/letterhead-settings";
 import { DirectorateBoardView } from "@/components/directorate-view";
 import { StudentProfileView } from "@/components/student-profile";
@@ -47,7 +48,7 @@ import { applyPrimaryColor, colorPresets, fontOptions, fontScales, useAppearance
 import { primaryRole, getStaffList, routeCase, acknowledgeCase, getMyNotifications, markNotificationRead, getBehaviorTypes } from "@/lib/people-data";
 import { logicalAbsenceDays, logicalFullDayAbsences, logicalPeriodAbsences } from "@/lib/attendance-analytics";
 
-type Section = "dashboard" | "teacher" | "students" | "teachers" | "staff" | "classes" | "attendance" | "permits" | "positive" | "violations" | "boards" | "motivation" | "badges" | "leaderboard" | "cases" | "communications" | "directorate" | "reports" | "my-reports" | "student-file" | "rules" | "settings" | "audit" | "cancelled";
+type Section = "dashboard" | "teacher" | "students" | "teachers" | "staff" | "classes" | "attendance" | "permits" | "participation" | "positive" | "violations" | "boards" | "motivation" | "badges" | "leaderboard" | "cases" | "communications" | "directorate" | "reports" | "my-reports" | "student-file" | "rules" | "settings" | "audit" | "cancelled";
 const navigation = [
   { id: "dashboard" as const, label: "نظرة عامة", icon: Activity },
   { id: "teacher" as const, label: "صفحة المعلم", icon: UserRoundCheck },
@@ -57,6 +58,7 @@ const navigation = [
   { id: "classes" as const, label: "الفصول", icon: BookOpenCheck },
   { id: "attendance" as const, label: "الحضور والتأخر", icon: ClipboardCheck },
   { id: "permits" as const, label: "الاستئذان والملاحظات", icon: ClipboardCheck },
+  { id: "participation" as const, label: "المشاركة الصفية", icon: Hand },
   { id: "positive" as const, label: "السلوكيات الإيجابية", icon: Sparkles },
   { id: "violations" as const, label: "المخالفات", icon: AlertTriangle },
   { id: "boards" as const, label: "لوحات التميز", icon: Award },
@@ -90,11 +92,11 @@ export function SchoolPlatform() {
   useEffect(() => { document.documentElement.classList.toggle("dark", dark); }, [dark]);
   useEffect(() => {
     const refresh = () => {
-      for (const key of [["dashboard"], ["referrals"], ["notifications"], ["my-notifications"], ["boards"], ["motivation-board"], ["badges-data"], ["dashboard-badges"], ["reports-data"], ["directorate"], ["attendance-records"], ["lateness-records"], ["positive-records"], ["violation-records"], ["permits"], ["student-profile"], ["student-list"], ["cancelled-records"], ["my-records"]]) {
+      for (const key of [["dashboard"], ["referrals"], ["notifications"], ["my-notifications"], ["boards"], ["motivation-board"], ["badges-data"], ["dashboard-badges"], ["reports-data"], ["directorate"], ["attendance-records"], ["lateness-records"], ["positive-records"], ["violation-records"], ["permits"], ["student-profile"], ["student-list"], ["cancelled-records"], ["my-records"], ["participation-records"], ["participation-today"], ["participation-day"]]) {
         queryClient.invalidateQueries({ queryKey: key });
       }
     };
-    const tables = ["notifications", "cases", "case_actions", "attendance", "lateness", "positive_behaviors", "behavior_violations", "student_permits", "students"];
+    const tables = ["class_participation", "notifications", "cases", "case_actions", "attendance", "lateness", "positive_behaviors", "behavior_violations", "student_permits", "students"];
     let channel = supabase.channel("school-live");
     for (const table of tables) channel = channel.on("postgres_changes", { event: "*", schema: "public", table }, refresh);
     channel.subscribe();
@@ -152,6 +154,7 @@ export function SchoolPlatform() {
           {section === "leaderboard" && <LeaderboardView userId={profile?.id} roles={roles} />}
           {section === "cases" && <ReferralsView {...(profile?.id ? { userId: profile.id } : {})} {...(role ? { role } : {})} roles={roles} />}
           {section === "permits" && <PermitsView userId={profile?.id} />}
+          {section === "participation" && <ParticipationView userId={profile?.id} canSeeAll={roles.some((r) => ["main_admin","principal"].includes(r))} teacherName={profile?.full_name} />}
           {section === "communications" && <CommunicationsView data={data} />}
           {section === "directorate" && roles.some((r) => ["main_admin","principal","vice_principal","counselor","administrative_staff"].includes(r)) && <DirectorateBoardView />}
           {section === "reports" && roles.some((r) => ["main_admin","principal","vice_principal","counselor","administrative_staff"].includes(r)) && <DetailedReportsView />}
@@ -176,7 +179,8 @@ function Sidebar({ logoUrl, schoolName, profileName, role, roleCode, roles, sect
   const allowed=(code:string,item:typeof navigation[number])=>{
     if(code==="student")return ["dashboard","boards","motivation","leaderboard"].includes(item.id);
     if(item.id==="rules")return code!=="student";
-    if(code==="teacher")return ["dashboard","teacher","attendance","positive","violations","boards","motivation","badges","leaderboard","cases","my-reports","student-file","rules"].includes(item.id);
+    if(code==="teacher")return ["dashboard","teacher","attendance","participation","positive","violations","boards","motivation","badges","leaderboard","cases","my-reports","student-file","rules"].includes(item.id);
+    if(item.id==="participation")return code==="main_admin"||code==="principal";
     if(item.id==="audit"||item.id==="cancelled")return code==="main_admin"||code==="principal";
     if(item.id==="settings"||item.id==="staff"||item.id==="teachers")return code==="main_admin";
     return true;
