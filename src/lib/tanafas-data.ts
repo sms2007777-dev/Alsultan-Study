@@ -71,7 +71,7 @@ export async function getTanafasData() {
     supabase.from("students").select("id,full_name,student_number,class_id,classes(name,grades(name))").eq("status", "active").limit(5000),
   ]);
 
-  const first = [stages, grades, subjects, outcomes, indicators, badges, achievements, students].find((r) => r.error);
+  const first = [stages, grades, subjects, subdomains, outcomes, indicators, badges, achievements, students].find((r) => r.error);
   if (first?.error) throw first.error;
 
   const settingsRow = settings.data
