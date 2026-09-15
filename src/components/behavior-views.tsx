@@ -1,5 +1,5 @@
 import { notifyError, notifySuccess } from "@/lib/action-feedback";
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { AlertTriangle, Award, Medal, Pencil, Plus, ShieldAlert, Sparkles, Trash2 } from "lucide-react";
 import { toast } from "sonner";
