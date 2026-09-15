@@ -267,7 +267,10 @@ export function TypesManager({ kind, schoolId, canManage = true }: { kind: "posi
     try { await deleteBehaviorType(id); notifySuccess("تم الحذف"); qc.invalidateQueries({ queryKey: ["behavior-types"] }); }
     catch { toast.error("تعذر الحذف"); }
   }
-  const edit = (t: typeof items[number]) => setForm({ id: t.id, name: t.name, points: t.points, severity: t.severity, degree: t.violation_degree ?? 1, guideCategory: t.guide_category ?? "مخالفات طلاب المرحلة الابتدائية", hasDeduction: t.deduction_points != null, deduction: t.deduction_points ?? 1, system: t.violation_system ?? "داخل المدرسة" });
+  const edit = (t: typeof items[number]) => {
+    setForm({ id: t.id, name: t.name, points: t.points, severity: t.severity, degree: t.violation_degree ?? 1, guideCategory: t.guide_category ?? "مخالفات طلاب المرحلة الابتدائية", hasDeduction: t.deduction_points != null, deduction: t.deduction_points ?? 1, system: t.violation_system ?? "داخل المدرسة" });
+    setTimeout(() => formRef.current?.scrollIntoView({ behavior: "smooth", block: "center" }), 50);
+  };
 
   const rows = items.map((t) => kind === "positive"
     ? [t.name, <Badge key="p">+{t.points}</Badge>, t.is_active ? "نشط" : "متوقف", canManage ? actions(t) : "—"]
