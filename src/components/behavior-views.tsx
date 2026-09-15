@@ -247,6 +247,7 @@ export function TypesManager({ kind, schoolId, canManage = true }: { kind: "posi
   const types = useQuery({ queryKey: ["behavior-types"], queryFn: getBehaviorTypes });
   const [form, setForm] = useState<{ id?: string; name: string; points: number; severity: Severity; degree: number; guideCategory: string; hasDeduction: boolean; deduction: number; system: string }>(emptyType(kind));
   const items = (types.data ?? []).filter((t) => t.kind === kind);
+  const formRef = useRef<HTMLDivElement>(null);
 
   async function save() {
     if (!schoolId || !form.name.trim()) { toast.error(kind === "positive" ? "أدخل اسم السلوك الإيجابي" : "أدخل اسم المخالفة"); return; }
