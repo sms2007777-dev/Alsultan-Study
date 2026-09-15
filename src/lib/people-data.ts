@@ -4,6 +4,11 @@ import type { Database } from "@/integrations/supabase/types";
 export type Severity = Database["public"]["Enums"]["severity_level"];
 type AppRole = Database["public"]["Enums"]["app_role"];
 
+const arabicCollator = new Intl.Collator("ar", { sensitivity: "base", numeric: true });
+export function sortByArabicName<T extends { full_name: string }>(rows: T[]): T[] {
+  return [...rows].sort((a, b) => arabicCollator.compare(a.full_name ?? "", b.full_name ?? ""));
+}
+
 export async function getSchoolContext() {
   const [school, year, grades] = await Promise.all([
     supabase.from("schools").select("id,name,academic_year_label,primary_color").limit(1).maybeSingle(),
@@ -53,7 +58,7 @@ export async function getStudentList() {
     .select("id,full_name,student_number,national_id,phone,class_id,status,school_id,classes(name,grade_id,grades(name))")
     .order("full_name");
   if (error) throw error;
-  return data;
+  return sortByArabicName(data ?? []);
 }
 
 export type StudentInput = { fullName: string; nationalId: string; phone: string; classId: string | null; studentNumber?: string };
@@ -79,6 +84,13 @@ export async function updateStudentRow(id: string, input: StudentInput) {
 
 export async function deleteStudentRow(id: string) {
   const { error } = await supabase.from("students").delete().eq("id", id);
+  if (error) throw error;
+}
+
+/** نقل مجموعة طلاب إلى فصل آخر */
+export async function moveStudentsToClass(studentIds: string[], classId: string) {
+  if (!studentIds.length) return;
+  const { error } = await supabase.from("students").update({ class_id: classId }).in("id", studentIds);
   if (error) throw error;
 }
 
@@ -180,10 +192,10 @@ export async function getStaffDirectory() {
     rolesByUser(),
   ]);
   if (profiles.error) throw profiles.error;
-  return (profiles.data ?? []).map((p) => {
+  return sortByArabicName((profiles.data ?? []).map((p) => {
     const roles = roleMap.get(p.id) ?? [];
     return { id: p.id, full_name: p.full_name, roles, role: primaryRole(roles) };
-  });
+  }));
 }
 
 export async function getTeacherList() {
@@ -196,9 +208,9 @@ export async function getTeacherList() {
   const error = profiles.error ?? assignments.error ?? subjectLinks.error;
   if (error) throw error;
   return {
-    teachers: (profiles.data ?? [])
+    teachers: sortByArabicName((profiles.data ?? [])
       .filter((p) => (roleMap.get(p.id) ?? []).includes("teacher"))
-      .map((p) => ({ ...p, roles: roleMap.get(p.id) ?? [] })),
+      .map((p) => ({ ...p, roles: roleMap.get(p.id) ?? [] }))),
     assignments: assignments.data ?? [],
     subjectLinks: subjectLinks.data ?? [],
   };
@@ -265,9 +277,9 @@ export async function getStaffList() {
     rolesByUser(),
   ]);
   if (profiles.error) throw profiles.error;
-  return (profiles.data ?? [])
+  return sortByArabicName((profiles.data ?? [])
     .map((profile) => { const roles = roleMap.get(profile.id) ?? []; return { ...profile, roles, role: primaryRole(roles) }; })
-    .filter((profile) => profile.roles.includes("vice_principal") || profile.roles.includes("counselor"));
+    .filter((profile) => profile.roles.includes("vice_principal") || profile.roles.includes("counselor")));
 }
 
 export async function assignClass(staffId: string, classId: string, isHomeroom: boolean) {

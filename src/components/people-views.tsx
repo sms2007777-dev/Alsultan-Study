@@ -1,7 +1,7 @@
 import { useMemo, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { Download, Pencil, Plus, Trash2, Upload, Users } from "lucide-react";
+import { ArrowLeftRight, Download, Pencil, Plus, Trash2, Upload, Users } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -13,7 +13,7 @@ import { DataTable, Empty, Loading, Module, downloadTemplate, exportSheet, readS
 import {
   createClassRow, createStudentRow, createSubject, deleteClassRow, deleteStudentRow, ensureClass,
   getClassList, getSchoolContext, getStaffList, getStudentList, getSubjects, getTeacherList, gradeCodeMap, parseGradeLevel,
-  pickCell, sectionLetter, sectionLetters, setTeacherSubjectClasses, updateClassRow, updateStudentRow, upsertStudentsBulk,
+  moveStudentsToClass, pickCell, sectionLetter, sectionLetters, setTeacherSubjectClasses, updateClassRow, updateStudentRow, upsertStudentsBulk,
   type StudentInput,
 } from "@/lib/people-data";
 
@@ -69,6 +69,9 @@ export function StudentsView() {
   const [importing, setImporting] = useState(false);
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [bulkDeleting, setBulkDeleting] = useState(false);
+  const [moveOpen, setMoveOpen] = useState(false);
+  const [moveClassId, setMoveClassId] = useState("");
+  const [moving, setMoving] = useState(false);
 
   const classList = classes.data ?? [];
   const gradeList = context.data?.grades ?? [];
@@ -149,6 +152,18 @@ export function StudentsView() {
     qc.invalidateQueries({ queryKey: ["student-list"] });
     qc.invalidateQueries({ queryKey: ["dashboard"] });
     if (failed) toast.error(`تم الحذف مع تعذر حذف ${failed} طالب`); else toast.success("تم حذف الطلاب المحددين");
+  }
+  async function moveSelected() {
+    if (!selected.size || !moveClassId) { toast.error("اختر الفصل المراد النقل إليه"); return; }
+    setMoving(true);
+    try {
+      await moveStudentsToClass([...selected], moveClassId);
+      toast.success(`تم نقل ${selected.size} طالبًا إلى ${classList.find((c) => c.id === moveClassId)?.name ?? "الفصل الجديد"}`);
+      setMoveOpen(false); setMoveClassId(""); setSelected(new Set());
+      qc.invalidateQueries({ queryKey: ["student-list"] });
+      qc.invalidateQueries({ queryKey: ["class-list"] });
+      qc.invalidateQueries({ queryKey: ["dashboard"] });
+    } catch { toast.error("تعذر نقل الطلاب"); } finally { setMoving(false); }
   }
   async function onFile(event: React.ChangeEvent<HTMLInputElement>) {
     const file = event.target.files?.[0];
@@ -279,6 +294,7 @@ export function StudentsView() {
       </label>
       {selected.size > 0 && <>
         <Badge variant="secondary">{selected.size} محدد</Badge>
+        <Button size="sm" variant="outline" onClick={() => setMoveOpen(true)}><ArrowLeftRight /> نقل إلى فصل آخر</Button>
         <Button size="sm" variant="destructive" disabled={bulkDeleting} onClick={removeSelected}>
           <Trash2 /> {bulkDeleting ? "جارٍ الحذف..." : `حذف المحدد (${selected.size})`}
         </Button>
@@ -290,6 +306,19 @@ export function StudentsView() {
       s.full_name, s.classes?.grades?.name ?? "—", s.classes?.name ?? "غير مسند", s.national_id ?? s.student_number, s.phone ?? "—",
       <div key="a" className="flex gap-1"><Button size="icon" variant="ghost" aria-label="تعديل" onClick={() => openEdit(s)}><Pencil className="size-4" /></Button><Button size="icon" variant="ghost" aria-label="حذف" onClick={() => remove(s.id)}><Trash2 className="size-4 text-destructive" /></Button></div>,
     ])} />
+
+    <Dialog open={moveOpen} onOpenChange={setMoveOpen}><DialogContent dir="rtl"><DialogHeader><DialogTitle>نقل الطلاب بين الفصول</DialogTitle></DialogHeader>
+      <div className="space-y-4">
+        <p className="text-sm text-muted-foreground">سيتم نقل {selected.size} طالبًا إلى الفصل المختار مع الاحتفاظ بجميع سجلاتهم السابقة.</p>
+        <div><Label>الفصل الجديد</Label>
+          <Select value={moveClassId} onValueChange={setMoveClassId}>
+            <SelectTrigger className="mt-2"><SelectValue placeholder="اختر الفصل" /></SelectTrigger>
+            <SelectContent>{classList.map((c) => <SelectItem key={c.id} value={c.id}>{(c.grades?.name ? `${c.grades.name} / ` : "") + c.name}</SelectItem>)}</SelectContent>
+          </Select>
+        </div>
+        <Button className="w-full" onClick={moveSelected} disabled={moving || !moveClassId}>{moving ? "جارٍ النقل..." : "تأكيد النقل"}</Button>
+      </div>
+    </DialogContent></Dialog>
 
     <Dialog open={open} onOpenChange={setOpen}><DialogContent dir="rtl"><DialogHeader><DialogTitle>{editId ? "تعديل طالب" : "إضافة طالب"}</DialogTitle></DialogHeader>
       <div className="space-y-4">
