@@ -117,7 +117,10 @@ function OverviewPanel({ data, computed, canDelete }: { data: TanafasData; compu
             <p className="break-words font-bold leading-relaxed">{medals[i] ?? `${i + 1}.`} {c.name}</p>
             <p className="text-xs text-muted-foreground">{c.participants} مشاركًا · متوسط {c.average} نقطة</p>
           </div>
-          <span className="shrink-0 text-lg font-black text-primary">{c.points}</span>
+          <div className="flex shrink-0 items-center gap-1">
+            <span className="text-lg font-black text-primary">{c.points}</span>
+            {canDelete && <Button size="icon" variant="ghost" className="text-destructive" aria-label="حذف نقاط الفصل" onClick={() => clearPoints("class", c.id, c.name)}><Trash2 className="h-4 w-4" /></Button>}
+          </div>
         </li>)}</ol> : <p className="text-sm text-muted-foreground">لا توجد فصول لها نقاط بعد.</p>}
       </section>
     </div>
