@@ -213,12 +213,14 @@ export async function saveSubdomain(input: { id?: string; subjectId: string; nam
 
 /** حفظ النموذج اليدوي الكامل وإرجاع العناصر المحفوظة للرصد السريع. */
 export async function saveTanafasContentBundle(input: {
+  /** عند التعديل: معرف ناتج التعلم المحفوظ سابقًا */
+  outcomeId?: string;
   gradeId: string;
   subjectId: string;
   subdomainName: string;
   outcomeTitle: string;
   points: number;
-  indicators: { title: string }[];
+  indicators: { id?: string; title: string }[];
   userId?: string | undefined;
 }) {
   if (!input.gradeId) throw new Error("اختر الصف");
@@ -260,7 +262,9 @@ export async function saveTanafasContentBundle(input: {
     .ilike("title", input.outcomeTitle.trim())
     .maybeSingle();
   if (duplicateOutcome.error) throw duplicateOutcome.error;
-  if (duplicateOutcome.data) throw new Error("ناتج التعلم محفوظ مسبقًا داخل هذا المجال الفرعي.");
+  if (duplicateOutcome.data && duplicateOutcome.data.id !== input.outcomeId) {
+    throw new Error("ناتج التعلم محفوظ مسبقًا داخل هذا المجال الفرعي.");
+  }
 
   const outcomeCount = await supabase
     .from("tanafas_outcomes")
@@ -269,6 +273,7 @@ export async function saveTanafasContentBundle(input: {
   if (outcomeCount.error) throw outcomeCount.error;
 
   const outcomeId = await saveOutcomeWithIndicators({
+    ...(input.outcomeId ? { outcomeId: input.outcomeId } : {}),
     subdomainId,
     subjectId: input.subjectId,
     gradeId: input.gradeId,
@@ -333,6 +338,11 @@ export async function saveOutcomeWithIndicators(input: {
   if (outcomeId) {
     const { error } = await supabase.from("tanafas_outcomes").update(outcomeRow).eq("id", outcomeId);
     if (error) throw wrapError(error);
+    // حذف المؤشرات التي أزالها المستخدم من النموذج
+    const keep = list.map((i) => i.id).filter((id): id is string => Boolean(id));
+    const removal = supabase.from("tanafas_indicators").delete().eq("outcome_id", outcomeId);
+    const { error: removeError } = keep.length ? await removal.not("id", "in", `(${keep.join(",")})`) : await removal;
+    if (removeError) throw wrapError(removeError);
   } else {
     const { data, error } = await supabase.from("tanafas_outcomes")
       .insert({ ...outcomeRow, created_by: input.userId ?? null }).select("id").single();

@@ -595,7 +595,7 @@ function ManageTab({ data, userId }: { data: TanafasData; userId: string | undef
       </p>
     </div>
 
-    <QuickContentBuilder data={data} userId={userId} onSaved={refresh} />
+    <ContentManager data={data} userId={userId} onSaved={refresh} />
 
     <Section title="شارات تنافس" onAdd={() => setEdit({ table: "tanafas_badges", values: { title: "", icon: "🏅", description: "", condition_type: "points", threshold: 100, subject_id: null, order_index: data.badges.length + 1, is_active: true } })}
       headers={["الشارة", "الشرط", "الحد", "المادة", "الحالة", "إجراءات"]}
@@ -606,22 +606,111 @@ function ManageTab({ data, userId }: { data: TanafasData; userId: string | undef
   </div>;
 }
 
+/** المحتوى المحفوظ في قاعدة البيانات مع التعديل والحذف */
+function ContentManager({ data, userId, onSaved }: { data: TanafasData; userId: string | undefined; onSaved: () => void }) {
+  const [editing, setEditing] = useState<SavedOutcome | null>(null);
+
+  const saved = useMemo<SavedOutcome[]>(() => data.outcomes.map((outcome) => {
+    const subject = data.subjects.find((row) => row.id === outcome.subject_id);
+    const subdomain = data.subdomains.find((row) => row.id === outcome.subdomain_id);
+    const indicators = data.indicators
+      .filter((row) => row.outcome_id === outcome.id)
+      .sort((a, b) => a.order_index - b.order_index)
+      .map((row) => ({ id: row.id, title: row.title, points: row.points }));
+    return {
+      id: outcome.id,
+      gradeId: outcome.grade_id ?? "",
+      gradeName: data.grades.find((row) => row.id === outcome.grade_id)?.name ?? "—",
+      subjectId: outcome.subject_id,
+      subjectName: subject ? `${subject.icon} ${subject.name}` : "—",
+      subdomainName: subdomain?.name ?? "",
+      title: outcome.title,
+      indicators,
+      points: indicators[0]?.points ?? 5,
+    };
+  }), [data]);
+
+  async function removeOutcome(row: SavedOutcome) {
+    const used = data.achievements.filter((a) => row.indicators.some((i) => i.id === a.indicator_id)).length;
+    const ok = await confirmAction({
+      title: "حذف ناتج التعلم",
+      description: used
+        ? `سيُحذف الناتج ومؤشراته و${used} سجل رصد مرتبط به نهائيًا.`
+        : "سيُحذف ناتج التعلم وجميع مؤشراته من قاعدة البيانات.",
+      confirmLabel: "حذف", cancelLabel: "إلغاء", destructive: true,
+    });
+    if (!ok) return;
+    const result = await runAction({ key: `tanafas-outcome-del:${row.id}`, success: "تم حذف المحتوى" }, () => deleteCatalogRow("tanafas_outcomes", row.id));
+    if (result.ok) { if (editing?.id === row.id) setEditing(null); onSaved(); }
+  }
+
+  return <div className="space-y-4">
+    <QuickContentBuilder
+      data={data}
+      userId={userId}
+      editing={editing}
+      onCancelEdit={() => setEditing(null)}
+      onSaved={() => { setEditing(null); onSaved(); }}
+    />
+    <section className="rounded-lg border bg-card p-4">
+      <h3 className="mb-3 font-bold">المحتوى المحفوظ في قاعدة البيانات ({saved.length})</h3>
+      {saved.length === 0
+        ? <p className="text-sm text-muted-foreground">لا يوجد محتوى محفوظ بعد — أضف أول ناتج تعلم من النموذج أعلاه.</p>
+        : <div className="space-y-2">{saved.map((row) => <div key={row.id} className="rounded-md border p-3">
+            <div className="flex flex-wrap items-start justify-between gap-2">
+              <div className="min-w-0 flex-1">
+                <p className="text-xs text-muted-foreground">🎓 {row.gradeName} ← 📚 {row.subjectName} ← 📂 {row.subdomainName || "—"}</p>
+                <p className="mt-1 break-words font-bold leading-6">🎯 {row.title}</p>
+                <p className="mt-1 break-words text-xs leading-6 text-muted-foreground">🔢 {row.indicators.map((i) => i.title).join(" • ") || "—"}</p>
+              </div>
+              <div className="flex shrink-0 items-center gap-1">
+                <Badge variant="secondary">⭐ {row.points}</Badge>
+                <Button size="sm" variant="outline" onClick={() => setEditing(row)}>تعديل</Button>
+                <Button size="sm" variant="ghost" onClick={() => removeOutcome(row)}><Trash2 className="size-4 text-destructive" /></Button>
+              </div>
+            </div>
+          </div>)}</div>}
+    </section>
+  </div>;
+}
+
+type SavedOutcome = {
+  id: string; gradeId: string; gradeName: string; subjectId: string; subjectName: string;
+  subdomainName: string; title: string; points: number;
+  indicators: { id: string; title: string; points: number }[];
+};
+
 /** نموذج واحد مطابق لمسار الرصد: الصف ← المجال ← الفرعي ← الناتج ← المؤشرات ← النقاط. */
-function QuickContentBuilder({ data, userId, onSaved }: { data: TanafasData; userId: string | undefined; onSaved: () => void }) {
+function QuickContentBuilder({ data, userId, editing, onCancelEdit, onSaved }: { data: TanafasData; userId: string | undefined; editing: SavedOutcome | null; onCancelEdit: () => void; onSaved: () => void }) {
   const [gradeId, setGradeId] = useState("");
   const [subjectId, setSubjectId] = useState("");
   const [subdomainName, setSubdomainName] = useState("");
   const [outcomeTitle, setOutcomeTitle] = useState("");
-  const [indicators, setIndicators] = useState([{ title: "" }]);
+  const [indicators, setIndicators] = useState<{ id?: string; title: string }[]>([{ title: "" }]);
   const [points, setPoints] = useState(5);
   const [saving, setSaving] = useState(false);
+  const [loadedId, setLoadedId] = useState<string | null>(null);
+
+  // تحميل السجل المحفوظ عند الضغط على «تعديل»
+  if (editing && editing.id !== loadedId) {
+    setLoadedId(editing.id);
+    setGradeId(editing.gradeId);
+    setSubjectId(editing.subjectId);
+    setSubdomainName(editing.subdomainName);
+    setOutcomeTitle(editing.title);
+    setIndicators(editing.indicators.map((row) => ({ id: row.id, title: row.title })));
+    setPoints(editing.points);
+  }
+  if (!editing && loadedId) setLoadedId(null);
 
   function reset() {
     setSubdomainName("");
     setOutcomeTitle("");
     setIndicators([{ title: "" }]);
     setPoints(5);
+    setLoadedId(null);
   }
+
 
   async function save() {
     if (!gradeId) { toast.error("اختر الصف"); return; }
@@ -647,7 +736,7 @@ function QuickContentBuilder({ data, userId, onSaved }: { data: TanafasData; use
         { label: "عدد المؤشرات", value: filled.length },
         { label: "نقاط الناتج", value: points },
       ],
-    }, () => saveTanafasContentBundle({ gradeId, subjectId, subdomainName, outcomeTitle, points, indicators: filled, userId }));
+    }, () => saveTanafasContentBundle({ ...(editing ? { outcomeId: editing.id } : {}), gradeId, subjectId, subdomainName, outcomeTitle, points, indicators: filled, userId }));
     if (result.ok) {
       await onSaved();
       reset();
@@ -657,17 +746,20 @@ function QuickContentBuilder({ data, userId, onSaved }: { data: TanafasData; use
 
   return <section className="rounded-lg border-2 border-primary/30 bg-card p-4">
     <div className="mb-4">
-      <h3 className="font-black">إضافة محتوى للرصد السريع</h3>
-      <p className="mt-1 text-xs text-muted-foreground">أدخل الحقول بالترتيب، ثم اضغط حفظ مرة واحدة.</p>
+      <h3 className="font-black">{editing ? "تعديل محتوى محفوظ" : "إضافة محتوى للرصد السريع"}</h3>
+      <p className="mt-1 text-xs text-muted-foreground">{editing ? "عدّل الحقول ثم احفظ — سيُحدَّث المحتوى في قاعدة البيانات والرصد السريع." : "أدخل الحقول بالترتيب، ثم اضغط حفظ مرة واحدة."}</p>
     </div>
     <div className="space-y-4">
       <div><Label>الصف</Label><Select value={gradeId} onValueChange={(value) => { setGradeId(value); setSubjectId(""); setSubdomainName(""); }}><SelectTrigger><SelectValue placeholder="اختر الصف" /></SelectTrigger><SelectContent>{data.grades.filter((row) => row.is_active).map((row) => <SelectItem key={row.id} value={row.id}>{row.name}</SelectItem>)}</SelectContent></Select></div>
       <div><Label>المجال (خيارات متاحة)</Label><Select value={subjectId} disabled={!gradeId} onValueChange={(value) => { setSubjectId(value); setSubdomainName(""); }}><SelectTrigger><SelectValue placeholder="اختر المجال" /></SelectTrigger><SelectContent>{data.subjects.filter((row) => row.is_active).map((row) => <SelectItem key={row.id} value={row.id}>{row.icon} {row.name}</SelectItem>)}</SelectContent></Select></div>
       <div><Label>المجال الفرعي</Label><Input value={subdomainName} onChange={(event) => setSubdomainName(event.target.value)} placeholder="اكتب المجال الفرعي يدويًا" list="tanafas-subdomains" /><datalist id="tanafas-subdomains">{data.subdomains.filter((row) => row.subject_id === subjectId && row.is_active).map((row) => <option key={row.id} value={row.name} />)}</datalist></div>
       <div><Label>ناتج التعلم</Label><Input value={outcomeTitle} onChange={(event) => setOutcomeTitle(event.target.value)} placeholder="اكتب ناتج التعلم يدويًا" /></div>
-      <div className="space-y-2"><Label>المؤشر (يمكن إضافة أكثر من مؤشر)</Label>{indicators.map((row, index) => <div key={index} className="flex gap-2"><Input value={row.title} onChange={(event) => setIndicators(indicators.map((item, itemIndex) => itemIndex === index ? { title: event.target.value } : item))} placeholder={`المؤشر ${index + 1}`} /><Button type="button" size="icon" variant="ghost" disabled={indicators.length === 1} onClick={() => setIndicators(indicators.filter((_, itemIndex) => itemIndex !== index))}><Trash2 className="size-4 text-destructive" /></Button></div>)}<Button type="button" size="sm" variant="outline" onClick={() => setIndicators([...indicators, { title: "" }])}><Plus className="size-4" /> إضافة مؤشر آخر</Button></div>
+      <div className="space-y-2"><Label>المؤشر (يمكن إضافة أكثر من مؤشر)</Label>{indicators.map((row, index) => <div key={index} className="flex gap-2"><Input value={row.title} onChange={(event) => setIndicators(indicators.map((item, itemIndex) => itemIndex === index ? { ...item, title: event.target.value } : item))} placeholder={`المؤشر ${index + 1}`} /><Button type="button" size="icon" variant="ghost" disabled={indicators.length === 1} onClick={() => setIndicators(indicators.filter((_, itemIndex) => itemIndex !== index))}><Trash2 className="size-4 text-destructive" /></Button></div>)}<Button type="button" size="sm" variant="outline" onClick={() => setIndicators([...indicators, { title: "" }])}><Plus className="size-4" /> إضافة مؤشر آخر</Button></div>
       <div><Label>نقاط الناتج</Label><Input type="number" min={1} value={points} onChange={(event) => setPoints(Number(event.target.value) || 0)} /></div>
-      <Button className="w-full sm:w-auto" disabled={saving} onClick={save}>{saving ? "جارٍ الحفظ…" : "حفظ"}</Button>
+      <div className="flex flex-wrap gap-2">
+        <Button className="w-full sm:w-auto" disabled={saving} onClick={save}>{saving ? "جارٍ الحفظ…" : editing ? "حفظ التعديل" : "حفظ"}</Button>
+        {editing && <Button variant="outline" disabled={saving} onClick={() => { reset(); onCancelEdit(); }}>إلغاء التعديل</Button>}
+      </div>
     </div>
   </section>;
 }
