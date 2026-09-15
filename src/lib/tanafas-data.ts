@@ -5,7 +5,9 @@ import { supabase } from "@/integrations/supabase/client";
 export type TanafasStage = { id: string; name: string; order_index: number; is_active: boolean };
 export type TanafasGrade = { id: string; stage_id: string; name: string; order_index: number; is_active: boolean };
 export type TanafasSubject = { id: string; name: string; icon: string; color: string; order_index: number; is_active: boolean };
-export type TanafasOutcome = { id: string; grade_id: string; subject_id: string; title: string; description: string | null; order_index: number; is_active: boolean };
+/** المجال الفرعي — يتفرع من المادة (المجال) */
+export type TanafasSubdomain = { id: string; subject_id: string; name: string; description: string | null; order_index: number; is_active: boolean };
+export type TanafasOutcome = { id: string; grade_id: string | null; subdomain_id: string | null; subject_id: string; title: string; description: string | null; order_index: number; is_active: boolean };
 export type TanafasIndicator = { id: string; outcome_id: string; title: string; description: string | null; points: number; order_index: number; is_active: boolean };
 export type TanafasBadge = { id: string; title: string; icon: string; description: string | null; condition_type: string; threshold: number; subject_id: string | null; order_index: number; is_active: boolean };
 export type TanafasLevel = { name: string; min: number; icon: string };
