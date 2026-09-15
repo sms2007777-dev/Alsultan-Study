@@ -186,7 +186,7 @@ function ViolationComposer({ userId, students, types, onSaved }: {
     if (!entry) return;
     setPending([...pending, entry]);
     setCategory(""); setDeduction(null); setNotes("");
-    toast.success("تمت إضافة المخالفة إلى القائمة");
+    notifySuccess("تمت إضافة المخالفة إلى القائمة");
   }
 
   async function save() {
@@ -258,12 +258,12 @@ export function TypesManager({ kind, schoolId, canManage = true }: { kind: "posi
         system: kind === "violation" ? form.system : null,
         deduction: kind === "violation" && form.hasDeduction ? form.deduction : null,
       });
-      toast.success("تم الحفظ"); setForm(emptyType(kind));
+      notifySuccess("تم الحفظ"); setForm(emptyType(kind));
       qc.invalidateQueries({ queryKey: ["behavior-types"] });
     } catch { toast.error("تعذر الحفظ، الصلاحية للمدير الرئيسي"); }
   }
   async function remove(id: string) {
-    try { await deleteBehaviorType(id); toast.success("تم الحذف"); qc.invalidateQueries({ queryKey: ["behavior-types"] }); }
+    try { await deleteBehaviorType(id); notifySuccess("تم الحذف"); qc.invalidateQueries({ queryKey: ["behavior-types"] }); }
     catch { toast.error("تعذر الحذف"); }
   }
   const edit = (t: typeof items[number]) => setForm({ id: t.id, name: t.name, points: t.points, severity: t.severity, degree: t.violation_degree ?? 1, guideCategory: t.guide_category ?? "مخالفات طلاب المرحلة الابتدائية", hasDeduction: t.deduction_points != null, deduction: t.deduction_points ?? 1, system: t.violation_system ?? "داخل المدرسة" });
@@ -365,7 +365,7 @@ export function BehaviorRulesView({ canManage }: { canManage: boolean }) {
     (degree === "all" || String(t.violation_degree ?? 1) === degree));
 
   async function toggle(id: string, value: boolean) {
-    try { await setBehaviorTypeActive(id, value); qc.invalidateQueries({ queryKey: ["behavior-types"] }); toast.success(value ? "تم تفعيل البند" : "تم تعطيل البند"); }
+    try { await setBehaviorTypeActive(id, value); qc.invalidateQueries({ queryKey: ["behavior-types"] }); notifySuccess(value ? "تم تفعيل البند" : "تم تعطيل البند"); }
     catch { toast.error("تعذر تحديث البند"); }
   }
 

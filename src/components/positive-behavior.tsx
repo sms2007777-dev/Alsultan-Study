@@ -98,7 +98,7 @@ export function PositiveModule({ userId, canManage = false, roles = [] }: { user
 
   async function upload(file: File) {
     if (!userId) return;
-    try { const path = await uploadExcuseFile(file, userId); setForm((f) => ({ ...f, attachmentPath: path })); toast.success("تم رفع المرفق"); }
+    try { const path = await uploadExcuseFile(file, userId); setForm((f) => ({ ...f, attachmentPath: path })); notifySuccess("تم رفع المرفق"); }
     catch { toast.error("تعذر رفع المرفق"); }
   }
 
@@ -449,7 +449,7 @@ function MotivationSettings({ schoolId, userId, current, onSaved }: {
 
   async function save() {
     if (!schoolId || !userId) return;
-    try { await saveMotivationSettings({ schoolId, dailyLimit, encouragementEnabled: encouragement, seasonLabel: season, userId, deductViolations, teacherRankingEnabled: rankingEnabled, teacherPoints: weights }); toast.success("تم حفظ الإعدادات"); onSaved(); }
+    try { await saveMotivationSettings({ schoolId, dailyLimit, encouragementEnabled: encouragement, seasonLabel: season, userId, deductViolations, teacherRankingEnabled: rankingEnabled, teacherPoints: weights }); notifySuccess("تم حفظ الإعدادات"); onSaved(); }
     catch { toast.error("تعذر الحفظ، الصلاحية للمدير الرئيسي"); }
   }
 
