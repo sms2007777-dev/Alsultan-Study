@@ -38,7 +38,7 @@ export function ViolationsView({ userId, canManage = false, roles = [] }: { user
   const context = useQuery({ queryKey: ["school-context"], queryFn: getSchoolContext });
   const [open, setOpen] = useState(false);
   const [editId, setEditId] = useState<string | null>(null);
-  const [editForm, setEditForm] = useState<{ category: string; description: string; severity: Severity; status: string; degree: number; deduction: number | null; system: string; occurrence: number }>({ category: "", description: "", severity: "medium", status: "open", degree: 1, deduction: null, system: violationSystems[0], occurrence: 1 });
+  const [editForm, setEditForm] = useState<{ category: string; description: string; severity: Severity; status: string; degree: number; deduction: number | null; system: string; occurrence: number; periodNumber: number | null }>({ category: "", description: "", severity: "medium", status: "open", degree: 1, deduction: null, system: violationSystems[0], occurrence: 1, periodNumber: null });
 
   const policy = useRecordPolicy(roles, userId);
   const [editReason, setEditReason] = useState("");
@@ -52,7 +52,7 @@ export function ViolationsView({ userId, canManage = false, roles = [] }: { user
     if (!editReason.trim()) { toast.error("يرجى كتابة سبب التعديل"); return; }
     if (!window.confirm("هل أنت متأكد من تعديل هذا السجل؟ سيتم تحديث البيانات والإحصائيات المرتبطة به.")) return;
     try {
-      await updateViolationRecord(editId, { category: editForm.category, description: editForm.description, severity: editForm.severity, status: editForm.status, degree: editForm.degree, deduction: editForm.deduction, system: editForm.system, occurrence: editForm.occurrence, userId, editReason });
+      await updateViolationRecord(editId, { category: editForm.category, description: editForm.description, severity: editForm.severity, status: editForm.status, degree: editForm.degree, deduction: editForm.deduction, system: editForm.system, occurrence: editForm.occurrence, periodNumber: editForm.periodNumber, userId, editReason });
       toast.success("تم حفظ المخالفة"); setOpen(false); setEditId(null); setEditReason("");
       invalidate();
     } catch { toast.error("تعذر الحفظ"); }
