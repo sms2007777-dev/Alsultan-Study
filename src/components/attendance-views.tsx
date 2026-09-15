@@ -20,6 +20,7 @@ import {
   findDuplicateLateness, uploadExcuseFile, getExcuseUrl,
   type AttendanceRecord, type LatenessRecord,
 } from "@/lib/school-data";
+import { logicalAbsenceDays, logicalAbsenceDeduction, logicalFullDayAbsences, logicalPeriodAbsences } from "@/lib/attendance-analytics";
 
 const periods = [1, 2, 3, 4, 5, 6, 7];
 const periodLabels: Record<number, string> = { 1: "الحصة الأولى", 2: "الحصة الثانية", 3: "الحصة الثالثة", 4: "الحصة الرابعة", 5: "الحصة الخامسة", 6: "الحصة السادسة", 7: "الحصة السابعة" };
@@ -436,10 +437,18 @@ function StatsTab({ attendance, lateness, classes }: { attendance: AttendanceRec
   const [classId, setClassId] = useState("all");
   const [from, setFrom] = useState("");
   const [to, setTo] = useState("");
+  const [search, setSearch] = useState("");
 
   const inRange = (date: string) => (!from || date >= from) && (!to || date <= to);
-  const absences = attendance.filter((r) => r.status !== "present" && inRange(r.attendance_date) && (classId === "all" || r.class_id === classId));
+  const absences = attendance.filter((r) => {
+    const info = studentText(r);
+    return r.status !== "present" && inRange(r.attendance_date) && (classId === "all" || r.class_id === classId)
+      && (!search.trim() || `${info.name} ${info.number}`.includes(search.trim()));
+  });
   const lates = lateness.filter((r) => inRange(r.late_date) && (classId === "all" || r.class_id === classId));
+  const absenceDays = logicalAbsenceDays(absences);
+  const fullDays = logicalFullDayAbsences(absences);
+  const periodAbsences = logicalPeriodAbsences(absences);
 
   const topBy = <T,>(items: T[], key: (item: T) => string, name: (item: T) => string) => {
     const map = new Map<string, { name: string; count: number }>();
@@ -452,9 +461,12 @@ function StatsTab({ attendance, lateness, classes }: { attendance: AttendanceRec
     return [...map.values()].sort((a, b) => b.count - a.count).slice(0, 8);
   };
 
-  const topAbsent = topBy(absences, (r) => r.student_id, (r) => studentText(r).name);
+  const topAbsent = topBy(absenceDays, (r) => r.student_id, (r) => studentText(r).name);
   const topLate = topBy(lates, (r) => r.student_id, (r) => studentText(r).name);
-  const deductions = absences.reduce((s, r) => s + (r.deduction_points ?? 0), 0) + lates.reduce((s, r) => s + (r.deduction_points ?? 0), 0);
+  const deductions = logicalAbsenceDeduction(absences) + lates.reduce((s, r) => s + (r.deduction_points ?? 0), 0);
+  const topClasses = topBy(absenceDays, (r) => r.class_id ?? "—", (r) => classes.find((c) => c.id === r.class_id)?.name ?? "—");
+  const topDates = topBy(absenceDays, (r) => r.attendance_date, (r) => r.attendance_date);
+  const weekdays = topBy(absenceDays, (r) => String(new Date(`${r.attendance_date}T00:00:00`).getDay()), (r) => new Intl.DateTimeFormat("ar-SA", { weekday: "long" }).format(new Date(`${r.attendance_date}T00:00:00`)));
 
   async function exportExcel() {
     const XLSX = await import("xlsx");
@@ -462,9 +474,12 @@ function StatsTab({ attendance, lateness, classes }: { attendance: AttendanceRec
       ["إحصائيات الغياب والتأخر"],
       [],
       ["البند", "القيمة"],
-      ["إجمالي الغياب", absences.length],
-      ["غياب بعذر", absences.filter((r) => r.status === "excused").length],
-      ["غياب بدون عذر", absences.filter((r) => r.status === "absent").length],
+      ["أيام الغياب الفعلية", absenceDays.length],
+      ["غياب بعذر", absenceDays.filter((r) => r.status === "excused").length],
+      ["غياب بدون عذر", absenceDays.filter((r) => r.status === "absent").length],
+      ["غياب يوم كامل", fullDays.length],
+      ["حصص الغياب", periodAbsences.length],
+      ["عمليات تسجيل الغياب", absences.length],
       ["إجمالي التأخر", lates.length],
       ["تأخر بعذر", lates.filter((r) => r.excused).length],
       ["تأخر بدون عذر", lates.filter((r) => !r.excused).length],
@@ -495,9 +510,12 @@ function StatsTab({ attendance, lateness, classes }: { attendance: AttendanceRec
     autoTable(doc, {
       head: [["البند", "القيمة"]],
       body: [
-        ["إجمالي الغياب", String(absences.length)],
-        ["غياب بعذر", String(absences.filter((r) => r.status === "excused").length)],
-        ["غياب بدون عذر", String(absences.filter((r) => r.status === "absent").length)],
+        ["أيام الغياب الفعلية", String(absenceDays.length)],
+        ["غياب بعذر", String(absenceDays.filter((r) => r.status === "excused").length)],
+        ["غياب بدون عذر", String(absenceDays.filter((r) => r.status === "absent").length)],
+        ["غياب يوم كامل", String(fullDays.length)],
+        ["حصص الغياب", String(periodAbsences.length)],
+        ["عمليات التسجيل", String(absences.length)],
         ["إجمالي التأخر", String(lates.length)],
         ["تأخر بعذر", String(lates.filter((r) => r.excused).length)],
         ["تأخر بدون عذر", String(lates.filter((r) => !r.excused).length)],
@@ -514,6 +532,7 @@ function StatsTab({ attendance, lateness, classes }: { attendance: AttendanceRec
       <div><Label>الفصل</Label><Select value={classId} onValueChange={setClassId}><SelectTrigger className="mt-2"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="all">كل الفصول</SelectItem>{classes.map((c) => <SelectItem key={c.id} value={c.id}>{c.grades?.name} / {c.name}</SelectItem>)}</SelectContent></Select></div>
       <div><Label>من تاريخ</Label><Input className="mt-2" type="date" value={from} onChange={(e) => setFrom(e.target.value)} /></div>
       <div><Label>إلى تاريخ</Label><Input className="mt-2" type="date" value={to} onChange={(e) => setTo(e.target.value)} /></div>
+      <div><Label>بحث بالطالب</Label><Input className="mt-2" placeholder="الاسم أو رقم الطالب" value={search} onChange={(e) => setSearch(e.target.value)} /></div>
       <div className="flex items-end gap-2">
         <Button variant="outline" onClick={exportExcel}><FileSpreadsheet className="size-4" /> Excel</Button>
         <Button variant="outline" onClick={exportPdf}><FileDown className="size-4" /> PDF</Button>
@@ -521,9 +540,12 @@ function StatsTab({ attendance, lateness, classes }: { attendance: AttendanceRec
       </div>
     </div>
     <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-      <Stat label="إجمالي الغياب" value={absences.length} />
-      <Stat label="غياب بعذر" value={absences.filter((r) => r.status === "excused").length} />
-      <Stat label="غياب بدون عذر" value={absences.filter((r) => r.status === "absent").length} />
+      <Stat label="أيام الغياب الفعلية" value={absenceDays.length} />
+      <Stat label="غياب بعذر" value={absenceDays.filter((r) => r.status === "excused").length} />
+      <Stat label="غياب بدون عذر" value={absenceDays.filter((r) => r.status === "absent").length} />
+      <Stat label="غياب يوم كامل" value={fullDays.length} />
+      <Stat label="حصص الغياب الفعلية" value={periodAbsences.length} />
+      <Stat label="عمليات تسجيل الغياب" value={absences.length} />
       <Stat label="إجمالي التأخر" value={lates.length} />
       <Stat label="تأخر بعذر" value={lates.filter((r) => r.excused).length} />
       <Stat label="تأخر بدون عذر" value={lates.filter((r) => !r.excused).length} />
@@ -533,6 +555,11 @@ function StatsTab({ attendance, lateness, classes }: { attendance: AttendanceRec
     <div className="grid gap-5 lg:grid-cols-2">
       <section className="rounded-lg border bg-card p-5"><h3 className="mb-3 font-bold">أكثر الطلاب غيابًا</h3><DataTable headers={["الطالب", "عدد مرات الغياب"]} rows={topAbsent.map((s) => [s.name, s.count])} /></section>
       <section className="rounded-lg border bg-card p-5"><h3 className="mb-3 font-bold">أكثر الطلاب تأخرًا</h3><DataTable headers={["الطالب", "عدد مرات التأخر"]} rows={topLate.map((s) => [s.name, s.count])} /></section>
+    </div>
+    <div className="grid gap-5 lg:grid-cols-3">
+      <section className="rounded-lg border bg-card p-5"><h3 className="mb-3 font-bold">أكثر الفصول غيابًا</h3><DataTable headers={["الفصل", "أيام الغياب"]} rows={topClasses.map((s) => [s.name, s.count])} /></section>
+      <section className="rounded-lg border bg-card p-5"><h3 className="mb-3 font-bold">أكثر التواريخ غيابًا</h3><DataTable headers={["التاريخ", "عدد الطلاب"]} rows={topDates.map((s) => [s.name, s.count])} /></section>
+      <section className="rounded-lg border bg-card p-5"><h3 className="mb-3 font-bold">أكثر أيام الأسبوع غيابًا</h3><DataTable headers={["اليوم", "أيام الغياب"]} rows={weekdays.map((s) => [s.name, s.count])} /></section>
     </div>
   </div>;
 }
