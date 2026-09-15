@@ -253,6 +253,26 @@ function RecordTab({ data, computed, userId }: { data: TanafasData; computed: Ta
       })}{!students.length && <p className="text-sm text-muted-foreground">لا يوجد طلاب مطابقون.</p>}</div>
       <Stats items={[["طلاب القائمة", students.length], ["تم تقييمهم", rated], ["المتبقون", students.length - rated], ["المحددون", selected.size]]} />
       <p className="text-xs text-muted-foreground">إجمالي نقاط البرنامج حتى الآن: {computed.totals.points} نقطة.</p>
+      <section className="rounded-lg border bg-card p-3">
+        <h3 className="mb-2 text-sm font-bold">💾 المدخلات المحفوظة لهذا الناتج ({savedRows.length})</h3>
+        {savedRows.length ? <div className="space-y-2">{savedRows.map((row) => <div key={row.id} className="rounded-lg border p-3">
+          <div className="flex flex-wrap items-start justify-between gap-2">
+            <div className="min-w-0">
+              <p className="break-words font-bold leading-relaxed">{row.studentName}</p>
+              <p className="break-words text-xs leading-relaxed text-muted-foreground">{row.className} · {row.indicatorTitle}</p>
+              <p className="text-xs text-muted-foreground">{new Date(row.achieved_at).toLocaleString("ar-SA")} · الراصد: {row.teacher_name || "—"}</p>
+            </div>
+            <div className="flex items-center gap-2">
+              <Badge variant="secondary">{row.points} · {scoreLabels[row.points] ?? "—"}</Badge>
+              <Button size="icon" variant="ghost" onClick={() => removeRow(row.id)}><Trash2 className="size-4 text-destructive" /></Button>
+            </div>
+          </div>
+          <div className="mt-2 grid grid-cols-5 gap-1">
+            {[1, 2, 3, 4, 5].map((n) => <button key={n} type="button" disabled={saving} onClick={() => editRow(row, n)}
+              className={`rounded-md border py-1.5 text-sm font-bold transition ${row.points === n ? scoreColors[n] : "bg-background text-muted-foreground hover:bg-muted"}`}>{n}</button>)}
+          </div>
+        </div>)}</div> : <p className="text-sm text-muted-foreground">لا توجد مدخلات محفوظة بعد لهذا الناتج.</p>}
+      </section>
     </>}
   </div>;
 }
