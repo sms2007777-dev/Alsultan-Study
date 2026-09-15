@@ -305,6 +305,24 @@ export async function getMyAssignedClasses(userId: string) {
   return [...unique.values()];
 }
 
+// صلاحية «تنافس» للمعلم: إسناد في الصف الثالث أو السادس فقط
+export const tanafasGradeLevels = [3, 6];
+
+export async function getMyTanafasAccess(userId: string) {
+  const { data, error } = await supabase
+    .from("staff_class_assignments")
+    .select("class_id,classes(grade_id,grades(level_number,name))")
+    .eq("staff_id", userId);
+  if (error) throw error;
+  return (data ?? []).some((row) => {
+    const grade = (row as { classes?: { grades?: { level_number?: number | null; name?: string | null } | null } | null }).classes?.grades;
+    if (!grade) return false;
+    if (typeof grade.level_number === "number" && tanafasGradeLevels.includes(grade.level_number)) return true;
+    const name = grade.name ?? "";
+    return name.includes("الثالث") || name.includes("السادس");
+  });
+}
+
 export async function getBehaviorTypes() {
   const { data, error } = await supabase.from("behavior_types").select("*").order("kind").order("name");
   if (error) throw error;
