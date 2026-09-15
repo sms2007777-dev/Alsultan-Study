@@ -110,7 +110,7 @@ export function PositiveModule({ userId, canManage = false, roles = [] }: { user
     setSaving(true);
     try {
       if (editId) {
-        if (!editReason.trim()) { toast.error("يرجى كتابة سبب التعديل"); setSaving(false); return; }
+        
         if (!(await confirmAction({ destructive: true, title: "هل أنت متأكد من تعديل هذا السجل؟ سيتم تحديث البيانات والإحصائيات المرتبطة به." }))) { setSaving(false); return; }
         await updatePositiveRecord(editId, {
           editReason,

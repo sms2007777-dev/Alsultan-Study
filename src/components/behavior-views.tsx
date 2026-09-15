@@ -51,7 +51,7 @@ export function ViolationsView({ userId, canManage = false, roles = [] }: { user
   async function saveEdit() {
     if (!userId || !editId) return;
     if (!editForm.category.trim()) { toast.error("اختر وصف السلوك"); return; }
-    if (!editReason.trim()) { toast.error("يرجى كتابة سبب التعديل"); return; }
+    
     if (!(await confirmAction({ destructive: true, title: "هل أنت متأكد من تعديل هذا السجل؟ سيتم تحديث البيانات والإحصائيات المرتبطة به." }))) return;
     try {
       await updateViolationRecord(editId, { category: editForm.category, description: editForm.description, severity: editForm.severity, status: editForm.status, degree: editForm.degree, deduction: editForm.deduction, system: editForm.system, occurrence: editForm.occurrence, periodNumber: editForm.periodNumber, userId, editReason });

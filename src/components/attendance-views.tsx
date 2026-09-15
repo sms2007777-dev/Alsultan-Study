@@ -608,7 +608,7 @@ function RecordDialog({ kind, form, setForm, onClose, grades, classes, students,
     }
     if (form.deduction < 0) { toast.error("درجة الحسم يجب ألا تكون سالبة"); return; }
     if (form.id) {
-      if (!form.editReason.trim()) { toast.error("يرجى كتابة سبب التعديل"); return; }
+      
       if (!(await confirmAction({ destructive: true, title: "هل أنت متأكد من تعديل هذا السجل؟ سيتم تحديث البيانات والإحصائيات المرتبطة به." }))) return;
     }
     setBusy(true);
