@@ -466,7 +466,7 @@ function ReportsTab({ data, computed, canManage }: { data: TanafasData; computed
 }
 
 // ================= إدارة المحتوى =================
-type EditState = { table: "tanafas_stages" | "tanafas_grades" | "tanafas_subjects" | "tanafas_outcomes" | "tanafas_indicators" | "tanafas_badges"; id?: string; values: Record<string, string | number | boolean | null> } | null;
+type EditState = { table: "tanafas_badges"; id?: string; values: Record<string, string | number | boolean | null> } | null;
 
 function ManageTab({ data, userId }: { data: TanafasData; userId: string | undefined }) {
   const qc = useQueryClient();
@@ -491,15 +491,6 @@ function ManageTab({ data, userId }: { data: TanafasData; userId: string | undef
     </div>
 
     <QuickContentBuilder data={data} userId={userId} onSaved={refresh} />
-    <ContentTree data={data} />
-
-    <Section title="المراحل التعليمية" onAdd={() => setEdit({ table: "tanafas_stages", values: { name: "", order_index: data.stages.length + 1, is_active: true } })}
-      headers={["المرحلة", "الترتيب", "الحالة", "إجراءات"]}
-      rows={data.stages.map((s) => [s.name, s.order_index, s.is_active ? "فعالة" : "موقوفة", <RowActions key="a" onEdit={() => setEdit({ table: "tanafas_stages", id: s.id, values: { name: s.name, order_index: s.order_index, is_active: s.is_active } })} onDelete={() => remove("tanafas_stages", s.id)} />])} />
-
-    <Section title="الصفوف" onAdd={() => setEdit({ table: "tanafas_grades", values: { stage_id: data.stages[0]?.id ?? "", name: "", order_index: data.grades.length + 1, is_active: true } })}
-      headers={["الصف", "المرحلة", "الترتيب", "الحالة", "إجراءات"]}
-      rows={data.grades.map((g) => [g.name, data.stages.find((s) => s.id === g.stage_id)?.name ?? "", g.order_index, g.is_active ? "فعال" : "موقوف", <RowActions key="a" onEdit={() => setEdit({ table: "tanafas_grades", id: g.id, values: { stage_id: g.stage_id, name: g.name, order_index: g.order_index, is_active: g.is_active } })} onDelete={() => remove("tanafas_grades", g.id)} />])} />
 
     <Section title="شارات تنافس" onAdd={() => setEdit({ table: "tanafas_badges", values: { title: "", icon: "🏅", description: "", condition_type: "points", threshold: 100, subject_id: null, order_index: data.badges.length + 1, is_active: true } })}
       headers={["الشارة", "الشرط", "الحد", "المادة", "الحالة", "إجراءات"]}
@@ -510,8 +501,9 @@ function ManageTab({ data, userId }: { data: TanafasData; userId: string | undef
   </div>;
 }
 
-/** نموذج واحد مطابق لمسار الرصد: المجال ← الفرعي ← الناتج ← المؤشرات ← النقاط. */
+/** نموذج واحد مطابق لمسار الرصد: الصف ← المجال ← الفرعي ← الناتج ← المؤشرات ← النقاط. */
 function QuickContentBuilder({ data, userId, onSaved }: { data: TanafasData; userId: string | undefined; onSaved: () => void }) {
+  const [gradeId, setGradeId] = useState("");
   const [subjectId, setSubjectId] = useState("");
   const [subdomainName, setSubdomainName] = useState("");
   const [outcomeTitle, setOutcomeTitle] = useState("");
@@ -527,6 +519,7 @@ function QuickContentBuilder({ data, userId, onSaved }: { data: TanafasData; use
   }
 
   async function save() {
+    if (!gradeId) { toast.error("اختر الصف"); return; }
     if (!subjectId) { toast.error("اختر المجال"); return; }
     if (!subdomainName.trim()) { toast.error("اكتب المجال الفرعي"); return; }
     if (!outcomeTitle.trim()) { toast.error("اكتب ناتج التعلم"); return; }
@@ -536,18 +529,20 @@ function QuickContentBuilder({ data, userId, onSaved }: { data: TanafasData; use
 
     setSaving(true);
     const subject = data.subjects.find((row) => row.id === subjectId);
+    const grade = data.grades.find((row) => row.id === gradeId);
     const result = await runAction({
-      key: `tanafas-content:${subjectId}:${subdomainName}:${outcomeTitle}`,
+      key: `tanafas-content:${gradeId}:${subjectId}:${subdomainName}:${outcomeTitle}`,
       success: "تم حفظ محتوى تنافس وظهر في الرصد السريع",
       error: "تعذر حفظ محتوى تنافس",
       summary: [
+        { label: "الصف", value: grade?.name ?? "" },
         { label: "المجال", value: subject?.name ?? "" },
         { label: "المجال الفرعي", value: subdomainName },
         { label: "ناتج التعلم", value: outcomeTitle },
         { label: "عدد المؤشرات", value: filled.length },
         { label: "نقاط الناتج", value: points },
       ],
-    }, () => saveTanafasContentBundle({ subjectId, subdomainName, outcomeTitle, points, indicators: filled, userId }));
+    }, () => saveTanafasContentBundle({ gradeId, subjectId, subdomainName, outcomeTitle, points, indicators: filled, userId }));
     setSaving(false);
     if (result.ok) { reset(); onSaved(); }
   }
@@ -558,7 +553,8 @@ function QuickContentBuilder({ data, userId, onSaved }: { data: TanafasData; use
       <p className="mt-1 text-xs text-muted-foreground">أدخل الحقول بالترتيب، ثم اضغط حفظ مرة واحدة.</p>
     </div>
     <div className="space-y-4">
-      <div><Label>المجال (خيارات متاحة)</Label><Select value={subjectId} onValueChange={setSubjectId}><SelectTrigger><SelectValue placeholder="اختر المجال" /></SelectTrigger><SelectContent>{data.subjects.filter((row) => row.is_active).map((row) => <SelectItem key={row.id} value={row.id}>{row.icon} {row.name}</SelectItem>)}</SelectContent></Select></div>
+      <div><Label>الصف</Label><Select value={gradeId} onValueChange={(value) => { setGradeId(value); setSubjectId(""); setSubdomainName(""); }}><SelectTrigger><SelectValue placeholder="اختر الصف" /></SelectTrigger><SelectContent>{data.grades.filter((row) => row.is_active).map((row) => <SelectItem key={row.id} value={row.id}>{row.name}</SelectItem>)}</SelectContent></Select></div>
+      <div><Label>المجال (خيارات متاحة)</Label><Select value={subjectId} disabled={!gradeId} onValueChange={(value) => { setSubjectId(value); setSubdomainName(""); }}><SelectTrigger><SelectValue placeholder="اختر المجال" /></SelectTrigger><SelectContent>{data.subjects.filter((row) => row.is_active).map((row) => <SelectItem key={row.id} value={row.id}>{row.icon} {row.name}</SelectItem>)}</SelectContent></Select></div>
       <div><Label>المجال الفرعي</Label><Input value={subdomainName} onChange={(event) => setSubdomainName(event.target.value)} placeholder="اكتب المجال الفرعي يدويًا" list="tanafas-subdomains" /><datalist id="tanafas-subdomains">{data.subdomains.filter((row) => row.subject_id === subjectId && row.is_active).map((row) => <option key={row.id} value={row.name} />)}</datalist></div>
       <div><Label>ناتج التعلم</Label><Input value={outcomeTitle} onChange={(event) => setOutcomeTitle(event.target.value)} placeholder="اكتب ناتج التعلم يدويًا" /></div>
       <div className="space-y-2"><Label>المؤشر (يمكن إضافة أكثر من مؤشر)</Label>{indicators.map((row, index) => <div key={index} className="flex gap-2"><Input value={row.title} onChange={(event) => setIndicators(indicators.map((item, itemIndex) => itemIndex === index ? { title: event.target.value } : item))} placeholder={`المؤشر ${index + 1}`} /><Button type="button" size="icon" variant="ghost" disabled={indicators.length === 1} onClick={() => setIndicators(indicators.filter((_, itemIndex) => itemIndex !== index))}><Trash2 className="size-4 text-destructive" /></Button></div>)}<Button type="button" size="sm" variant="outline" onClick={() => setIndicators([...indicators, { title: "" }])}><Plus className="size-4" /> إضافة مؤشر آخر</Button></div>
