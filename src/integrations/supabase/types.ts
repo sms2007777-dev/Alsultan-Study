@@ -2447,7 +2447,7 @@ export type Database = {
             foreignKeyName: "tanafas_outcomes_grade_id_fkey"
             columns: ["grade_id"]
             isOneToOne: false
-            referencedRelation: "tanafas_grades"
+            referencedRelation: "grades"
             referencedColumns: ["id"]
           },
           {
