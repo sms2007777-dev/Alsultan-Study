@@ -221,7 +221,7 @@ function Sidebar({ logoUrl, schoolName, profileName, role, roleCode, roles, canT
     if(item.id==="settings"||item.id==="staff"||item.id==="teachers")return code==="main_admin";
     return true;
   };
-  const visible=navigation.filter(item=>codes.some(code=>allowed(code,item)));
+  const visible=navigation.filter(item=>item.id==="tanafas"&&!canTanafas?false:codes.some(code=>allowed(code,item)));
   return <div className="flex h-full flex-col p-4">
     <div className="flex items-center gap-3 px-2 py-3">{logoUrl?<img src={logoUrl} alt="شعار المدرسة" className="size-12 shrink-0 rounded-md object-contain"/>:<div className="grid size-11 place-items-center rounded-md bg-primary text-primary-foreground"><GraduationCap /></div>}<div className="min-w-0"><p className="truncate font-black">{schoolName??"منصة السلطان الذكية"}</p><p className="text-xs text-muted-foreground">منصة السلطان الذكية</p></div></div>
     <nav className="mt-7 space-y-1 overflow-y-auto">{visible.map((item) => <Button key={item.id} variant={section === item.id ? "secondary" : "ghost"} className="w-full justify-start gap-3" onClick={() => setSection(item.id)}><item.icon className="size-4" />{item.label}</Button>)}</nav>
