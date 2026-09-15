@@ -356,8 +356,10 @@ function StudentTab({ data, computed }: { data: TanafasData; computed: TanafasCo
   const indicatorTitle = (id: string) => data.indicators.find((i) => i.id === id)?.title ?? "مؤشر";
 
   return <div className="mt-4 space-y-5">
-    <div className="grid gap-3 sm:grid-cols-2">
-      <div><Label>بحث</Label><Input placeholder="اسم الطالب أو رقمه" value={search} onChange={(e) => setSearch(e.target.value)} /></div>
+    <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+      <div><Label>الصف</Label><Select value={gradeName} onValueChange={(v) => { setGradeName(v); setClassId("all"); setStudentId(""); }}><SelectTrigger><SelectValue /></SelectTrigger><SelectContent><SelectItem value="all">كل الصفوف</SelectItem>{gradeNames.map((g) => <SelectItem key={g} value={g}>{g}</SelectItem>)}</SelectContent></Select></div>
+      <div><Label>الفصل</Label><Select value={classId} onValueChange={(v) => { setClassId(v); setStudentId(""); }}><SelectTrigger><SelectValue /></SelectTrigger><SelectContent><SelectItem value="all">كل الفصول</SelectItem>{classOptions.map(([id, name]) => <SelectItem key={id} value={id}>{name}</SelectItem>)}</SelectContent></Select></div>
+      <div><Label>بحث بالاسم</Label><Input placeholder="اسم الطالب أو رقمه" value={search} onChange={(e) => setSearch(e.target.value)} /></div>
       <div><Label>الطالب</Label><Select value={studentId} onValueChange={setStudentId}><SelectTrigger><SelectValue placeholder="اختر الطالب" /></SelectTrigger><SelectContent>{options.map((s) => <SelectItem key={s.id} value={s.id}>{s.name} — {s.className}</SelectItem>)}</SelectContent></Select></div>
     </div>
     {!stat ? <Empty title="اختر طالبًا" subtitle="ستظهر نقاطه ومستواه وشاراته وترتيبه." /> : <>
