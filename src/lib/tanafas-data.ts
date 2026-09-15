@@ -144,6 +144,29 @@ export async function awardIndicator(input: {
   return data?.length ?? rows.length;
 }
 
+/** رصد ناتج التعلم كاملًا: يمنح التقييم نفسه لجميع مؤشرات الناتج دفعة واحدة */
+export async function awardOutcome(input: {
+  indicatorIds: string[];
+  points: number;
+  teacherId: string;
+  students: { id: string; classId: string | null }[];
+  note?: string;
+}) {
+  if (!input.indicatorIds.length) throw new Error("لا توجد مؤشرات محفوظة لهذا الناتج");
+  let total = 0;
+  for (const indicatorId of input.indicatorIds) {
+    total += await awardIndicator({
+      indicatorId,
+      points: input.points,
+      teacherId: input.teacherId,
+      students: input.students,
+      overwrite: true,
+      ...(input.note ? { note: input.note } : {}),
+    });
+  }
+  return total;
+}
+
 export async function removeAchievement(id: string) {
   const { error } = await supabase.from("tanafas_achievements").delete().eq("id", id);
   if (error) throw error;
