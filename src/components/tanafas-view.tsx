@@ -168,18 +168,18 @@ function RecordTab({ data, computed, userId }: { data: TanafasData; computed: Ta
 
   async function submit(ids: string[], score: number) {
     if (!userId) return;
-    if (!indicator) { toast.error("اختر المؤشر أولًا"); return; }
+    if (!outcome || !indicatorIds.length) { toast.error("اختر ناتج التعلم أولًا"); return; }
     if (!ids.length) { toast.error("حدد طالبًا واحدًا على الأقل"); return; }
-    if (ids.length > 1 && !(await confirmAction({ title: "رصد التقييم", description: `سيتم منح ${score} نقاط (${scoreLabels[score]}) لعدد ${ids.length} طالب.`, confirmLabel: "رصد الإنجاز", cancelLabel: "إلغاء" }))) return;
+    if (ids.length > 1 && !(await confirmAction({ title: "رصد التقييم", description: `سيتم منح ${score} نقاط (${scoreLabels[score]}) لعدد ${ids.length} طالب على ناتج التعلم بجميع مؤشراته (${indicatorIds.length}).`, confirmLabel: "رصد الإنجاز", cancelLabel: "إلغاء" }))) return;
     setSaving(true);
     const result = await runAction(
       {
-        key: `tanafas:${indicatorId}:${score}:${ids.join(",").slice(0, 60)}`,
+        key: `tanafas:${outcomeId}:${score}:${ids.join(",").slice(0, 60)}`,
         success: "تم رصد التقييم بنجاح",
         error: "تعذر رصد الإنجاز",
-        summary: [{ label: "المؤشر", value: indicator.title }, { label: "عدد الطلاب", value: ids.length }, { label: "التقييم", value: `${score} — ${scoreLabels[score]}` }],
+        summary: [{ label: "ناتج التعلم", value: outcome.title }, { label: "عدد المؤشرات", value: indicatorIds.length }, { label: "عدد الطلاب", value: ids.length }, { label: "التقييم", value: `${score} — ${scoreLabels[score]}` }],
       },
-      () => awardIndicator({ indicatorId, points: score, teacherId: userId, overwrite: true, students: ids.map((id) => ({ id, classId: data.students.find((s) => s.id === id)?.class_id ?? null })) }),
+      () => awardOutcome({ indicatorIds, points: score, teacherId: userId, students: ids.map((id) => ({ id, classId: data.students.find((s) => s.id === id)?.class_id ?? null })) }),
     );
     setSaving(false);
     if (result.ok) { setSelected(new Set()); qc.invalidateQueries({ queryKey: ["tanafas"] }); }
@@ -188,16 +188,16 @@ function RecordTab({ data, computed, userId }: { data: TanafasData; computed: Ta
   async function undo(studentId: string) {
     const row = doneRows.get(studentId);
     if (!row) return;
-    if (!(await confirmAction({ title: "حذف التقييم", description: "سيتم حذف تقييم هذا المؤشر للطالب وخصم نقاطه.", confirmLabel: "حذف", cancelLabel: "إلغاء", destructive: true }))) return;
-    await runAction({ key: `tanafas-undo:${row.id}`, success: "تم حذف التقييم" }, () => removeAchievement(row.id));
+    if (!(await confirmAction({ title: "حذف التقييم", description: "سيتم حذف تقييم هذا الناتج للطالب وخصم نقاطه.", confirmLabel: "حذف", cancelLabel: "إلغاء", destructive: true }))) return;
+    await runAction({ key: `tanafas-undo:${studentId}:${outcomeId}`, success: "تم حذف التقييم" }, () => removeAchievements(row.ids));
     qc.invalidateQueries({ queryKey: ["tanafas"] });
   }
 
   async function clearAll() {
-    const ids = students.map((s) => doneRows.get(s.id)?.id).filter((v): v is string => Boolean(v));
+    const ids = students.flatMap((s) => doneRows.get(s.id)?.ids ?? []);
     if (!ids.length) { toast.error("لا توجد تقييمات لحذفها"); return; }
-    if (!(await confirmAction({ title: "حذف تقييمات الجميع", description: `سيتم حذف ${ids.length} تقييمًا لهذا المؤشر.`, confirmLabel: "حذف الكل", cancelLabel: "إلغاء", destructive: true }))) return;
-    await runAction({ key: `tanafas-clear:${indicatorId}`, success: "تم حذف تقييمات الجميع" }, () => removeAchievements(ids));
+    if (!(await confirmAction({ title: "حذف تقييمات الجميع", description: `سيتم حذف ${ids.length} تقييمًا لهذا الناتج.`, confirmLabel: "حذف الكل", cancelLabel: "إلغاء", destructive: true }))) return;
+    await runAction({ key: `tanafas-clear:${outcomeId}`, success: "تم حذف تقييمات الجميع" }, () => removeAchievements(ids));
     setSelected(new Set());
     qc.invalidateQueries({ queryKey: ["tanafas"] });
   }
