@@ -17,7 +17,7 @@ import { runAction } from "@/lib/action-feedback";
 import { downloadOfficialReport, printOfficialReport } from "@/lib/official-pdf";
 import {
   awardIndicator, computeTanafas, conditionLabels, deleteCatalogRow, earnedBadges, getTanafasData,
-  levelFor, removeAchievement, saveCatalogRow, saveTanafasSettings,
+  levelFor, removeAchievement, removeAchievements, saveCatalogRow, saveTanafasSettings,
   type TanafasComputed, type TanafasData, type TanafasFilters, type TanafasLevel,
 } from "@/lib/tanafas-data";
 
