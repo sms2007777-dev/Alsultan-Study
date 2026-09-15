@@ -213,12 +213,14 @@ export async function saveSubdomain(input: { id?: string; subjectId: string; nam
 
 /** حفظ النموذج اليدوي الكامل وإرجاع العناصر المحفوظة للرصد السريع. */
 export async function saveTanafasContentBundle(input: {
+  /** عند التعديل: معرف ناتج التعلم المحفوظ سابقًا */
+  outcomeId?: string;
   gradeId: string;
   subjectId: string;
   subdomainName: string;
   outcomeTitle: string;
   points: number;
-  indicators: { title: string }[];
+  indicators: { id?: string; title: string }[];
   userId?: string | undefined;
 }) {
   if (!input.gradeId) throw new Error("اختر الصف");
