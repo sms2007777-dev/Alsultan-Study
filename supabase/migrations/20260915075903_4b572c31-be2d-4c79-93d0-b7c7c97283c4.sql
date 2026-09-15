@@ -1,0 +1,1 @@
+ALTER TABLE public.behavior_violations ADD COLUMN IF NOT EXISTS period_number integer;

@@ -482,6 +482,7 @@ export type Database = {
           location: string | null
           occurred_at: string
           occurrence: number | null
+          period_number: number | null
           reported_by: string
           resolution: string | null
           severity: Database["public"]["Enums"]["severity_level"]
@@ -509,6 +510,7 @@ export type Database = {
           location?: string | null
           occurred_at?: string
           occurrence?: number | null
+          period_number?: number | null
           reported_by: string
           resolution?: string | null
           severity: Database["public"]["Enums"]["severity_level"]
@@ -536,6 +538,7 @@ export type Database = {
           location?: string | null
           occurred_at?: string
           occurrence?: number | null
+          period_number?: number | null
           reported_by?: string
           resolution?: string | null
           severity?: Database["public"]["Enums"]["severity_level"]
