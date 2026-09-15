@@ -9,6 +9,7 @@ import {
 } from "@tanstack/react-router";
 import { useEffect, type ReactNode } from "react";
 import { Toaster } from "@/components/ui/sonner";
+import { ConfirmHost } from "@/components/ui/confirm-dialog";
 
 import { supabase } from "@/integrations/supabase/client";
 
@@ -113,7 +114,8 @@ function RootShell({ children }: { children: ReactNode }) {
       </head>
       <body>
         {children}
-        <Toaster position="top-center" richColors />
+        <Toaster position="top-center" richColors closeButton dir="rtl" />
+        <ConfirmHost />
         <Scripts />
       </body>
     </html>

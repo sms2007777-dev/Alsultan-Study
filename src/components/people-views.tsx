@@ -1,3 +1,4 @@
+import { notifySuccess } from "@/lib/action-feedback";
 import { useMemo, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
@@ -21,6 +22,7 @@ import { roleLabels } from "@/lib/school-data";
 import { Checkbox } from "@/components/ui/checkbox";
 import { createTeacher, deleteTeacher, setStaffPassword, setStaffRoles, updateTeacher } from "@/lib/admin.functions";
 import { supabase } from "@/integrations/supabase/client";
+import { confirmAction } from "@/components/ui/confirm-dialog";
 
 const emptyStudent: StudentInput = { fullName: "", nationalId: "", phone: "", classId: null, studentNumber: "" };
 
@@ -124,13 +126,13 @@ export function StudentsView() {
     if (form.nationalId.trim() && !/^\d{10}$/.test(form.nationalId.trim())) { toast.error("رقم الهوية يجب أن يكون 10 أرقام"); return; }
     try {
       if (editId) await updateStudentRow(editId, form); else await createStudentRow(schoolId, form);
-      toast.success("تم حفظ بيانات الطالب");
+      notifySuccess("تم حفظ بيانات الطالب");
       setOpen(false);
       qc.invalidateQueries({ queryKey: ["student-list"] }); qc.invalidateQueries({ queryKey: ["dashboard"] });
     } catch { toast.error("تعذر الحفظ، تأكد من عدم تكرار رقم الطالب"); }
   }
   async function remove(id: string) {
-    try { await deleteStudentRow(id); toast.success("تم حذف الطالب"); qc.invalidateQueries({ queryKey: ["student-list"] }); }
+    try { await deleteStudentRow(id); notifySuccess("تم حذف الطالب"); qc.invalidateQueries({ queryKey: ["student-list"] }); }
     catch { toast.error("تعذر حذف الطالب"); }
   }
   function toggleSelect(id: string, checked: boolean) {
@@ -141,7 +143,7 @@ export function StudentsView() {
   }
   async function removeSelected() {
     if (!selected.size) return;
-    if (!window.confirm(`سيتم حذف ${selected.size} طالبًا نهائيًا مع كل ما يتعلق بهم من سجلات. هل أنت متأكد؟`)) return;
+    if (!(await confirmAction({ destructive: true, title: `سيتم حذف ${selected.size} طالبًا نهائيًا مع كل ما يتعلق بهم من سجلات. هل أنت متأكد؟` }))) return;
     setBulkDeleting(true);
     let failed = 0;
     for (const id of selected) {
@@ -151,14 +153,14 @@ export function StudentsView() {
     setSelected(new Set());
     qc.invalidateQueries({ queryKey: ["student-list"] });
     qc.invalidateQueries({ queryKey: ["dashboard"] });
-    if (failed) toast.error(`تم الحذف مع تعذر حذف ${failed} طالب`); else toast.success("تم حذف الطلاب المحددين");
+    if (failed) toast.error(`تم الحذف مع تعذر حذف ${failed} طالب`); else notifySuccess("تم حذف الطلاب المحددين");
   }
   async function moveSelected() {
     if (!selected.size || !moveClassId) { toast.error("اختر الفصل المراد النقل إليه"); return; }
     setMoving(true);
     try {
       await moveStudentsToClass([...selected], moveClassId);
-      toast.success(`تم نقل ${selected.size} طالبًا إلى ${classList.find((c) => c.id === moveClassId)?.name ?? "الفصل الجديد"}`);
+      notifySuccess(`تم نقل ${selected.size} طالبًا إلى ${classList.find((c) => c.id === moveClassId)?.name ?? "الفصل الجديد"}`);
       setMoveOpen(false); setMoveClassId(""); setSelected(new Set());
       qc.invalidateQueries({ queryKey: ["student-list"] });
       qc.invalidateQueries({ queryKey: ["class-list"] });
@@ -199,7 +201,7 @@ export function StudentsView() {
         phone: r.phone || null, class_id: classIds.get(`${r.gradeId}-${r.letter}`) ?? null,
       })));
       const updated = preview.filter((r) => r.existing).length;
-      toast.success(`تم حفظ ${preview.length} طالب (${updated} تحديث بدون فقدان السجلات)`);
+      notifySuccess(`تم حفظ ${preview.length} طالب (${updated} تحديث بدون فقدان السجلات)`);
       setRawRows([]);
 
       qc.invalidateQueries({ queryKey: ["student-list"] });
@@ -372,14 +374,14 @@ export function TeachersView() {
       const result = await addTeacher({ data: { fullName: form.fullName.trim(), nationalId: form.nationalId, phone: form.phone, email: form.email.trim(), role: "teacher" } });
       if (!result.ok) { toast.error(result.error); return; }
       setCredentials({ email: result.email, password: result.temporaryPassword });
-      toast.success("تم إنشاء حساب المعلم وكلمة مرور للدخول المباشر");
+      notifySuccess("تم إنشاء حساب المعلم وكلمة مرور للدخول المباشر");
       setOpen(false); setForm({ fullName: "", nationalId: "", phone: "", email: "" });
       qc.invalidateQueries({ queryKey: ["teacher-list"] });
     } catch { toast.error("تعذر إضافة المعلم"); } finally { setBusy(false); }
   }
   async function remove(id: string, name: string) {
-    if (!window.confirm(`سيتم حذف المعلم "${name}" نهائيًا مع حساب دخوله وكل إسناداته. هل أنت متأكد؟`)) return;
-    try { await removeTeacher({ data: { teacherId: id } }); toast.success("تم حذف المعلم"); qc.invalidateQueries({ queryKey: ["teacher-list"] }); }
+    if (!(await confirmAction({ destructive: true, title: `سيتم حذف المعلم "${name}" نهائيًا مع حساب دخوله وكل إسناداته. هل أنت متأكد؟` }))) return;
+    try { await removeTeacher({ data: { teacherId: id } }); notifySuccess("تم حذف المعلم"); qc.invalidateQueries({ queryKey: ["teacher-list"] }); }
     catch { toast.error("تعذر حذف المعلم"); }
   }
   function openEdit(t: Awaited<ReturnType<typeof getTeacherList>>["teachers"][number]) {
@@ -395,7 +397,7 @@ export function TeachersView() {
     try {
       const result = await update({ data: { teacherId: editFor.id, ...cleaned } });
       if (!result.ok) { toast.error(result.error); return; }
-      toast.success("تم تحديث بيانات المعلم");
+      notifySuccess("تم تحديث بيانات المعلم");
       setEditFor(null);
       qc.invalidateQueries({ queryKey: ["teacher-list"] });
       qc.invalidateQueries({ queryKey: ["staff-list"] });
@@ -403,14 +405,14 @@ export function TeachersView() {
   }
   async function removeSelected() {
     if (!selected.size) return;
-    if (!window.confirm(`سيتم حذف ${selected.size} معلمًا نهائيًا مع حسابات دخولهم وكل إسناداتهم. هل أنت متأكد؟`)) return;
+    if (!(await confirmAction({ destructive: true, title: `سيتم حذف ${selected.size} معلمًا نهائيًا مع حسابات دخولهم وكل إسناداتهم. هل أنت متأكد؟` }))) return;
     setBulkDeleting(true);
     let done = 0;
     for (const id of selected) {
       try { await removeTeacher({ data: { teacherId: id } }); done += 1; } catch { /* متابعة البقية */ }
     }
     setBulkDeleting(false); setSelected(new Set());
-    toast.success(`تم حذف ${done} معلمًا`);
+    notifySuccess(`تم حذف ${done} معلمًا`);
     qc.invalidateQueries({ queryKey: ["teacher-list"] });
   }
   async function onFile(event: React.ChangeEvent<HTMLInputElement>) {
@@ -437,7 +439,7 @@ export function TeachersView() {
       } catch { /* تجاهل الصف الفاشل ومتابعة البقية */ }
     }
     setBusy(false); setPreview([]);
-    toast.success(`تم إنشاء ${done} حساب معلم بكلمات مرور للدخول المباشر`);
+    notifySuccess(`تم إنشاء ${done} حساب معلم بكلمات مرور للدخول المباشر`);
     qc.invalidateQueries({ queryKey: ["teacher-list"] });
   }
 
@@ -518,8 +520,8 @@ export function StaffView() {
   const [rolesFor,setRolesFor]=useState<{id:string;name:string;roles:string[];specialty:string|null}|null>(null);
   const [form,setForm]=useState({fullName:"",nationalId:"",phone:"",email:"",role:"vice_principal" as "vice_principal"|"counselor",specialty:"student_affairs" as "student_affairs"|"educational_affairs"|"school_affairs"|"student_guidance"});
   const specialtyLabels: Record<string,string>={student_affairs:"شؤون الطلاب",educational_affairs:"الشؤون التعليمية",school_affairs:"الشؤون المدرسية",student_guidance:"التوجيه الطلابي"};
-  async function save(){const cleaned={...form,fullName:form.fullName.trim(),email:form.email.trim(),nationalId:toWesternDigits(form.nationalId).replace(/\D/g,""),phone:toWesternDigits(form.phone).replace(/\D/g,"")};if(!cleaned.fullName){toast.error("أدخل اسم الموجه أو الوكيل");return;}if(!cleaned.email.includes("@")){toast.error("أدخل بريدًا إلكترونيًا صحيحًا");return;}if(!/^\d{10}$/.test(cleaned.nationalId)){toast.error("رقم الهوية يجب أن يكون 10 أرقام");return;}if(!/^05\d{8}$/.test(cleaned.phone)){toast.error("رقم الجوال يجب أن يبدأ بـ 05 ويتكون من 10 أرقام");return;}setBusy(true);try{const result=await create({data:{...cleaned}});if(!result.ok){toast.error(result.error);return;}setCredentials({email:result.email,password:result.temporaryPassword});setOpen(false);qc.invalidateQueries({queryKey:["staff-list"]});toast.success("تم إنشاء الحساب");}catch{toast.error("تعذر إنشاء الحساب");}finally{setBusy(false)}}
-  async function drop(id:string){try{await remove({data:{teacherId:id}});qc.invalidateQueries({queryKey:["staff-list"]});toast.success("تم حذف الحساب");}catch{toast.error("تعذر حذف الحساب")}}
+  async function save(){const cleaned={...form,fullName:form.fullName.trim(),email:form.email.trim(),nationalId:toWesternDigits(form.nationalId).replace(/\D/g,""),phone:toWesternDigits(form.phone).replace(/\D/g,"")};if(!cleaned.fullName){toast.error("أدخل اسم الموجه أو الوكيل");return;}if(!cleaned.email.includes("@")){toast.error("أدخل بريدًا إلكترونيًا صحيحًا");return;}if(!/^\d{10}$/.test(cleaned.nationalId)){toast.error("رقم الهوية يجب أن يكون 10 أرقام");return;}if(!/^05\d{8}$/.test(cleaned.phone)){toast.error("رقم الجوال يجب أن يبدأ بـ 05 ويتكون من 10 أرقام");return;}setBusy(true);try{const result=await create({data:{...cleaned}});if(!result.ok){toast.error(result.error);return;}setCredentials({email:result.email,password:result.temporaryPassword});setOpen(false);qc.invalidateQueries({queryKey:["staff-list"]});notifySuccess("تم إنشاء الحساب");}catch{toast.error("تعذر إنشاء الحساب");}finally{setBusy(false)}}
+  async function drop(id:string){try{await remove({data:{teacherId:id}});qc.invalidateQueries({queryKey:["staff-list"]});notifySuccess("تم حذف الحساب");}catch{toast.error("تعذر حذف الحساب")}}
   return <Module title="الوكلاء والموجهون الطلابيون" subtitle="إدارة حسابات الوكلاء بتخصصاتهم والموجهين الطلابيين" actions={<Button onClick={()=>setOpen(true)}><Plus/> إضافة حساب</Button>}>
     <DataTable headers={["الاسم","الدور","التخصص","البريد","الجوال","إجراءات"]} rows={(staff.data??[]).map(item=>[item.full_name,item.roles.map(r=>roleLabels[r]??r).join("، "),specialtyLabels[item.staff_specialty??""]??"—",item.email,item.phone??"—",<div key="d" className="flex gap-1"><Button size="sm" variant="outline" onClick={()=>setRolesFor({id:item.id,name:item.full_name,roles:item.roles,specialty:item.staff_specialty})}>التكليفات</Button><Button size="sm" variant="outline" onClick={()=>setPasswordFor({id:item.id,name:item.full_name})}>كلمة المرور</Button><Button size="icon" variant="ghost" aria-label="حذف" onClick={()=>drop(item.id)}><Trash2 className="size-4 text-destructive"/></Button></div>])}/>
     {passwordFor && <PasswordDialog target={passwordFor} close={()=>setPasswordFor(null)} />}
@@ -572,7 +574,7 @@ function AssignDialog({ teacher, close, classList, assignments, onChanged }: {
       setNewName("");
       qc.invalidateQueries({ queryKey: ["subjects"] });
       setGroups((prev) => [...prev, { subjectId: created.id, classes: [] }]);
-      toast.success("تمت إضافة المادة");
+      notifySuccess("تمت إضافة المادة");
     } catch { toast.error("تعذر إضافة المادة، قد تكون موجودة مسبقًا"); }
   }
 
@@ -580,7 +582,7 @@ function AssignDialog({ teacher, close, classList, assignments, onChanged }: {
     if (groups.some((g) => !g.subjectId)) { toast.error("اختر المادة لكل مجموعة قبل الاعتماد"); return; }
     if (groups.some((g) => g.classes.length === 0)) { toast.error("اختر فصلًا واحدًا على الأقل لكل مادة"); return; }
     setBusy(true);
-    try { await setTeacherSubjectClasses(teacher.id, groups); toast.success("تم اعتماد إسناد المواد والفصول"); onChanged(); close(); }
+    try { await setTeacherSubjectClasses(teacher.id, groups); notifySuccess("تم اعتماد إسناد المواد والفصول"); onChanged(); close(); }
     catch { toast.error("تعذر اعتماد الإسناد"); } finally { setBusy(false); }
   }
 
@@ -649,11 +651,11 @@ export function ClassesView() {
         if (!schoolId || !yearId || !form.gradeId) { toast.error("تعذر تحديد الصف أو العام الدراسي"); return; }
         await createClassRow({ schoolId, academicYearId: yearId, gradeId: form.gradeId, name: form.name, room: form.room });
       }
-      toast.success("تم حفظ الفصل"); setOpen(false); qc.invalidateQueries({ queryKey: ["class-list"] });
+      notifySuccess("تم حفظ الفصل"); setOpen(false); qc.invalidateQueries({ queryKey: ["class-list"] });
     } catch { toast.error("تعذر حفظ الفصل"); }
   }
   async function remove(id: string) {
-    try { await deleteClassRow(id); toast.success("تم حذف الفصل"); qc.invalidateQueries({ queryKey: ["class-list"] }); }
+    try { await deleteClassRow(id); notifySuccess("تم حذف الفصل"); qc.invalidateQueries({ queryKey: ["class-list"] }); }
     catch { toast.error("تعذر الحذف، تأكد من عدم وجود طلاب في الفصل"); }
   }
 
@@ -723,7 +725,7 @@ function PasswordDialog({ target, close }: { target: { id: string; name: string 
       }
       if (!response.ok) { toast.error(response.error); return; }
       setResult(response.password);
-      toast.success("تم تعيين كلمة المرور");
+      notifySuccess("تم تعيين كلمة المرور");
     } catch (e: any) {
       const message = String(e?.message ?? "");
       toast.error(message.includes("Unauthorized") ? "انتهت صلاحية الجلسة، يرجى تسجيل الخروج ثم الدخول مرة أخرى" : message || "تعذر تعيين كلمة المرور");
@@ -773,7 +775,7 @@ export function RolesDialog({ target, close, onChanged }: { target: { id: string
     try {
       const response = await apply({ data: { staffId: target.id, roles: roles as ("teacher" | "vice_principal" | "counselor" | "administrative_staff")[], specialty: specialty === "none" ? null : specialty as "student_affairs" | "educational_affairs" | "school_affairs" | "student_guidance" } });
       if (!response.ok) { toast.error(response.error); return; }
-      toast.success("تم حفظ التكليفات، تظهر الصلاحيات عند دخول صاحب الحساب");
+      notifySuccess("تم حفظ التكليفات، تظهر الصلاحيات عند دخول صاحب الحساب");
       onChanged(); close();
     } catch { toast.error("تعذر حفظ التكليفات"); }
     finally { setBusy(false); }

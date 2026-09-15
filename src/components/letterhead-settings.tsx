@@ -1,3 +1,4 @@
+import { notifySuccess } from "@/lib/action-feedback";
 import { useEffect, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Eye, FileDown, ImagePlus, Save, Trash2 } from "lucide-react";
@@ -53,7 +54,7 @@ export function LetterheadSettings() {
     try {
       await saveLetterhead({ schoolId, ...form, ministryLogoPath: logoPath });
       clearLetterheadCache();
-      toast.success("تم حفظ كليشة التقارير");
+      notifySuccess("تم حفظ كليشة التقارير");
       await query.refetch();
     } catch {
       toast.error("تعذر حفظ الكليشة");
@@ -70,7 +71,7 @@ export function LetterheadSettings() {
       setLogoUrl(URL.createObjectURL(file));
       await saveLetterhead({ schoolId, ...form, ministryLogoPath: path });
       clearLetterheadCache();
-      toast.success("تم حفظ شعار وزارة التعليم");
+      notifySuccess("تم حفظ شعار وزارة التعليم");
       await query.refetch();
     } catch (error) {
       toast.error(error instanceof Error ? error.message : "تعذر رفع الشعار");
@@ -86,7 +87,7 @@ export function LetterheadSettings() {
       setLogoUrl(defaultMinistryLogoUrl);
       await saveLetterhead({ schoolId, ...form, ministryLogoPath: null });
       clearLetterheadCache();
-      toast.success("تم حذف الشعار");
+      notifySuccess("تم حذف الشعار");
       await query.refetch();
     } catch { toast.error("تعذر حذف الشعار"); } finally { setBusy(false); }
   }

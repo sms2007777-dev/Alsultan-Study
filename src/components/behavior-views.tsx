@@ -1,3 +1,4 @@
+import { notifyError, notifySuccess } from "@/lib/action-feedback";
 import { useMemo, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { AlertTriangle, Award, Medal, Pencil, Plus, ShieldAlert, Sparkles, Trash2 } from "lucide-react";
@@ -19,6 +20,7 @@ import {
   updatePositiveRecord, updateViolationRecord,
 } from "@/lib/people-data";
 import { logicalAbsenceDays } from "@/lib/attendance-analytics";
+import { confirmAction } from "@/components/ui/confirm-dialog";
 
 function useStudents() {
   return useQuery({ queryKey: ["student-list"], queryFn: getStudentList });
@@ -50,10 +52,10 @@ export function ViolationsView({ userId, canManage = false, roles = [] }: { user
     if (!userId || !editId) return;
     if (!editForm.category.trim()) { toast.error("اختر وصف السلوك"); return; }
     if (!editReason.trim()) { toast.error("يرجى كتابة سبب التعديل"); return; }
-    if (!window.confirm("هل أنت متأكد من تعديل هذا السجل؟ سيتم تحديث البيانات والإحصائيات المرتبطة به.")) return;
+    if (!(await confirmAction({ destructive: true, title: "هل أنت متأكد من تعديل هذا السجل؟ سيتم تحديث البيانات والإحصائيات المرتبطة به." }))) return;
     try {
       await updateViolationRecord(editId, { category: editForm.category, description: editForm.description, severity: editForm.severity, status: editForm.status, degree: editForm.degree, deduction: editForm.deduction, system: editForm.system, occurrence: editForm.occurrence, periodNumber: editForm.periodNumber, userId, editReason });
-      toast.success("تم حفظ المخالفة"); setOpen(false); setEditId(null); setEditReason("");
+      notifySuccess("تم تعديل السجل بنجاح"); setOpen(false); setEditId(null); setEditReason("");
       invalidate();
     } catch { toast.error("تعذر الحفظ"); }
   }
@@ -61,7 +63,7 @@ export function ViolationsView({ userId, canManage = false, roles = [] }: { user
     qc.invalidateQueries({ queryKey: ["violation-records"] }); qc.invalidateQueries({ queryKey: ["dashboard"] }); qc.invalidateQueries({ queryKey: ["boards"] });
   }
   async function remove(id: string) {
-    try { await deleteViolationRecord(id); toast.success("تم الحذف"); qc.invalidateQueries({ queryKey: ["violation-records"] }); qc.invalidateQueries({ queryKey: ["boards"] }); }
+    try { await deleteViolationRecord(id); notifySuccess("تم حذف السجل بنجاح"); qc.invalidateQueries({ queryKey: ["violation-records"] }); qc.invalidateQueries({ queryKey: ["boards"] }); }
     catch { toast.error("تعذر الحذف"); }
   }
 
@@ -184,7 +186,7 @@ function ViolationComposer({ userId, students, types, onSaved }: {
     if (!entry) return;
     setPending([...pending, entry]);
     setCategory(""); setDeduction(null); setNotes("");
-    toast.success("تمت إضافة المخالفة إلى القائمة");
+    notifySuccess("تمت إضافة المخالفة إلى القائمة");
   }
 
   async function save() {
@@ -203,9 +205,9 @@ function ViolationComposer({ userId, students, types, onSaved }: {
         deduction: p.deduction, system: p.system, occurrence: p.occurrence, periodNumber: p.periodNumber,
         occurredAt: new Date(`${p.occurredAt}T08:00:00`).toISOString(),
       })));
-      toast.success("تم حفظ المخالفات");
+      notifySuccess("تم تسجيل المخالفة بنجاح", [{ label: "عدد المخالفات", value: list.length }, { label: "التاريخ", value: list[0]?.occurredAt }]);
       setPending([]); onSaved();
-    } catch { toast.error("تعذر الحفظ"); } finally { setBusy(false); }
+    } catch (error) { notifyError("تعذر حفظ المخالفة", error instanceof Error ? error.message : undefined, () => { void save(); }); } finally { setBusy(false); }
   }
 
   return <div className="space-y-4">
@@ -256,12 +258,12 @@ export function TypesManager({ kind, schoolId, canManage = true }: { kind: "posi
         system: kind === "violation" ? form.system : null,
         deduction: kind === "violation" && form.hasDeduction ? form.deduction : null,
       });
-      toast.success("تم الحفظ"); setForm(emptyType(kind));
+      notifySuccess("تم الحفظ"); setForm(emptyType(kind));
       qc.invalidateQueries({ queryKey: ["behavior-types"] });
     } catch { toast.error("تعذر الحفظ، الصلاحية للمدير الرئيسي"); }
   }
   async function remove(id: string) {
-    try { await deleteBehaviorType(id); toast.success("تم الحذف"); qc.invalidateQueries({ queryKey: ["behavior-types"] }); }
+    try { await deleteBehaviorType(id); notifySuccess("تم الحذف"); qc.invalidateQueries({ queryKey: ["behavior-types"] }); }
     catch { toast.error("تعذر الحذف"); }
   }
   const edit = (t: typeof items[number]) => setForm({ id: t.id, name: t.name, points: t.points, severity: t.severity, degree: t.violation_degree ?? 1, guideCategory: t.guide_category ?? "مخالفات طلاب المرحلة الابتدائية", hasDeduction: t.deduction_points != null, deduction: t.deduction_points ?? 1, system: t.violation_system ?? "داخل المدرسة" });
@@ -363,7 +365,7 @@ export function BehaviorRulesView({ canManage }: { canManage: boolean }) {
     (degree === "all" || String(t.violation_degree ?? 1) === degree));
 
   async function toggle(id: string, value: boolean) {
-    try { await setBehaviorTypeActive(id, value); qc.invalidateQueries({ queryKey: ["behavior-types"] }); toast.success(value ? "تم تفعيل البند" : "تم تعطيل البند"); }
+    try { await setBehaviorTypeActive(id, value); qc.invalidateQueries({ queryKey: ["behavior-types"] }); notifySuccess(value ? "تم تفعيل البند" : "تم تعطيل البند"); }
     catch { toast.error("تعذر تحديث البند"); }
   }
 

@@ -1,3 +1,4 @@
+import { notifySuccess } from "@/lib/action-feedback";
 import { useMemo, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Bar, BarChart, CartesianGrid, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
@@ -98,7 +99,7 @@ export function LeaderboardView({ userId, roles }: { userId?: string | undefined
         if (!userId) throw new Error("يجب تسجيل الدخول");
         await saveReportRecord({ title: options.title, reportType: "badges", filters: { period }, summary: (options.summary ?? []).join(" · "), rowCount: options.rows.length, userId });
         queryClient.invalidateQueries({ queryKey: ["saved-reports"] });
-        toast.success("تم حفظ التقرير داخل المنصة");
+        notifySuccess("تم حفظ التقرير داخل المنصة");
       }
     } catch (error) { toast.error((error as Error).message || "تعذر إنشاء التقرير"); }
   }

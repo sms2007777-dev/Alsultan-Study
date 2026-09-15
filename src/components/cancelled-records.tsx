@@ -1,3 +1,4 @@
+import { notifySuccess } from "@/lib/action-feedback";
 import { useMemo, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { RotateCcw } from "lucide-react";
@@ -15,6 +16,7 @@ import {
   entityLabels, getCancelledRecords, getEditSettings, getSchoolContext, saveEditSettings, setRecordCancelled,
   type RecordEntity,
 } from "@/lib/people-data";
+import { confirmAction } from "@/components/ui/confirm-dialog";
 
 export function CancelledRecordsView({ userId, canManage }: { userId: string | undefined; canManage: boolean }) {
   const qc = useQueryClient();
@@ -32,10 +34,10 @@ export function CancelledRecordsView({ userId, canManage }: { userId: string | u
   }), [rows.data, search, entity]);
 
   async function restore(target: { entity: RecordEntity; id: string }) {
-    if (!window.confirm("هل أنت متأكد من استعادة هذا السجل؟ سيعود احتسابه في الإحصائيات والنقاط.")) return;
+    if (!(await confirmAction({ destructive: true, title: "هل أنت متأكد من استعادة هذا السجل؟ سيعود احتسابه في الإحصائيات والنقاط." }))) return;
     try {
       await setRecordCancelled(target.entity, target.id, false);
-      toast.success("تمت استعادة السجل");
+      notifySuccess("تمت استعادة السجل");
       qc.invalidateQueries({ queryKey: ["cancelled-records"] });
       for (const key of [["attendance-records"], ["lateness-records"], ["positive-records"], ["violation-records"], ["dashboard"], ["boards"], ["reports-data"]]) qc.invalidateQueries({ queryKey: key });
     } catch (error) { toast.error(error instanceof Error ? error.message : "تعذر استعادة السجل"); }
@@ -96,7 +98,7 @@ function EditSettingsPanel({ schoolId, userId, current, onSaved }: {
 
   async function save() {
     if (!schoolId || !userId) return;
-    try { await saveEditSettings({ schoolId, allowEdit, allowCancel, windowHours, allowOverride, userId }); toast.success("تم حفظ الصلاحيات"); onSaved(); }
+    try { await saveEditSettings({ schoolId, allowEdit, allowCancel, windowHours, allowOverride, userId }); notifySuccess("تم حفظ الصلاحيات"); onSaved(); }
     catch { toast.error("تعذر الحفظ، الصلاحية للمدير الرئيسي"); }
   }
 

@@ -1,3 +1,4 @@
+import { notifyError, notifySuccess } from "@/lib/action-feedback";
 import { useMemo, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Paperclip, Pencil, Plus, Trash2, TrendingUp } from "lucide-react";
@@ -21,6 +22,7 @@ import {
   readTeacherPoints, teacherPointLabels, type TeacherPointWeights,
   updatePositiveRecord,
 } from "@/lib/people-data";
+import { confirmAction } from "@/components/ui/confirm-dialog";
 
 const periods = [1, 2, 3, 4, 5, 6, 7];
 const today = () => new Date().toISOString().slice(0, 10);
@@ -96,7 +98,7 @@ export function PositiveModule({ userId, canManage = false, roles = [] }: { user
 
   async function upload(file: File) {
     if (!userId) return;
-    try { const path = await uploadExcuseFile(file, userId); setForm((f) => ({ ...f, attachmentPath: path })); toast.success("تم رفع المرفق"); }
+    try { const path = await uploadExcuseFile(file, userId); setForm((f) => ({ ...f, attachmentPath: path })); notifySuccess("تم رفع المرفق"); }
     catch { toast.error("تعذر رفع المرفق"); }
   }
 
@@ -109,7 +111,7 @@ export function PositiveModule({ userId, canManage = false, roles = [] }: { user
     try {
       if (editId) {
         if (!editReason.trim()) { toast.error("يرجى كتابة سبب التعديل"); setSaving(false); return; }
-        if (!window.confirm("هل أنت متأكد من تعديل هذا السجل؟ سيتم تحديث البيانات والإحصائيات المرتبطة به.")) { setSaving(false); return; }
+        if (!(await confirmAction({ destructive: true, title: "هل أنت متأكد من تعديل هذا السجل؟ سيتم تحديث البيانات والإحصائيات المرتبطة به." }))) { setSaving(false); return; }
         await updatePositiveRecord(editId, {
           editReason,
           userId, category: form.category, description: form.description, points: form.points,
@@ -121,7 +123,7 @@ export function PositiveModule({ userId, canManage = false, roles = [] }: { user
         const count = await countTeacherEntriesForDay(userId, form.occurredOn);
         if (count >= limit) { toast.error(`تجاوزت الحد اليومي للتسجيلات (${limit})`); setSaving(false); return; }
         if (await findDuplicatePositive({ studentId: form.studentId, category: form.category, date: form.occurredOn })) {
-          if (!window.confirm("يوجد تسجيل مشابه لنفس الطالب في نفس اليوم. هل تريد المتابعة؟")) { setSaving(false); return; }
+          if (!(await confirmAction({ destructive: true, title: "يوجد تسجيل مشابه لنفس الطالب في نفس اليوم. هل تريد المتابعة؟" }))) { setSaving(false); return; }
         }
         const message = canWriteEncouragement ? (form.encouragement.trim() || null) : null;
         const type = positiveTypes.find((t) => t.name === form.category);
@@ -133,18 +135,22 @@ export function PositiveModule({ userId, canManage = false, roles = [] }: { user
         });
         if (message) toast.success(message, { duration: 6000 });
       }
-      toast.success("تم حفظ السلوك الإيجابي");
+      notifySuccess(editId ? "تم تعديل السجل بنجاح" : "تم تسجيل السلوك الإيجابي بنجاح", [
+        { label: "نوع السلوك", value: form.category },
+        { label: "النقاط", value: form.points },
+        { label: "التاريخ", value: form.occurredOn },
+      ]);
       setOpen(false); setEditReason("");
       qc.invalidateQueries({ queryKey: ["positive-records"] });
       qc.invalidateQueries({ queryKey: ["dashboard"] });
       qc.invalidateQueries({ queryKey: ["boards"] });
-    } catch { toast.error("تعذر الحفظ"); }
+    } catch (error) { notifyError("تعذر حفظ العملية", error instanceof Error ? error.message : undefined, () => { void save(); }); }
     setSaving(false);
   }
 
   async function remove(id: string) {
-    if (!window.confirm("هل تريد حذف السجل؟")) return;
-    try { await deletePositiveRecord(id); toast.success("تم الحذف"); qc.invalidateQueries({ queryKey: ["positive-records"] }); qc.invalidateQueries({ queryKey: ["boards"] }); }
+    if (!(await confirmAction({ destructive: true, title: "هل تريد حذف السجل؟" }))) return;
+    try { await deletePositiveRecord(id); notifySuccess("تم حذف السجل بنجاح"); qc.invalidateQueries({ queryKey: ["positive-records"] }); qc.invalidateQueries({ queryKey: ["boards"] }); }
     catch { toast.error("تعذر الحذف، الصلاحية للمدير"); }
   }
 
@@ -443,7 +449,7 @@ function MotivationSettings({ schoolId, userId, current, onSaved }: {
 
   async function save() {
     if (!schoolId || !userId) return;
-    try { await saveMotivationSettings({ schoolId, dailyLimit, encouragementEnabled: encouragement, seasonLabel: season, userId, deductViolations, teacherRankingEnabled: rankingEnabled, teacherPoints: weights }); toast.success("تم حفظ الإعدادات"); onSaved(); }
+    try { await saveMotivationSettings({ schoolId, dailyLimit, encouragementEnabled: encouragement, seasonLabel: season, userId, deductViolations, teacherRankingEnabled: rankingEnabled, teacherPoints: weights }); notifySuccess("تم حفظ الإعدادات"); onSaved(); }
     catch { toast.error("تعذر الحفظ، الصلاحية للمدير الرئيسي"); }
   }
 

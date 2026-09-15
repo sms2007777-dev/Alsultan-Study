@@ -1,3 +1,4 @@
+import { notifySuccess } from "@/lib/action-feedback";
 import { useEffect, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { AlertTriangle, FolderKanban, Sparkles } from "lucide-react";
@@ -80,7 +81,7 @@ function RecordDialog({ entry, classId, userId, types, close, onSaved }: {
       if (entry.kind === "positive") await addPositive({ studentId: entry.studentId, category, description: notes || category, points, userId });
       if (entry.kind === "violation") { const selected = violationTypes.find((type) => type.name === category); await addViolation({ studentId: entry.studentId, category, description: notes || category, severity, userId, ...(selected ? { behaviorTypeId: selected.id, degree: selected.violation_degree, guideCategory: selected.guide_category } : {}) }); }
       if (entry.kind === "referral") await addCase({ studentId: entry.studentId, title: category || "إحالة طالب", reason: category || "إحالة طالب", description: notes, referrerAction: notes, priority: severity, userId, caseType, occurredAt: new Date(occurredAt).toISOString() });
-      toast.success("تم حفظ السجل");
+      notifySuccess("تم حفظ السجل");
       onSaved();
     } catch { toast.error("تعذر حفظ السجل"); } finally { setBusy(false); }
   }

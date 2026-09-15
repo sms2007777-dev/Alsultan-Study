@@ -1,3 +1,4 @@
+import { notifySuccess } from "@/lib/action-feedback";
 import { useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { History, RotateCcw, Trash2, Undo2 } from "lucide-react";
@@ -9,6 +10,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { formatDate } from "@/components/shared-ui";
 import { adminDeleteRecord, canEditRecord, getEditSettings, getRecordHistory, setRecordCancelled, type RecordEntity } from "@/lib/people-data";
+import { confirmAction } from "@/components/ui/confirm-dialog";
 
 const managerRoles = ["main_admin", "principal", "vice_principal"];
 
@@ -47,21 +49,21 @@ export function RecordActions({ entity, id, isCancelled, canCancel, canRestore, 
   async function cancel() {
     if (!reason.trim()) { toast.error("سبب الإلغاء مطلوب"); return; }
     setBusy(true);
-    try { await setRecordCancelled(entity, id, true, reason); toast.success("تم إلغاء السجل واستبعاده من الإحصائيات"); setCancelOpen(false); setReason(""); refresh(); }
+    try { await setRecordCancelled(entity, id, true, reason); notifySuccess("تم إلغاء السجل بنجاح", [{ label: "ملاحظة", value: "تم استبعاده من الإحصائيات" }]); setCancelOpen(false); setReason(""); refresh(); }
     catch (error) { toast.error(error instanceof Error ? error.message : "تعذر إلغاء السجل"); }
     setBusy(false);
   }
 
   async function restore() {
-    if (!window.confirm("هل أنت متأكد من استعادة هذا السجل؟ سيعود احتسابه في الإحصائيات والنقاط.")) return;
-    try { await setRecordCancelled(entity, id, false); toast.success("تمت استعادة السجل"); refresh(); }
+    if (!(await confirmAction({ destructive: true, title: "هل أنت متأكد من استعادة هذا السجل؟ سيعود احتسابه في الإحصائيات والنقاط." }))) return;
+    try { await setRecordCancelled(entity, id, false); notifySuccess("تمت استعادة السجل بنجاح"); refresh(); }
     catch (error) { toast.error(error instanceof Error ? error.message : "تعذر استعادة السجل"); }
   }
 
   async function hardDelete() {
     const why = window.prompt("سيتم حذف هذا السجل نهائيًا ولا يمكن التراجع. اكتب سبب الحذف:");
     if (why === null) return;
-    try { await adminDeleteRecord(entity, id, why); toast.success("تم حذف السجل نهائيًا"); refresh(); }
+    try { await adminDeleteRecord(entity, id, why); notifySuccess("تم حذف السجل بنجاح"); refresh(); }
     catch (error) { toast.error(error instanceof Error ? error.message : "تعذر حذف السجل"); }
   }
 

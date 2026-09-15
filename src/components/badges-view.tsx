@@ -1,3 +1,4 @@
+import { notifySuccess } from "@/lib/action-feedback";
 import { useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Award, Medal, Plus, Undo2 } from "lucide-react";
@@ -65,7 +66,7 @@ export function BadgesView({ userId, roles }: { userId?: string | undefined; rol
     },
     onSuccess: (badge) => {
       setCelebrate(`${badge.icon} تم منح «${badge.title}» للطالب ${studentName(studentId)} (+${badge.points} نقطة)`);
-      toast.success(`${badge.icon} أحسنت! تم منح الشارة بنجاح`);
+      notifySuccess(`${badge.icon} أحسنت! تم منح الشارة بنجاح`);
       setReason(""); setBadgeId("");
       refresh();
       setTimeout(() => setCelebrate(null), 6000);
@@ -75,7 +76,7 @@ export function BadgesView({ userId, roles }: { userId?: string | undefined; rol
 
   const revoke = useMutation({
     mutationFn: async () => { if (!revoking) return; await revokeBadge(revoking.id, revokeReason); },
-    onSuccess: () => { toast.success("تم إلغاء الشارة وخصم نقاطها"); setRevoking(null); setRevokeReason(""); refresh(); },
+    onSuccess: () => { notifySuccess("تم إلغاء الشارة وخصم نقاطها"); setRevoking(null); setRevokeReason(""); refresh(); },
     onError: (error: Error) => toast.error(error.message || "تعذر إلغاء الشارة"),
   });
 
@@ -89,7 +90,7 @@ export function BadgesView({ userId, roles }: { userId?: string | undefined; rol
         is_active: editing.is_active ?? true, display_order: Number(editing.display_order ?? 0),
       });
     },
-    onSuccess: () => { toast.success("تم حفظ الشارة"); setEditing(null); refresh(); },
+    onSuccess: () => { notifySuccess("تم حفظ الشارة"); setEditing(null); refresh(); },
     onError: (error: Error) => toast.error(error.message || "تعذر حفظ الشارة"),
   });
 
@@ -103,7 +104,7 @@ export function BadgesView({ userId, roles }: { userId?: string | undefined; rol
         is_active: Boolean(rule['is_active'] ?? true), display_order: Number(rule['display_order'] ?? 0),
       });
     },
-    onSuccess: () => { toast.success("تم حفظ القاعدة التلقائية"); setRule(null); refresh(); },
+    onSuccess: () => { notifySuccess("تم حفظ القاعدة التلقائية"); setRule(null); refresh(); },
     onError: (error: Error) => toast.error(error.message || "تعذر حفظ القاعدة"),
   });
 

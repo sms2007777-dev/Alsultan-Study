@@ -1,3 +1,4 @@
+import { notifyError, notifySuccess } from "@/lib/action-feedback";
 import { useMemo, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { CalendarDays, Clock3, FileDown, FileSpreadsheet, Paperclip, Pencil, Plus, Printer, Search, ShieldCheck, Users } from "lucide-react";
@@ -21,6 +22,7 @@ import {
   type AttendanceRecord, type LatenessRecord,
 } from "@/lib/school-data";
 import { logicalAbsenceDays, logicalAbsenceDeduction, logicalFullDayAbsences, logicalPeriodAbsences } from "@/lib/attendance-analytics";
+import { confirmAction } from "@/components/ui/confirm-dialog";
 
 const periods = [1, 2, 3, 4, 5, 6, 7];
 const periodLabels: Record<number, string> = { 1: "الحصة الأولى", 2: "الحصة الثانية", 3: "الحصة الثالثة", 4: "الحصة الرابعة", 5: "الحصة الخامسة", 6: "الحصة السادسة", 7: "الحصة السابعة" };
@@ -404,8 +406,15 @@ function QuickTab({ classes, students, grades, userId, onSaved }: {
     }
     setBusy(false);
     setSelected([]);
-    if (done) { toast.success(`تم تسجيل ${done} ${kind === "absence" ? "غياب" : "تأخر"}${failures.length ? `، وتعذر ${failures.length}` : ""}`); onSaved(); }
-    else toast.error("تعذر حفظ السجلات");
+    if (done) {
+      notifySuccess(kind === "absence" ? "تم تسجيل الغياب بنجاح" : "تم تسجيل التأخر بنجاح", [
+        { label: "عدد الطلاب", value: done },
+        { label: "الفصل", value: classOptions.find((c) => c.id === classId)?.name },
+        { label: "التاريخ", value: date },
+        { label: "تعذر حفظه", value: failures.length || null },
+      ]);
+      onSaved();
+    } else notifyError("تعذر حفظ السجلات", failures[0], () => { void submit(); });
   }
 
   return <div className="space-y-5">
@@ -600,13 +609,13 @@ function RecordDialog({ kind, form, setForm, onClose, grades, classes, students,
     if (form.deduction < 0) { toast.error("درجة الحسم يجب ألا تكون سالبة"); return; }
     if (form.id) {
       if (!form.editReason.trim()) { toast.error("يرجى كتابة سبب التعديل"); return; }
-      if (!window.confirm("هل أنت متأكد من تعديل هذا السجل؟ سيتم تحديث البيانات والإحصائيات المرتبطة به.")) return;
+      if (!(await confirmAction({ destructive: true, title: "هل أنت متأكد من تعديل هذا السجل؟ سيتم تحديث البيانات والإحصائيات المرتبطة به." }))) return;
     }
     setBusy(true);
     try {
       if (kind === "late") {
         const duplicate = await findDuplicateLateness({ studentId: form.studentId, date: form.date, lateType: form.lateType, periodNumber: form.lateType === "class" ? form.period : null, ...(form.id ? { ignoreId: form.id } : {}) });
-        if (duplicate && !window.confirm("يوجد سجل تأخر مطابق لنفس الطالب والتاريخ. هل تريد المتابعة؟")) { setBusy(false); return; }
+        if (duplicate && !(await confirmAction({ destructive: true, title: "يوجد سجل تأخر مطابق لنفس الطالب والتاريخ. هل تريد المتابعة؟" }))) { setBusy(false); return; }
       }
 
       let attachmentPath = form.attachmentPath;
@@ -632,11 +641,19 @@ function RecordDialog({ kind, form, setForm, onClose, grades, classes, students,
         };
         if (form.id) await updateLatenessRecord(form.id, payload); else await saveLateness(payload);
       }
-      toast.success(form.id ? "تم تحديث السجل بنجاح" : "تم حفظ السجل بنجاح");
+      notifySuccess(
+        form.id
+          ? "تم تعديل السجل بنجاح"
+          : kind === "absence" ? "تم تسجيل الغياب بنجاح" : "تم تسجيل التأخر بنجاح",
+        [
+          { label: "نوع السجل", value: kind === "absence" ? "غياب" : "تأخر" },
+          { label: "التاريخ", value: form.date },
+        ],
+      );
       setFile(null);
       onSaved();
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : "تعذر حفظ السجل");
+      notifyError("تعذر حفظ السجل", error instanceof Error ? error.message : undefined, () => { void submit(); });
     } finally { setBusy(false); }
   }
 
