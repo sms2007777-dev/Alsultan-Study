@@ -5,7 +5,9 @@ import { supabase } from "@/integrations/supabase/client";
 export type TanafasStage = { id: string; name: string; order_index: number; is_active: boolean };
 export type TanafasGrade = { id: string; stage_id: string; name: string; order_index: number; is_active: boolean };
 export type TanafasSubject = { id: string; name: string; icon: string; color: string; order_index: number; is_active: boolean };
-export type TanafasOutcome = { id: string; grade_id: string; subject_id: string; title: string; description: string | null; order_index: number; is_active: boolean };
+/** المجال الفرعي — يتفرع من المادة (المجال) */
+export type TanafasSubdomain = { id: string; subject_id: string; name: string; description: string | null; order_index: number; is_active: boolean };
+export type TanafasOutcome = { id: string; grade_id: string | null; subdomain_id: string | null; subject_id: string; title: string; description: string | null; order_index: number; is_active: boolean };
 export type TanafasIndicator = { id: string; outcome_id: string; title: string; description: string | null; points: number; order_index: number; is_active: boolean };
 export type TanafasBadge = { id: string; title: string; icon: string; description: string | null; condition_type: string; threshold: number; subject_id: string | null; order_index: number; is_active: boolean };
 export type TanafasLevel = { name: string; min: number; icon: string };
@@ -56,10 +58,11 @@ export const defaultQuotes = [
 
 /** جلب جميع بيانات البرنامج دفعة واحدة */
 export async function getTanafasData() {
-  const [stages, grades, subjects, outcomes, indicators, badges, settings, achievements, students] = await Promise.all([
+  const [stages, grades, subjects, subdomains, outcomes, indicators, badges, settings, achievements, students] = await Promise.all([
     supabase.from("tanafas_stages").select("*").order("order_index"),
     supabase.from("tanafas_grades").select("*").order("order_index"),
     supabase.from("tanafas_subjects").select("*").order("order_index"),
+    supabase.from("tanafas_subdomains").select("*").order("order_index"),
     supabase.from("tanafas_outcomes").select("*").order("order_index"),
     supabase.from("tanafas_indicators").select("*").order("order_index"),
     supabase.from("tanafas_badges").select("*").order("order_index"),
@@ -68,7 +71,7 @@ export async function getTanafasData() {
     supabase.from("students").select("id,full_name,student_number,class_id,classes(name,grades(name))").eq("status", "active").limit(5000),
   ]);
 
-  const first = [stages, grades, subjects, outcomes, indicators, badges, achievements, students].find((r) => r.error);
+  const first = [stages, grades, subjects, subdomains, outcomes, indicators, badges, achievements, students].find((r) => r.error);
   if (first?.error) throw first.error;
 
   const settingsRow = settings.data
@@ -83,6 +86,7 @@ export async function getTanafasData() {
     stages: (stages.data ?? []) as TanafasStage[],
     grades: (grades.data ?? []) as TanafasGrade[],
     subjects: (subjects.data ?? []) as TanafasSubject[],
+    subdomains: (subdomains.data ?? []) as TanafasSubdomain[],
     outcomes: (outcomes.data ?? []) as TanafasOutcome[],
     indicators: (indicators.data ?? []) as TanafasIndicator[],
     badges: (badges.data ?? []) as TanafasBadge[],
@@ -149,7 +153,43 @@ export async function removeAchievements(ids: string[]) {
   if (error) throw error;
 }
 
-type TableName = "tanafas_stages" | "tanafas_grades" | "tanafas_subjects" | "tanafas_outcomes" | "tanafas_indicators" | "tanafas_badges";
+type TableName = "tanafas_stages" | "tanafas_grades" | "tanafas_subjects" | "tanafas_subdomains" | "tanafas_outcomes" | "tanafas_indicators" | "tanafas_badges";
+
+const duplicateMessage = "يوجد سجل مطابق محفوظ مسبقًا بنفس البيانات.";
+
+function wrapError(error: { code?: string; message: string }): Error {
+  if (error.code === "23505") return new Error(duplicateMessage);
+  return new Error(error.message);
+}
+
+/** حفظ المادة/المجال (المادة هي المجال نفسه) */
+export async function saveSubject(input: { id?: string; name: string; icon?: string; orderIndex: number; isActive?: boolean; schoolId?: string | null }) {
+  const name = input.name.trim();
+  if (!name) throw new Error("اكتب اسم المادة / المجال");
+  const row = { name, icon: input.icon?.trim() || "📘", order_index: input.orderIndex, is_active: input.isActive ?? true };
+  const { error } = input.id
+    ? await supabase.from("tanafas_subjects").update(row).eq("id", input.id)
+    : await supabase.from("tanafas_subjects").insert({ ...row, school_id: input.schoolId ?? null });
+  if (error) throw wrapError(error);
+}
+
+/** حفظ المجال الفرعي تحت المادة/المجال */
+export async function saveSubdomain(input: { id?: string; subjectId: string; name: string; orderIndex: number; isActive?: boolean; userId?: string | undefined }) {
+  const name = input.name.trim();
+  if (!input.subjectId) throw new Error("اختر المادة / المجال أولًا");
+  if (!name) throw new Error("اكتب اسم المجال الفرعي");
+  const row = { subject_id: input.subjectId, name, order_index: input.orderIndex, is_active: input.isActive ?? true };
+  const { error } = input.id
+    ? await supabase.from("tanafas_subdomains").update(row).eq("id", input.id)
+    : await supabase.from("tanafas_subdomains").insert({ ...row, created_by: input.userId ?? null });
+  if (error) throw wrapError(error);
+}
+
+/** إعادة ترتيب عناصر أي مستوى */
+export async function reorderRow(table: TableName, id: string, orderIndex: number) {
+  const { error } = await supabase.from(table).update({ order_index: orderIndex } as never).eq("id", id);
+  if (error) throw error;
+}
 
 export async function saveCatalogRow(table: TableName, values: Record<string, unknown>, id?: string) {
   const query = id
@@ -159,10 +199,15 @@ export async function saveCatalogRow(table: TableName, values: Record<string, un
   if (error) throw error;
 }
 
+/**
+ * حفظ ناتج التعلم ومؤشراته تحت المجال الفرعي.
+ * التسلسل: المادة/المجال ← المجال الفرعي ← ناتج التعلم ← المؤشر ← نقاط الناتج.
+ */
 export async function saveOutcomeWithIndicators(input: {
   outcomeId?: string;
-  gradeId: string;
+  subdomainId: string;
   subjectId: string;
+  gradeId?: string | null;
   title: string;
   description?: string | null;
   orderIndex: number;
@@ -172,21 +217,29 @@ export async function saveOutcomeWithIndicators(input: {
   userId?: string | undefined;
 }) {
   const list = input.indicators.map((i) => ({ ...i, title: i.title.trim() })).filter((i) => i.title);
+  if (!input.subdomainId) throw new Error("اختر المجال الفرعي");
   if (!input.title.trim()) throw new Error("اكتب ناتج التعلم");
   if (!list.length) throw new Error("أضف مؤشرًا واحدًا على الأقل");
+  const seen = new Set<string>();
+  for (const item of list) {
+    const key = item.title.toLowerCase();
+    if (seen.has(key)) throw new Error(`المؤشر «${item.title}» مكرر داخل هذا الناتج.`);
+    seen.add(key);
+  }
 
   let outcomeId = input.outcomeId;
   const outcomeRow = {
-    grade_id: input.gradeId, subject_id: input.subjectId, title: input.title.trim(),
-    description: input.description?.trim() || null, order_index: input.orderIndex, is_active: true,
+    subdomain_id: input.subdomainId, subject_id: input.subjectId, grade_id: input.gradeId ?? null,
+    title: input.title.trim(), description: input.description?.trim() || null,
+    order_index: input.orderIndex, is_active: true,
   };
   if (outcomeId) {
     const { error } = await supabase.from("tanafas_outcomes").update(outcomeRow).eq("id", outcomeId);
-    if (error) throw error;
+    if (error) throw wrapError(error);
   } else {
     const { data, error } = await supabase.from("tanafas_outcomes")
       .insert({ ...outcomeRow, created_by: input.userId ?? null }).select("id").single();
-    if (error) throw error;
+    if (error) throw wrapError(error);
     outcomeId = data.id;
   }
 
@@ -197,16 +250,40 @@ export async function saveOutcomeWithIndicators(input: {
   for (const [index, item] of existing.entries()) {
     const { error } = await supabase.from("tanafas_indicators")
       .update({ title: item.title, points: base, order_index: index + 1, is_active: true }).eq("id", item.id!);
-    if (error) throw error;
+    if (error) throw wrapError(error);
   }
   if (fresh.length) {
     const { error } = await supabase.from("tanafas_indicators").insert(fresh.map((item, index) => ({
       outcome_id: outcomeId!, title: item.title, description: null, points: base,
       order_index: existing.length + index + 1, is_active: true, created_by: input.userId ?? null,
     })));
-    if (error) throw error;
+    if (error) throw wrapError(error);
   }
   return outcomeId!;
+}
+
+/** حذف مؤشر واحد من ناتج التعلم */
+export async function deleteIndicator(id: string) {
+  const { error } = await supabase.from("tanafas_indicators").delete().eq("id", id);
+  if (error) throw error;
+}
+
+/** عدد سجلات الرصد المرتبطة بعنصر قبل الحذف */
+export async function countAchievementsFor(scope: { subjectId?: string; subdomainId?: string; outcomeId?: string; indicatorId?: string }, data: TanafasData) {
+  const outcomeIds = new Set(
+    data.outcomes
+      .filter((o) =>
+        (scope.outcomeId ? o.id === scope.outcomeId : true) &&
+        (scope.subdomainId ? o.subdomain_id === scope.subdomainId : true) &&
+        (scope.subjectId ? o.subject_id === scope.subjectId : true))
+      .map((o) => o.id),
+  );
+  const indicatorIds = new Set(
+    data.indicators
+      .filter((i) => (scope.indicatorId ? i.id === scope.indicatorId : outcomeIds.has(i.outcome_id)))
+      .map((i) => i.id),
+  );
+  return data.achievements.filter((a) => indicatorIds.has(a.indicator_id)).length;
 }
 
 export async function deleteCatalogRow(table: TableName, id: string) {
@@ -258,8 +335,8 @@ export function computeTanafas(data: TanafasData, filters: TanafasFilters = {}) 
     const outcome = outcomeById.get(indicator.outcome_id);
     if (!outcome) return false;
     if (filters.subjectId && outcome.subject_id !== filters.subjectId) return false;
-    if (filters.gradeId && outcome.grade_id !== filters.gradeId) return false;
-    if (filters.stageId) {
+    if (filters.gradeId && outcome.grade_id && outcome.grade_id !== filters.gradeId) return false;
+    if (filters.stageId && outcome.grade_id) {
       const grade = data.grades.find((g) => g.id === outcome.grade_id);
       if (!grade || grade.stage_id !== filters.stageId) return false;
     }

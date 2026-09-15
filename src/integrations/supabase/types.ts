@@ -2400,10 +2400,11 @@ export type Database = {
           created_at: string
           created_by: string | null
           description: string | null
-          grade_id: string
+          grade_id: string | null
           id: string
           is_active: boolean
           order_index: number
+          subdomain_id: string | null
           subject_id: string
           title: string
           updated_at: string
@@ -2412,10 +2413,11 @@ export type Database = {
           created_at?: string
           created_by?: string | null
           description?: string | null
-          grade_id: string
+          grade_id?: string | null
           id?: string
           is_active?: boolean
           order_index?: number
+          subdomain_id?: string | null
           subject_id: string
           title: string
           updated_at?: string
@@ -2424,10 +2426,11 @@ export type Database = {
           created_at?: string
           created_by?: string | null
           description?: string | null
-          grade_id?: string
+          grade_id?: string | null
           id?: string
           is_active?: boolean
           order_index?: number
+          subdomain_id?: string | null
           subject_id?: string
           title?: string
           updated_at?: string
@@ -2445,6 +2448,13 @@ export type Database = {
             columns: ["grade_id"]
             isOneToOne: false
             referencedRelation: "tanafas_grades"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "tanafas_outcomes_subdomain_id_fkey"
+            columns: ["subdomain_id"]
+            isOneToOne: false
+            referencedRelation: "tanafas_subdomains"
             referencedColumns: ["id"]
           },
           {
@@ -2535,6 +2545,67 @@ export type Database = {
             columns: ["school_id"]
             isOneToOne: false
             referencedRelation: "schools"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      tanafas_subdomains: {
+        Row: {
+          created_at: string
+          created_by: string | null
+          description: string | null
+          id: string
+          is_active: boolean
+          name: string
+          order_index: number
+          school_id: string | null
+          subject_id: string
+          updated_at: string
+        }
+        Insert: {
+          created_at?: string
+          created_by?: string | null
+          description?: string | null
+          id?: string
+          is_active?: boolean
+          name: string
+          order_index?: number
+          school_id?: string | null
+          subject_id: string
+          updated_at?: string
+        }
+        Update: {
+          created_at?: string
+          created_by?: string | null
+          description?: string | null
+          id?: string
+          is_active?: boolean
+          name?: string
+          order_index?: number
+          school_id?: string | null
+          subject_id?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "tanafas_subdomains_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "tanafas_subdomains_school_id_fkey"
+            columns: ["school_id"]
+            isOneToOne: false
+            referencedRelation: "schools"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "tanafas_subdomains_subject_id_fkey"
+            columns: ["subject_id"]
+            isOneToOne: false
+            referencedRelation: "tanafas_subjects"
             referencedColumns: ["id"]
           },
         ]
