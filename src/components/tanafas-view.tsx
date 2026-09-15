@@ -119,7 +119,7 @@ function RecordTab({ data, computed, userId }: { data: TanafasData; computed: Ta
   const [saving, setSaving] = useState(false);
 
   const term = contentSearch.trim().toLowerCase();
-  const eligibleOutcomes = data.outcomes.filter((o) => o.is_active && (!gradeId || !o.grade_id || o.grade_id === gradeId));
+  const eligibleOutcomes = data.outcomes.filter((o) => o.is_active && (!gradeId || o.grade_id === gradeId));
   const eligibleSubdomainIds = new Set(eligibleOutcomes.map((o) => o.subdomain_id).filter(Boolean));
   const eligibleSubjectIds = new Set(eligibleOutcomes.map((o) => o.subject_id));
   const subjects = data.subjects.filter((s) => s.is_active && (!gradeId || eligibleSubjectIds.has(s.id)));
@@ -127,7 +127,7 @@ function RecordTab({ data, computed, userId }: { data: TanafasData; computed: Ta
     .filter((d) => d.is_active && (!subjectId || d.subject_id === subjectId) && (!gradeId || eligibleSubdomainIds.has(d.id)))
     .sort((a, b) => a.order_index - b.order_index);
   const outcomes = data.outcomes
-    .filter((o) => o.is_active && (!gradeId || !o.grade_id || o.grade_id === gradeId) && (!subdomainId || o.subdomain_id === subdomainId) && (!term || o.title.toLowerCase().includes(term)))
+    .filter((o) => o.is_active && (!gradeId || o.grade_id === gradeId) && (!subdomainId || o.subdomain_id === subdomainId) && (!term || o.title.toLowerCase().includes(term)))
     .sort((a, b) => a.order_index - b.order_index);
   const indicators = data.indicators
     .filter((i) => i.is_active && i.outcome_id === outcomeId)
@@ -542,8 +542,11 @@ function QuickContentBuilder({ data, userId, onSaved }: { data: TanafasData; use
         { label: "نقاط الناتج", value: points },
       ],
     }, () => saveTanafasContentBundle({ gradeId, subjectId, subdomainName, outcomeTitle, points, indicators: filled, userId }));
+    if (result.ok) {
+      await onSaved();
+      reset();
+    }
     setSaving(false);
-    if (result.ok) { reset(); onSaved(); }
   }
 
   return <section className="rounded-lg border-2 border-primary/30 bg-card p-4">
