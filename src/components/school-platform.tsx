@@ -49,7 +49,7 @@ import { ReferralsView } from "@/components/referrals-view";
 import { AttendanceModule } from "@/components/attendance-views";
 import { PermitsView } from "@/components/permits-view";
 import { applyPrimaryColor, colorPresets, fontOptions, fontScales, useAppearance } from "@/lib/appearance";
-import { primaryRole, getStaffList, routeCase, acknowledgeCase, getMyNotifications, markNotificationRead, getBehaviorTypes } from "@/lib/people-data";
+import { primaryRole, getStaffList, routeCase, acknowledgeCase, getMyNotifications, markNotificationRead, getBehaviorTypes, getMyTanafasAccess } from "@/lib/people-data";
 import { logicalAbsenceDays, logicalFullDayAbsences, logicalPeriodAbsences } from "@/lib/attendance-analytics";
 
 type Section = "dashboard" | "teacher" | "students" | "teachers" | "staff" | "classes" | "discipline" | "alerts" | "attendance" | "permits" | "participation" | "tanafas" | "positive" | "violations" | "boards" | "motivation" | "badges" | "leaderboard" | "cases" | "communications" | "directorate" | "reports" | "my-reports" | "student-file" | "rules" | "settings" | "audit" | "cancelled";
