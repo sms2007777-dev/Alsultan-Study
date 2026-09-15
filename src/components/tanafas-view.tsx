@@ -560,16 +560,6 @@ function OutcomeBuilder({ data, userId, onSaved }: { data: TanafasData; userId: 
   </section>;
 }
 
-function LegacyManageExtras() {
-  return null;
-}
-
-function UnusedManageTail({ data, userId, edit, setEdit, refresh }: { data: TanafasData; userId: string | undefined; edit: EditState; setEdit: (v: EditState) => void; refresh: () => void }) {
-  return <div>
-    <SettingsPanel data={data} userId={userId} onSaved={refresh} />
-    {edit && <EditDialog data={data} state={edit} close={() => setEdit(null)} onSaved={() => { setEdit(null); refresh(); }} />}
-  </div>;
-}
 
 function Section({ title, headers, rows, onAdd }: { title: string; headers: string[]; rows: React.ReactNode[][]; onAdd: () => void }) {
   return <section className="rounded-lg border bg-card p-4">
