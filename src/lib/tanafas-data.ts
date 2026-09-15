@@ -262,7 +262,9 @@ export async function saveTanafasContentBundle(input: {
     .ilike("title", input.outcomeTitle.trim())
     .maybeSingle();
   if (duplicateOutcome.error) throw duplicateOutcome.error;
-  if (duplicateOutcome.data) throw new Error("ناتج التعلم محفوظ مسبقًا داخل هذا المجال الفرعي.");
+  if (duplicateOutcome.data && duplicateOutcome.data.id !== input.outcomeId) {
+    throw new Error("ناتج التعلم محفوظ مسبقًا داخل هذا المجال الفرعي.");
+  }
 
   const outcomeCount = await supabase
     .from("tanafas_outcomes")
@@ -271,6 +273,7 @@ export async function saveTanafasContentBundle(input: {
   if (outcomeCount.error) throw outcomeCount.error;
 
   const outcomeId = await saveOutcomeWithIndicators({
+    ...(input.outcomeId ? { outcomeId: input.outcomeId } : {}),
     subdomainId,
     subjectId: input.subjectId,
     gradeId: input.gradeId,
