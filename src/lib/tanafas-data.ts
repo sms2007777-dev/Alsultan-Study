@@ -118,6 +118,8 @@ export async function awardIndicator(input: {
   teacherId: string;
   students: { id: string; classId: string | null }[];
   note?: string;
+  /** تحديث تقييم موجود بدل تجاهله */
+  overwrite?: boolean;
 }) {
   if (!input.students.length) return 0;
   const rows = input.students.map((s) => ({
@@ -130,7 +132,7 @@ export async function awardIndicator(input: {
   }));
   const { data, error } = await supabase
     .from("tanafas_achievements")
-    .upsert(rows, { onConflict: "student_id,indicator_id", ignoreDuplicates: true })
+    .upsert(rows, { onConflict: "student_id,indicator_id", ignoreDuplicates: !input.overwrite })
     .select("id");
   if (error) throw error;
   return data?.length ?? rows.length;

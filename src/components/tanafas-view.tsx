@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { FileDown, FileSpreadsheet, Plus, Printer, Search, Settings2, Sparkles, Star, Trash2 } from "lucide-react";
+import { FileDown, FileSpreadsheet, Plus, Printer, Search, Settings2, Sparkles, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -17,7 +17,7 @@ import { runAction } from "@/lib/action-feedback";
 import { downloadOfficialReport, printOfficialReport } from "@/lib/official-pdf";
 import {
   awardIndicator, computeTanafas, conditionLabels, deleteCatalogRow, earnedBadges, getTanafasData,
-  levelFor, removeAchievement, saveCatalogRow, saveTanafasSettings,
+  levelFor, removeAchievement, removeAchievements, saveCatalogRow, saveTanafasSettings,
   type TanafasComputed, type TanafasData, type TanafasFilters, type TanafasLevel,
 } from "@/lib/tanafas-data";
 
@@ -47,7 +47,7 @@ export function TanafasView({ userId, roles }: { userId: string | undefined; rol
     </div>
     <ScopeFilters data={data} filters={filters} setFilters={setFilters} />
     <Tabs defaultValue={isStudent ? "student" : canRecord ? "record" : "heroes"} dir="rtl" className="mt-5">
-      <TabsList className="flex-wrap">
+      <TabsList className="flex h-auto w-full justify-start gap-1 overflow-x-auto whitespace-nowrap p-1 sm:flex-wrap sm:justify-center [&>*]:shrink-0 [&>*]:text-xs sm:[&>*]:text-sm">
         {canRecord && <TabsTrigger value="record">⚡ الرصد السريع</TabsTrigger>}
         <TabsTrigger value="heroes">🏆 أبطال تنافس</TabsTrigger>
         <TabsTrigger value="classes">🏫 تنافس الفصول</TabsTrigger>
@@ -96,6 +96,15 @@ function Podium({ rows }: { rows: { name: string; note: string; points: number }
 }
 
 // ================= الرصد السريع =================
+const scoreLabels: Record<number, string> = { 1: "مقبول", 2: "جيد", 3: "جيد جدًا", 4: "متميز", 5: "ممتاز" };
+const scoreColors: Record<number, string> = {
+  1: "bg-destructive/10 text-destructive border-destructive/40",
+  2: "bg-amber-500/10 text-amber-600 border-amber-500/40",
+  3: "bg-sky-500/10 text-sky-600 border-sky-500/40",
+  4: "bg-emerald-500/10 text-emerald-600 border-emerald-500/40",
+  5: "bg-primary/15 text-primary border-primary/50",
+};
+
 function RecordTab({ data, computed, userId }: { data: TanafasData; computed: TanafasComputed; userId: string | undefined }) {
   const qc = useQueryClient();
   const [gradeId, setGradeId] = useState("");
@@ -112,7 +121,7 @@ function RecordTab({ data, computed, userId }: { data: TanafasData; computed: Ta
   const indicator = data.indicators.find((i) => i.id === indicatorId);
   const classes = [...new Map(data.students.filter((s) => s.class_id).map((s) => [s.class_id!, [s.grade_name, s.class_name].filter(Boolean).join(" / ")])).entries()];
 
-  const done = useMemo(() => new Set(data.achievements.filter((a) => a.indicator_id === indicatorId).map((a) => a.student_id)), [data.achievements, indicatorId]);
+  const doneRows = useMemo(() => new Map(data.achievements.filter((a) => a.indicator_id === indicatorId).map((a) => [a.student_id, a])), [data.achievements, indicatorId]);
   const students = useMemo(() => {
     const term = search.trim().toLowerCase();
     return data.students
@@ -121,65 +130,90 @@ function RecordTab({ data, computed, userId }: { data: TanafasData; computed: Ta
   }, [data.students, classId, search]);
 
   const toggle = (id: string) => setSelected((prev) => { const next = new Set(prev); next.has(id) ? next.delete(id) : next.add(id); return next; });
-  const pending = students.filter((s) => !done.has(s.id));
 
-  async function submit(ids: string[]) {
+  async function submit(ids: string[], score: number) {
     if (!userId) return;
     if (!indicator) { toast.error("اختر المؤشر أولًا"); return; }
     if (!ids.length) { toast.error("حدد طالبًا واحدًا على الأقل"); return; }
-    if (!(await confirmAction({ title: "رصد إنجاز المؤشر", description: `سيتم منح ${indicator.points} نقطة لعدد ${ids.length} طالب.`, confirmLabel: "رصد الإنجاز", cancelLabel: "إلغاء" }))) return;
+    if (ids.length > 1 && !(await confirmAction({ title: "رصد التقييم", description: `سيتم منح ${score} نقاط (${scoreLabels[score]}) لعدد ${ids.length} طالب.`, confirmLabel: "رصد الإنجاز", cancelLabel: "إلغاء" }))) return;
     setSaving(true);
     const result = await runAction(
       {
-        key: `tanafas:${indicatorId}:${ids.join(",").slice(0, 60)}`,
-        success: "تم رصد إنجاز المؤشر بنجاح",
+        key: `tanafas:${indicatorId}:${score}:${ids.join(",").slice(0, 60)}`,
+        success: "تم رصد التقييم بنجاح",
         error: "تعذر رصد الإنجاز",
-        summary: [{ label: "المؤشر", value: indicator.title }, { label: "عدد الطلاب", value: ids.length }, { label: "النقاط لكل طالب", value: indicator.points }],
+        summary: [{ label: "المؤشر", value: indicator.title }, { label: "عدد الطلاب", value: ids.length }, { label: "التقييم", value: `${score} — ${scoreLabels[score]}` }],
       },
-      () => awardIndicator({ indicatorId, points: indicator.points, teacherId: userId, students: ids.map((id) => ({ id, classId: data.students.find((s) => s.id === id)?.class_id ?? null })) }),
+      () => awardIndicator({ indicatorId, points: score, teacherId: userId, overwrite: true, students: ids.map((id) => ({ id, classId: data.students.find((s) => s.id === id)?.class_id ?? null })) }),
     );
     setSaving(false);
     if (result.ok) { setSelected(new Set()); qc.invalidateQueries({ queryKey: ["tanafas"] }); }
   }
 
   async function undo(studentId: string) {
-    const row = data.achievements.find((a) => a.indicator_id === indicatorId && a.student_id === studentId);
+    const row = doneRows.get(studentId);
     if (!row) return;
-    if (!(await confirmAction({ title: "التراجع عن الرصد", description: "سيتم حذف إنجاز هذا المؤشر للطالب وخصم نقاطه.", confirmLabel: "تراجع", cancelLabel: "إلغاء", destructive: true }))) return;
-    await runAction({ key: `tanafas-undo:${row.id}`, success: "تم التراجع عن الرصد" }, () => removeAchievement(row.id));
+    if (!(await confirmAction({ title: "حذف التقييم", description: "سيتم حذف تقييم هذا المؤشر للطالب وخصم نقاطه.", confirmLabel: "حذف", cancelLabel: "إلغاء", destructive: true }))) return;
+    await runAction({ key: `tanafas-undo:${row.id}`, success: "تم حذف التقييم" }, () => removeAchievement(row.id));
     qc.invalidateQueries({ queryKey: ["tanafas"] });
   }
+
+  async function clearAll() {
+    const ids = students.map((s) => doneRows.get(s.id)?.id).filter((v): v is string => Boolean(v));
+    if (!ids.length) { toast.error("لا توجد تقييمات لحذفها"); return; }
+    if (!(await confirmAction({ title: "حذف تقييمات الجميع", description: `سيتم حذف ${ids.length} تقييمًا لهذا المؤشر.`, confirmLabel: "حذف الكل", cancelLabel: "إلغاء", destructive: true }))) return;
+    await runAction({ key: `tanafas-clear:${indicatorId}`, success: "تم حذف تقييمات الجميع" }, () => removeAchievements(ids));
+    setSelected(new Set());
+    qc.invalidateQueries({ queryKey: ["tanafas"] });
+  }
+
+  const targets = selected.size ? [...selected] : students.map((s) => s.id);
+  const rated = students.filter((s) => doneRows.has(s.id)).length;
 
   return <div className="mt-4 space-y-5">
     <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
       <div><Label>الصف</Label><Select value={gradeId} onValueChange={(v) => { setGradeId(v); setOutcomeId(""); setIndicatorId(""); }}><SelectTrigger><SelectValue placeholder="اختر الصف" /></SelectTrigger><SelectContent>{data.grades.map((g) => <SelectItem key={g.id} value={g.id}>{g.name}</SelectItem>)}</SelectContent></Select></div>
       <div><Label>المادة</Label><Select value={subjectId} onValueChange={(v) => { setSubjectId(v); setOutcomeId(""); setIndicatorId(""); }}><SelectTrigger><SelectValue placeholder="اختر المادة" /></SelectTrigger><SelectContent>{data.subjects.map((s) => <SelectItem key={s.id} value={s.id}>{s.icon} {s.name}</SelectItem>)}</SelectContent></Select></div>
       <div><Label>ناتج التعلم</Label><Select value={outcomeId} onValueChange={(v) => { setOutcomeId(v); setIndicatorId(""); }}><SelectTrigger><SelectValue placeholder="اختر الناتج" /></SelectTrigger><SelectContent>{outcomes.map((o) => <SelectItem key={o.id} value={o.id}>{o.title}</SelectItem>)}</SelectContent></Select></div>
-      <div><Label>المؤشر</Label><Select value={indicatorId} onValueChange={setIndicatorId}><SelectTrigger><SelectValue placeholder="اختر المؤشر" /></SelectTrigger><SelectContent>{indicators.map((i) => <SelectItem key={i.id} value={i.id}>{i.title} — {i.points} نقطة</SelectItem>)}</SelectContent></Select></div>
+      <div><Label>المؤشر</Label><Select value={indicatorId} onValueChange={setIndicatorId}><SelectTrigger><SelectValue placeholder="اختر المؤشر" /></SelectTrigger><SelectContent>{indicators.map((i) => <SelectItem key={i.id} value={i.id}>{i.title}</SelectItem>)}</SelectContent></Select></div>
       <div><Label>الفصل</Label><Select value={classId} onValueChange={setClassId}><SelectTrigger><SelectValue placeholder="اختر الفصل" /></SelectTrigger><SelectContent>{classes.map(([id, name]) => <SelectItem key={id} value={id}>{name}</SelectItem>)}</SelectContent></Select></div>
     </div>
 
     {!indicatorId ? <Empty title="اختر المؤشر للبدء" subtitle="الصف ← المادة ← ناتج التعلم ← المؤشر ← رصد الطلاب." /> : <>
-      <div className="flex flex-wrap items-center gap-2 rounded-lg border bg-muted/40 p-3">
-        <div className="relative flex-1 min-w-52"><Search className="absolute right-3 top-2.5 size-4 text-muted-foreground" /><Input className="pr-9" placeholder="بحث باسم الطالب أو رقمه" value={search} onChange={(e) => setSearch(e.target.value)} /></div>
-        <Button variant="outline" onClick={() => setSelected(new Set(pending.map((s) => s.id)))}>تحديد الجميع</Button>
-        <Button variant="outline" onClick={() => setSelected(new Set())}>مسح التحديد</Button>
-        <Button disabled={saving || !selected.size} onClick={() => submit([...selected])}><Sparkles /> ⚡ رصد الإنجاز للمحددين ({selected.size})</Button>
+      <div className="space-y-3 rounded-lg border bg-muted/40 p-3">
+        <div className="relative"><Search className="absolute right-3 top-2.5 size-4 text-muted-foreground" /><Input className="pr-9" placeholder="بحث باسم الطالب أو رقمه" value={search} onChange={(e) => setSearch(e.target.value)} /></div>
+        <div className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap">
+          <Button variant="outline" size="sm" onClick={() => setSelected(new Set(students.map((s) => s.id)))}>تحديد الجميع</Button>
+          <Button variant="outline" size="sm" onClick={() => setSelected(new Set())}>مسح التحديد</Button>
+          <Button size="sm" disabled={saving} onClick={() => submit(targets, 5)}><Sparkles className="size-4" /> منح ٥ للجميع{selected.size ? ` (${selected.size})` : ""}</Button>
+          <Button size="sm" variant="destructive" onClick={clearAll}><Trash2 className="size-4" /> حذف تقييمات الجميع</Button>
+        </div>
+        <div className="flex flex-wrap gap-2">
+          {[1, 2, 3, 4, 5].map((n) => <Button key={n} size="sm" variant="outline" disabled={saving} className={scoreColors[n]} onClick={() => submit(targets, n)}>
+            {n} · {scoreLabels[n]}
+          </Button>)}
+        </div>
+        <p className="text-xs text-muted-foreground">التقييم من ١ (مقبول) إلى ٥ (ممتاز). الأزرار أعلاه تُطبَّق على الطلاب المحددين، أو على جميع طلاب القائمة عند عدم التحديد.</p>
       </div>
       <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">{students.map((s) => {
-        const achieved = done.has(s.id);
+        const row = doneRows.get(s.id);
         const checked = selected.has(s.id);
-        return <div key={s.id} className={`flex items-center gap-3 rounded-lg border p-3 ${achieved ? "border-primary/60 bg-primary/5" : checked ? "border-primary bg-muted" : "bg-card"}`}>
-          <button type="button" className="min-w-0 flex-1 text-right" onClick={() => !achieved && toggle(s.id)} disabled={achieved}>
-            <span className="block truncate font-bold">{s.full_name}</span>
-            <span className="block text-xs text-muted-foreground">{s.student_number} · {[s.grade_name, s.class_name].filter(Boolean).join(" / ")}</span>
-          </button>
-          {achieved
-            ? <><Badge>✅ تم الإنجاز</Badge><Button size="sm" variant="ghost" onClick={() => undo(s.id)}>تراجع</Button></>
-            : <Button size="sm" variant={checked ? "default" : "outline"} onClick={() => submit([s.id])}><Star className="size-4" /> تم الإتقان</Button>}
+        return <div key={s.id} className={`rounded-lg border p-3 ${row ? "border-primary/50 bg-primary/5" : checked ? "border-primary bg-muted" : "bg-card"}`}>
+          <div className="flex items-center gap-2">
+            <button type="button" className="min-w-0 flex-1 text-right" onClick={() => toggle(s.id)}>
+              <span className="block truncate font-bold">{s.full_name}</span>
+              <span className="block truncate text-xs text-muted-foreground">{s.student_number} · {[s.grade_name, s.class_name].filter(Boolean).join(" / ")}</span>
+            </button>
+            {row && <><Badge variant="secondary" className="shrink-0">{row.points} · {scoreLabels[row.points] ?? "—"}</Badge>
+              <Button size="icon" variant="ghost" className="shrink-0" onClick={() => undo(s.id)}><Trash2 className="size-4 text-destructive" /></Button></>}
+          </div>
+          <div className="mt-2 grid grid-cols-5 gap-1">
+            {[1, 2, 3, 4, 5].map((n) => <button key={n} type="button" disabled={saving} onClick={() => submit([s.id], n)}
+              className={`rounded-md border py-1.5 text-sm font-bold transition ${row?.points === n ? scoreColors[n] : "bg-background text-muted-foreground hover:bg-muted"}`}>{n}</button>)}
+          </div>
         </div>;
       })}{!students.length && <p className="text-sm text-muted-foreground">لا يوجد طلاب مطابقون.</p>}</div>
-      <Stats items={[["طلاب القائمة", students.length], ["منجزون للمؤشر", students.filter((s) => done.has(s.id)).length], ["المتبقون", pending.length], ["نقاط المؤشر", indicator?.points ?? 0]]} />
+      <Stats items={[["طلاب القائمة", students.length], ["تم تقييمهم", rated], ["المتبقون", students.length - rated], ["المحددون", selected.size]]} />
       <p className="text-xs text-muted-foreground">إجمالي نقاط البرنامج حتى الآن: {computed.totals.points} نقطة.</p>
     </>}
   </div>;
@@ -300,7 +334,18 @@ function ClassBoard({ data, computed }: { data: TanafasData; computed: TanafasCo
 function StudentTab({ data, computed }: { data: TanafasData; computed: TanafasComputed }) {
   const [studentId, setStudentId] = useState("");
   const [search, setSearch] = useState("");
-  const options = computed.students.filter((s) => !search.trim() || s.name.includes(search.trim()) || s.number.includes(search.trim())).slice(0, 60);
+  const [gradeName, setGradeName] = useState("all");
+  const [classId, setClassId] = useState("all");
+  const gradeNames = [...new Set(computed.students.map((s) => s.gradeName).filter(Boolean))];
+  const classOptions = [...new Map(computed.students
+    .filter((s) => gradeName === "all" || s.gradeName === gradeName)
+    .filter((s) => s.classId)
+    .map((s) => [s.classId!, [s.gradeName, s.className].filter(Boolean).join(" / ")])).entries()];
+  const options = computed.students
+    .filter((s) => gradeName === "all" || s.gradeName === gradeName)
+    .filter((s) => classId === "all" || s.classId === classId)
+    .filter((s) => !search.trim() || s.name.includes(search.trim()) || s.number.includes(search.trim()))
+    .slice(0, 100);
   const stat = computed.students.find((s) => s.id === studentId);
   const rank = stat ? computed.students.findIndex((s) => s.id === studentId) + 1 : 0;
   const classPeers = stat ? computed.students.filter((s) => s.classId === stat.classId) : [];
@@ -311,8 +356,10 @@ function StudentTab({ data, computed }: { data: TanafasData; computed: TanafasCo
   const indicatorTitle = (id: string) => data.indicators.find((i) => i.id === id)?.title ?? "مؤشر";
 
   return <div className="mt-4 space-y-5">
-    <div className="grid gap-3 sm:grid-cols-2">
-      <div><Label>بحث</Label><Input placeholder="اسم الطالب أو رقمه" value={search} onChange={(e) => setSearch(e.target.value)} /></div>
+    <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+      <div><Label>الصف</Label><Select value={gradeName} onValueChange={(v) => { setGradeName(v); setClassId("all"); setStudentId(""); }}><SelectTrigger><SelectValue /></SelectTrigger><SelectContent><SelectItem value="all">كل الصفوف</SelectItem>{gradeNames.map((g) => <SelectItem key={g} value={g}>{g}</SelectItem>)}</SelectContent></Select></div>
+      <div><Label>الفصل</Label><Select value={classId} onValueChange={(v) => { setClassId(v); setStudentId(""); }}><SelectTrigger><SelectValue /></SelectTrigger><SelectContent><SelectItem value="all">كل الفصول</SelectItem>{classOptions.map(([id, name]) => <SelectItem key={id} value={id}>{name}</SelectItem>)}</SelectContent></Select></div>
+      <div><Label>بحث بالاسم</Label><Input placeholder="اسم الطالب أو رقمه" value={search} onChange={(e) => setSearch(e.target.value)} /></div>
       <div><Label>الطالب</Label><Select value={studentId} onValueChange={setStudentId}><SelectTrigger><SelectValue placeholder="اختر الطالب" /></SelectTrigger><SelectContent>{options.map((s) => <SelectItem key={s.id} value={s.id}>{s.name} — {s.className}</SelectItem>)}</SelectContent></Select></div>
     </div>
     {!stat ? <Empty title="اختر طالبًا" subtitle="ستظهر نقاطه ومستواه وشاراته وترتيبه." /> : <>
