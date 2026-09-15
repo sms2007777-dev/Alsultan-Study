@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { FileDown, FileSpreadsheet, Plus, Printer, Search, Settings2, Sparkles, Star, Trash2 } from "lucide-react";
+import { FileDown, FileSpreadsheet, Plus, Printer, Search, Settings2, Sparkles, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
