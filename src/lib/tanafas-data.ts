@@ -1,0 +1,322 @@
+import { supabase } from "@/integrations/supabase/client";
+
+/** برنامج «تنافس» — نواتج التعلم والمؤشرات ونقاط الطلاب */
+
+export type TanafasStage = { id: string; name: string; order_index: number; is_active: boolean };
+export type TanafasGrade = { id: string; stage_id: string; name: string; order_index: number; is_active: boolean };
+export type TanafasSubject = { id: string; name: string; icon: string; color: string; order_index: number; is_active: boolean };
+export type TanafasOutcome = { id: string; grade_id: string; subject_id: string; title: string; description: string | null; order_index: number; is_active: boolean };
+export type TanafasIndicator = { id: string; outcome_id: string; title: string; description: string | null; points: number; order_index: number; is_active: boolean };
+export type TanafasBadge = { id: string; title: string; icon: string; description: string | null; condition_type: string; threshold: number; subject_id: string | null; order_index: number; is_active: boolean };
+export type TanafasLevel = { name: string; min: number; icon: string };
+export type TanafasSettings = { id: string; levels: TanafasLevel[]; quotes: string[] };
+
+export type TanafasAchievement = {
+  id: string;
+  student_id: string;
+  indicator_id: string;
+  class_id: string | null;
+  points: number;
+  note: string | null;
+  teacher_id: string;
+  teacher_name: string;
+  achieved_at: string;
+};
+
+export type TanafasStudent = {
+  id: string;
+  full_name: string;
+  student_number: string;
+  class_id: string | null;
+  class_name: string;
+  grade_name: string;
+};
+
+export const conditionLabels: Record<string, string> = {
+  first: "أول مؤشر مُنجز",
+  indicators: "عدد المؤشرات المنجزة",
+  points: "مجموع النقاط",
+  subject_points: "نقاط مادة محددة",
+};
+
+export const defaultLevels: TanafasLevel[] = [
+  { name: "مشارك", min: 0, icon: "🔹" },
+  { name: "متقدم", min: 50, icon: "🔸" },
+  { name: "متميز", min: 120, icon: "⭐" },
+  { name: "متقن", min: 250, icon: "🎖" },
+  { name: "بطل تنافس", min: 400, icon: "🏆" },
+];
+
+export const defaultQuotes = [
+  "كل مؤشر تنجزه… خطوة نحو التميز",
+  "تنافس اليوم… تتميز غدًا",
+  "إنجازك يصنع الفرق",
+  "أتقن، نافس، تميز",
+];
+
+/** جلب جميع بيانات البرنامج دفعة واحدة */
+export async function getTanafasData() {
+  const [stages, grades, subjects, outcomes, indicators, badges, settings, achievements, students] = await Promise.all([
+    supabase.from("tanafas_stages").select("*").order("order_index"),
+    supabase.from("tanafas_grades").select("*").order("order_index"),
+    supabase.from("tanafas_subjects").select("*").order("order_index"),
+    supabase.from("tanafas_outcomes").select("*").order("order_index"),
+    supabase.from("tanafas_indicators").select("*").order("order_index"),
+    supabase.from("tanafas_badges").select("*").order("order_index"),
+    supabase.from("tanafas_settings").select("*").limit(1).maybeSingle(),
+    supabase.from("tanafas_achievements").select("id,student_id,indicator_id,class_id,points,note,teacher_id,achieved_at,profiles!tanafas_achievements_teacher_id_fkey(full_name)").order("achieved_at", { ascending: false }).limit(20000),
+    supabase.from("students").select("id,full_name,student_number,class_id,classes(name,grades(name))").eq("status", "active").limit(5000),
+  ]);
+
+  const first = [stages, grades, subjects, outcomes, indicators, badges, achievements, students].find((r) => r.error);
+  if (first?.error) throw first.error;
+
+  const settingsRow = settings.data
+    ? {
+        id: settings.data.id,
+        levels: (Array.isArray(settings.data.levels) ? settings.data.levels : defaultLevels) as TanafasLevel[],
+        quotes: (Array.isArray(settings.data.quotes) ? settings.data.quotes : defaultQuotes) as string[],
+      }
+    : { id: "", levels: defaultLevels, quotes: defaultQuotes };
+
+  return {
+    stages: (stages.data ?? []) as TanafasStage[],
+    grades: (grades.data ?? []) as TanafasGrade[],
+    subjects: (subjects.data ?? []) as TanafasSubject[],
+    outcomes: (outcomes.data ?? []) as TanafasOutcome[],
+    indicators: (indicators.data ?? []) as TanafasIndicator[],
+    badges: (badges.data ?? []) as TanafasBadge[],
+    settings: settingsRow as TanafasSettings,
+    achievements: (achievements.data ?? []).map((row): TanafasAchievement => ({
+      id: row.id,
+      student_id: row.student_id,
+      indicator_id: row.indicator_id,
+      class_id: row.class_id,
+      points: row.points,
+      note: row.note,
+      teacher_id: row.teacher_id,
+      teacher_name: (row as { profiles?: { full_name?: string } | null }).profiles?.full_name ?? "",
+      achieved_at: row.achieved_at,
+    })),
+    students: (students.data ?? []).map((s): TanafasStudent => ({
+      id: s.id,
+      full_name: s.full_name,
+      student_number: s.student_number,
+      class_id: s.class_id,
+      class_name: s.classes?.name ?? "",
+      grade_name: s.classes?.grades?.name ?? "",
+    })),
+  };
+}
+
+export type TanafasData = Awaited<ReturnType<typeof getTanafasData>>;
+
+/** رصد إنجاز المؤشر لعدة طلاب دفعة واحدة (منع التكرار عبر المفتاح الفريد) */
+export async function awardIndicator(input: {
+  indicatorId: string;
+  points: number;
+  teacherId: string;
+  students: { id: string; classId: string | null }[];
+  note?: string;
+}) {
+  if (!input.students.length) return 0;
+  const rows = input.students.map((s) => ({
+    indicator_id: input.indicatorId,
+    student_id: s.id,
+    class_id: s.classId,
+    points: input.points,
+    teacher_id: input.teacherId,
+    note: input.note?.trim() || null,
+  }));
+  const { data, error } = await supabase
+    .from("tanafas_achievements")
+    .upsert(rows, { onConflict: "student_id,indicator_id", ignoreDuplicates: true })
+    .select("id");
+  if (error) throw error;
+  return data?.length ?? rows.length;
+}
+
+export async function removeAchievement(id: string) {
+  const { error } = await supabase.from("tanafas_achievements").delete().eq("id", id);
+  if (error) throw error;
+}
+
+export async function removeAchievements(ids: string[]) {
+  if (!ids.length) return;
+  const { error } = await supabase.from("tanafas_achievements").delete().in("id", ids);
+  if (error) throw error;
+}
+
+type TableName = "tanafas_stages" | "tanafas_grades" | "tanafas_subjects" | "tanafas_outcomes" | "tanafas_indicators" | "tanafas_badges";
+
+export async function saveCatalogRow(table: TableName, values: Record<string, unknown>, id?: string) {
+  const query = id
+    ? supabase.from(table).update(values).eq("id", id)
+    : supabase.from(table).insert(values as never);
+  const { error } = await query;
+  if (error) throw error;
+}
+
+export async function deleteCatalogRow(table: TableName, id: string) {
+  const { error } = await supabase.from(table).delete().eq("id", id);
+  if (error) throw error;
+}
+
+export async function saveTanafasSettings(input: { id: string; levels: TanafasLevel[]; quotes: string[]; userId?: string | undefined }) {
+  const payload = { levels: input.levels as unknown as never, quotes: input.quotes as unknown as never, updated_by: input.userId ?? null };
+  const { error } = input.id
+    ? await supabase.from("tanafas_settings").update(payload).eq("id", input.id)
+    : await supabase.from("tanafas_settings").insert(payload);
+  if (error) throw error;
+}
+
+// ================= الحسابات =================
+
+export function levelFor(points: number, levels: TanafasLevel[]) {
+  const sorted = [...levels].sort((a, b) => a.min - b.min);
+  let current = sorted[0] ?? defaultLevels[0]!;
+  for (const level of sorted) if (points >= level.min) current = level;
+  return current;
+}
+
+export type TanafasFilters = { stageId?: string; gradeId?: string; subjectId?: string; classId?: string; from?: string; to?: string };
+
+export type StudentStat = {
+  id: string;
+  name: string;
+  number: string;
+  classId: string | null;
+  className: string;
+  gradeName: string;
+  points: number;
+  achieved: number;
+  bySubject: Record<string, number>;
+};
+
+export type ClassStat = { id: string; name: string; points: number; achieved: number; members: number; participants: number; average: number; top: string };
+
+/** تحويل بيانات البرنامج إلى إحصائيات جاهزة للعرض */
+export function computeTanafas(data: TanafasData, filters: TanafasFilters = {}) {
+  const indicatorById = new Map(data.indicators.map((i) => [i.id, i]));
+  const outcomeById = new Map(data.outcomes.map((o) => [o.id, o]));
+
+  const indicatorInScope = (indicatorId: string) => {
+    const indicator = indicatorById.get(indicatorId);
+    if (!indicator) return false;
+    const outcome = outcomeById.get(indicator.outcome_id);
+    if (!outcome) return false;
+    if (filters.subjectId && outcome.subject_id !== filters.subjectId) return false;
+    if (filters.gradeId && outcome.grade_id !== filters.gradeId) return false;
+    if (filters.stageId) {
+      const grade = data.grades.find((g) => g.id === outcome.grade_id);
+      if (!grade || grade.stage_id !== filters.stageId) return false;
+    }
+    return true;
+  };
+
+  const scopedIndicators = data.indicators.filter((i) => indicatorInScope(i.id));
+  const achievements = data.achievements.filter((a) => {
+    if (!indicatorInScope(a.indicator_id)) return false;
+    const day = a.achieved_at.slice(0, 10);
+    if (filters.from && day < filters.from) return false;
+    if (filters.to && day > filters.to) return false;
+    if (filters.classId && a.class_id !== filters.classId) return false;
+    return true;
+  });
+
+  const subjectOf = (indicatorId: string) => {
+    const indicator = indicatorById.get(indicatorId);
+    const outcome = indicator ? outcomeById.get(indicator.outcome_id) : undefined;
+    return outcome?.subject_id ?? "";
+  };
+
+  const studentMap = new Map<string, StudentStat>();
+  for (const s of data.students) {
+    if (filters.classId && s.class_id !== filters.classId) continue;
+    studentMap.set(s.id, { id: s.id, name: s.full_name, number: s.student_number, classId: s.class_id, className: s.class_name, gradeName: s.grade_name, points: 0, achieved: 0, bySubject: {} });
+  }
+  for (const a of achievements) {
+    const stat = studentMap.get(a.student_id);
+    if (!stat) continue;
+    stat.points += a.points;
+    stat.achieved += 1;
+    const subject = subjectOf(a.indicator_id);
+    stat.bySubject[subject] = (stat.bySubject[subject] ?? 0) + a.points;
+  }
+
+  const students = [...studentMap.values()].sort((a, b) => b.points - a.points || b.achieved - a.achieved || a.name.localeCompare(b.name, "ar"));
+
+  const classMap = new Map<string, ClassStat>();
+  for (const s of students) {
+    if (!s.classId) continue;
+    const label = [s.gradeName, s.className].filter(Boolean).join(" / ") || s.className;
+    const row = classMap.get(s.classId) ?? { id: s.classId, name: label, points: 0, achieved: 0, members: 0, participants: 0, average: 0, top: "" };
+    row.points += s.points;
+    row.achieved += s.achieved;
+    row.members += 1;
+    if (s.points > 0) row.participants += 1;
+    if (!row.top && s.points > 0) row.top = s.name;
+    classMap.set(s.classId, row);
+  }
+  const classes = [...classMap.values()].map((c) => ({ ...c, average: c.members ? Math.round((c.points / c.members) * 10) / 10 : 0 })).sort((a, b) => b.points - a.points || b.average - a.average);
+
+  const perIndicator = scopedIndicators.map((indicator) => {
+    const outcome = outcomeById.get(indicator.outcome_id);
+    const count = achievements.filter((a) => a.indicator_id === indicator.id).length;
+    const grade = data.grades.find((g) => g.id === outcome?.grade_id);
+    const subject = data.subjects.find((s) => s.id === outcome?.subject_id);
+    return {
+      id: indicator.id,
+      title: indicator.title,
+      points: indicator.points,
+      outcome: outcome?.title ?? "",
+      subject: subject?.name ?? "",
+      grade: grade?.name ?? "",
+      count,
+      rate: students.length ? Math.round((count / students.length) * 100) : 0,
+    };
+  }).sort((a, b) => b.count - a.count);
+
+  const perSubject = data.subjects.map((subject) => {
+    const points = students.reduce((sum, s) => sum + (s.bySubject[subject.id] ?? 0), 0);
+    const count = achievements.filter((a) => subjectOf(a.indicator_id) === subject.id).length;
+    return { id: subject.id, name: subject.name, icon: subject.icon, points, count };
+  }).sort((a, b) => b.points - a.points);
+
+  const participants = students.filter((s) => s.points > 0).length;
+  const totalPoints = students.reduce((sum, s) => sum + s.points, 0);
+  const possible = students.length * scopedIndicators.length;
+
+  return {
+    students,
+    classes,
+    perIndicator,
+    perSubject,
+    achievements,
+    scopedIndicators,
+    totals: {
+      students: students.length,
+      participants,
+      indicators: scopedIndicators.length,
+      points: totalPoints,
+      achieved: achievements.length,
+      participationRate: students.length ? Math.round((participants / students.length) * 100) : 0,
+      completionRate: possible ? Math.round((achievements.length / possible) * 100) : 0,
+    },
+  };
+}
+
+export type TanafasComputed = ReturnType<typeof computeTanafas>;
+
+/** الشارات التي حققها الطالب حسب شروط المدير */
+export function earnedBadges(stat: StudentStat | undefined, badges: TanafasBadge[]) {
+  if (!stat) return [];
+  return badges.filter((badge) => {
+    if (!badge.is_active) return false;
+    if (badge.condition_type === "first") return stat.achieved >= 1;
+    if (badge.condition_type === "indicators") return stat.achieved >= badge.threshold;
+    if (badge.condition_type === "points") return stat.points >= badge.threshold;
+    if (badge.condition_type === "subject_points") return badge.subject_id ? (stat.bySubject[badge.subject_id] ?? 0) >= badge.threshold : false;
+    return false;
+  });
+}
