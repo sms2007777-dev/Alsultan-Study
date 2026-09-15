@@ -67,16 +67,39 @@ export function TanafasView({ userId, roles }: { userId: string | undefined; rol
   </Module>;
 }
 
-function ScopeFilters({ data, filters, setFilters }: { data: TanafasData; filters: TanafasFilters; setFilters: (f: TanafasFilters) => void }) {
-  const grades = data.grades.filter((g) => !filters.stageId || g.stage_id === filters.stageId);
-  const classes = [...new Map(data.students.filter((s) => s.class_id).map((s) => [s.class_id!, [s.grade_name, s.class_name].filter(Boolean).join(" / ")])).entries()];
-  return <div className="grid gap-3 rounded-lg border p-4 sm:grid-cols-2 lg:grid-cols-6">
-    <div><Label>المرحلة</Label><Select value={filters.stageId ?? "all"} onValueChange={(v) => setFilters({ ...filters, stageId: v === "all" ? undefined : v, gradeId: undefined })}><SelectTrigger><SelectValue /></SelectTrigger><SelectContent><SelectItem value="all">الكل</SelectItem>{data.stages.map((s) => <SelectItem key={s.id} value={s.id}>{s.name}</SelectItem>)}</SelectContent></Select></div>
-    <div><Label>الصف</Label><Select value={filters.gradeId ?? "all"} onValueChange={(v) => setFilters({ ...filters, gradeId: v === "all" ? undefined : v })}><SelectTrigger><SelectValue /></SelectTrigger><SelectContent><SelectItem value="all">الكل</SelectItem>{grades.map((g) => <SelectItem key={g.id} value={g.id}>{g.name}</SelectItem>)}</SelectContent></Select></div>
-    <div><Label>المادة</Label><Select value={filters.subjectId ?? "all"} onValueChange={(v) => setFilters({ ...filters, subjectId: v === "all" ? undefined : v })}><SelectTrigger><SelectValue /></SelectTrigger><SelectContent><SelectItem value="all">الكل</SelectItem>{data.subjects.map((s) => <SelectItem key={s.id} value={s.id}>{s.icon} {s.name}</SelectItem>)}</SelectContent></Select></div>
-    <div><Label>الفصل</Label><Select value={filters.classId ?? "all"} onValueChange={(v) => setFilters({ ...filters, classId: v === "all" ? undefined : v })}><SelectTrigger><SelectValue /></SelectTrigger><SelectContent><SelectItem value="all">الكل</SelectItem>{classes.map(([id, name]) => <SelectItem key={id} value={id}>{name}</SelectItem>)}</SelectContent></Select></div>
-    <div><Label>من تاريخ</Label><Input type="date" value={filters.from ?? ""} onChange={(e) => setFilters({ ...filters, from: e.target.value || undefined })} /></div>
-    <div><Label>إلى تاريخ</Label><Input type="date" value={filters.to ?? ""} onChange={(e) => setFilters({ ...filters, to: e.target.value || undefined })} /></div>
+/** لوحة إحصائيات تنافس مع المتصدرين طلابًا وفصولًا */
+function OverviewPanel({ data, computed }: { data: TanafasData; computed: TanafasComputed }) {
+  const topStudents = computed.students.filter((s) => s.points > 0).slice(0, 5);
+  const topClasses = computed.classes.filter((c) => c.points > 0).slice(0, 5);
+  return <div className="space-y-4">
+    <Stats items={[
+      ["الطلاب المشاركون", computed.totals.participants],
+      ["إجمالي النقاط", computed.totals.points],
+      ["المؤشرات المنجزة", computed.totals.achieved],
+      ["نسبة المشاركة", `${computed.totals.participationRate}%`],
+    ]} />
+    <div className="grid gap-4 lg:grid-cols-2">
+      <section className="rounded-xl border bg-card p-4">
+        <h3 className="mb-3 font-bold">🏅 المتصدرون في النقاط — الطلاب</h3>
+        {topStudents.length ? <ol className="space-y-2">{topStudents.map((s, i) => <li key={s.id} className="flex items-center justify-between gap-2 rounded-lg border p-3">
+          <div className="min-w-0">
+            <p className="break-words font-bold leading-relaxed">{medals[i] ?? `${i + 1}.`} {s.name}</p>
+            <p className="break-words text-xs text-muted-foreground">{[s.gradeName, s.className].filter(Boolean).join(" / ")} · {levelFor(s.points, data.settings.levels).icon} {levelFor(s.points, data.settings.levels).name}</p>
+          </div>
+          <span className="shrink-0 text-lg font-black text-primary">{s.points}</span>
+        </li>)}</ol> : <p className="text-sm text-muted-foreground">لا توجد نقاط مرصودة بعد.</p>}
+      </section>
+      <section className="rounded-xl border bg-card p-4">
+        <h3 className="mb-3 font-bold">🏫 المتصدرون في النقاط — الفصول</h3>
+        {topClasses.length ? <ol className="space-y-2">{topClasses.map((c, i) => <li key={c.id} className="flex items-center justify-between gap-2 rounded-lg border p-3">
+          <div className="min-w-0">
+            <p className="break-words font-bold leading-relaxed">{medals[i] ?? `${i + 1}.`} {c.name}</p>
+            <p className="text-xs text-muted-foreground">{c.participants} مشاركًا · متوسط {c.average} نقطة</p>
+          </div>
+          <span className="shrink-0 text-lg font-black text-primary">{c.points}</span>
+        </li>)}</ol> : <p className="text-sm text-muted-foreground">لا توجد فصول لها نقاط بعد.</p>}
+      </section>
+    </div>
   </div>;
 }
 
