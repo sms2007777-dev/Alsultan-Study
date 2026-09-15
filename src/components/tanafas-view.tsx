@@ -133,7 +133,10 @@ function RecordTab({ data, computed, userId }: { data: TanafasData; computed: Ta
     .filter((i) => i.is_active && i.outcome_id === outcomeId)
     .sort((a, b) => a.order_index - b.order_index);
   const indicator = data.indicators.find((i) => i.id === indicatorId);
-  const classes = [...new Map(data.students.filter((s) => s.class_id && (!gradeId || s.grade_id === gradeId)).map((s) => [s.class_id ?? "", [s.grade_name, s.class_name].filter(Boolean).join(" / ")])).entries()];
+  const inGrade = data.students.filter((s) => s.class_id && s.grade_id === gradeId);
+  const scopedStudents = gradeId && inGrade.length ? inGrade : data.students.filter((s) => s.class_id);
+  const classes = [...new Map(scopedStudents.map((s) => [s.class_id ?? "", [s.grade_name, s.class_name].filter(Boolean).join(" / ")])).entries()]
+    .sort((a, b) => a[1].localeCompare(b[1], "ar"));
 
   const doneRows = useMemo(() => new Map(data.achievements.filter((a) => a.indicator_id === indicatorId).map((a) => [a.student_id, a])), [data.achievements, indicatorId]);
   const students = useMemo(() => {
