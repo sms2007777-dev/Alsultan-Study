@@ -86,6 +86,7 @@ export async function getTanafasData() {
     stages: (stages.data ?? []) as TanafasStage[],
     grades: (grades.data ?? []) as TanafasGrade[],
     subjects: (subjects.data ?? []) as TanafasSubject[],
+    subdomains: (subdomains.data ?? []) as TanafasSubdomain[],
     outcomes: (outcomes.data ?? []) as TanafasOutcome[],
     indicators: (indicators.data ?? []) as TanafasIndicator[],
     badges: (badges.data ?? []) as TanafasBadge[],
