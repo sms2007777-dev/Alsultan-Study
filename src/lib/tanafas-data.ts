@@ -151,7 +151,7 @@ type TableName = "tanafas_stages" | "tanafas_grades" | "tanafas_subjects" | "tan
 
 export async function saveCatalogRow(table: TableName, values: Record<string, unknown>, id?: string) {
   const query = id
-    ? supabase.from(table).update(values).eq("id", id)
+    ? supabase.from(table).update(values as never).eq("id", id)
     : supabase.from(table).insert(values as never);
   const { error } = await query;
   if (error) throw error;
