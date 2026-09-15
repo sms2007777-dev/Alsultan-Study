@@ -180,15 +180,20 @@ function RecordTab({ data, computed, userId }: { data: TanafasData; computed: Ta
   const rated = students.filter((s) => doneRows.has(s.id)).length;
 
   return <div className="mt-4 space-y-5">
-    <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
-      <div><Label>الصف</Label><Select value={gradeId} onValueChange={(v) => { setGradeId(v); setOutcomeId(""); setIndicatorId(""); }}><SelectTrigger><SelectValue placeholder="اختر الصف" /></SelectTrigger><SelectContent>{data.grades.map((g) => <SelectItem key={g.id} value={g.id}>{g.name}</SelectItem>)}</SelectContent></Select></div>
-      <div><Label>المادة</Label><Select value={subjectId} onValueChange={(v) => { setSubjectId(v); setOutcomeId(""); setIndicatorId(""); }}><SelectTrigger><SelectValue placeholder="اختر المادة" /></SelectTrigger><SelectContent>{data.subjects.map((s) => <SelectItem key={s.id} value={s.id}>{s.icon} {s.name}</SelectItem>)}</SelectContent></Select></div>
-      <div><Label>ناتج التعلم</Label><Select value={outcomeId} onValueChange={(v) => { setOutcomeId(v); setIndicatorId(""); }}><SelectTrigger><SelectValue placeholder="اختر الناتج" /></SelectTrigger><SelectContent>{outcomes.map((o) => <SelectItem key={o.id} value={o.id}>{o.title}</SelectItem>)}</SelectContent></Select></div>
-      <div><Label>المؤشر</Label><Select value={indicatorId} onValueChange={setIndicatorId}><SelectTrigger><SelectValue placeholder="اختر المؤشر" /></SelectTrigger><SelectContent>{indicators.map((i) => <SelectItem key={i.id} value={i.id}>{i.title}</SelectItem>)}</SelectContent></Select></div>
-      <div><Label>الفصل</Label><Select value={classId} onValueChange={setClassId}><SelectTrigger><SelectValue placeholder="اختر الفصل" /></SelectTrigger><SelectContent>{classes.map(([id, name]) => <SelectItem key={id} value={id}>{name}</SelectItem>)}</SelectContent></Select></div>
+    <div className="rounded-lg border bg-card p-3">
+      <p className="mb-2 text-xs font-bold text-muted-foreground">📚 المادة / المجال ← 📂 المجال الفرعي ← 🎯 ناتج التعلم ← 🔢 المؤشر</p>
+      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
+        <div><Label>📚 المادة / المجال</Label><Select value={subjectId} onValueChange={(v) => { setSubjectId(v); setSubdomainId(""); setOutcomeId(""); setIndicatorId(""); }}><SelectTrigger><SelectValue placeholder="اختر المادة" /></SelectTrigger><SelectContent>{data.subjects.filter((s) => s.is_active).map((s) => <SelectItem key={s.id} value={s.id}>{s.icon} {s.name}</SelectItem>)}</SelectContent></Select></div>
+        <div><Label>📂 المجال الفرعي</Label><Select value={subdomainId} onValueChange={(v) => { setSubdomainId(v); setOutcomeId(""); setIndicatorId(""); }}><SelectTrigger><SelectValue placeholder="اختر المجال الفرعي" /></SelectTrigger><SelectContent>{subdomains.map((d) => <SelectItem key={d.id} value={d.id}>{d.name}</SelectItem>)}</SelectContent></Select></div>
+        <div><Label>🎯 ناتج التعلم</Label><Select value={outcomeId} onValueChange={(v) => { setOutcomeId(v); setIndicatorId(""); }}><SelectTrigger><SelectValue placeholder="اختر الناتج" /></SelectTrigger><SelectContent>{outcomes.map((o) => <SelectItem key={o.id} value={o.id}>{o.title}</SelectItem>)}</SelectContent></Select></div>
+        <div><Label>🔢 المؤشر</Label><Select value={indicatorId} onValueChange={setIndicatorId}><SelectTrigger><SelectValue placeholder="اختر المؤشر" /></SelectTrigger><SelectContent>{indicators.map((i) => <SelectItem key={i.id} value={i.id}>{i.title} — {i.points} نقطة</SelectItem>)}</SelectContent></Select></div>
+        <div><Label>الفصل</Label><Select value={classId} onValueChange={setClassId}><SelectTrigger><SelectValue placeholder="اختر الفصل" /></SelectTrigger><SelectContent>{classes.map(([id, name]) => <SelectItem key={id} value={id}>{name}</SelectItem>)}</SelectContent></Select></div>
+        <div className="sm:col-span-2 lg:col-span-5"><Label>بحث سريع في نواتج التعلم</Label><div className="relative"><Search className="absolute right-3 top-2.5 size-4 text-muted-foreground" /><Input className="pr-9" placeholder="اكتب جزءًا من ناتج التعلم" value={contentSearch} onChange={(e) => setContentSearch(e.target.value)} /></div></div>
+      </div>
+      {indicator && <p className="mt-2 text-xs text-muted-foreground">⭐ نقاط الناتج المحفوظة لهذا المؤشر: <span className="font-bold text-primary">{indicator.points}</span> — التقييم أدناه يمنح من ١ إلى ٥ نقاط.</p>}
     </div>
 
-    {!indicatorId ? <Empty title="اختر المؤشر للبدء" subtitle="الصف ← المادة ← ناتج التعلم ← المؤشر ← رصد الطلاب." /> : <>
+    {!indicatorId ? <Empty title="اختر المؤشر للبدء" subtitle="المادة / المجال ← المجال الفرعي ← ناتج التعلم ← المؤشر ← رصد الطلاب." /> : <>
       <div className="space-y-3 rounded-lg border bg-muted/40 p-3">
         <div className="relative"><Search className="absolute right-3 top-2.5 size-4 text-muted-foreground" /><Input className="pr-9" placeholder="بحث باسم الطالب أو رقمه" value={search} onChange={(e) => setSearch(e.target.value)} /></div>
         <div className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap">
