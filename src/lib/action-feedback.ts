@@ -1,6 +1,6 @@
 import { toast } from "sonner";
 
-export type ActionSummary = { label: string; value?: string | number | null }[];
+export type ActionSummary = { label: string; value?: string | number | null | undefined }[];
 
 function formatSummary(summary?: ActionSummary) {
   if (!summary) return undefined;
