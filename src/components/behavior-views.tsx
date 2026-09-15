@@ -18,6 +18,7 @@ import {
   getPositiveRecords, getSchoolContext, getStudentList, getViolationRecords, saveBehaviorType,
   updatePositiveRecord, updateViolationRecord,
 } from "@/lib/people-data";
+import { logicalAbsenceDays } from "@/lib/attendance-analytics";
 
 function useStudents() {
   return useQuery({ queryKey: ["student-list"], queryFn: getStudentList });
@@ -291,12 +292,11 @@ export function BoardsView({ canSeeViolations }: { canSeeViolations: boolean }) 
   const className = (id: string | null) => data.classes.find((c) => c.id === id)?.name ?? "—";
 
   const discipline = data.students.map((s) => {
-    const records = data.attendance.filter((a) => a.student_id === s.id);
-    const present = records.filter((a) => a.status === "present").length;
+    const records = logicalAbsenceDays(data.attendance.filter((a) => a.student_id === s.id));
     const late = data.lateness.filter((l) => l.student_id === s.id).length;
-    const rate = records.length ? Math.round((present / records.length) * 100) : 0;
+    const rate = Math.max(0, 100 - records.length * 5 - late * 2);
     return { id: s.id, name: s.full_name, class_id: s.class_id, rate, late, total: records.length };
-  }).filter((s) => s.total > 0).sort((a, b) => b.rate - a.rate || a.late - b.late).slice(0, 10);
+  }).sort((a, b) => b.rate - a.rate || a.total - b.total || a.late - b.late).slice(0, 10);
 
   const positives = data.students.map((s) => ({
     id: s.id, name: s.full_name, class_id: s.class_id,
