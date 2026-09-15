@@ -2692,6 +2692,7 @@ export type Database = {
         Returns: boolean
       }
       can_manage_records: { Args: { _user_id: string }; Returns: boolean }
+      delete_behavior_type: { Args: { _id: string }; Returns: undefined }
       has_role: {
         Args: {
           _role: Database["public"]["Enums"]["app_role"]

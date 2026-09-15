@@ -1,5 +1,5 @@
 import { notifyError, notifySuccess } from "@/lib/action-feedback";
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { AlertTriangle, Award, Medal, Pencil, Plus, ShieldAlert, Sparkles, Trash2 } from "lucide-react";
 import { toast } from "sonner";
@@ -247,6 +247,7 @@ export function TypesManager({ kind, schoolId, canManage = true }: { kind: "posi
   const types = useQuery({ queryKey: ["behavior-types"], queryFn: getBehaviorTypes });
   const [form, setForm] = useState<{ id?: string; name: string; points: number; severity: Severity; degree: number; guideCategory: string; hasDeduction: boolean; deduction: number; system: string }>(emptyType(kind));
   const items = (types.data ?? []).filter((t) => t.kind === kind);
+  const formRef = useRef<HTMLDivElement>(null);
 
   async function save() {
     if (!schoolId || !form.name.trim()) { toast.error(kind === "positive" ? "أدخل اسم السلوك الإيجابي" : "أدخل اسم المخالفة"); return; }
@@ -267,7 +268,10 @@ export function TypesManager({ kind, schoolId, canManage = true }: { kind: "posi
     try { await deleteBehaviorType(id); notifySuccess("تم الحذف"); qc.invalidateQueries({ queryKey: ["behavior-types"] }); }
     catch { toast.error("تعذر الحذف"); }
   }
-  const edit = (t: typeof items[number]) => setForm({ id: t.id, name: t.name, points: t.points, severity: t.severity, degree: t.violation_degree ?? 1, guideCategory: t.guide_category ?? "مخالفات طلاب المرحلة الابتدائية", hasDeduction: t.deduction_points != null, deduction: t.deduction_points ?? 1, system: t.violation_system ?? "داخل المدرسة" });
+  const edit = (t: typeof items[number]) => {
+    setForm({ id: t.id, name: t.name, points: t.points, severity: t.severity, degree: t.violation_degree ?? 1, guideCategory: t.guide_category ?? "مخالفات طلاب المرحلة الابتدائية", hasDeduction: t.deduction_points != null, deduction: t.deduction_points ?? 1, system: t.violation_system ?? "داخل المدرسة" });
+    setTimeout(() => formRef.current?.scrollIntoView({ behavior: "smooth", block: "center" }), 50);
+  };
 
   const rows = items.map((t) => kind === "positive"
     ? [t.name, <Badge key="p">+{t.points}</Badge>, t.is_active ? "نشط" : "متوقف", canManage ? actions(t) : "—"]
@@ -282,7 +286,7 @@ export function TypesManager({ kind, schoolId, canManage = true }: { kind: "posi
 
   return <div className="grid gap-5 lg:grid-cols-[1.4fr_1fr]">
     <DataTable headers={kind === "positive" ? ["السلوك الإيجابي", "النقاط", "الحالة", "إجراءات"] : ["النظام", "الدرجة", "وصف السلوك", "درجة الحسم", "إجراءات"]} rows={rows} />
-    {canManage && <div className="space-y-4 rounded-lg border p-5">
+    {canManage && <div ref={formRef} className="space-y-4 rounded-lg border p-5">
       <h3 className="font-bold">{form.id ? "تعديل البند" : kind === "positive" ? "إضافة سلوك إيجابي" : "إضافة مخالفة"}</h3>
       {kind === "positive"
         ? <>

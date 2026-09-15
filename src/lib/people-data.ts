@@ -320,10 +320,8 @@ export async function saveBehaviorType(input: { id?: string; schoolId: string; k
 }
 
 export async function deleteBehaviorType(id: string) {
-  const { error } = await supabase.from("behavior_types").delete().eq("id", id);
-  if (!error) return;
-  const { error: disableError } = await supabase.from("behavior_types").update({ is_active: false }).eq("id", id);
-  if (disableError) throw disableError;
+  const { error } = await supabase.rpc("delete_behavior_type", { _id: id });
+  if (error) throw error;
 }
 
 const positiveSelect =
