@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { CalendarDays, Clock3, FileDown, FileSpreadsheet, Paperclip, Pencil, Plus, Printer, Search, ShieldCheck, Trash2, Users } from "lucide-react";
+import { CalendarDays, Clock3, FileDown, FileSpreadsheet, Paperclip, Pencil, Plus, Printer, Search, ShieldCheck, Users } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -16,8 +16,8 @@ import { PeriodAbsenceTab, DailyAbsenceBoard, NoAbsenceTab } from "@/components/
 import { getStudentList, getClassList } from "@/lib/people-data";
 import {
   listAttendanceRecords, listLatenessRecords, saveAttendance, saveLateness,
-  updateAttendanceRecord, updateLatenessRecord, deleteAttendanceRecord, deleteLatenessRecord,
-  findDuplicateAttendance, findDuplicateLateness, uploadExcuseFile, getExcuseUrl,
+  updateAttendanceRecord, updateLatenessRecord,
+  findDuplicateLateness, uploadExcuseFile, getExcuseUrl,
   type AttendanceRecord, type LatenessRecord,
 } from "@/lib/school-data";
 
@@ -129,15 +129,6 @@ export function AttendanceModule({ userId, role }: { userId?: string | undefined
     queryClient.invalidateQueries({ queryKey: ["student-profile"] });
   };
 
-  async function removeRecord(kind: "absence" | "late", id: string) {
-    if (!window.confirm("هل تريد حذف هذا السجل نهائيًا؟")) return;
-    try {
-      if (kind === "absence") await deleteAttendanceRecord(id); else await deleteLatenessRecord(id);
-      toast.success("تم حذف السجل");
-      refresh();
-    } catch (error) { toast.error(error instanceof Error ? error.message : "تعذر حذف السجل"); }
-  }
-
   async function openAttachment(path: string) {
     try { window.open(await getExcuseUrl(path), "_blank", "noopener"); }
     catch { toast.error("تعذر فتح المرفق"); }
@@ -165,7 +156,7 @@ export function AttendanceModule({ userId, role }: { userId?: string | undefined
         <AbsenceTab
           records={attendance.data ?? []} loading={attendance.isLoading}
           onCreate={() => openCreate("absence")} onEdit={openEditAttendance}
-          onDelete={(id) => removeRecord("absence", id)} canModify={canModify}
+          canModify={canModify}
           onAttachment={openAttachment} policy={policy}
         />
       </TabsContent>
@@ -186,7 +177,7 @@ export function AttendanceModule({ userId, role }: { userId?: string | undefined
         <LatenessTab
           records={lateness.data ?? []} loading={lateness.isLoading}
           onCreate={() => openCreate("late")} onEdit={openEditLateness}
-          onDelete={(id) => removeRecord("late", id)} canModify={canModify}
+          canModify={canModify}
           onAttachment={openAttachment} policy={policy}
         />
       </TabsContent>
@@ -224,9 +215,9 @@ function studentText(record: { students: { full_name: string; student_number: st
   };
 }
 
-function AbsenceTab({ records, loading, onCreate, onEdit, onDelete, canModify, onAttachment, policy }: {
+function AbsenceTab({ records, loading, onCreate, onEdit, canModify, onAttachment, policy }: {
   records: AttendanceRecord[]; loading: boolean; onCreate: () => void;
-  onEdit: (r: AttendanceRecord) => void; onDelete: (id: string) => void;
+  onEdit: (r: AttendanceRecord) => void;
   canModify: (recordedBy: string, createdAt?: string | null) => boolean; onAttachment: (path: string) => void;
   policy: ReturnType<typeof useRecordPolicy>;
 }) {
@@ -282,7 +273,6 @@ function AbsenceTab({ records, loading, onCreate, onEdit, onDelete, canModify, o
             <RecordActions entity="attendance" id={r.id} isCancelled={r.is_cancelled}
               canCancel={policy.canCancel(r.recorded_by, r.recorded_at)} canRestore={policy.isAdmin} canDelete={policy.isMainAdmin}
               invalidate={[["attendance-records"], ["dashboard"], ["boards"], ["student-profile"], ["cancelled-records"]]} />
-            {policy.isAdmin && <Button size="icon" variant="ghost" onClick={() => onDelete(r.id)} aria-label="حذف نهائي" title="حذف نهائي"><Trash2 className="size-4 text-destructive" /></Button>}
           </span>,
         ];
       })}
@@ -290,9 +280,9 @@ function AbsenceTab({ records, loading, onCreate, onEdit, onDelete, canModify, o
   </div>;
 }
 
-function LatenessTab({ records, loading, onCreate, onEdit, onDelete, canModify, onAttachment, policy }: {
+function LatenessTab({ records, loading, onCreate, onEdit, canModify, onAttachment, policy }: {
   records: LatenessRecord[]; loading: boolean; onCreate: () => void;
-  onEdit: (r: LatenessRecord) => void; onDelete: (id: string) => void;
+  onEdit: (r: LatenessRecord) => void;
   canModify: (recordedBy: string, createdAt?: string | null) => boolean; onAttachment: (path: string) => void;
   policy: ReturnType<typeof useRecordPolicy>;
 }) {
@@ -348,7 +338,6 @@ function LatenessTab({ records, loading, onCreate, onEdit, onDelete, canModify, 
             <RecordActions entity="lateness" id={r.id} isCancelled={r.is_cancelled}
               canCancel={policy.canCancel(r.recorded_by, r.created_at)} canRestore={policy.isAdmin} canDelete={policy.isMainAdmin}
               invalidate={[["lateness-records"], ["dashboard"], ["boards"], ["student-profile"], ["cancelled-records"]]} />
-            {policy.isAdmin && <Button size="icon" variant="ghost" onClick={() => onDelete(r.id)} aria-label="حذف نهائي" title="حذف نهائي"><Trash2 className="size-4 text-destructive" /></Button>}
           </span>,
         ];
       })}
@@ -391,6 +380,7 @@ function QuickTab({ classes, students, grades, userId, onSaved }: {
     if (!classId || selected.length === 0) { toast.error("اختر الفصل وحدد الطلاب"); return; }
     setBusy(true);
     let done = 0;
+    const failures: string[] = [];
     for (const studentId of selected) {
       try {
         if (kind === "absence") {
@@ -399,11 +389,11 @@ function QuickTab({ classes, students, grades, userId, onSaved }: {
           await saveLateness({ studentId, classId, minutes, reason: notes, userId, date, lateType, periodNumber: lateType === "class" ? period : null, excused, deduction });
         }
         done += 1;
-      } catch { /* تجاهل الطالب الفاشل ومتابعة البقية */ }
+      } catch (error) { failures.push(error instanceof Error ? error.message : "تعذر الحفظ"); }
     }
     setBusy(false);
     setSelected([]);
-    if (done) { toast.success(`تم تسجيل ${done} ${kind === "absence" ? "غياب" : "تأخر"}`); onSaved(); }
+    if (done) { toast.success(`تم تسجيل ${done} ${kind === "absence" ? "غياب" : "تأخر"}${failures.length ? `، وتعذر ${failures.length}` : ""}`); onSaved(); }
     else toast.error("تعذر حفظ السجلات");
   }
 
@@ -577,10 +567,10 @@ function RecordDialog({ kind, form, setForm, onClose, grades, classes, students,
     }
     setBusy(true);
     try {
-      const duplicate = kind === "absence"
-        ? await findDuplicateAttendance({ studentId: form.studentId, date: form.date, absenceType: form.absenceType, periodNumber: form.absenceType === "period" ? form.period : null, ...(form.id ? { ignoreId: form.id } : {}) })
-        : await findDuplicateLateness({ studentId: form.studentId, date: form.date, lateType: form.lateType, periodNumber: form.lateType === "class" ? form.period : null, ...(form.id ? { ignoreId: form.id } : {}) });
-      if (duplicate && !window.confirm("يوجد سجل مطابق لنفس الطالب والتاريخ. هل تريد المتابعة؟")) { setBusy(false); return; }
+      if (kind === "late") {
+        const duplicate = await findDuplicateLateness({ studentId: form.studentId, date: form.date, lateType: form.lateType, periodNumber: form.lateType === "class" ? form.period : null, ...(form.id ? { ignoreId: form.id } : {}) });
+        if (duplicate && !window.confirm("يوجد سجل تأخر مطابق لنفس الطالب والتاريخ. هل تريد المتابعة؟")) { setBusy(false); return; }
+      }
 
       let attachmentPath = form.attachmentPath;
       if (file) attachmentPath = await uploadExcuseFile(file, userId);
