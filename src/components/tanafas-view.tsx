@@ -250,20 +250,19 @@ function RecordTab({ data, computed, userId }: { data: TanafasData; computed: Ta
         <div className="sm:col-span-2 lg:col-span-3"><Label>بحث سريع في نواتج التعلم</Label><div className="relative"><Search className="absolute right-3 top-2.5 size-4 text-muted-foreground" /><Input className="pr-9" placeholder="اكتب جزءًا من ناتج التعلم" value={contentSearch} onChange={(e) => setContentSearch(e.target.value)} /></div></div>
       </div>
       {outcomeId && <div className="mt-3 rounded-lg border bg-muted/40 p-3">
-        <p className="mb-2 text-xs font-bold text-muted-foreground">🔢 مؤشرات هذا الناتج ({indicators.length}) — اختر المؤشر للرصد</p>
+        <p className="mb-2 text-xs font-bold text-muted-foreground">🔢 مؤشرات هذا الناتج ({indicators.length}) — الرصد يشملها جميعًا دفعة واحدة</p>
         {indicators.length ? <div className="grid gap-2 sm:grid-cols-2">{indicators.map((i, idx) => {
           const done = data.achievements.filter((a) => a.indicator_id === i.id).length;
-          return <button key={i.id} type="button" onClick={() => setIndicatorId(i.id)}
-            className={`rounded-lg border p-3 text-right leading-relaxed transition ${indicatorId === i.id ? "border-primary bg-primary/10" : "bg-card hover:bg-muted"}`}>
+          return <div key={i.id} className="rounded-lg border bg-card p-3 text-right leading-relaxed">
             <span className="block text-sm font-bold" style={{ display: "-webkit-box", WebkitLineClamp: 3, WebkitBoxOrient: "vertical", overflow: "hidden" }}>{idx + 1}. {i.title}</span>
             <span className="mt-1 block text-xs text-muted-foreground">⭐ {i.points} نقطة · تم رصده لـ {done} طالب</span>
-          </button>;
+          </div>;
         })}</div> : <p className="text-sm text-muted-foreground">لا توجد مؤشرات محفوظة لهذا الناتج — أضفها من إدارة المحتوى.</p>}
       </div>}
-      {indicator && <p className="mt-2 text-xs leading-relaxed text-muted-foreground">المؤشر المختار: <span className="font-bold text-foreground">{indicator.title}</span> — ⭐ نقاط الناتج المحفوظة: <span className="font-bold text-primary">{indicator.points}</span>، والتقييم أدناه يمنح من ١ إلى ٥ نقاط.</p>}
+      {outcome && <p className="mt-2 text-xs leading-relaxed text-muted-foreground">الناتج المختار: <span className="font-bold text-foreground">{outcome.title}</span> — يُرصد التقييم من ١ إلى ٥ على جميع مؤشراته ({indicators.length}) دفعة واحدة.</p>}
     </div>
 
-    {!indicatorId ? <Empty title="اختر المؤشر للبدء" subtitle="الصف ← المادة / المجال ← المجال الفرعي ← ناتج التعلم ← المؤشر ← رصد الطلاب." /> : <>
+    {!outcomeId || !indicators.length ? <Empty title="اختر ناتج التعلم للبدء" subtitle="الصف ← المادة / المجال ← المجال الفرعي ← ناتج التعلم ← رصد الطلاب." /> : <>
       <div className="space-y-3 rounded-lg border bg-muted/40 p-3">
         <div className="relative"><Search className="absolute right-3 top-2.5 size-4 text-muted-foreground" /><Input className="pr-9" placeholder="بحث باسم الطالب أو رقمه" value={search} onChange={(e) => setSearch(e.target.value)} /></div>
         <div className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap">
