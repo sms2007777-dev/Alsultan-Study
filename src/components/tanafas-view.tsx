@@ -192,6 +192,39 @@ function RecordTab({ data, computed, userId }: { data: TanafasData; computed: Ta
   const targets = selected.size ? [...selected] : students.map((s) => s.id);
   const rated = students.filter((s) => doneRows.has(s.id)).length;
 
+  /** المدخلات المحفوظة لجميع مؤشرات الناتج المختار — مع التعديل والحذف */
+  const savedRows = useMemo(() => {
+    const ids = new Map(data.indicators.filter((i) => i.outcome_id === outcomeId).map((i) => [i.id, i.title]));
+    const byStudent = new Map(data.students.map((s) => [s.id, s]));
+    return data.achievements
+      .filter((a) => ids.has(a.indicator_id) && (!classId || a.class_id === classId))
+      .map((a) => {
+        const student = byStudent.get(a.student_id);
+        return {
+          ...a,
+          indicatorTitle: ids.get(a.indicator_id) ?? "",
+          studentName: student?.full_name ?? "—",
+          className: student ? [student.grade_name, student.class_name].filter(Boolean).join(" / ") : "",
+        };
+      })
+      .sort((a, b) => a.studentName.localeCompare(b.studentName, "ar"));
+  }, [data.achievements, data.indicators, data.students, outcomeId, classId]);
+
+  async function editRow(row: { id: string; student_id: string; indicator_id: string; class_id: string | null }, score: number) {
+    if (!userId) return;
+    setSaving(true);
+    await runAction({ key: `tanafas-edit:${row.id}:${score}`, success: "تم تعديل التقييم" }, () =>
+      awardIndicator({ indicatorId: row.indicator_id, points: score, teacherId: userId, overwrite: true, students: [{ id: row.student_id, classId: row.class_id }] }));
+    setSaving(false);
+    qc.invalidateQueries({ queryKey: ["tanafas"] });
+  }
+
+  async function removeRow(id: string) {
+    if (!(await confirmAction({ title: "حذف المُدخل", description: "سيتم حذف هذا الرصد وخصم نقاطه.", confirmLabel: "حذف", cancelLabel: "إلغاء", destructive: true }))) return;
+    await runAction({ key: `tanafas-remove:${id}`, success: "تم حذف المُدخل" }, () => removeAchievement(id));
+    qc.invalidateQueries({ queryKey: ["tanafas"] });
+  }
+
   return <div className="mt-4 space-y-5">
     <div className="rounded-lg border bg-card p-3">
       <p className="mb-2 text-xs font-bold text-muted-foreground">🎓 الصف ← 📚 المادة / المجال ← 📂 المجال الفرعي ← 🎯 ناتج التعلم ← 🔢 المؤشر ← 🏫 الفصل</p>
