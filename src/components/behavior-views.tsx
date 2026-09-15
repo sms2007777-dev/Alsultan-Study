@@ -19,6 +19,7 @@ import {
   updatePositiveRecord, updateViolationRecord,
 } from "@/lib/people-data";
 import { logicalAbsenceDays } from "@/lib/attendance-analytics";
+import { confirmAction } from "@/components/ui/confirm-dialog";
 
 function useStudents() {
   return useQuery({ queryKey: ["student-list"], queryFn: getStudentList });
@@ -50,7 +51,7 @@ export function ViolationsView({ userId, canManage = false, roles = [] }: { user
     if (!userId || !editId) return;
     if (!editForm.category.trim()) { toast.error("اختر وصف السلوك"); return; }
     if (!editReason.trim()) { toast.error("يرجى كتابة سبب التعديل"); return; }
-    if (!window.confirm("هل أنت متأكد من تعديل هذا السجل؟ سيتم تحديث البيانات والإحصائيات المرتبطة به.")) return;
+    if (!(await confirmAction({ destructive: true, title: "هل أنت متأكد من تعديل هذا السجل؟ سيتم تحديث البيانات والإحصائيات المرتبطة به." }))) return;
     try {
       await updateViolationRecord(editId, { category: editForm.category, description: editForm.description, severity: editForm.severity, status: editForm.status, degree: editForm.degree, deduction: editForm.deduction, system: editForm.system, occurrence: editForm.occurrence, periodNumber: editForm.periodNumber, userId, editReason });
       toast.success("تم حفظ المخالفة"); setOpen(false); setEditId(null); setEditReason("");

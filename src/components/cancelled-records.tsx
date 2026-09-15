@@ -12,6 +12,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { DataTable, Empty, Loading, Module, formatDate } from "@/components/shared-ui";
 import { RecordHistoryDialog } from "@/components/record-actions";
 import {
+import { confirmAction } from "@/components/ui/confirm-dialog";
   entityLabels, getCancelledRecords, getEditSettings, getSchoolContext, saveEditSettings, setRecordCancelled,
   type RecordEntity,
 } from "@/lib/people-data";
@@ -32,7 +33,7 @@ export function CancelledRecordsView({ userId, canManage }: { userId: string | u
   }), [rows.data, search, entity]);
 
   async function restore(target: { entity: RecordEntity; id: string }) {
-    if (!window.confirm("هل أنت متأكد من استعادة هذا السجل؟ سيعود احتسابه في الإحصائيات والنقاط.")) return;
+    if (!(await confirmAction({ destructive: true, title: "هل أنت متأكد من استعادة هذا السجل؟ سيعود احتسابه في الإحصائيات والنقاط." }))) return;
     try {
       await setRecordCancelled(target.entity, target.id, false);
       toast.success("تمت استعادة السجل");

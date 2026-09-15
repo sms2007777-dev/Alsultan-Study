@@ -9,6 +9,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { formatDate } from "@/components/shared-ui";
 import { adminDeleteRecord, canEditRecord, getEditSettings, getRecordHistory, setRecordCancelled, type RecordEntity } from "@/lib/people-data";
+import { confirmAction } from "@/components/ui/confirm-dialog";
 
 const managerRoles = ["main_admin", "principal", "vice_principal"];
 
@@ -53,7 +54,7 @@ export function RecordActions({ entity, id, isCancelled, canCancel, canRestore, 
   }
 
   async function restore() {
-    if (!window.confirm("هل أنت متأكد من استعادة هذا السجل؟ سيعود احتسابه في الإحصائيات والنقاط.")) return;
+    if (!(await confirmAction({ destructive: true, title: "هل أنت متأكد من استعادة هذا السجل؟ سيعود احتسابه في الإحصائيات والنقاط." }))) return;
     try { await setRecordCancelled(entity, id, false); toast.success("تمت استعادة السجل"); refresh(); }
     catch (error) { toast.error(error instanceof Error ? error.message : "تعذر استعادة السجل"); }
   }

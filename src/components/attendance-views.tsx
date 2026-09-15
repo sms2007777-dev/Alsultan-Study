@@ -21,6 +21,7 @@ import {
   type AttendanceRecord, type LatenessRecord,
 } from "@/lib/school-data";
 import { logicalAbsenceDays, logicalAbsenceDeduction, logicalFullDayAbsences, logicalPeriodAbsences } from "@/lib/attendance-analytics";
+import { confirmAction } from "@/components/ui/confirm-dialog";
 
 const periods = [1, 2, 3, 4, 5, 6, 7];
 const periodLabels: Record<number, string> = { 1: "الحصة الأولى", 2: "الحصة الثانية", 3: "الحصة الثالثة", 4: "الحصة الرابعة", 5: "الحصة الخامسة", 6: "الحصة السادسة", 7: "الحصة السابعة" };
@@ -600,13 +601,13 @@ function RecordDialog({ kind, form, setForm, onClose, grades, classes, students,
     if (form.deduction < 0) { toast.error("درجة الحسم يجب ألا تكون سالبة"); return; }
     if (form.id) {
       if (!form.editReason.trim()) { toast.error("يرجى كتابة سبب التعديل"); return; }
-      if (!window.confirm("هل أنت متأكد من تعديل هذا السجل؟ سيتم تحديث البيانات والإحصائيات المرتبطة به.")) return;
+      if (!(await confirmAction({ destructive: true, title: "هل أنت متأكد من تعديل هذا السجل؟ سيتم تحديث البيانات والإحصائيات المرتبطة به." }))) return;
     }
     setBusy(true);
     try {
       if (kind === "late") {
         const duplicate = await findDuplicateLateness({ studentId: form.studentId, date: form.date, lateType: form.lateType, periodNumber: form.lateType === "class" ? form.period : null, ...(form.id ? { ignoreId: form.id } : {}) });
-        if (duplicate && !window.confirm("يوجد سجل تأخر مطابق لنفس الطالب والتاريخ. هل تريد المتابعة؟")) { setBusy(false); return; }
+        if (duplicate && !(await confirmAction({ destructive: true, title: "يوجد سجل تأخر مطابق لنفس الطالب والتاريخ. هل تريد المتابعة؟" }))) { setBusy(false); return; }
       }
 
       let attachmentPath = form.attachmentPath;

@@ -16,6 +16,7 @@ import { CancelledBadge, RecordActions, useRecordPolicy } from "@/components/rec
 import { TypesManager } from "@/components/behavior-views";
 import { getExcuseUrl, uploadExcuseFile } from "@/lib/school-data";
 import {
+import { confirmAction } from "@/components/ui/confirm-dialog";
   countTeacherEntriesForDay, deletePositiveRecord, findDuplicatePositive, getBehaviorTypes, getMotivationSettings,
   getPositiveRecords, getSchoolContext, getStudentList, getTeacherList, savePositiveRecord, saveMotivationSettings,
   readTeacherPoints, teacherPointLabels, type TeacherPointWeights,
@@ -109,7 +110,7 @@ export function PositiveModule({ userId, canManage = false, roles = [] }: { user
     try {
       if (editId) {
         if (!editReason.trim()) { toast.error("يرجى كتابة سبب التعديل"); setSaving(false); return; }
-        if (!window.confirm("هل أنت متأكد من تعديل هذا السجل؟ سيتم تحديث البيانات والإحصائيات المرتبطة به.")) { setSaving(false); return; }
+        if (!(await confirmAction({ destructive: true, title: "هل أنت متأكد من تعديل هذا السجل؟ سيتم تحديث البيانات والإحصائيات المرتبطة به." }))) { setSaving(false); return; }
         await updatePositiveRecord(editId, {
           editReason,
           userId, category: form.category, description: form.description, points: form.points,
@@ -121,7 +122,7 @@ export function PositiveModule({ userId, canManage = false, roles = [] }: { user
         const count = await countTeacherEntriesForDay(userId, form.occurredOn);
         if (count >= limit) { toast.error(`تجاوزت الحد اليومي للتسجيلات (${limit})`); setSaving(false); return; }
         if (await findDuplicatePositive({ studentId: form.studentId, category: form.category, date: form.occurredOn })) {
-          if (!window.confirm("يوجد تسجيل مشابه لنفس الطالب في نفس اليوم. هل تريد المتابعة؟")) { setSaving(false); return; }
+          if (!(await confirmAction({ destructive: true, title: "يوجد تسجيل مشابه لنفس الطالب في نفس اليوم. هل تريد المتابعة؟" }))) { setSaving(false); return; }
         }
         const message = canWriteEncouragement ? (form.encouragement.trim() || null) : null;
         const type = positiveTypes.find((t) => t.name === form.category);
@@ -143,7 +144,7 @@ export function PositiveModule({ userId, canManage = false, roles = [] }: { user
   }
 
   async function remove(id: string) {
-    if (!window.confirm("هل تريد حذف السجل؟")) return;
+    if (!(await confirmAction({ destructive: true, title: "هل تريد حذف السجل؟" }))) return;
     try { await deletePositiveRecord(id); toast.success("تم الحذف"); qc.invalidateQueries({ queryKey: ["positive-records"] }); qc.invalidateQueries({ queryKey: ["boards"] }); }
     catch { toast.error("تعذر الحذف، الصلاحية للمدير"); }
   }

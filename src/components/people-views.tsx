@@ -21,6 +21,7 @@ import { roleLabels } from "@/lib/school-data";
 import { Checkbox } from "@/components/ui/checkbox";
 import { createTeacher, deleteTeacher, setStaffPassword, setStaffRoles, updateTeacher } from "@/lib/admin.functions";
 import { supabase } from "@/integrations/supabase/client";
+import { confirmAction } from "@/components/ui/confirm-dialog";
 
 const emptyStudent: StudentInput = { fullName: "", nationalId: "", phone: "", classId: null, studentNumber: "" };
 
@@ -141,7 +142,7 @@ export function StudentsView() {
   }
   async function removeSelected() {
     if (!selected.size) return;
-    if (!window.confirm(`سيتم حذف ${selected.size} طالبًا نهائيًا مع كل ما يتعلق بهم من سجلات. هل أنت متأكد؟`)) return;
+    if (!(await confirmAction({ destructive: true, title: `سيتم حذف ${selected.size} طالبًا نهائيًا مع كل ما يتعلق بهم من سجلات. هل أنت متأكد؟` }))) return;
     setBulkDeleting(true);
     let failed = 0;
     for (const id of selected) {
@@ -378,7 +379,7 @@ export function TeachersView() {
     } catch { toast.error("تعذر إضافة المعلم"); } finally { setBusy(false); }
   }
   async function remove(id: string, name: string) {
-    if (!window.confirm(`سيتم حذف المعلم "${name}" نهائيًا مع حساب دخوله وكل إسناداته. هل أنت متأكد؟`)) return;
+    if (!(await confirmAction({ destructive: true, title: `سيتم حذف المعلم "${name}" نهائيًا مع حساب دخوله وكل إسناداته. هل أنت متأكد؟` }))) return;
     try { await removeTeacher({ data: { teacherId: id } }); toast.success("تم حذف المعلم"); qc.invalidateQueries({ queryKey: ["teacher-list"] }); }
     catch { toast.error("تعذر حذف المعلم"); }
   }
@@ -403,7 +404,7 @@ export function TeachersView() {
   }
   async function removeSelected() {
     if (!selected.size) return;
-    if (!window.confirm(`سيتم حذف ${selected.size} معلمًا نهائيًا مع حسابات دخولهم وكل إسناداتهم. هل أنت متأكد؟`)) return;
+    if (!(await confirmAction({ destructive: true, title: `سيتم حذف ${selected.size} معلمًا نهائيًا مع حسابات دخولهم وكل إسناداتهم. هل أنت متأكد؟` }))) return;
     setBulkDeleting(true);
     let done = 0;
     for (const id of selected) {
