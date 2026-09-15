@@ -12,10 +12,10 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { DataTable, Empty, Loading, Module, formatDate } from "@/components/shared-ui";
 import { RecordHistoryDialog } from "@/components/record-actions";
 import {
-import { confirmAction } from "@/components/ui/confirm-dialog";
   entityLabels, getCancelledRecords, getEditSettings, getSchoolContext, saveEditSettings, setRecordCancelled,
   type RecordEntity,
 } from "@/lib/people-data";
+import { confirmAction } from "@/components/ui/confirm-dialog";
 
 export function CancelledRecordsView({ userId, canManage }: { userId: string | undefined; canManage: boolean }) {
   const qc = useQueryClient();

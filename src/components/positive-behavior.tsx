@@ -16,12 +16,12 @@ import { CancelledBadge, RecordActions, useRecordPolicy } from "@/components/rec
 import { TypesManager } from "@/components/behavior-views";
 import { getExcuseUrl, uploadExcuseFile } from "@/lib/school-data";
 import {
-import { confirmAction } from "@/components/ui/confirm-dialog";
   countTeacherEntriesForDay, deletePositiveRecord, findDuplicatePositive, getBehaviorTypes, getMotivationSettings,
   getPositiveRecords, getSchoolContext, getStudentList, getTeacherList, savePositiveRecord, saveMotivationSettings,
   readTeacherPoints, teacherPointLabels, type TeacherPointWeights,
   updatePositiveRecord,
 } from "@/lib/people-data";
+import { confirmAction } from "@/components/ui/confirm-dialog";
 
 const periods = [1, 2, 3, 4, 5, 6, 7];
 const today = () => new Date().toISOString().slice(0, 10);
