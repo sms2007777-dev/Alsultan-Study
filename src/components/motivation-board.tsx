@@ -74,7 +74,7 @@ export function MotivationBoardView() {
   if (screen) return <DisplayScreen onClose={() => setScreen(false)} />;
 
   const chart = stats.classes.slice(0, 10).map((c) => ({ name: c.name, نقاط: c.points }));
-  const topChart = stats.ranked.slice(0, 10).map((s) => ({ name: s.name, نقاط: s.points }));
+  
 
   return <Module title="لوحة التحفيز المدرسية" subtitle={`تقدم الفصول ونسبة المشاركة والتحديات المكتملة — ${stats.season}`}
     actions={<Button onClick={() => setScreen(true)}><Monitor /> شاشة العرض</Button>}>
@@ -107,9 +107,26 @@ export function MotivationBoardView() {
         </section>
         <section className="rounded-lg border bg-card p-5">
           <h3 className="mb-4 font-bold">أعلى عشرة طلاب في النقاط</h3>
-          <div className="h-72" dir="ltr"><ResponsiveContainer width="100%" height="100%">
-            <BarChart data={topChart} layout="vertical"><CartesianGrid strokeDasharray="3 3" horizontal={false} /><XAxis type="number" allowDecimals={false} /><YAxis type="category" dataKey="name" width={110} /><Tooltip /><Bar dataKey="نقاط" fill="var(--chart-2)" radius={[0, 4, 4, 0]} /></BarChart>
-          </ResponsiveContainer></div>
+          {stats.ranked.length === 0 ? <p className="text-sm text-muted-foreground">لا توجد نقاط مسجلة بعد.</p> : (
+            <ol className="space-y-2.5">
+              {stats.ranked.slice(0, 10).map((s, i) => {
+                const maxPoints = stats.ranked[0]?.points || 1;
+                return <li key={s.id} className="flex items-center gap-3 rounded-lg border bg-background/40 p-2.5">
+                  <span className={`grid size-8 shrink-0 place-items-center rounded-full text-sm font-black ${i < 3 ? "bg-primary/15 text-primary" : "bg-muted text-muted-foreground"}`}>{i + 1}</span>
+                  <div className="min-w-0 flex-1">
+                    <div className="flex items-baseline justify-between gap-2">
+                      <p className="truncate text-sm font-bold">{s.name}</p>
+                      <p className="shrink-0 text-sm font-black text-primary">{s.points} <span className="text-xs font-normal text-muted-foreground">نقطة</span></p>
+                    </div>
+                    <div className="mt-1.5 flex items-center gap-2">
+                      <Progress value={Math.round((s.points / maxPoints) * 100)} className="h-2 min-w-0 flex-1" />
+                      <span className="shrink-0 truncate text-xs text-muted-foreground">{stats.className(s.class_id)}</span>
+                    </div>
+                  </div>
+                </li>;
+              })}
+            </ol>
+          )}
         </section>
       </div>
 
