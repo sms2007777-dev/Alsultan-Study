@@ -305,10 +305,21 @@ export function PositiveModule({ userId, canManage = false, roles = [] }: { user
             </div>
           </div>
           <div><Label>نوع السلوك الإيجابي</Label>
-            <Select value={form.category} onValueChange={(v) => setForm({ ...form, category: v, points: positiveTypes.find((t) => t.name === v)?.points ?? form.points })}>
-              <SelectTrigger className="mt-2"><SelectValue placeholder="اختر السلوك" /></SelectTrigger>
-              <SelectContent>{positiveTypes.map((t) => <SelectItem key={t.id} value={t.name}>{t.name} (+{t.points})</SelectItem>)}</SelectContent>
-            </Select>
+            {customType
+              ? <div className="mt-2 space-y-2">
+                  <Input placeholder="اكتب اسم السلوك الإيجابي" value={form.category} onChange={(e) => setForm({ ...form, category: e.target.value })} />
+                  <Button type="button" size="sm" variant="ghost" onClick={() => { setCustomType(false); setForm({ ...form, category: positiveTypes[0]?.name ?? "", points: positiveTypes[0]?.points ?? form.points }); }}>اختيار من القائمة الجاهزة</Button>
+                </div>
+              : <Select value={form.category} onValueChange={(v) => {
+                  if (v === "__custom") { setCustomType(true); setForm({ ...form, category: "" }); return; }
+                  setForm({ ...form, category: v, points: positiveTypes.find((t) => t.name === v)?.points ?? form.points });
+                }}>
+                  <SelectTrigger className="mt-2"><SelectValue placeholder="اختر السلوك" /></SelectTrigger>
+                  <SelectContent>
+                    {positiveTypes.map((t) => <SelectItem key={t.id} value={t.name}>{t.name} (+{t.points})</SelectItem>)}
+                    <SelectItem value="__custom">✍️ سلوك آخر (كتابة يدوية)</SelectItem>
+                  </SelectContent>
+                </Select>}
           </div>
           <div><Label>النقاط</Label><Input className="mt-2" type="number" min={1} max={100} value={form.points} onChange={(e) => setForm({ ...form, points: Number(e.target.value) })} /></div>
           <div><Label>وصف الموقف</Label><Textarea className="mt-2" value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} /></div>
