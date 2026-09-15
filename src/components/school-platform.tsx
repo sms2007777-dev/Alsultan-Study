@@ -44,6 +44,7 @@ import { AttendanceModule } from "@/components/attendance-views";
 import { PermitsView } from "@/components/permits-view";
 import { applyPrimaryColor, colorPresets, fontOptions, fontScales, useAppearance } from "@/lib/appearance";
 import { primaryRole, getStaffList, routeCase, acknowledgeCase, getMyNotifications, markNotificationRead, getBehaviorTypes } from "@/lib/people-data";
+import { logicalFullDayAbsences, logicalPeriodAbsences } from "@/lib/attendance-analytics";
 
 type Section = "dashboard" | "teacher" | "students" | "teachers" | "staff" | "classes" | "attendance" | "permits" | "positive" | "violations" | "boards" | "motivation" | "badges" | "leaderboard" | "cases" | "communications" | "directorate" | "reports" | "student-file" | "rules" | "settings" | "audit" | "cancelled";
 const navigation = [
@@ -189,8 +190,8 @@ function Dashboard({ data, onAction, navigate, userId, role }: { data: Awaited<R
   const today=new Date().toISOString().slice(0,10);
   const absences=(data?.attendance??[]).filter(a=>a.status!=="present");
   const isPeriod=(a:{absence_type?:string|null})=>(a.absence_type??"full_day")==="period";
-  const fullDayToday=absences.filter(a=>a.attendance_date===today&&!isPeriod(a));
-  const periodToday=absences.filter(a=>a.attendance_date===today&&isPeriod(a));
+  const fullDayToday=logicalFullDayAbsences(absences.filter(a=>a.attendance_date===today));
+  const periodToday=logicalPeriodAbsences(absences.filter(a=>a.attendance_date===today));
   const fullDayStudentsToday=new Set(fullDayToday.map(a=>a.student_id));
   const totalStudents=data?.students.length??0;
   const metrics = [
@@ -211,8 +212,8 @@ function Dashboard({ data, onAction, navigate, userId, role }: { data: Awaited<R
   const repeatedStudents=(data?.students??[]).map(student=>({id:student.id,name:student.full_name,count:(data?.cases.filter(c=>c.student_id===student.id).length??0)})).filter(s=>s.count>0).sort((a,b)=>b.count-a.count).slice(0,5);
   const badgeBoard=useQuery({queryKey:["dashboard-badges"],queryFn:getBadgeData});
   const studentMeta=(id:string)=>{const s=data?.students.find(x=>x.id===id);return{name:s?.full_name??"طالب",cls:className(data,s?.class_id??null)};};
-  const topAbsent=(data?.students??[]).map(s=>({id:s.id,name:s.full_name,cls:className(data,s.class_id),count:absences.filter(a=>a.student_id===s.id&&!isPeriod(a)).length})).filter(s=>s.count>0).sort((a,b)=>b.count-a.count).slice(0,10);
-  const topPeriodAbsent=(data?.students??[]).map(s=>({id:s.id,name:s.full_name,cls:className(data,s.class_id),count:absences.filter(a=>a.student_id===s.id&&isPeriod(a)).length})).filter(s=>s.count>0).sort((a,b)=>b.count-a.count).slice(0,10);
+  const topAbsent=(data?.students??[]).map(s=>({id:s.id,name:s.full_name,cls:className(data,s.class_id),count:logicalFullDayAbsences(absences.filter(a=>a.student_id===s.id)).length})).filter(s=>s.count>0).sort((a,b)=>b.count-a.count).slice(0,10);
+  const topPeriodAbsent=(data?.students??[]).map(s=>({id:s.id,name:s.full_name,cls:className(data,s.class_id),count:logicalPeriodAbsences(absences.filter(a=>a.student_id===s.id)).length})).filter(s=>s.count>0).sort((a,b)=>b.count-a.count).slice(0,10);
   const topLate=(data?.students??[]).map(s=>({id:s.id,name:s.full_name,cls:className(data,s.class_id),count:(data?.lateness.filter(l=>l.student_id===s.id).length??0),minutes:(data?.lateness.filter(l=>l.student_id===s.id).reduce((sum,l)=>sum+l.minutes_late,0)??0)})).filter(s=>s.count>0).sort((a,b)=>b.count-a.count||b.minutes-a.minutes).slice(0,10);
   const topViolators=(data?.students??[]).map(s=>({id:s.id,name:s.full_name,cls:className(data,s.class_id),count:(data?.violations.filter(v=>v.student_id===s.id).length??0)})).filter(s=>s.count>0).sort((a,b)=>b.count-a.count).slice(0,10);
   const pointLeaders=(data?.students??[]).map(s=>({id:s.id,name:s.full_name,cls:className(data,s.class_id),points:(data?.positives.filter(p=>p.student_id===s.id).reduce((sum,p)=>sum+p.points,0)??0)})).filter(s=>s.points>0).sort((a,b)=>b.points-a.points).slice(0,5);

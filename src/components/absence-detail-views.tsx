@@ -11,6 +11,7 @@ import { getStaffDirectory, getClassList, getSchoolContext, getStudentList } fro
 import { roleLabels } from "@/lib/school-data";
 import { downloadOfficialReport } from "@/lib/official-pdf";
 import type { AttendanceRecord } from "@/lib/school-data";
+import { logicalFullDayAbsences, logicalPeriodAbsences } from "@/lib/attendance-analytics";
 
 const periodLabels: Record<number, string> = { 1: "الحصة الأولى", 2: "الحصة الثانية", 3: "الحصة الثالثة", 4: "الحصة الرابعة", 5: "الحصة الخامسة", 6: "الحصة السادسة", 7: "الحصة السابعة" };
 const isPeriod = (r: AttendanceRecord) => (r.absence_type ?? "full_day") === "period";
@@ -82,7 +83,8 @@ export function PeriodAbsenceTab({ records, loading }: { records: AttendanceReco
       who.role,
     ] as (string | number)[];
   });
-  const summary = `عدد سجلات غياب الحصص: ${rows.length} · الطلاب: ${new Set(rows.map((r) => r.student_id)).size} · مجموع الحسم: ${rows.reduce((s, r) => s + (r.deduction_points ?? 0), 0)}`;
+  const logicalPeriods = logicalPeriodAbsences(rows);
+  const summary = `عمليات التسجيل: ${rows.length} · حصص الغياب الفعلية: ${logicalPeriods.length} · الطلاب: ${new Set(rows.map((r) => r.student_id)).size} · مجموع الحسم: ${logicalPeriods.reduce((s, r) => s + (r.deduction_points ?? 0), 0)}`;
 
   async function pdf() {
     await downloadOfficialReport({
@@ -145,8 +147,8 @@ export function DailyAbsenceBoard({ records, loading }: { records: AttendanceRec
 
   const board = scoped.map((c) => {
     const mine = dayRecords.filter((r) => r.class_id === c.id);
-    const fullDay = mine.filter((r) => !isPeriod(r));
-    const periodsMissed = mine.filter(isPeriod);
+    const fullDay = logicalFullDayAbsences(mine);
+    const periodsMissed = logicalPeriodAbsences(mine);
     return {
       id: c.id,
       grade: c.grades?.name ?? "—",
