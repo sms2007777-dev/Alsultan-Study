@@ -93,6 +93,7 @@ export function PositiveModule({ userId, canManage = false, roles = [] }: { user
 
   function openNew() {
     setEditId(null);
+    setCustomType(false);
     setForm({ ...emptyForm, occurredOn: today(), category: positiveTypes[0]?.name ?? "", points: positiveTypes[0]?.points ?? 5 });
     setOpen(true);
   }
@@ -201,7 +202,7 @@ export function PositiveModule({ userId, canManage = false, roles = [] }: { user
                 r.is_cancelled ? <CancelledBadge key="c" reason={r.cancel_reason} /> : <Badge key="c" variant="secondary">معتمد</Badge>,
                 <div key="a" className="flex gap-1">
                   {!r.is_cancelled && policy.canEdit(r.awarded_by, r.created_at) && <Button size="icon" variant="ghost" aria-label="تعديل" title="تعديل" onClick={() => {
-                    setEditId(r.id); setEditReason("");
+                    setEditId(r.id); setEditReason(""); setCustomType(!positiveTypes.some((t) => t.name === r.category));
                     setForm({
                       gradeId: "", classId: r.students?.class_id ?? "", studentId: r.student_id, occurredOn: r.occurred_on,
                       periodNumber: r.period_number ? String(r.period_number) : "", category: r.category,
@@ -211,9 +212,9 @@ export function PositiveModule({ userId, canManage = false, roles = [] }: { user
                     setOpen(true);
                   }}><Pencil className="size-4" /></Button>}
                   <RecordActions entity="positive_behaviors" id={r.id} isCancelled={r.is_cancelled}
-                    canCancel={policy.canCancel(r.awarded_by, r.created_at)} canRestore={policy.isAdmin} canDelete={policy.isMainAdmin}
+                    canCancel={policy.canCancel(r.awarded_by, r.created_at)} canRestore={policy.isAdmin} canDelete={policy.isAdmin}
                     invalidate={[["positive-records"], ["dashboard"], ["boards"], ["student-profile"], ["cancelled-records"]]} />
-                  {policy.isAdmin && canManage && <Button size="icon" variant="ghost" aria-label="حذف نهائي" title="حذف نهائي" onClick={() => remove(r.id)}><Trash2 className="size-4 text-destructive" /></Button>}
+                  {policy.isAdmin && <Button size="icon" variant="ghost" aria-label="حذف نهائي" title="حذف نهائي" onClick={() => remove(r.id)}><Trash2 className="size-4 text-destructive" /></Button>}
                 </div>,
               ])} />
             </div>
@@ -239,7 +240,7 @@ export function PositiveModule({ userId, canManage = false, roles = [] }: { user
                     {r.is_cancelled ? <CancelledBadge reason={r.cancel_reason} /> : <Badge variant="secondary">معتمد</Badge>}
                     {r.attachment_path && <Button size="icon" variant="ghost" aria-label="عرض المرفق" onClick={() => openAttachment(r.attachment_path!)}><Paperclip className="size-4" /></Button>}
                     {!r.is_cancelled && policy.canEdit(r.awarded_by, r.created_at) && <Button size="icon" variant="ghost" aria-label="تعديل" title="تعديل" onClick={() => {
-                      setEditId(r.id); setEditReason("");
+                      setEditId(r.id); setEditReason(""); setCustomType(!positiveTypes.some((t) => t.name === r.category));
                       setForm({
                         gradeId: "", classId: r.students?.class_id ?? "", studentId: r.student_id, occurredOn: r.occurred_on,
                         periodNumber: r.period_number ? String(r.period_number) : "", category: r.category,
@@ -249,9 +250,9 @@ export function PositiveModule({ userId, canManage = false, roles = [] }: { user
                       setOpen(true);
                     }}><Pencil className="size-4" /></Button>}
                     <RecordActions entity="positive_behaviors" id={r.id} isCancelled={r.is_cancelled}
-                      canCancel={policy.canCancel(r.awarded_by, r.created_at)} canRestore={policy.isAdmin} canDelete={policy.isMainAdmin}
+                      canCancel={policy.canCancel(r.awarded_by, r.created_at)} canRestore={policy.isAdmin} canDelete={policy.isAdmin}
                       invalidate={[["positive-records"], ["dashboard"], ["boards"], ["student-profile"], ["cancelled-records"]]} />
-                    {policy.isAdmin && canManage && <Button size="icon" variant="ghost" aria-label="حذف نهائي" title="حذف نهائي" onClick={() => remove(r.id)}><Trash2 className="size-4 text-destructive" /></Button>}
+                    {policy.isAdmin && <Button size="icon" variant="ghost" aria-label="حذف نهائي" title="حذف نهائي" onClick={() => remove(r.id)}><Trash2 className="size-4 text-destructive" /></Button>}
                   </div>
                 </div>;
               })}
