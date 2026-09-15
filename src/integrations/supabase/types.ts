@@ -2122,7 +2122,61 @@ export type Database = {
       }
     }
     Views: {
-      [_ in never]: never
+      logical_attendance_days: {
+        Row: {
+          attendance_date: string | null
+          class_id: string | null
+          deduction_points: number | null
+          id: string | null
+          recorded_at: string | null
+          status: Database["public"]["Enums"]["attendance_status"] | null
+          student_id: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "attendance_class_id_fkey"
+            columns: ["class_id"]
+            isOneToOne: false
+            referencedRelation: "classes"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "attendance_student_id_fkey"
+            columns: ["student_id"]
+            isOneToOne: false
+            referencedRelation: "students"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      logical_period_absences: {
+        Row: {
+          attendance_date: string | null
+          class_id: string | null
+          deduction_points: number | null
+          id: string | null
+          period_number: number | null
+          recorded_at: string | null
+          status: Database["public"]["Enums"]["attendance_status"] | null
+          student_id: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "attendance_class_id_fkey"
+            columns: ["class_id"]
+            isOneToOne: false
+            referencedRelation: "classes"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "attendance_student_id_fkey"
+            columns: ["student_id"]
+            isOneToOne: false
+            referencedRelation: "students"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
     }
     Functions: {
       admin_delete_case: {
