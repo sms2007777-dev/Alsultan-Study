@@ -606,8 +606,82 @@ function ManageTab({ data, userId }: { data: TanafasData; userId: string | undef
   </div>;
 }
 
+/** المحتوى المحفوظ في قاعدة البيانات مع التعديل والحذف */
+function ContentManager({ data, userId, onSaved }: { data: TanafasData; userId: string | undefined; onSaved: () => void }) {
+  const [editing, setEditing] = useState<SavedOutcome | null>(null);
+
+  const saved = useMemo<SavedOutcome[]>(() => data.outcomes.map((outcome) => {
+    const subject = data.subjects.find((row) => row.id === outcome.subject_id);
+    const subdomain = data.subdomains.find((row) => row.id === outcome.subdomain_id);
+    const indicators = data.indicators
+      .filter((row) => row.outcome_id === outcome.id)
+      .sort((a, b) => a.order_index - b.order_index)
+      .map((row) => ({ id: row.id, title: row.title, points: row.points }));
+    return {
+      id: outcome.id,
+      gradeId: outcome.grade_id ?? "",
+      gradeName: data.grades.find((row) => row.id === outcome.grade_id)?.name ?? "—",
+      subjectId: outcome.subject_id,
+      subjectName: subject ? `${subject.icon} ${subject.name}` : "—",
+      subdomainName: subdomain?.name ?? "",
+      title: outcome.title,
+      indicators,
+      points: indicators[0]?.points ?? 5,
+    };
+  }), [data]);
+
+  async function removeOutcome(row: SavedOutcome) {
+    const used = data.achievements.filter((a) => row.indicators.some((i) => i.id === a.indicator_id)).length;
+    const ok = await confirmAction({
+      title: "حذف ناتج التعلم",
+      description: used
+        ? `سيُحذف الناتج ومؤشراته و${used} سجل رصد مرتبط به نهائيًا.`
+        : "سيُحذف ناتج التعلم وجميع مؤشراته من قاعدة البيانات.",
+      confirmLabel: "حذف", cancelLabel: "إلغاء", destructive: true,
+    });
+    if (!ok) return;
+    const result = await runAction({ key: `tanafas-outcome-del:${row.id}`, success: "تم حذف المحتوى" }, () => deleteCatalogRow("tanafas_outcomes", row.id));
+    if (result.ok) { if (editing?.id === row.id) setEditing(null); onSaved(); }
+  }
+
+  return <div className="space-y-4">
+    <QuickContentBuilder
+      data={data}
+      userId={userId}
+      editing={editing}
+      onCancelEdit={() => setEditing(null)}
+      onSaved={() => { setEditing(null); onSaved(); }}
+    />
+    <section className="rounded-lg border bg-card p-4">
+      <h3 className="mb-3 font-bold">المحتوى المحفوظ في قاعدة البيانات ({saved.length})</h3>
+      {saved.length === 0
+        ? <p className="text-sm text-muted-foreground">لا يوجد محتوى محفوظ بعد — أضف أول ناتج تعلم من النموذج أعلاه.</p>
+        : <div className="space-y-2">{saved.map((row) => <div key={row.id} className="rounded-md border p-3">
+            <div className="flex flex-wrap items-start justify-between gap-2">
+              <div className="min-w-0 flex-1">
+                <p className="text-xs text-muted-foreground">🎓 {row.gradeName} ← 📚 {row.subjectName} ← 📂 {row.subdomainName || "—"}</p>
+                <p className="mt-1 break-words font-bold leading-6">🎯 {row.title}</p>
+                <p className="mt-1 break-words text-xs leading-6 text-muted-foreground">🔢 {row.indicators.map((i) => i.title).join(" • ") || "—"}</p>
+              </div>
+              <div className="flex shrink-0 items-center gap-1">
+                <Badge variant="secondary">⭐ {row.points}</Badge>
+                <Button size="sm" variant="outline" onClick={() => setEditing(row)}>تعديل</Button>
+                <Button size="sm" variant="ghost" onClick={() => removeOutcome(row)}><Trash2 className="size-4 text-destructive" /></Button>
+              </div>
+            </div>
+          </div>)}</div>}
+    </section>
+  </div>;
+}
+
+type SavedOutcome = {
+  id: string; gradeId: string; gradeName: string; subjectId: string; subjectName: string;
+  subdomainName: string; title: string; points: number;
+  indicators: { id: string; title: string; points: number }[];
+};
+
 /** نموذج واحد مطابق لمسار الرصد: الصف ← المجال ← الفرعي ← الناتج ← المؤشرات ← النقاط. */
-function QuickContentBuilder({ data, userId, onSaved }: { data: TanafasData; userId: string | undefined; onSaved: () => void }) {
+function QuickContentBuilder({ data, userId, editing, onCancelEdit, onSaved }: { data: TanafasData; userId: string | undefined; editing: SavedOutcome | null; onCancelEdit: () => void; onSaved: () => void }) {
   const [gradeId, setGradeId] = useState("");
   const [subjectId, setSubjectId] = useState("");
   const [subdomainName, setSubdomainName] = useState("");
