@@ -84,10 +84,17 @@ const navigation = [
   { id: "settings" as const, label: "الإعدادات", icon: Settings },
 ];
 
+/** قراءة القسم المفتوح من رابط الصفحة حتى لا يعود المستخدم للرئيسية عند التحديث */
+function readSectionFromUrl(): Section {
+  if (typeof window === "undefined") return "dashboard";
+  const value = new URLSearchParams(window.location.search).get("s");
+  return navigation.some((item) => item.id === value) ? (value as Section) : "dashboard";
+}
+
 export function SchoolPlatform() {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
-  const [section, setSection] = useState<Section>("dashboard");
+  const [section, setSection] = useState<Section>(readSectionFromUrl);
   const [mobileNav, setMobileNav] = useState(false);
   const [dark, setDark] = useState(false);
   const { step } = useAppearance();
@@ -97,6 +104,18 @@ export function SchoolPlatform() {
   const students = useQuery({ queryKey: ["students"], queryFn: () => getStudentsForClass() });
 
   useEffect(() => { document.documentElement.classList.toggle("dark", dark); }, [dark]);
+  // حفظ القسم المفتوح في الرابط، ودعم زر الرجوع في المتصفح
+  useEffect(() => {
+    const url = new URL(window.location.href);
+    if ((url.searchParams.get("s") ?? "dashboard") === section) return;
+    if (section === "dashboard") url.searchParams.delete("s"); else url.searchParams.set("s", section);
+    window.history.replaceState(window.history.state, "", url.toString());
+  }, [section]);
+  useEffect(() => {
+    const onPop = () => setSection(readSectionFromUrl());
+    window.addEventListener("popstate", onPop);
+    return () => window.removeEventListener("popstate", onPop);
+  }, []);
   useEffect(() => {
     const refresh = () => {
       for (const key of [["dashboard"], ["referrals"], ["notifications"], ["my-notifications"], ["school-alerts"], ["discipline-source"], ["boards"], ["motivation-board"], ["badges-data"], ["dashboard-badges"], ["reports-data"], ["directorate"], ["attendance-records"], ["lateness-records"], ["positive-records"], ["violation-records"], ["permits"], ["student-profile"], ["student-list"], ["cancelled-records"], ["my-records"], ["participation-records"], ["participation-today"], ["participation-day"], ["tanafas"]]) {
