@@ -17,7 +17,7 @@ import { runAction } from "@/lib/action-feedback";
 import { downloadOfficialReport, printOfficialReport } from "@/lib/official-pdf";
 import {
   awardIndicator, computeTanafas, conditionLabels, deleteCatalogRow, earnedBadges, getTanafasData,
-  levelFor, removeAchievement, removeAchievements, saveCatalogRow, saveTanafasSettings,
+  levelFor, removeAchievement, removeAchievements, saveCatalogRow, saveOutcomeWithIndicators, saveTanafasSettings,
   type TanafasComputed, type TanafasData, type TanafasFilters, type TanafasLevel,
 } from "@/lib/tanafas-data";
 
@@ -463,6 +463,8 @@ function ManageTab({ data, userId }: { data: TanafasData; userId: string | undef
   const outcomeName = (id: string) => data.outcomes.find((o) => o.id === id)?.title ?? "";
 
   return <div className="mt-4 space-y-6">
+    <OutcomeBuilder data={data} userId={userId} onSaved={refresh} />
+
     <Section title="المراحل التعليمية" onAdd={() => setEdit({ table: "tanafas_stages", values: { name: "", order_index: data.stages.length + 1, is_active: true } })}
       headers={["المرحلة", "الترتيب", "الحالة", "إجراءات"]}
       rows={data.stages.map((s) => [s.name, s.order_index, s.is_active ? "فعالة" : "موقوفة", <RowActions key="a" onEdit={() => setEdit({ table: "tanafas_stages", id: s.id, values: { name: s.name, order_index: s.order_index, is_active: s.is_active } })} onDelete={() => remove("tanafas_stages", s.id)} />])} />
@@ -491,6 +493,76 @@ function ManageTab({ data, userId }: { data: TanafasData; userId: string | undef
     {edit && <EditDialog data={data} state={edit} close={() => setEdit(null)} onSaved={() => { setEdit(null); refresh(); }} />}
   </div>;
 }
+
+
+function OutcomeBuilder({ data, userId, onSaved }: { data: TanafasData; userId: string | undefined; onSaved: () => void }) {
+  const [gradeId, setGradeId] = useState(data.grades[0]?.id ?? "");
+  const [subjectId, setSubjectId] = useState(data.subjects[0]?.id ?? "");
+  const [outcomeId, setOutcomeId] = useState<string>("");
+  const [title, setTitle] = useState("");
+  const [points, setPoints] = useState(30);
+  const [splitPoints, setSplitPoints] = useState(true);
+  const [rows, setRows] = useState<{ id?: string; title: string }[]>([{ title: "" }, { title: "" }]);
+
+  function reset() {
+    setOutcomeId(""); setTitle(""); setPoints(30); setSplitPoints(true); setRows([{ title: "" }, { title: "" }]);
+  }
+
+  function load(id: string) {
+    if (id === "new") { reset(); return; }
+    const outcome = data.outcomes.find((o) => o.id === id);
+    if (!outcome) return;
+    const list = data.indicators.filter((i) => i.outcome_id === id).sort((a, b) => a.order_index - b.order_index);
+    setOutcomeId(id); setGradeId(outcome.grade_id); setSubjectId(outcome.subject_id); setTitle(outcome.title);
+    setRows(list.length ? list.map((i) => ({ id: i.id, title: i.title })) : [{ title: "" }]);
+    setPoints(list.reduce((sum, i) => sum + i.points, 0) || 30);
+    setSplitPoints(true);
+  }
+
+  const filled = rows.filter((r) => r.title.trim()).length;
+  const perIndicator = filled ? (splitPoints ? Math.max(1, Math.round(points / filled)) : Math.max(1, points)) : 0;
+
+  async function save() {
+    const result = await runAction({ key: `tanafas-outcome:${outcomeId || "new"}:${title}`, success: outcomeId ? "تم تحديث ناتج التعلم ومؤشراته" : "تمت إضافة ناتج التعلم ومؤشراته" }, () =>
+      saveOutcomeWithIndicators({
+        ...(outcomeId ? { outcomeId } : {}), gradeId, subjectId, title, points, splitPoints,
+        orderIndex: data.outcomes.length + 1, indicators: rows, userId,
+      }));
+    if (result.ok) { reset(); onSaved(); }
+  }
+
+  return <section className="rounded-lg border-2 border-primary/30 bg-card p-4">
+    <h3 className="mb-1 flex items-center gap-2 font-bold"><Plus className="size-4" /> إدخال ناتج التعلم ومؤشراته</h3>
+    <p className="mb-4 text-xs text-muted-foreground">اكتب ناتج التعلم، ثم أضف مؤشراته (مؤشر أو أكثر)، وحدّد نقاط الناتج.</p>
+    <div className="grid gap-3 sm:grid-cols-2">
+      <div><Label>الصف</Label><Select value={gradeId} onValueChange={setGradeId}><SelectTrigger><SelectValue placeholder="اختر الصف" /></SelectTrigger><SelectContent>{data.grades.map((g) => <SelectItem key={g.id} value={g.id}>{g.name}</SelectItem>)}</SelectContent></Select></div>
+      <div><Label>المادة</Label><Select value={subjectId} onValueChange={setSubjectId}><SelectTrigger><SelectValue placeholder="اختر المادة" /></SelectTrigger><SelectContent>{data.subjects.map((s) => <SelectItem key={s.id} value={s.id}>{s.icon} {s.name}</SelectItem>)}</SelectContent></Select></div>
+      <div className="sm:col-span-2"><Label>ناتج التعلم الحالي</Label><Select value={outcomeId || "new"} onValueChange={load}><SelectTrigger><SelectValue /></SelectTrigger><SelectContent><SelectItem value="new">➕ ناتج تعلم جديد</SelectItem>{data.outcomes.filter((o) => (!gradeId || o.grade_id === gradeId) && (!subjectId || o.subject_id === subjectId)).map((o) => <SelectItem key={o.id} value={o.id}>{o.title}</SelectItem>)}</SelectContent></Select></div>
+      <div className="sm:col-span-2"><Label>ناتج التعلم</Label><Input value={title} onChange={(e) => setTitle(e.target.value)} placeholder="مثال: يجمع الأعداد ضمن 1000" /></div>
+    </div>
+
+    <div className="mt-4 space-y-2">
+      <Label>المؤشرات</Label>
+      {rows.map((row, i) => <div key={i} className="flex items-center gap-2">
+        <span className="w-6 text-center text-xs text-muted-foreground">{i + 1}</span>
+        <Input value={row.title} onChange={(e) => setRows(rows.map((r, j) => j === i ? { ...r, title: e.target.value } : r))} placeholder={`المؤشر ${i + 1}`} />
+        <Button size="icon" variant="ghost" onClick={() => setRows(rows.length > 1 ? rows.filter((_, j) => j !== i) : [{ title: "" }])}><Trash2 className="size-4 text-destructive" /></Button>
+      </div>)}
+      <Button size="sm" variant="outline" onClick={() => setRows([...rows, { title: "" }])}><Plus className="size-4" /> إضافة مؤشر</Button>
+    </div>
+
+    <div className="mt-4 grid gap-3 sm:grid-cols-2">
+      <div><Label>نقاط الناتج</Label><Input type="number" min={1} value={points} onChange={(e) => setPoints(Number(e.target.value) || 0)} /></div>
+      <div className="flex items-center justify-between rounded-md border p-3">
+        <Label className="text-xs">توزيع النقاط على المؤشرات بالتساوي</Label>
+        <Switch checked={splitPoints} onCheckedChange={setSplitPoints} />
+      </div>
+    </div>
+    <p className="mt-2 text-xs text-muted-foreground">عدد المؤشرات: {filled} — نصيب كل مؤشر: {perIndicator} نقطة</p>
+    <div className="mt-3 flex gap-2"><Button onClick={save}>حفظ الناتج ومؤشراته</Button>{outcomeId && <Button variant="outline" onClick={reset}>إدخال جديد</Button>}</div>
+  </section>;
+}
+
 
 function Section({ title, headers, rows, onAdd }: { title: string; headers: string[]; rows: React.ReactNode[][]; onAdd: () => void }) {
   return <section className="rounded-lg border bg-card p-4">

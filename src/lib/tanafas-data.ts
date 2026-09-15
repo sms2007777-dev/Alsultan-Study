@@ -159,6 +159,56 @@ export async function saveCatalogRow(table: TableName, values: Record<string, un
   if (error) throw error;
 }
 
+export async function saveOutcomeWithIndicators(input: {
+  outcomeId?: string;
+  gradeId: string;
+  subjectId: string;
+  title: string;
+  description?: string | null;
+  orderIndex: number;
+  points: number;
+  splitPoints: boolean;
+  indicators: { id?: string; title: string }[];
+  userId?: string | undefined;
+}) {
+  const list = input.indicators.map((i) => ({ ...i, title: i.title.trim() })).filter((i) => i.title);
+  if (!input.title.trim()) throw new Error("اكتب ناتج التعلم");
+  if (!list.length) throw new Error("أضف مؤشرًا واحدًا على الأقل");
+
+  let outcomeId = input.outcomeId;
+  const outcomeRow = {
+    grade_id: input.gradeId, subject_id: input.subjectId, title: input.title.trim(),
+    description: input.description?.trim() || null, order_index: input.orderIndex, is_active: true,
+  };
+  if (outcomeId) {
+    const { error } = await supabase.from("tanafas_outcomes").update(outcomeRow).eq("id", outcomeId);
+    if (error) throw error;
+  } else {
+    const { data, error } = await supabase.from("tanafas_outcomes")
+      .insert({ ...outcomeRow, created_by: input.userId ?? null }).select("id").single();
+    if (error) throw error;
+    outcomeId = data.id;
+  }
+
+  const base = input.splitPoints ? Math.max(1, Math.round(input.points / list.length)) : Math.max(1, input.points);
+  const existing = list.filter((i) => i.id);
+  const fresh = list.filter((i) => !i.id);
+
+  for (const [index, item] of existing.entries()) {
+    const { error } = await supabase.from("tanafas_indicators")
+      .update({ title: item.title, points: base, order_index: index + 1, is_active: true }).eq("id", item.id!);
+    if (error) throw error;
+  }
+  if (fresh.length) {
+    const { error } = await supabase.from("tanafas_indicators").insert(fresh.map((item, index) => ({
+      outcome_id: outcomeId!, title: item.title, description: null, points: base,
+      order_index: existing.length + index + 1, is_active: true, created_by: input.userId ?? null,
+    })));
+    if (error) throw error;
+  }
+  return outcomeId!;
+}
+
 export async function deleteCatalogRow(table: TableName, id: string) {
   const { error } = await supabase.from(table).delete().eq("id", id);
   if (error) throw error;
