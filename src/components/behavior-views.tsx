@@ -260,9 +260,10 @@ export function TypesManager({ kind, schoolId, canManage = true }: { kind: "posi
       });
       notifySuccess("تم الحفظ"); setForm(emptyType(kind));
       qc.invalidateQueries({ queryKey: ["behavior-types"] });
-    } catch { toast.error("تعذر الحفظ، الصلاحية للمدير الرئيسي"); }
+    } catch { toast.error(kind === "positive" ? "تعذر الحفظ، تأكد من صلاحيتك" : "تعذر الحفظ، الصلاحية للقيادة المدرسية"); }
   }
-  async function remove(id: string) {
+  async function remove(id: string, name: string) {
+    if (!(await confirmAction({ title: kind === "positive" ? "حذف السلوك الإيجابي" : "حذف المخالفة", description: `سيتم حذف «${name}» من القائمة. السجلات المسجلة سابقًا تبقى كما هي.`, confirmLabel: "حذف", cancelLabel: "إلغاء", destructive: true }))) return;
     try { await deleteBehaviorType(id); notifySuccess("تم الحذف"); qc.invalidateQueries({ queryKey: ["behavior-types"] }); }
     catch { toast.error("تعذر الحذف"); }
   }
@@ -275,7 +276,7 @@ export function TypesManager({ kind, schoolId, canManage = true }: { kind: "posi
   function actions(t: typeof items[number]) {
     return <div key="a" className="flex gap-1">
       <Button size="icon" variant="ghost" aria-label="تعديل" onClick={() => edit(t)}><Pencil className="size-4" /></Button>
-      <Button size="icon" variant="ghost" aria-label="حذف" onClick={() => remove(t.id)}><Trash2 className="size-4 text-destructive" /></Button>
+      <Button size="icon" variant="ghost" aria-label="حذف" onClick={() => remove(t.id, t.name)}><Trash2 className="size-4 text-destructive" /></Button>
     </div>;
   }
 
