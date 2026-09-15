@@ -87,7 +87,7 @@ const navigation = [
 export function SchoolPlatform() {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
-  const [section, setSection] = useState<Section>("dashboard");
+  const [section, setSection] = useState<Section>(readSectionFromUrl);
   const [mobileNav, setMobileNav] = useState(false);
   const [dark, setDark] = useState(false);
   const { step } = useAppearance();
