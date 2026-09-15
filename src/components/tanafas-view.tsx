@@ -141,9 +141,10 @@ function RecordTab({ data, computed, userId }: { data: TanafasData; computed: Ta
   const doneRows = useMemo(() => new Map(data.achievements.filter((a) => a.indicator_id === indicatorId).map((a) => [a.student_id, a])), [data.achievements, indicatorId]);
   const students = useMemo(() => {
     const term = search.trim().toLowerCase();
-    return data.students
-      .filter((s) => (!gradeId || s.grade_id === gradeId) && (!classId || s.class_id === classId) && (!term || s.full_name.toLowerCase().includes(term) || s.student_number.includes(term)))
+    return scopedStudents
+      .filter((s) => (!classId || s.class_id === classId) && (!term || s.full_name.toLowerCase().includes(term) || s.student_number.includes(term)))
       .sort((a, b) => a.full_name.localeCompare(b.full_name, "ar"));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [data.students, gradeId, classId, search]);
 
   const toggle = (id: string) => setSelected((prev) => { const next = new Set(prev); next.has(id) ? next.delete(id) : next.add(id); return next; });
