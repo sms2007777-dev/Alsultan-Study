@@ -55,34 +55,43 @@ import { logicalAbsenceDays, logicalFullDayAbsences, logicalPeriodAbsences } fro
 type Section = "dashboard" | "teacher" | "students" | "teachers" | "staff" | "classes" | "discipline" | "alerts" | "attendance" | "permits" | "participation" | "tanafas" | "positive" | "violations" | "boards" | "motivation" | "badges" | "leaderboard" | "cases" | "communications" | "directorate" | "reports" | "my-reports" | "student-file" | "rules" | "settings" | "audit" | "cancelled";
 const navigation = [
   { id: "dashboard" as const, label: "نظرة عامة", icon: Activity },
-  { id: "teacher" as const, label: "صفحة المعلم", icon: UserRoundCheck },
+  { id: "alerts" as const, label: "التنبيهات", icon: Bell },
   { id: "students" as const, label: "الطلاب", icon: Users },
   { id: "teachers" as const, label: "المعلمون", icon: GraduationCap },
   { id: "staff" as const, label: "الوكلاء والموجهون", icon: ShieldCheck },
-  { id: "classes" as const, label: "الفصول", icon: BookOpenCheck },
-  { id: "discipline" as const, label: "🏆 لوحة الانضباط", icon: ShieldCheck },
-  { id: "alerts" as const, label: "التنبيهات الفورية", icon: Bell },
+  { id: "classes" as const, label: "إدارة الفصول", icon: BookOpenCheck },
   { id: "attendance" as const, label: "الحضور والتأخر", icon: ClipboardCheck },
   { id: "permits" as const, label: "الاستئذان والملاحظات", icon: ClipboardCheck },
-  { id: "participation" as const, label: "المشاركة الصفية", icon: Hand },
-  { id: "tanafas" as const, label: "🏆 تنافس", icon: Trophy },
-  { id: "positive" as const, label: "السلوكيات الإيجابية", icon: Sparkles },
   { id: "violations" as const, label: "المخالفات", icon: AlertTriangle },
-  { id: "boards" as const, label: "لوحات التميز", icon: Award },
+  { id: "boards" as const, label: "لوحة التميز", icon: Award },
   { id: "motivation" as const, label: "لوحة التحفيز", icon: Trophy },
-  { id: "badges" as const, label: "🏅 الشارات", icon: Medal },
-  { id: "leaderboard" as const, label: "🏆 لوحة المتصدرين", icon: Trophy },
+  { id: "badges" as const, label: "الشارات", icon: Medal },
+  { id: "leaderboard" as const, label: "لوحة المتصدرين", icon: Trophy },
+  { id: "directorate" as const, label: "لوحة المديرية", icon: Trophy },
+  { id: "reports" as const, label: "التقارير", icon: FileSpreadsheet },
+  { id: "teacher" as const, label: "صفحة المعلم", icon: UserRoundCheck },
+  { id: "discipline" as const, label: "لوحة الانضباط", icon: ShieldCheck },
+  { id: "participation" as const, label: "المشاركة الصفية", icon: Hand },
+  { id: "tanafas" as const, label: "تنافس", icon: Trophy },
+  { id: "positive" as const, label: "السلوكيات الإيجابية", icon: Sparkles },
   { id: "cases" as const, label: "الحالات والإحالات", icon: FolderKanban },
   { id: "communications" as const, label: "تواصل أولياء الأمور", icon: MessageCircle },
-  { id: "directorate" as const, label: "لوحة المديرية", icon: Trophy },
-  { id: "my-reports" as const, label: "التقارير", icon: FileSpreadsheet },
-  { id: "reports" as const, label: "التقارير العامة", icon: FileSpreadsheet },
   { id: "student-file" as const, label: "ملف الطالب", icon: UserRoundCheck },
   { id: "rules" as const, label: "قواعد السلوك", icon: BookOpenCheck },
   { id: "cancelled" as const, label: "السجلات الملغاة", icon: Undo2 },
   { id: "audit" as const, label: "سجل التدقيق", icon: ShieldCheck },
   { id: "settings" as const, label: "الإعدادات", icon: Settings },
 ];
+
+/** تجميع الأيقونات في مجموعات مرتبة داخل القائمة الجانبية */
+const navGroups: { id: string; label: string; icon: typeof Activity; items: Section[] }[] = [
+  { id: "g-users", label: "إدارة المستخدمين", icon: Users, items: ["students", "teachers", "staff"] },
+  { id: "g-discipline", label: "الانضباط المدرسي", icon: ShieldCheck, items: ["attendance", "permits", "violations"] },
+  { id: "g-motivation", label: "التحفيز", icon: Trophy, items: ["boards", "motivation", "badges", "leaderboard", "directorate"] },
+];
+const groupedIds = new Set<string>(navGroups.flatMap((g) => g.items));
+const topOrder: Section[] = ["dashboard", "alerts"];
+
 
 /** قراءة القسم المفتوح من رابط الصفحة حتى لا يعود المستخدم للرئيسية عند التحديث */
 function readSectionFromUrl(): Section {
@@ -192,8 +201,8 @@ export function SchoolPlatform() {
             : <Empty title="تنافس غير متاح" subtitle="برنامج تنافس مخصص للمعلمين المسندين للصف الثالث أو السادس." />)}
           {section === "communications" && <CommunicationsView data={data} />}
           {section === "directorate" && roles.some((r) => ["main_admin","principal","vice_principal","counselor","administrative_staff"].includes(r)) && <DirectorateBoardView />}
-          {section === "reports" && roles.some((r) => ["main_admin","principal","vice_principal","counselor","administrative_staff"].includes(r)) && <DetailedReportsView />}
-          {section === "my-reports" && <MyReportsView userId={profile?.id} canSeeAll={roles.some((r) => ["main_admin","principal"].includes(r))} teacherName={profile?.full_name} />}
+          {(section === "reports" || section === "my-reports") && <ReportsHub userId={profile?.id} roles={roles} teacherName={profile?.full_name} />}
+
           {section === "student-file" && <StudentProfileView />}
           {section === "rules" && <BehaviorRulesView canManage={roles.includes("main_admin")} />}
           {section === "settings" && <SettingsView school={data?.school} canManageTheme={roles.includes("main_admin")} onSaved={()=>queryClient.invalidateQueries({queryKey:["dashboard"]})} />}
@@ -209,12 +218,24 @@ export function SchoolPlatform() {
   </div>;
 }
 
+/** التقارير الشخصية والعامة في مكان واحد */
+function ReportsHub({ userId, roles, teacherName }: { userId?: string | undefined; roles: string[]; teacherName?: string | undefined }) {
+  const canSeeGeneral = roles.some((r) => ["main_admin","principal","vice_principal","counselor","administrative_staff"].includes(r));
+  if (!canSeeGeneral) return <MyReportsView userId={userId} canSeeAll={false} teacherName={teacherName} />;
+  return <Tabs defaultValue="mine" className="space-y-4">
+    <TabsList className="flex w-full flex-wrap gap-1"><TabsTrigger value="mine" className="flex-1">تقاريري</TabsTrigger><TabsTrigger value="general" className="flex-1">التقارير العامة</TabsTrigger></TabsList>
+    <TabsContent value="mine"><MyReportsView userId={userId} canSeeAll={roles.some((r) => ["main_admin","principal"].includes(r))} teacherName={teacherName} /></TabsContent>
+    <TabsContent value="general"><DetailedReportsView /></TabsContent>
+  </Tabs>;
+}
+
 function Sidebar({ logoUrl, schoolName, profileName, role, roleCode, roles, canTanafas = true, section, setSection, signOut }: { logoUrl?: string | null | undefined; schoolName?: string | undefined; profileName: string | undefined; role: string; roleCode: string | undefined; roles?: string[]; canTanafas?: boolean; section: Section; setSection: (s: Section) => void; signOut: () => void }) {
   const codes = roles && roles.length ? roles : roleCode ? [roleCode] : [];
   const allowed=(code:string,item:typeof navigation[number])=>{
     if(code==="student")return ["dashboard","boards","motivation","leaderboard","discipline","tanafas"].includes(item.id);
+    if(item.id==="teacher")return code==="teacher";
     if(item.id==="rules")return code!=="student";
-    if(code==="teacher")return ["dashboard","teacher","discipline","attendance","participation","positive","violations","boards","motivation","badges","leaderboard","cases","my-reports","student-file","rules","tanafas"].includes(item.id);
+    if(code==="teacher")return ["dashboard","teacher","discipline","attendance","participation","positive","violations","boards","motivation","badges","leaderboard","cases","reports","student-file","rules","tanafas"].includes(item.id);
     if(item.id==="alerts")return code==="main_admin"||code==="principal";
     if(item.id==="participation")return code==="main_admin"||code==="principal";
     if(item.id==="audit"||item.id==="cancelled")return code==="main_admin"||code==="principal";
@@ -222,12 +243,42 @@ function Sidebar({ logoUrl, schoolName, profileName, role, roleCode, roles, canT
     return true;
   };
   const visible=navigation.filter(item=>item.id==="tanafas"&&!canTanafas?false:codes.some(code=>allowed(code,item)));
+  const byId = new Map(visible.map((item) => [item.id as string, item]));
+  const [open, setOpen] = useState<string[]>(() => navGroups.filter((g) => (g.items as string[]).includes(section)).map((g) => g.id));
+  useEffect(() => {
+    const active = navGroups.find((g) => (g.items as string[]).includes(section));
+    if (active) setOpen((prev) => (prev.includes(active.id) ? prev : [...prev, active.id]));
+  }, [section]);
+  const rest = visible.filter((item) => !groupedIds.has(item.id) && !topOrder.includes(item.id as Section));
+  const NavButton = ({ item, nested = false }: { item: typeof navigation[number]; nested?: boolean }) => (
+    <Button variant={section === item.id ? "secondary" : "ghost"} className={`w-full justify-start gap-3 rounded-xl ${nested ? "h-9 ps-9 text-[13px] font-medium" : "h-10 font-semibold"}`} onClick={() => setSection(item.id)}>
+      <item.icon className={nested ? "size-4 text-muted-foreground" : "size-4 text-primary"} />
+      <span className="truncate">{item.label}</span>
+    </Button>
+  );
   return <div className="flex h-full flex-col p-4">
     <div className="flex items-center gap-3 px-2 py-3">{logoUrl?<img src={logoUrl} alt="شعار المدرسة" className="size-12 shrink-0 rounded-md object-contain"/>:<div className="grid size-11 place-items-center rounded-md bg-primary text-primary-foreground"><GraduationCap /></div>}<div className="min-w-0"><p className="truncate font-black">{schoolName??"منصة السلطان الذكية"}</p><p className="text-xs text-muted-foreground">منصة السلطان الذكية</p></div></div>
-    <nav className="mt-7 space-y-1 overflow-y-auto">{visible.map((item) => <Button key={item.id} variant={section === item.id ? "secondary" : "ghost"} className="w-full justify-start gap-3" onClick={() => setSection(item.id)}><item.icon className="size-4" />{item.label}</Button>)}</nav>
+    <nav className="mt-5 space-y-1.5 overflow-y-auto pb-4">
+      {topOrder.map((id) => { const item = byId.get(id); return item ? <NavButton key={id} item={item} /> : null; })}
+      {navGroups.map((group) => {
+        const items = group.items.map((id) => byId.get(id)).filter(Boolean) as typeof navigation[number][];
+        if (!items.length) return null;
+        const isOpen = open.includes(group.id);
+        return <div key={group.id} className="rounded-xl border bg-muted/30">
+          <button type="button" onClick={() => setOpen((prev) => prev.includes(group.id) ? prev.filter((x) => x !== group.id) : [...prev, group.id])} className="flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-right text-sm font-bold hover:bg-muted">
+            <group.icon className="size-4 text-primary" />
+            <span className="flex-1 truncate">{group.label}</span>
+            <ChevronLeft className={`size-4 shrink-0 text-muted-foreground transition-transform ${isOpen ? "-rotate-90" : ""}`} />
+          </button>
+          {isOpen && <div className="space-y-1 px-1.5 pb-2">{items.map((item) => <NavButton key={item.id} item={item} nested />)}</div>}
+        </div>;
+      })}
+      {rest.map((item) => <NavButton key={item.id} item={item} />)}
+    </nav>
     <div className="mt-auto border-t pt-4"><div className="mb-3 px-2"><p className="truncate text-sm font-semibold">{profileName ?? "المستخدم"}</p><p className="text-xs text-muted-foreground">{role}</p></div><Button variant="outline" className="w-full" onClick={signOut}>تسجيل الخروج</Button></div>
   </div>;
 }
+
 
 function Dashboard({ data, onAction, navigate, userId, role }: { data: Awaited<ReturnType<typeof getDashboardData>> | undefined; onAction: (v: typeof actionKinds[number]["id"]) => void; navigate:(v:Section)=>void;userId?:string;role?:string }) {
   const today=new Date().toISOString().slice(0,10);
