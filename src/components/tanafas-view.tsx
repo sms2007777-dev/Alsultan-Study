@@ -16,9 +16,9 @@ import { confirmAction } from "@/components/ui/confirm-dialog";
 import { runAction } from "@/lib/action-feedback";
 import { downloadOfficialReport, printOfficialReport } from "@/lib/official-pdf";
 import {
-  awardIndicator, computeTanafas, conditionLabels, deleteCatalogRow,
-  earnedBadges, getTanafasData, levelFor, removeAchievement, removeAchievements, saveCatalogRow,
-  saveTanafasContentBundle, saveTanafasSettings,
+  awardIndicator, computeTanafas, conditionLabels, countAchievementsFor, deleteCatalogRow, deleteIndicator,
+  earnedBadges, getTanafasData, levelFor, removeAchievement, removeAchievements, reorderRow, saveCatalogRow,
+  saveOutcomeWithIndicators, saveSubdomain, saveSubject, saveTanafasContentBundle, saveTanafasSettings,
   type TanafasComputed, type TanafasData, type TanafasFilters, type TanafasLevel,
 } from "@/lib/tanafas-data";
 
@@ -485,7 +485,7 @@ function ManageTab({ data, userId }: { data: TanafasData; userId: string | undef
     <div className="rounded-xl border-2 border-primary/30 bg-primary/5 p-4">
       <h2 className="text-lg font-black">إدارة المحتوى في تنافس</h2>
       <p className="mt-1 text-xs leading-6 text-muted-foreground">
-        📚 المادة / المجال ← 📂 المجال الفرعي ← 🎯 ناتج التعلم ← 🔢 المؤشر ← ⭐ نقاط الناتج
+        🎓 الصف ← 📚 المادة / المجال ← 📂 المجال الفرعي ← 🎯 ناتج التعلم ← 🔢 المؤشر ← ⭐ نقاط الناتج
         <br />كل ما تحفظه هنا يظهر مباشرة في «الرصد السريع» بالترتيب نفسه.
       </p>
     </div>
