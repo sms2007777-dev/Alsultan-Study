@@ -286,7 +286,7 @@ export function TypesManager({ kind, schoolId, canManage = true }: { kind: "posi
 
   return <div className="grid gap-5 lg:grid-cols-[1.4fr_1fr]">
     <DataTable headers={kind === "positive" ? ["السلوك الإيجابي", "النقاط", "الحالة", "إجراءات"] : ["النظام", "الدرجة", "وصف السلوك", "درجة الحسم", "إجراءات"]} rows={rows} />
-    {canManage && <div className="space-y-4 rounded-lg border p-5">
+    {canManage && <div ref={formRef} className="space-y-4 rounded-lg border p-5">
       <h3 className="font-bold">{form.id ? "تعديل البند" : kind === "positive" ? "إضافة سلوك إيجابي" : "إضافة مخالفة"}</h3>
       {kind === "positive"
         ? <>
