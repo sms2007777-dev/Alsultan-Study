@@ -488,7 +488,7 @@ export async function getViolationRecords() {
   return data;
 }
 
-export async function updateViolationRecord(id: string, input: { category: string; description: string; severity: Severity; status: string; degree?: number | null; deduction?: number | null; occurredAt?: string; userId?: string; editReason?: string | null; system?: string | null; occurrence?: number | null }) {
+export async function updateViolationRecord(id: string, input: { category: string; description: string; severity: Severity; status: string; degree?: number | null; deduction?: number | null; occurredAt?: string; userId?: string; editReason?: string | null; system?: string | null; occurrence?: number | null; periodNumber?: number | null }) {
   const { error } = await supabase.from("behavior_violations").update({
     category: input.category, description: input.description, severity: input.severity, status: input.status,
     violation_degree: input.degree ?? null, deduction_points: input.deduction ?? null,
