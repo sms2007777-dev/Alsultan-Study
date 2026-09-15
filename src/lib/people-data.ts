@@ -82,6 +82,13 @@ export async function deleteStudentRow(id: string) {
   if (error) throw error;
 }
 
+/** نقل مجموعة طلاب إلى فصل آخر */
+export async function moveStudentsToClass(studentIds: string[], classId: string) {
+  if (!studentIds.length) return;
+  const { error } = await supabase.from("students").update({ class_id: classId }).in("id", studentIds);
+  if (error) throw error;
+}
+
 export async function bulkInsertStudents(rows: { school_id: string; full_name: string; student_number: string; national_id: string; phone: string | null; class_id: string | null }[]) {
   const { error } = await supabase.from("students").insert(rows);
   if (error) throw error;
