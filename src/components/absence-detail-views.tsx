@@ -135,15 +135,17 @@ export function DailyAbsenceBoard({ records, loading }: { records: AttendanceRec
   const { classes, context } = useLookups();
   const [date, setDate] = useState(() => new Date().toISOString().slice(0, 10));
   const [gradeId, setGradeId] = useState("all");
+  const [classId, setClassId] = useState("all");
   const classList = classes.data ?? [];
   const grades = useMemo(() => {
     const map = new Map<string, string>();
     classList.forEach((c) => { if (c.grade_id) map.set(c.grade_id, c.grades?.name ?? "—"); });
     return [...map.entries()].map(([id, name]) => ({ id, name }));
   }, [classList]);
+  const classOptions = useMemo(() => (gradeId === "all" ? classList : classList.filter((c) => c.grade_id === gradeId)), [classList, gradeId]);
 
   const dayRecords = records.filter((r) => !r.is_cancelled && r.status !== "present" && r.attendance_date === date);
-  const scoped = gradeId === "all" ? classList : classList.filter((c) => c.grade_id === gradeId);
+  const scoped = classOptions.filter((c) => classId === "all" || c.id === classId);
 
   const board = scoped.map((c) => {
     const mine = dayRecords.filter((r) => r.class_id === c.id);
@@ -177,23 +179,38 @@ export function DailyAbsenceBoard({ records, loading }: { records: AttendanceRec
   if (loading) return <Loading />;
 
   return <div>
-    <div className="mb-4 grid gap-3 rounded-lg border bg-card p-4 md:grid-cols-2">
-      <div><Label>التاريخ</Label><Input className="mt-2" type="date" value={date} onChange={(e) => setDate(e.target.value)} /></div>
-      <div><Label>الصف</Label><Select value={gradeId} onValueChange={setGradeId}><SelectTrigger className="mt-2"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="all">كل الصفوف</SelectItem>{grades.map((g) => <SelectItem key={g.id} value={g.id}>{g.name}</SelectItem>)}</SelectContent></Select></div>
+    <div className="mb-4 grid gap-3 rounded-lg border bg-card p-4 sm:grid-cols-2 lg:grid-cols-3">
+      <div className="min-w-0"><Label>التاريخ</Label><Input className="mt-2" type="date" value={date} onChange={(e) => setDate(e.target.value)} /></div>
+      <div className="min-w-0"><Label>الصف</Label><Select value={gradeId} onValueChange={(v) => { setGradeId(v); setClassId("all"); }}><SelectTrigger className="mt-2"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="all">كل الصفوف</SelectItem>{grades.map((g) => <SelectItem key={g.id} value={g.id}>{g.name}</SelectItem>)}</SelectContent></Select></div>
+      <div className="min-w-0"><Label>الفصل</Label><Select value={classId} onValueChange={setClassId}><SelectTrigger className="mt-2"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="all">كل الفصول</SelectItem>{classOptions.map((c) => <SelectItem key={c.id} value={c.id}>{c.grades?.name ?? "—"} / {c.name}</SelectItem>)}</SelectContent></Select></div>
     </div>
-    <div className="mb-4 flex flex-wrap items-center gap-2">
-      <Button onClick={() => exportExcel("غياب اليوم الكامل", headers, exportRows)}><FileSpreadsheet /> Excel</Button>
-      <Button variant="outline" onClick={pdf}><FileDown /> PDF</Button>
-      <Button variant="outline" onClick={() => window.print()}><Printer /> طباعة</Button>
-      <span className="mr-auto text-sm font-bold">{summary}</span>
+    <div className="mb-4 space-y-3">
+      <p className="rounded-lg border bg-muted/40 p-3 text-xs font-bold sm:text-sm">{summary}</p>
+      <div className="grid grid-cols-1 gap-2 sm:flex sm:flex-wrap">
+        <Button className="w-full sm:w-auto" onClick={() => exportExcel("غياب اليوم الكامل", headers, exportRows)}><FileSpreadsheet /> Excel</Button>
+        <Button className="w-full sm:w-auto" variant="outline" onClick={pdf}><FileDown /> PDF</Button>
+        <Button className="w-full sm:w-auto" variant="outline" onClick={() => window.print()}><Printer /> طباعة</Button>
+      </div>
     </div>
-    <DataTable headers={headers} rows={board.map((c) => [
-      c.grade, c.name,
-      <Badge key="f" variant={c.fullDay.length ? "destructive" : "secondary"}>{c.fullDay.length}</Badge>,
-      <span key="s" className="text-xs">{c.namesText}</span>,
-      c.periodsMissed.length,
-      <span key="p" className="text-xs text-muted-foreground">{c.periodsText}</span>,
-    ])} />
+    <div className="hidden md:block">
+      <DataTable headers={headers} rows={board.map((c) => [
+        c.grade, c.name,
+        <Badge key="f" variant={c.fullDay.length ? "destructive" : "secondary"}>{c.fullDay.length}</Badge>,
+        <span key="s" className="text-xs">{c.namesText}</span>,
+        c.periodsMissed.length,
+        <span key="p" className="text-xs text-muted-foreground">{c.periodsText}</span>,
+      ])} />
+    </div>
+    <div className="grid gap-3 md:hidden">
+      {board.map((c) => <div key={c.id} className="rounded-xl border bg-card p-4">
+        <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3">
+          <p className="min-w-0 truncate font-black">{c.grade} / {c.name}</p>
+          <Badge className="shrink-0" variant={c.fullDay.length ? "destructive" : "secondary"}>{c.fullDay.length} غياب</Badge>
+        </div>
+        <p className="mt-2 break-words text-xs leading-6"><span className="text-muted-foreground">الغائبون: </span>{c.namesText}</p>
+        <p className="mt-1 break-words text-xs leading-6 text-muted-foreground">سجلات غياب الحصص: {c.periodsMissed.length} — {c.periodsText}</p>
+      </div>)}
+    </div>
     {!board.length && <p className="mt-4 text-sm text-muted-foreground">لا توجد حالات غياب مسجلة في هذا التاريخ.</p>}
   </div>;
 }
