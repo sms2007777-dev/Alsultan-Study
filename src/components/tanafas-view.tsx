@@ -45,7 +45,7 @@ export function TanafasView({ userId, roles }: { userId: string | undefined; rol
       <p className="text-lg font-black text-primary">«{quote}»</p>
       <p className="mt-1 text-sm text-muted-foreground">برنامج تحفيزي لرفع التحصيل وإتقان نواتج التعلم ومؤشرات الأداء.</p>
     </div>
-    <ScopeFilters data={data} filters={filters} setFilters={setFilters} />
+    <OverviewPanel data={data} computed={computed} />
     <Tabs defaultValue={isStudent ? "student" : canRecord ? "record" : "heroes"} dir="rtl" className="mt-5">
       <TabsList className="flex h-auto w-full justify-start gap-1 overflow-x-auto whitespace-nowrap p-1 sm:flex-wrap sm:justify-center [&>*]:shrink-0 [&>*]:text-xs sm:[&>*]:text-sm">
         {canRecord && <TabsTrigger value="record">⚡ الرصد السريع</TabsTrigger>}
