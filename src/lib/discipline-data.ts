@@ -1,0 +1,188 @@
+import { supabase } from "@/integrations/supabase/client";
+import { logicalFullDayAbsences, type AttendanceAnalyticsRow } from "@/lib/attendance-analytics";
+import { periodStart, type PeriodKey } from "@/lib/badges-data";
+
+export type DisciplineLevel = { label: string; icon: string; tone: string };
+
+export function disciplineLevel(rate: number): DisciplineLevel {
+  if (rate >= 99) return { label: "انضباط استثنائي", icon: "🏆", tone: "bg-emerald-500/15 text-emerald-700 dark:text-emerald-300" };
+  if (rate >= 97) return { label: "انضباط متميز", icon: "⭐", tone: "bg-sky-500/15 text-sky-700 dark:text-sky-300" };
+  if (rate >= 95) return { label: "انضباط جيد جدًا", icon: "", tone: "bg-indigo-500/15 text-indigo-700 dark:text-indigo-300" };
+  if (rate >= 90) return { label: "انضباط جيد", icon: "", tone: "bg-amber-500/15 text-amber-700 dark:text-amber-300" };
+  return { label: "يحتاج إلى تحسين", icon: "", tone: "bg-destructive/15 text-destructive" };
+}
+
+export const round2 = (value: number) => Math.round(value * 100) / 100;
+
+type StudentRow = { id: string; full_name: string; student_number: string; class_id: string | null; status: string };
+type ClassRow = { id: string; name: string; grades: { name: string | null } | null };
+
+export type DisciplineSource = {
+  students: StudentRow[];
+  classes: ClassRow[];
+  attendance: (AttendanceAnalyticsRow & { id: string })[];
+};
+
+export async function getDisciplineSource(): Promise<DisciplineSource> {
+  const [students, classes, attendance] = await Promise.all([
+    supabase.from("students").select("id,full_name,student_number,class_id,status").eq("status", "active"),
+    supabase.from("classes").select("id,name,grades(name)").order("name"),
+    supabase.from("attendance").select("id,student_id,class_id,attendance_date,status,absence_type,period_number,is_cancelled").eq("is_cancelled", false).limit(20000),
+  ]);
+  const error = [students, classes, attendance].find((r) => r.error)?.error;
+  if (error) throw error;
+  return {
+    students: (students.data ?? []) as StudentRow[],
+    classes: (classes.data ?? []) as unknown as ClassRow[],
+    attendance: (attendance.data ?? []) as (AttendanceAnalyticsRow & { id: string })[],
+  };
+}
+
+export type DisciplineFilters = {
+  period: PeriodKey;
+  gradeName: string;
+  classId: string;
+  /** هل يُحتسب الغياب بعذر ضمن مؤشر الانضباط؟ */
+  countExcused: boolean;
+  /** none = الغياب بعذر وبدون عذر معًا */
+  excuseView: "all" | "absent" | "excused";
+};
+
+export type ClassDiscipline = {
+  classId: string;
+  className: string;
+  gradeName: string;
+  studentCount: number;
+  absenceDays: number;
+  unexcused: number;
+  excused: number;
+  possibleDays: number;
+  absenceRate: number;
+  disciplineRate: number;
+  cleanStudents: number;
+};
+
+export type StudentDiscipline = {
+  studentId: string;
+  studentName: string;
+  studentNumber: string;
+  className: string;
+  gradeName: string;
+  absenceDays: number;
+  unexcused: number;
+  excused: number;
+  schoolDays: number;
+  presentDays: number;
+  attendanceRate: number;
+  disciplineRate: number;
+};
+
+export type DisciplineResult = {
+  schoolDays: number;
+  classes: ClassDiscipline[];
+  students: StudentDiscipline[];
+  totals: {
+    students: number;
+    absenceDays: number;
+    disciplineRate: number;
+    cleanStudents: number;
+    perfectClasses: number;
+    topClass: ClassDiscipline | undefined;
+    topStudents: StudentDiscipline[];
+  };
+};
+
+export function computeDiscipline(source: DisciplineSource | undefined, filters: DisciplineFilters): DisciplineResult {
+  const empty: DisciplineResult = { schoolDays: 0, classes: [], students: [], totals: { students: 0, absenceDays: 0, disciplineRate: 100, cleanStudents: 0, perfectClasses: 0, topClass: undefined, topStudents: [] } };
+  if (!source) return empty;
+
+  const start = periodStart(filters.period);
+  const startKey = start ? new Date(start.getTime() - start.getTimezoneOffset() * 60000).toISOString().slice(0, 10) : null;
+  const inRange = (date: string) => !startKey || date >= startKey;
+
+  const classInfo = new Map(source.classes.map((c) => [c.id, { name: c.name, grade: c.grades?.name ?? "—" }]));
+  const matchesScope = (classId: string | null) => {
+    if (filters.classId !== "all" && classId !== filters.classId) return false;
+    if (filters.gradeName !== "all" && (classId ? classInfo.get(classId)?.grade : "—") !== filters.gradeName) return false;
+    return true;
+  };
+
+  const students = source.students.filter((s) => matchesScope(s.class_id));
+  const studentIds = new Set(students.map((s) => s.id));
+
+  // أيام الدراسة الفعلية = الأيام التي يوجد بها رصد فعلي في المدرسة
+  const schoolDaySet = new Set(source.attendance.filter((a) => inRange(a.attendance_date)).map((a) => a.attendance_date));
+  const schoolDays = schoolDaySet.size;
+
+  // غياب اليوم الكامل فقط، سجل منطقي واحد لكل طالب في التاريخ مهما تعدد المسجلون
+  const fullDay = logicalFullDayAbsences(source.attendance.filter((a) => inRange(a.attendance_date) && studentIds.has(a.student_id)))
+    .filter((a) => (filters.countExcused ? true : a.status !== "excused"))
+    .filter((a) => filters.excuseView === "all" || (filters.excuseView === "excused" ? a.status === "excused" : a.status !== "excused"));
+
+  const byStudent = new Map<string, { total: number; excused: number; unexcused: number }>();
+  for (const row of fullDay) {
+    const entry = byStudent.get(row.student_id) ?? { total: 0, excused: 0, unexcused: 0 };
+    entry.total += 1;
+    if (row.status === "excused") entry.excused += 1; else entry.unexcused += 1;
+    byStudent.set(row.student_id, entry);
+  }
+
+  const studentRows: StudentDiscipline[] = students.map((s) => {
+    const info = s.class_id ? classInfo.get(s.class_id) : undefined;
+    const stat = byStudent.get(s.id) ?? { total: 0, excused: 0, unexcused: 0 };
+    const rate = schoolDays > 0 ? round2(Math.max(0, 100 - (stat.total / schoolDays) * 100)) : 100;
+    return {
+      studentId: s.id,
+      studentName: s.full_name,
+      studentNumber: s.student_number,
+      className: info?.name ?? "—",
+      gradeName: info?.grade ?? "—",
+      absenceDays: stat.total,
+      unexcused: stat.unexcused,
+      excused: stat.excused,
+      schoolDays,
+      presentDays: Math.max(0, schoolDays - stat.total),
+      attendanceRate: rate,
+      disciplineRate: rate,
+    };
+  }).sort((a, b) => b.disciplineRate - a.disciplineRate || a.absenceDays - b.absenceDays || a.studentName.localeCompare(b.studentName, "ar"));
+
+  const classRows: ClassDiscipline[] = source.classes.filter((c) => matchesScope(c.id)).map((c) => {
+    const mine = students.filter((s) => s.class_id === c.id);
+    const absenceDays = mine.reduce((sum, s) => sum + (byStudent.get(s.id)?.total ?? 0), 0);
+    const excused = mine.reduce((sum, s) => sum + (byStudent.get(s.id)?.excused ?? 0), 0);
+    const possibleDays = mine.length * schoolDays;
+    const absenceRate = possibleDays > 0 ? round2((absenceDays / possibleDays) * 100) : 0;
+    return {
+      classId: c.id,
+      className: c.name,
+      gradeName: c.grades?.name ?? "—",
+      studentCount: mine.length,
+      absenceDays,
+      excused,
+      unexcused: absenceDays - excused,
+      possibleDays,
+      absenceRate,
+      disciplineRate: round2(Math.max(0, 100 - absenceRate)),
+      cleanStudents: mine.filter((s) => !(byStudent.get(s.id)?.total ?? 0)).length,
+    };
+  }).filter((c) => c.studentCount > 0)
+    .sort((a, b) => b.disciplineRate - a.disciplineRate || a.absenceDays - b.absenceDays || b.cleanStudents - a.cleanStudents || a.className.localeCompare(b.className, "ar"));
+
+  const totalAbsence = studentRows.reduce((sum, s) => sum + s.absenceDays, 0);
+  const possible = studentRows.length * schoolDays;
+  return {
+    schoolDays,
+    classes: classRows,
+    students: studentRows,
+    totals: {
+      students: studentRows.length,
+      absenceDays: totalAbsence,
+      disciplineRate: possible > 0 ? round2(Math.max(0, 100 - (totalAbsence / possible) * 100)) : 100,
+      cleanStudents: studentRows.filter((s) => s.absenceDays === 0).length,
+      perfectClasses: classRows.filter((c) => c.disciplineRate === 100).length,
+      topClass: classRows[0],
+      topStudents: studentRows.slice(0, 3),
+    },
+  };
+}
