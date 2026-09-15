@@ -1,3 +1,4 @@
+import { notifyError, notifySuccess } from "@/lib/action-feedback";
 import { useMemo, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { CalendarDays, Clock3, FileDown, FileSpreadsheet, Paperclip, Pencil, Plus, Printer, Search, ShieldCheck, Users } from "lucide-react";
@@ -405,8 +406,15 @@ function QuickTab({ classes, students, grades, userId, onSaved }: {
     }
     setBusy(false);
     setSelected([]);
-    if (done) { toast.success(`تم تسجيل ${done} ${kind === "absence" ? "غياب" : "تأخر"}${failures.length ? `، وتعذر ${failures.length}` : ""}`); onSaved(); }
-    else toast.error("تعذر حفظ السجلات");
+    if (done) {
+      notifySuccess(kind === "absence" ? "تم تسجيل الغياب بنجاح" : "تم تسجيل التأخر بنجاح", [
+        { label: "عدد الطلاب", value: done },
+        { label: "الفصل", value: classOptions.find((c) => c.id === classId)?.name },
+        { label: "التاريخ", value: date },
+        { label: "تعذر حفظه", value: failures.length || null },
+      ]);
+      onSaved();
+    } else notifyError("تعذر حفظ السجلات", failures[0], () => { void submit(); });
   }
 
   return <div className="space-y-5">
@@ -633,11 +641,19 @@ function RecordDialog({ kind, form, setForm, onClose, grades, classes, students,
         };
         if (form.id) await updateLatenessRecord(form.id, payload); else await saveLateness(payload);
       }
-      toast.success(form.id ? "تم تحديث السجل بنجاح" : "تم حفظ السجل بنجاح");
+      notifySuccess(
+        form.id
+          ? "تم تعديل السجل بنجاح"
+          : kind === "absence" ? "تم تسجيل الغياب بنجاح" : "تم تسجيل التأخر بنجاح",
+        [
+          { label: "نوع السجل", value: kind === "absence" ? "غياب" : "تأخر" },
+          { label: "التاريخ", value: form.date },
+        ],
+      );
       setFile(null);
       onSaved();
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : "تعذر حفظ السجل");
+      notifyError("تعذر حفظ السجل", error instanceof Error ? error.message : undefined, () => { void submit(); });
     } finally { setBusy(false); }
   }
 

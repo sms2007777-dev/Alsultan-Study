@@ -1,3 +1,4 @@
+import { notifyError, notifySuccess } from "@/lib/action-feedback";
 import { useMemo, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Paperclip, Pencil, Plus, Trash2, TrendingUp } from "lucide-react";
@@ -134,18 +135,22 @@ export function PositiveModule({ userId, canManage = false, roles = [] }: { user
         });
         if (message) toast.success(message, { duration: 6000 });
       }
-      toast.success("تم حفظ السلوك الإيجابي");
+      notifySuccess(editId ? "تم تعديل السجل بنجاح" : "تم تسجيل السلوك الإيجابي بنجاح", [
+        { label: "نوع السلوك", value: form.category },
+        { label: "النقاط", value: form.points },
+        { label: "التاريخ", value: form.occurredOn },
+      ]);
       setOpen(false); setEditReason("");
       qc.invalidateQueries({ queryKey: ["positive-records"] });
       qc.invalidateQueries({ queryKey: ["dashboard"] });
       qc.invalidateQueries({ queryKey: ["boards"] });
-    } catch { toast.error("تعذر الحفظ"); }
+    } catch (error) { notifyError("تعذر حفظ العملية", error instanceof Error ? error.message : undefined, () => { void save(); }); }
     setSaving(false);
   }
 
   async function remove(id: string) {
     if (!(await confirmAction({ destructive: true, title: "هل تريد حذف السجل؟" }))) return;
-    try { await deletePositiveRecord(id); toast.success("تم الحذف"); qc.invalidateQueries({ queryKey: ["positive-records"] }); qc.invalidateQueries({ queryKey: ["boards"] }); }
+    try { await deletePositiveRecord(id); notifySuccess("تم حذف السجل بنجاح"); qc.invalidateQueries({ queryKey: ["positive-records"] }); qc.invalidateQueries({ queryKey: ["boards"] }); }
     catch { toast.error("تعذر الحذف، الصلاحية للمدير"); }
   }
 

@@ -1,3 +1,4 @@
+import { notifyError, notifySuccess } from "@/lib/action-feedback";
 import { useMemo, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { FileSpreadsheet, Pencil, Plus, Printer, Search, Trash2 } from "lucide-react";
@@ -81,16 +82,16 @@ export function PermitsView({ userId }: { userId?: string | undefined }) {
         permitType: form.permitType || null,
         note: form.note,
       });
-      toast.success(form.id ? "تم تحديث السجل" : "تم حفظ السجل");
+      notifySuccess(form.id ? "تم تعديل السجل بنجاح" : "تم حفظ السجل بنجاح", [{ label: "التاريخ", value: form.date }]);
       setOpen(false);
       await queryClient.invalidateQueries({ queryKey: ["permits"] });
     } catch (e) {
-      toast.error(e instanceof Error ? e.message : "تعذر الحفظ");
+      notifyError("تعذر حفظ العملية", e instanceof Error ? e.message : undefined, () => { void save(); });
     } finally { setBusy(false); }
   }
 
   async function remove(id: string) {
-    try { await deletePermit(id); toast.success("تم حذف السجل"); await queryClient.invalidateQueries({ queryKey: ["permits"] }); }
+    try { await deletePermit(id); notifySuccess("تم حذف السجل بنجاح"); await queryClient.invalidateQueries({ queryKey: ["permits"] }); }
     catch { toast.error("تعذر الحذف"); }
   }
 

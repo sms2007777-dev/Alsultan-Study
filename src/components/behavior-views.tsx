@@ -1,3 +1,4 @@
+import { notifyError, notifySuccess } from "@/lib/action-feedback";
 import { useMemo, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { AlertTriangle, Award, Medal, Pencil, Plus, ShieldAlert, Sparkles, Trash2 } from "lucide-react";
@@ -54,7 +55,7 @@ export function ViolationsView({ userId, canManage = false, roles = [] }: { user
     if (!(await confirmAction({ destructive: true, title: "هل أنت متأكد من تعديل هذا السجل؟ سيتم تحديث البيانات والإحصائيات المرتبطة به." }))) return;
     try {
       await updateViolationRecord(editId, { category: editForm.category, description: editForm.description, severity: editForm.severity, status: editForm.status, degree: editForm.degree, deduction: editForm.deduction, system: editForm.system, occurrence: editForm.occurrence, periodNumber: editForm.periodNumber, userId, editReason });
-      toast.success("تم حفظ المخالفة"); setOpen(false); setEditId(null); setEditReason("");
+      notifySuccess("تم تعديل السجل بنجاح"); setOpen(false); setEditId(null); setEditReason("");
       invalidate();
     } catch { toast.error("تعذر الحفظ"); }
   }
@@ -62,7 +63,7 @@ export function ViolationsView({ userId, canManage = false, roles = [] }: { user
     qc.invalidateQueries({ queryKey: ["violation-records"] }); qc.invalidateQueries({ queryKey: ["dashboard"] }); qc.invalidateQueries({ queryKey: ["boards"] });
   }
   async function remove(id: string) {
-    try { await deleteViolationRecord(id); toast.success("تم الحذف"); qc.invalidateQueries({ queryKey: ["violation-records"] }); qc.invalidateQueries({ queryKey: ["boards"] }); }
+    try { await deleteViolationRecord(id); notifySuccess("تم حذف السجل بنجاح"); qc.invalidateQueries({ queryKey: ["violation-records"] }); qc.invalidateQueries({ queryKey: ["boards"] }); }
     catch { toast.error("تعذر الحذف"); }
   }
 
@@ -204,9 +205,9 @@ function ViolationComposer({ userId, students, types, onSaved }: {
         deduction: p.deduction, system: p.system, occurrence: p.occurrence, periodNumber: p.periodNumber,
         occurredAt: new Date(`${p.occurredAt}T08:00:00`).toISOString(),
       })));
-      toast.success("تم حفظ المخالفات");
+      notifySuccess("تم تسجيل المخالفة بنجاح", [{ label: "عدد المخالفات", value: list.length }, { label: "التاريخ", value: list[0]?.occurredAt }]);
       setPending([]); onSaved();
-    } catch { toast.error("تعذر الحفظ"); } finally { setBusy(false); }
+    } catch (error) { notifyError("تعذر حفظ المخالفة", error instanceof Error ? error.message : undefined, () => { void save(); }); } finally { setBusy(false); }
   }
 
   return <div className="space-y-4">
