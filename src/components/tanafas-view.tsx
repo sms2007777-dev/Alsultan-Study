@@ -136,7 +136,8 @@ function RecordTab({ data, computed, userId }: { data: TanafasData; computed: Ta
   const indicators = data.indicators
     .filter((i) => i.is_active && i.outcome_id === outcomeId)
     .sort((a, b) => a.order_index - b.order_index);
-  const indicator = data.indicators.find((i) => i.id === indicatorId);
+  const outcome = data.outcomes.find((o) => o.id === outcomeId);
+  const indicatorIds = indicators.map((i) => i.id);
   const inGrade = data.students.filter((s) => s.class_id && s.grade_id === gradeId);
   const scopedStudents = gradeId && inGrade.length ? inGrade : data.students.filter((s) => s.class_id);
   const classes = [...new Map(scopedStudents.map((s) => [s.class_id ?? "", [s.grade_name, s.class_name].filter(Boolean).join(" / ")])).entries()]
