@@ -135,15 +135,17 @@ export function DailyAbsenceBoard({ records, loading }: { records: AttendanceRec
   const { classes, context } = useLookups();
   const [date, setDate] = useState(() => new Date().toISOString().slice(0, 10));
   const [gradeId, setGradeId] = useState("all");
+  const [classId, setClassId] = useState("all");
   const classList = classes.data ?? [];
   const grades = useMemo(() => {
     const map = new Map<string, string>();
     classList.forEach((c) => { if (c.grade_id) map.set(c.grade_id, c.grades?.name ?? "—"); });
     return [...map.entries()].map(([id, name]) => ({ id, name }));
   }, [classList]);
+  const classOptions = useMemo(() => (gradeId === "all" ? classList : classList.filter((c) => c.grade_id === gradeId)), [classList, gradeId]);
 
   const dayRecords = records.filter((r) => !r.is_cancelled && r.status !== "present" && r.attendance_date === date);
-  const scoped = gradeId === "all" ? classList : classList.filter((c) => c.grade_id === gradeId);
+  const scoped = classOptions.filter((c) => classId === "all" || c.id === classId);
 
   const board = scoped.map((c) => {
     const mine = dayRecords.filter((r) => r.class_id === c.id);
