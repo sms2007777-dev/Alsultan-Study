@@ -49,7 +49,7 @@ import { ReferralsView } from "@/components/referrals-view";
 import { AttendanceModule } from "@/components/attendance-views";
 import { PermitsView } from "@/components/permits-view";
 import { applyPrimaryColor, colorPresets, fontOptions, fontScales, useAppearance } from "@/lib/appearance";
-import { primaryRole, getStaffList, routeCase, acknowledgeCase, getMyNotifications, markNotificationRead, getBehaviorTypes } from "@/lib/people-data";
+import { primaryRole, getStaffList, routeCase, acknowledgeCase, getMyNotifications, markNotificationRead, getBehaviorTypes, getMyTanafasAccess } from "@/lib/people-data";
 import { logicalAbsenceDays, logicalFullDayAbsences, logicalPeriodAbsences } from "@/lib/attendance-analytics";
 
 type Section = "dashboard" | "teacher" | "students" | "teachers" | "staff" | "classes" | "discipline" | "alerts" | "attendance" | "permits" | "participation" | "tanafas" | "positive" | "violations" | "boards" | "motivation" | "badges" | "leaderboard" | "cases" | "communications" | "directorate" | "reports" | "my-reports" | "student-file" | "rules" | "settings" | "audit" | "cancelled";
@@ -136,7 +136,11 @@ export function SchoolPlatform() {
   const logoQuery = useQuery({ queryKey: ["school-logo", data?.school?.logo_path], queryFn: () => getSchoolLogoUrl(data?.school?.logo_path), enabled: Boolean(data?.school?.logo_path) });
   useEffect(() => { if (data?.school?.primary_color) applyPrimaryColor(data.school.primary_color); }, [data?.school?.primary_color]);
   const today = new Date().toISOString().slice(0,10);
-  
+  // «تنافس» للمعلم مقصور على من لديه إسناد في الصف الثالث أو السادس
+  const teacherOnly = roles.includes("teacher") && !roles.some((r) => ["main_admin","principal","vice_principal","counselor","administrative_staff"].includes(r));
+  const tanafasAccessQuery = useQuery({ queryKey: ["tanafas-access", profile?.id], queryFn: () => getMyTanafasAccess(profile!.id), enabled: Boolean(profile?.id && teacherOnly) });
+  const canTanafas = !teacherOnly || tanafasAccessQuery.data === true;
+
   const title = navigation.find((item) => item.id === section)?.label ?? "نظرة عامة";
 
   async function signOut() {
@@ -149,9 +153,9 @@ export function SchoolPlatform() {
   }
   return <div dir="rtl" className="min-h-screen bg-background text-foreground">
     <aside className="fixed inset-y-0 right-0 z-40 hidden w-64 border-l bg-sidebar lg:block">
-      <Sidebar logoUrl={logoQuery.data} schoolName={data?.school?.name} profileName={profile?.full_name} role={role ? roleLabels[role] : ""} roleCode={role} roles={roles} section={section} setSection={setSection} signOut={signOut} />
+      <Sidebar logoUrl={logoQuery.data} schoolName={data?.school?.name} profileName={profile?.full_name} role={role ? roleLabels[role] : ""} roleCode={role} roles={roles} canTanafas={canTanafas} section={section} setSection={setSection} signOut={signOut} />
     </aside>
-    <Sheet open={mobileNav} onOpenChange={setMobileNav}><SheetContent side="right" className="w-72 p-0"><SheetHeader className="sr-only"><SheetTitle>التنقل</SheetTitle></SheetHeader><Sidebar logoUrl={logoQuery.data} schoolName={data?.school?.name} profileName={profile?.full_name} role={role ? roleLabels[role] : ""} roleCode={role} roles={roles} section={section} setSection={(value) => { setSection(value); setMobileNav(false); }} signOut={signOut} /></SheetContent></Sheet>
+    <Sheet open={mobileNav} onOpenChange={setMobileNav}><SheetContent side="right" className="w-72 p-0"><SheetHeader className="sr-only"><SheetTitle>التنقل</SheetTitle></SheetHeader><Sidebar logoUrl={logoQuery.data} schoolName={data?.school?.name} profileName={profile?.full_name} role={role ? roleLabels[role] : ""} roleCode={role} roles={roles} canTanafas={canTanafas} section={section} setSection={(value) => { setSection(value); setMobileNav(false); }} signOut={signOut} /></SheetContent></Sheet>
     <div className="lg:mr-64">
       <header className="sticky top-0 z-30 flex h-16 items-center gap-3 border-b bg-background/95 px-4 backdrop-blur md:px-8">
         <Button variant="ghost" size="icon" className="lg:hidden" onClick={() => setMobileNav(true)} aria-label="فتح القائمة"><Menu /></Button>
@@ -183,7 +187,9 @@ export function SchoolPlatform() {
           {section === "cases" && <ReferralsView {...(profile?.id ? { userId: profile.id } : {})} {...(role ? { role } : {})} roles={roles} />}
           {section === "permits" && <PermitsView userId={profile?.id} />}
           {section === "participation" && <ParticipationView userId={profile?.id} canSeeAll={roles.some((r) => ["main_admin","principal"].includes(r))} teacherName={profile?.full_name} />}
-          {section === "tanafas" && <TanafasView userId={profile?.id} roles={roles} />}
+          {section === "tanafas" && (canTanafas
+            ? <TanafasView userId={profile?.id} roles={roles} />
+            : <Empty title="تنافس غير متاح" subtitle="برنامج تنافس مخصص للمعلمين المسندين للصف الثالث أو السادس." />)}
           {section === "communications" && <CommunicationsView data={data} />}
           {section === "directorate" && roles.some((r) => ["main_admin","principal","vice_principal","counselor","administrative_staff"].includes(r)) && <DirectorateBoardView />}
           {section === "reports" && roles.some((r) => ["main_admin","principal","vice_principal","counselor","administrative_staff"].includes(r)) && <DetailedReportsView />}
@@ -203,7 +209,7 @@ export function SchoolPlatform() {
   </div>;
 }
 
-function Sidebar({ logoUrl, schoolName, profileName, role, roleCode, roles, section, setSection, signOut }: { logoUrl?: string | null | undefined; schoolName?: string | undefined; profileName: string | undefined; role: string; roleCode: string | undefined; roles?: string[]; section: Section; setSection: (s: Section) => void; signOut: () => void }) {
+function Sidebar({ logoUrl, schoolName, profileName, role, roleCode, roles, canTanafas = true, section, setSection, signOut }: { logoUrl?: string | null | undefined; schoolName?: string | undefined; profileName: string | undefined; role: string; roleCode: string | undefined; roles?: string[]; canTanafas?: boolean; section: Section; setSection: (s: Section) => void; signOut: () => void }) {
   const codes = roles && roles.length ? roles : roleCode ? [roleCode] : [];
   const allowed=(code:string,item:typeof navigation[number])=>{
     if(code==="student")return ["dashboard","boards","motivation","leaderboard","discipline","tanafas"].includes(item.id);
@@ -215,7 +221,7 @@ function Sidebar({ logoUrl, schoolName, profileName, role, roleCode, roles, sect
     if(item.id==="settings"||item.id==="staff"||item.id==="teachers")return code==="main_admin";
     return true;
   };
-  const visible=navigation.filter(item=>codes.some(code=>allowed(code,item)));
+  const visible=navigation.filter(item=>item.id==="tanafas"&&!canTanafas?false:codes.some(code=>allowed(code,item)));
   return <div className="flex h-full flex-col p-4">
     <div className="flex items-center gap-3 px-2 py-3">{logoUrl?<img src={logoUrl} alt="شعار المدرسة" className="size-12 shrink-0 rounded-md object-contain"/>:<div className="grid size-11 place-items-center rounded-md bg-primary text-primary-foreground"><GraduationCap /></div>}<div className="min-w-0"><p className="truncate font-black">{schoolName??"منصة السلطان الذكية"}</p><p className="text-xs text-muted-foreground">منصة السلطان الذكية</p></div></div>
     <nav className="mt-7 space-y-1 overflow-y-auto">{visible.map((item) => <Button key={item.id} variant={section === item.id ? "secondary" : "ghost"} className="w-full justify-start gap-3" onClick={() => setSection(item.id)}><item.icon className="size-4" />{item.label}</Button>)}</nav>
