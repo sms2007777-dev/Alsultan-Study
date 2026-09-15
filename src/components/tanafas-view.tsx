@@ -115,7 +115,7 @@ function RecordTab({ data, computed, userId }: { data: TanafasData; computed: Ta
   const [subjectId, setSubjectId] = useState("");
   const [subdomainId, setSubdomainId] = useState("");
   const [outcomeId, setOutcomeId] = useState("");
-  const [indicatorId, setIndicatorId] = useState("");
+  
   const [classId, setClassId] = useState("");
   const [contentSearch, setContentSearch] = useState("");
   const [search, setSearch] = useState("");
