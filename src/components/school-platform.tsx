@@ -96,7 +96,7 @@ export function SchoolPlatform() {
         queryClient.invalidateQueries({ queryKey: key });
       }
     };
-    const tables = ["notifications", "cases", "case_actions", "attendance", "lateness", "positive_behaviors", "behavior_violations", "student_permits", "students"];
+    const tables = ["class_participation", "notifications", "cases", "case_actions", "attendance", "lateness", "positive_behaviors", "behavior_violations", "student_permits", "students"];
     let channel = supabase.channel("school-live");
     for (const table of tables) channel = channel.on("postgres_changes", { event: "*", schema: "public", table }, refresh);
     channel.subscribe();
