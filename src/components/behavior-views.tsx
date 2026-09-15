@@ -71,11 +71,12 @@ export function ViolationsView({ userId, canManage = false, roles = [] }: { user
       <TabsList><TabsTrigger value="records">السجلات</TabsTrigger><TabsTrigger value="types">أنواع المخالفات</TabsTrigger></TabsList>
       <TabsContent value="records">
         <div className="mb-3 flex justify-end"><Button variant={showCancelled ? "secondary" : "outline"} size="sm" onClick={() => setShowCancelled(!showCancelled)}>{showCancelled ? "إخفاء الملغاة" : "عرض السجلات الملغاة"}</Button></div>
-        <DataTable headers={["النظام", "الدرجة", "وصف السلوك", "درجة الحسم", "مرة التكرار", "الطالب", "الحالة", "التاريخ", "الاعتماد", "إجراءات"]} rows={(records.data ?? []).filter((r) => showCancelled || !r.is_cancelled).map((r) => [
+        <DataTable headers={["النظام", "الدرجة", "وصف السلوك", "درجة الحسم", "مرة التكرار", "الحصة", "الطالب", "الحالة", "التاريخ", "الاعتماد", "إجراءات"]} rows={(records.data ?? []).filter((r) => showCancelled || !r.is_cancelled).map((r) => [
           r.violation_system ?? "داخل المدرسة",
           violationDegreeLabels[r.violation_degree ?? 1] ?? `الدرجة ${r.violation_degree ?? 1}`, r.category,
           r.deduction_points != null ? `حسم ${r.deduction_points} درجة` : "بدون حسم",
           r.occurrence ? occurrenceLabels[r.occurrence] : "—",
+          r.period_number ? `الحصة ${r.period_number}` : "—",
           studentName(r.student_id),
           r.status === "open" ? "مفتوحة" : "تمت المعالجة", formatDate(r.occurred_at),
           r.is_cancelled ? <CancelledBadge key="c" reason={r.cancel_reason} /> : <Badge key="c" variant="secondary">معتمد</Badge>,
