@@ -263,7 +263,7 @@ export function PositiveModule({ userId, canManage = false, roles = [] }: { user
       <TabsContent value="students"><StudentLeaders records={activeRecords} /></TabsContent>
       <TabsContent value="classes"><ClassLeaders records={activeRecords} /></TabsContent>
       <TabsContent value="teachers"><TeacherLeaders records={activeRecords} nameOf={teacherName} /></TabsContent>
-      <TabsContent value="types"><TypesManager kind="positive" schoolId={context.data?.school?.id} canManage={canManage} /></TabsContent>
+      <TabsContent value="types"><TypesManager kind="positive" schoolId={context.data?.school?.id} canManage /></TabsContent>
       {canManage && <TabsContent value="settings">
         <MotivationSettings schoolId={context.data?.school?.id} userId={userId}
           current={settings.data} onSaved={() => { qc.invalidateQueries({ queryKey: ["motivation-settings"] }); qc.invalidateQueries({ queryKey: ["teacher-ranking"] }); }} />
