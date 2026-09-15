@@ -58,10 +58,11 @@ export const defaultQuotes = [
 
 /** جلب جميع بيانات البرنامج دفعة واحدة */
 export async function getTanafasData() {
-  const [stages, grades, subjects, outcomes, indicators, badges, settings, achievements, students] = await Promise.all([
+  const [stages, grades, subjects, subdomains, outcomes, indicators, badges, settings, achievements, students] = await Promise.all([
     supabase.from("tanafas_stages").select("*").order("order_index"),
     supabase.from("tanafas_grades").select("*").order("order_index"),
     supabase.from("tanafas_subjects").select("*").order("order_index"),
+    supabase.from("tanafas_subdomains").select("*").order("order_index"),
     supabase.from("tanafas_outcomes").select("*").order("order_index"),
     supabase.from("tanafas_indicators").select("*").order("order_index"),
     supabase.from("tanafas_badges").select("*").order("order_index"),
