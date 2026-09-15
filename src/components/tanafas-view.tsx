@@ -239,8 +239,8 @@ function RecordTab({ data, computed, userId }: { data: TanafasData; computed: Ta
         return <div key={s.id} className={`rounded-lg border p-3 ${row ? "border-primary/50 bg-primary/5" : checked ? "border-primary bg-muted" : "bg-card"}`}>
           <div className="flex items-center gap-2">
             <button type="button" className="min-w-0 flex-1 text-right" onClick={() => toggle(s.id)}>
-              <span className="block truncate font-bold">{s.full_name}</span>
-              <span className="block truncate text-xs text-muted-foreground">{s.student_number} · {[s.grade_name, s.class_name].filter(Boolean).join(" / ")}</span>
+              <span className="block break-words font-bold leading-relaxed">{s.full_name}</span>
+              <span className="block break-words text-xs leading-relaxed text-muted-foreground">{s.student_number} · {[s.grade_name, s.class_name].filter(Boolean).join(" / ")}</span>
             </button>
             {row && <><Badge variant="secondary" className="shrink-0">{row.points} · {scoreLabels[row.points] ?? "—"}</Badge>
               <Button size="icon" variant="ghost" className="shrink-0" onClick={() => undo(s.id)}><Trash2 className="size-4 text-destructive" /></Button></>}
