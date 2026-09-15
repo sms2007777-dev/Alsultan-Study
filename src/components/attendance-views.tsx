@@ -141,15 +141,17 @@ export function AttendanceModule({ userId, role }: { userId?: string | undefined
 
   return <Module title="الغياب والتأخر" subtitle="تسجيل ومتابعة سجلات الغياب والتأخر وربطها بملف الطالب">
     <Tabs value={tab} onValueChange={setTab}>
-      <TabsList className="mb-5 flex-wrap">
-        <TabsTrigger value="quick"><Users className="ml-1 size-4" /> رصد سريع</TabsTrigger>
-        <TabsTrigger value="absence"><CalendarDays className="ml-1 size-4" /> الغياب</TabsTrigger>
-        <TabsTrigger value="periods">غياب الحصص</TabsTrigger>
-        <TabsTrigger value="daily">الغياب اليومي للفصول</TabsTrigger>
-        <TabsTrigger value="no-absence"><ShieldCheck className="ml-1 size-4" /> طلاب بدون غياب</TabsTrigger>
-        <TabsTrigger value="late"><Clock3 className="ml-1 size-4" /> التأخر</TabsTrigger>
-        <TabsTrigger value="stats">الإحصائيات</TabsTrigger>
-      </TabsList>
+      <div className="-mx-1 mb-5 overflow-x-auto px-1 pb-1">
+        <TabsList className="w-max min-w-full justify-start gap-1">
+          <TabsTrigger className="shrink-0 whitespace-nowrap text-xs sm:text-sm" value="quick"><Users className="ml-1 size-4" /> رصد سريع</TabsTrigger>
+          <TabsTrigger className="shrink-0 whitespace-nowrap text-xs sm:text-sm" value="absence"><CalendarDays className="ml-1 size-4" /> الغياب</TabsTrigger>
+          <TabsTrigger className="shrink-0 whitespace-nowrap text-xs sm:text-sm" value="periods">غياب الحصص</TabsTrigger>
+          <TabsTrigger className="shrink-0 whitespace-nowrap text-xs sm:text-sm" value="daily">الغياب اليومي للفصول</TabsTrigger>
+          <TabsTrigger className="shrink-0 whitespace-nowrap text-xs sm:text-sm" value="no-absence"><ShieldCheck className="ml-1 size-4" /> طلاب بدون غياب</TabsTrigger>
+          <TabsTrigger className="shrink-0 whitespace-nowrap text-xs sm:text-sm" value="late"><Clock3 className="ml-1 size-4" /> التأخر</TabsTrigger>
+          <TabsTrigger className="shrink-0 whitespace-nowrap text-xs sm:text-sm" value="stats">الإحصائيات</TabsTrigger>
+        </TabsList>
+      </div>
 
       <TabsContent value="quick">
         <QuickTab classes={classes.data ?? []} students={students.data ?? []} grades={grades} userId={userId} onSaved={refresh} />
