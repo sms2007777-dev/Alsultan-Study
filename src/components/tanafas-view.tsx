@@ -105,6 +105,10 @@ const scoreColors: Record<number, string> = {
   5: "bg-primary/15 text-primary border-primary/50",
 };
 
+/** تنسيق يسمح للجمل الطويلة بالنزول إلى سطرين أو ثلاثة بدل قصّها */
+const triggerWrap = "h-auto min-h-10 items-start py-2 text-right leading-relaxed [&>span]:line-clamp-3 [&>span]:whitespace-normal [&>span]:text-right";
+const itemWrap = "whitespace-normal break-words py-2 leading-relaxed";
+
 function RecordTab({ data, computed, userId }: { data: TanafasData; computed: TanafasComputed; userId: string | undefined }) {
   const qc = useQueryClient();
   const [gradeId, setGradeId] = useState("");
