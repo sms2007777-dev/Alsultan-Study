@@ -132,6 +132,7 @@ function ViolationComposer({ userId, students, types, onSaved }: {
   const [category, setCategory] = useState("");
   const [deduction, setDeduction] = useState<number | null>(null);
   const [occurrence, setOccurrence] = useState(1);
+  const [periodNumber, setPeriodNumber] = useState<number | null>(null);
   const [date, setDate] = useState(() => new Date().toISOString().slice(0, 10));
   const [notes, setNotes] = useState("");
   const [pending, setPending] = useState<PendingViolation[]>([]);
@@ -170,7 +171,7 @@ function ViolationComposer({ userId, students, types, onSaved }: {
     return {
       key: `${Date.now()}-${pending.length}`, studentId, studentName: students.find((s) => s.id === studentId)?.full_name ?? "طالب",
       system, degree, category, behaviorTypeId: t?.id, guideCategory: t?.guide_category ?? null,
-      severity: (t?.severity ?? "medium") as Severity, deduction, occurrence, occurredAt: date, notes,
+      severity: (t?.severity ?? "medium") as Severity, deduction, occurrence, periodNumber, occurredAt: date, notes,
     };
   }
 
