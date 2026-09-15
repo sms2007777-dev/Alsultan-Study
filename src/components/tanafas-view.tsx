@@ -107,17 +107,26 @@ const scoreColors: Record<number, string> = {
 
 function RecordTab({ data, computed, userId }: { data: TanafasData; computed: TanafasComputed; userId: string | undefined }) {
   const qc = useQueryClient();
-  const [gradeId, setGradeId] = useState("");
   const [subjectId, setSubjectId] = useState("");
+  const [subdomainId, setSubdomainId] = useState("");
   const [outcomeId, setOutcomeId] = useState("");
   const [indicatorId, setIndicatorId] = useState("");
   const [classId, setClassId] = useState("");
+  const [contentSearch, setContentSearch] = useState("");
   const [search, setSearch] = useState("");
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [saving, setSaving] = useState(false);
 
-  const outcomes = data.outcomes.filter((o) => o.is_active && (!gradeId || o.grade_id === gradeId) && (!subjectId || o.subject_id === subjectId));
-  const indicators = data.indicators.filter((i) => i.is_active && i.outcome_id === outcomeId);
+  const term = contentSearch.trim().toLowerCase();
+  const subdomains = data.subdomains
+    .filter((d) => d.is_active && (!subjectId || d.subject_id === subjectId))
+    .sort((a, b) => a.order_index - b.order_index);
+  const outcomes = data.outcomes
+    .filter((o) => o.is_active && (!subdomainId || o.subdomain_id === subdomainId) && (!term || o.title.toLowerCase().includes(term)))
+    .sort((a, b) => a.order_index - b.order_index);
+  const indicators = data.indicators
+    .filter((i) => i.is_active && i.outcome_id === outcomeId)
+    .sort((a, b) => a.order_index - b.order_index);
   const indicator = data.indicators.find((i) => i.id === indicatorId);
   const classes = [...new Map(data.students.filter((s) => s.class_id).map((s) => [s.class_id!, [s.grade_name, s.class_name].filter(Boolean).join(" / ")])).entries()];
 
