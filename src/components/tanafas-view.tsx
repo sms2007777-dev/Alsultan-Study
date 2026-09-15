@@ -68,9 +68,27 @@ export function TanafasView({ userId, roles }: { userId: string | undefined; rol
 }
 
 /** لوحة إحصائيات تنافس مع المتصدرين طلابًا وفصولًا */
-function OverviewPanel({ data, computed }: { data: TanafasData; computed: TanafasComputed }) {
+function OverviewPanel({ data, computed, canDelete }: { data: TanafasData; computed: TanafasComputed; canDelete: boolean }) {
+  const qc = useQueryClient();
   const topStudents = computed.students.filter((s) => s.points > 0).slice(0, 5);
   const topClasses = computed.classes.filter((c) => c.points > 0).slice(0, 5);
+
+  /** حذف كل نقاط طالب أو فصل */
+  async function clearPoints(kind: "student" | "class", id: string, name: string) {
+    const classStudents = new Set(data.students.filter((s) => s.class_id === id).map((s) => s.id));
+    const ids = data.achievements
+      .filter((a) => (kind === "student" ? a.student_id === id : a.class_id === id || classStudents.has(a.student_id)))
+      .map((a) => a.id);
+    if (!ids.length) { toast.info("لا توجد نقاط للحذف"); return; }
+    const ok = await confirmAction({
+      title: kind === "student" ? "حذف نقاط الطالب" : "حذف نقاط الفصل",
+      description: `سيتم حذف ${ids.length} سجل رصد لـ «${name}» نهائيًا.`,
+      confirmLabel: "حذف النقاط", cancelLabel: "إلغاء", destructive: true,
+    });
+    if (!ok) return;
+    const result = await runAction({ key: `tanafas-clear-points:${kind}:${id}`, success: "تم حذف النقاط" }, () => removeAchievements(ids));
+    if (result.ok) qc.invalidateQueries({ queryKey: ["tanafas"] });
+  }
   return <div className="space-y-4">
     <Stats items={[
       ["الطلاب المشاركون", computed.totals.participants],
