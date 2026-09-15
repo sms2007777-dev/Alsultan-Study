@@ -60,8 +60,8 @@ export const defaultQuotes = [
 /** جلب جميع بيانات البرنامج دفعة واحدة */
 export async function getTanafasData() {
   const [stages, grades, subjects, subdomains, outcomes, indicators, badges, settings, achievements, students] = await Promise.all([
-    supabase.from("tanafas_stages").select("*").order("order_index"),
-    supabase.from("tanafas_grades").select("*").order("order_index"),
+    supabase.from("school_stages").select("id,name,order_index").order("order_index"),
+    supabase.from("grades").select("id,name,level_number,stage_id").order("level_number"),
     supabase.from("tanafas_subjects").select("*").order("order_index"),
     supabase.from("tanafas_subdomains").select("*").order("order_index"),
     supabase.from("tanafas_outcomes").select("*").order("order_index"),
@@ -84,8 +84,8 @@ export async function getTanafasData() {
     : { id: "", levels: defaultLevels, quotes: defaultQuotes };
 
   return {
-    stages: (stages.data ?? []) as TanafasStage[],
-    grades: (grades.data ?? []) as TanafasGrade[],
+    stages: (stages.data ?? []).map((s): TanafasStage => ({ id: s.id, name: s.name, order_index: s.order_index, is_active: true })),
+    grades: (grades.data ?? []).map((g): TanafasGrade => ({ id: g.id, stage_id: g.stage_id, name: g.name, order_index: g.level_number, is_active: true })),
     subjects: (subjects.data ?? []) as TanafasSubject[],
     subdomains: (subdomains.data ?? []) as TanafasSubdomain[],
     outcomes: (outcomes.data ?? []) as TanafasOutcome[],
