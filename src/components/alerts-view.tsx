@@ -86,6 +86,7 @@ export function AlertsView({ userId }: { userId: string | undefined }) {
       attendance: list.filter((a) => a.kind === "attendance").length,
       violation: list.filter((a) => a.kind === "violation").length,
       participation: list.filter((a) => a.kind === "participation").length,
+      tanafas: list.filter((a) => a.kind === "tanafas").length,
     };
   }, [alerts.data]);
 
@@ -106,7 +107,7 @@ export function AlertsView({ userId }: { userId: string | undefined }) {
     <div className="flex flex-wrap items-center justify-between gap-3">
       <div>
         <h2 className="flex items-center gap-2 text-xl font-black"><Bell className="size-5" /> التنبيهات الفورية</h2>
-        <p className="text-sm text-muted-foreground">تنبيه مباشر عند تسجيل غياب أو مخالفة أو مشاركة صفية.</p>
+        <p className="text-sm text-muted-foreground">تنبيه مباشر عند تسجيل غياب أو مخالفة أو مشاركة صفية أو إنجاز في تنافس.</p>
       </div>
       <div className="flex gap-2">
         <Button variant="outline" onClick={() => alerts.refetch()} disabled={alerts.isFetching}><RefreshCw className="size-4" /> تحديث</Button>
@@ -114,8 +115,8 @@ export function AlertsView({ userId }: { userId: string | undefined }) {
       </div>
     </div>
 
-    <div className="grid grid-cols-2 gap-3 md:grid-cols-5">
-      {[["الإجمالي", counts.total], ["غير مقروء", counts.unread], ["غياب", counts.attendance], ["مخالفات", counts.violation], ["مشاركة صفية", counts.participation]].map(([label, value]) =>
+    <div className="grid grid-cols-2 gap-3 md:grid-cols-6">
+      {[["الإجمالي", counts.total], ["غير مقروء", counts.unread], ["غياب", counts.attendance], ["مخالفات", counts.violation], ["مشاركة صفية", counts.participation], ["إنجاز تنافس", counts.tanafas]].map(([label, value]) =>
         <div key={String(label)} className="rounded-lg border p-4">
           <p className="text-xs text-muted-foreground">{label}</p>
           <p className="text-2xl font-black">{value}</p>
@@ -132,6 +133,7 @@ export function AlertsView({ userId }: { userId: string | undefined }) {
             <SelectItem value="attendance">غياب</SelectItem>
             <SelectItem value="violation">مخالفة سلوكية</SelectItem>
             <SelectItem value="participation">مشاركة صفية</SelectItem>
+            <SelectItem value="tanafas">إنجاز تنافس</SelectItem>
           </SelectContent>
         </Select>
       </div>
