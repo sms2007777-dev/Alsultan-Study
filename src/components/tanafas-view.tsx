@@ -143,7 +143,7 @@ function Podium({ rows }: { rows: { name: string; note: string; points: number }
 }
 
 // ================= الرصد السريع =================
-const scoreLabels: Record<number, string> = { 1: "مقبول", 2: "جيد", 3: "جيد جدًا", 4: "متميز", 5: "ممتاز" };
+const scoreLabels: Record<number, string> = { 1: "مقبول", 2: "جيد", 3: "جيد جدًا", 4: "ممتاز", 5: "متميز" };
 const scoreColors: Record<number, string> = {
   1: "bg-destructive/10 text-destructive border-destructive/40",
   2: "bg-amber-500/10 text-amber-600 border-amber-500/40",
