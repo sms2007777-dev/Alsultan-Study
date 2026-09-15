@@ -45,7 +45,7 @@ export function TanafasView({ userId, roles }: { userId: string | undefined; rol
       <p className="text-lg font-black text-primary">«{quote}»</p>
       <p className="mt-1 text-sm text-muted-foreground">برنامج تحفيزي لرفع التحصيل وإتقان نواتج التعلم ومؤشرات الأداء.</p>
     </div>
-    <OverviewPanel data={data} computed={computed} />
+    <OverviewPanel data={data} computed={computed} canDelete={canRecord} />
     <Tabs defaultValue={isStudent ? "student" : canRecord ? "record" : "heroes"} dir="rtl" className="mt-5">
       <TabsList className="flex h-auto w-full justify-start gap-1 overflow-x-auto whitespace-nowrap p-1 sm:flex-wrap sm:justify-center [&>*]:shrink-0 [&>*]:text-xs sm:[&>*]:text-sm">
         {canRecord && <TabsTrigger value="record">⚡ الرصد السريع</TabsTrigger>}
@@ -68,9 +68,27 @@ export function TanafasView({ userId, roles }: { userId: string | undefined; rol
 }
 
 /** لوحة إحصائيات تنافس مع المتصدرين طلابًا وفصولًا */
-function OverviewPanel({ data, computed }: { data: TanafasData; computed: TanafasComputed }) {
+function OverviewPanel({ data, computed, canDelete }: { data: TanafasData; computed: TanafasComputed; canDelete: boolean }) {
+  const qc = useQueryClient();
   const topStudents = computed.students.filter((s) => s.points > 0).slice(0, 5);
   const topClasses = computed.classes.filter((c) => c.points > 0).slice(0, 5);
+
+  /** حذف كل نقاط طالب أو فصل */
+  async function clearPoints(kind: "student" | "class", id: string, name: string) {
+    const classStudents = new Set(data.students.filter((s) => s.class_id === id).map((s) => s.id));
+    const ids = data.achievements
+      .filter((a) => (kind === "student" ? a.student_id === id : a.class_id === id || classStudents.has(a.student_id)))
+      .map((a) => a.id);
+    if (!ids.length) { toast.info("لا توجد نقاط للحذف"); return; }
+    const ok = await confirmAction({
+      title: kind === "student" ? "حذف نقاط الطالب" : "حذف نقاط الفصل",
+      description: `سيتم حذف ${ids.length} سجل رصد لـ «${name}» نهائيًا.`,
+      confirmLabel: "حذف النقاط", cancelLabel: "إلغاء", destructive: true,
+    });
+    if (!ok) return;
+    const result = await runAction({ key: `tanafas-clear-points:${kind}:${id}`, success: "تم حذف النقاط" }, () => removeAchievements(ids));
+    if (result.ok) qc.invalidateQueries({ queryKey: ["tanafas"] });
+  }
   return <div className="space-y-4">
     <Stats items={[
       ["الطلاب المشاركون", computed.totals.participants],
@@ -86,7 +104,10 @@ function OverviewPanel({ data, computed }: { data: TanafasData; computed: Tanafa
             <p className="break-words font-bold leading-relaxed">{medals[i] ?? `${i + 1}.`} {s.name}</p>
             <p className="break-words text-xs text-muted-foreground">{[s.gradeName, s.className].filter(Boolean).join(" / ")} · {levelFor(s.points, data.settings.levels).icon} {levelFor(s.points, data.settings.levels).name}</p>
           </div>
-          <span className="shrink-0 text-lg font-black text-primary">{s.points}</span>
+          <div className="flex shrink-0 items-center gap-1">
+            <span className="text-lg font-black text-primary">{s.points}</span>
+            {canDelete && <Button size="icon" variant="ghost" className="text-destructive" aria-label="حذف نقاط الطالب" onClick={() => clearPoints("student", s.id, s.name)}><Trash2 className="h-4 w-4" /></Button>}
+          </div>
         </li>)}</ol> : <p className="text-sm text-muted-foreground">لا توجد نقاط مرصودة بعد.</p>}
       </section>
       <section className="rounded-xl border bg-card p-4">
@@ -96,7 +117,10 @@ function OverviewPanel({ data, computed }: { data: TanafasData; computed: Tanafa
             <p className="break-words font-bold leading-relaxed">{medals[i] ?? `${i + 1}.`} {c.name}</p>
             <p className="text-xs text-muted-foreground">{c.participants} مشاركًا · متوسط {c.average} نقطة</p>
           </div>
-          <span className="shrink-0 text-lg font-black text-primary">{c.points}</span>
+          <div className="flex shrink-0 items-center gap-1">
+            <span className="text-lg font-black text-primary">{c.points}</span>
+            {canDelete && <Button size="icon" variant="ghost" className="text-destructive" aria-label="حذف نقاط الفصل" onClick={() => clearPoints("class", c.id, c.name)}><Trash2 className="h-4 w-4" /></Button>}
+          </div>
         </li>)}</ol> : <p className="text-sm text-muted-foreground">لا توجد فصول لها نقاط بعد.</p>}
       </section>
     </div>
@@ -119,7 +143,7 @@ function Podium({ rows }: { rows: { name: string; note: string; points: number }
 }
 
 // ================= الرصد السريع =================
-const scoreLabels: Record<number, string> = { 1: "مقبول", 2: "جيد", 3: "جيد جدًا", 4: "متميز", 5: "ممتاز" };
+const scoreLabels: Record<number, string> = { 1: "مقبول", 2: "جيد", 3: "جيد جدًا", 4: "ممتاز", 5: "متميز" };
 const scoreColors: Record<number, string> = {
   1: "bg-destructive/10 text-destructive border-destructive/40",
   2: "bg-amber-500/10 text-amber-600 border-amber-500/40",
@@ -299,7 +323,7 @@ function RecordTab({ data, computed, userId }: { data: TanafasData; computed: Ta
             {n} · {scoreLabels[n]}
           </Button>)}
         </div>
-        <p className="text-xs text-muted-foreground">التقييم من ١ (مقبول) إلى ٥ (ممتاز). الأزرار أعلاه تُطبَّق على الطلاب المحددين، أو على جميع طلاب القائمة عند عدم التحديد.</p>
+        <p className="text-xs text-muted-foreground">التقييم من ١ (مقبول) إلى ٥ (متميز). الأزرار أعلاه تُطبَّق على الطلاب المحددين، أو على جميع طلاب القائمة عند عدم التحديد.</p>
       </div>
       <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">{students.map((s) => {
         const row = doneRows.get(s.id);
