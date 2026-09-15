@@ -153,9 +153,9 @@ export function SchoolPlatform() {
   }
   return <div dir="rtl" className="min-h-screen bg-background text-foreground">
     <aside className="fixed inset-y-0 right-0 z-40 hidden w-64 border-l bg-sidebar lg:block">
-      <Sidebar logoUrl={logoQuery.data} schoolName={data?.school?.name} profileName={profile?.full_name} role={role ? roleLabels[role] : ""} roleCode={role} roles={roles} section={section} setSection={setSection} signOut={signOut} />
+      <Sidebar logoUrl={logoQuery.data} schoolName={data?.school?.name} profileName={profile?.full_name} role={role ? roleLabels[role] : ""} roleCode={role} roles={roles} canTanafas={canTanafas} section={section} setSection={setSection} signOut={signOut} />
     </aside>
-    <Sheet open={mobileNav} onOpenChange={setMobileNav}><SheetContent side="right" className="w-72 p-0"><SheetHeader className="sr-only"><SheetTitle>التنقل</SheetTitle></SheetHeader><Sidebar logoUrl={logoQuery.data} schoolName={data?.school?.name} profileName={profile?.full_name} role={role ? roleLabels[role] : ""} roleCode={role} roles={roles} section={section} setSection={(value) => { setSection(value); setMobileNav(false); }} signOut={signOut} /></SheetContent></Sheet>
+    <Sheet open={mobileNav} onOpenChange={setMobileNav}><SheetContent side="right" className="w-72 p-0"><SheetHeader className="sr-only"><SheetTitle>التنقل</SheetTitle></SheetHeader><Sidebar logoUrl={logoQuery.data} schoolName={data?.school?.name} profileName={profile?.full_name} role={role ? roleLabels[role] : ""} roleCode={role} roles={roles} canTanafas={canTanafas} section={section} setSection={(value) => { setSection(value); setMobileNav(false); }} signOut={signOut} /></SheetContent></Sheet>
     <div className="lg:mr-64">
       <header className="sticky top-0 z-30 flex h-16 items-center gap-3 border-b bg-background/95 px-4 backdrop-blur md:px-8">
         <Button variant="ghost" size="icon" className="lg:hidden" onClick={() => setMobileNav(true)} aria-label="فتح القائمة"><Menu /></Button>
