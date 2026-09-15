@@ -16,7 +16,7 @@ import { confirmAction } from "@/components/ui/confirm-dialog";
 import { runAction } from "@/lib/action-feedback";
 import { downloadOfficialReport, printOfficialReport } from "@/lib/official-pdf";
 import {
-  awardIndicator, computeTanafas, conditionLabels, deleteCatalogRow, earnedBadges, getTanafasData, levelFor,
+  awardIndicator, awardOutcome, computeTanafas, conditionLabels, deleteCatalogRow, earnedBadges, getTanafasData, levelFor,
   removeAchievement, removeAchievements, saveCatalogRow, saveTanafasContentBundle, saveTanafasSettings,
   type TanafasComputed, type TanafasData, type TanafasFilters, type TanafasLevel,
 } from "@/lib/tanafas-data";
