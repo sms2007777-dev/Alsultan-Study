@@ -483,7 +483,7 @@ export async function getMotivationBoard() {
 
 
 export async function getViolationRecords() {
-  const { data, error } = await supabase.from("behavior_violations").select("id,student_id,category,description,severity,status,occurred_at,violation_degree,guide_category,violation_system,occurrence,behavior_type_id,deduction_points,reported_by,updated_by,updated_at,created_at,is_cancelled,cancel_reason,cancelled_at,cancelled_by,edit_reason,students(full_name,student_number,class_id,classes(name,grades(name)))").order("occurred_at", { ascending: false }).limit(300);
+  const { data, error } = await supabase.from("behavior_violations").select("id,student_id,category,description,severity,status,occurred_at,violation_degree,guide_category,violation_system,occurrence,period_number,behavior_type_id,deduction_points,reported_by,updated_by,updated_at,created_at,is_cancelled,cancel_reason,cancelled_at,cancelled_by,edit_reason,students(full_name,student_number,class_id,classes(name,grades(name)))").order("occurred_at", { ascending: false }).limit(300);
   if (error) throw error;
   return data;
 }
