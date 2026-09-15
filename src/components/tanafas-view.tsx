@@ -736,7 +736,7 @@ function QuickContentBuilder({ data, userId, editing, onCancelEdit, onSaved }: {
         { label: "عدد المؤشرات", value: filled.length },
         { label: "نقاط الناتج", value: points },
       ],
-    }, () => saveTanafasContentBundle({ gradeId, subjectId, subdomainName, outcomeTitle, points, indicators: filled, userId }));
+    }, () => saveTanafasContentBundle({ ...(editing ? { outcomeId: editing.id } : {}), gradeId, subjectId, subdomainName, outcomeTitle, points, indicators: filled, userId }));
     if (result.ok) {
       await onSaved();
       reset();
