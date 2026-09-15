@@ -161,9 +161,7 @@ export async function saveAttendance(input: AttendanceInput) {
     attachment_path: input.attachmentPath ?? null,
     ...(input.date ? { attendance_date: input.date } : {}),
   };
-  const { error } = input.absenceType === "period"
-    ? await supabase.from("attendance").insert(row)
-    : await supabase.from("attendance").upsert(row, { onConflict: "student_id,attendance_date" });
+  const { error } = await supabase.from("attendance").insert(row);
   if (error) throw error;
 }
 
@@ -206,15 +204,6 @@ export async function listLatenessRecords() {
 
 export type AttendanceRecord = Awaited<ReturnType<typeof listAttendanceRecords>>[number];
 export type LatenessRecord = Awaited<ReturnType<typeof listLatenessRecords>>[number];
-
-export async function findDuplicateAttendance(input: { studentId: string; date: string; absenceType: "full_day" | "period"; periodNumber: number | null; ignoreId?: string }) {
-  let query = supabase.from("attendance").select("id").eq("student_id", input.studentId).eq("attendance_date", input.date).eq("absence_type", input.absenceType);
-  query = input.absenceType === "period" ? query.eq("period_number", input.periodNumber ?? 0) : query;
-  if (input.ignoreId) query = query.neq("id", input.ignoreId);
-  const { data, error } = await query.limit(1);
-  if (error) throw error;
-  return (data ?? []).length > 0;
-}
 
 export async function findDuplicateLateness(input: { studentId: string; date: string; lateType: "morning" | "class"; periodNumber: number | null; ignoreId?: string }) {
   let query = supabase.from("lateness").select("id").eq("student_id", input.studentId).eq("late_date", input.date).eq("late_type", input.lateType);

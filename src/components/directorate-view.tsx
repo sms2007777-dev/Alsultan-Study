@@ -6,6 +6,7 @@ import { Label } from "@/components/ui/label";
 import { DataTable, Loading, Module } from "@/components/shared-ui";
 import { getReportsData } from "@/lib/people-data";
 import { downloadOfficialReport } from "@/lib/official-pdf";
+import { logicalAbsenceDays, logicalAbsenceDeduction } from "@/lib/attendance-analytics";
 
 export const monthLabel = (month: string) =>
   month ? new Intl.DateTimeFormat("ar-SA", { month: "long", year: "numeric" }).format(new Date(`${month}-01T00:00:00`)) : "—";
@@ -36,11 +37,12 @@ export function DirectorateBoardView() {
       const ids = new Set(classStudents.map((s) => s.id));
       const positives = data.positives.filter((r) => ids.has(r.student_id) && inScope(r.awarded_at));
       const violations = data.violations.filter((r) => ids.has(r.student_id) && inScope(r.occurred_at));
-      const absences = data.attendance.filter((r) => ids.has(r.student_id) && r.status !== "present" && inScope(r.attendance_date));
+      const absenceRows = data.attendance.filter((r) => ids.has(r.student_id) && r.status !== "present" && inScope(r.attendance_date));
+      const absences = logicalAbsenceDays(absenceRows);
       const late = data.lateness.filter((r) => ids.has(r.student_id) && inScope(r.late_date));
       const badgePoints = data.badges.filter((b) => ids.has(b.student_id) && inScope(b.awarded_at)).reduce((s, b) => s + (b.points_granted ?? 0), 0);
       const points = positives.reduce((s, r) => s + r.points, 0) + badgePoints;
-      const deduction = violations.reduce((s, r) => s + (r.deduction_points ?? 0), 0) + absences.reduce((s, r) => s + (r.deduction_points ?? 0), 0) + late.reduce((s, r) => s + (r.deduction_points ?? 0), 0);
+      const deduction = violations.reduce((s, r) => s + (r.deduction_points ?? 0), 0) + logicalAbsenceDeduction(absenceRows) + late.reduce((s, r) => s + (r.deduction_points ?? 0), 0);
       const grade = c.grades ? `${c.grades.name}${c.grades.school_stages?.name ? ` / ${c.grades.school_stages.name}` : ""}` : "—";
       return { id: c.id, name: c.name, grade, students: classStudents.length, points, violations: violations.length, deduction, absences: absences.length, lateness: late.length, minutes: late.reduce((s, r) => s + r.minutes_late, 0), net: points - deduction };
     });
@@ -73,10 +75,11 @@ export function DirectorateBoardView() {
       const positives = data.positives.filter((r) => r.student_id === s.id && inScope(r.awarded_at));
       const badgePoints = data.badges.filter((b) => b.student_id === s.id && inScope(b.awarded_at)).reduce((sum, b) => sum + (b.points_granted ?? 0), 0);
       const violations = data.violations.filter((r) => r.student_id === s.id && inScope(r.occurred_at));
-      const absences = data.attendance.filter((r) => r.student_id === s.id && r.status !== "present" && inScope(r.attendance_date));
+      const absenceRows = data.attendance.filter((r) => r.student_id === s.id && r.status !== "present" && inScope(r.attendance_date));
+      const absences = logicalAbsenceDays(absenceRows);
       const late = data.lateness.filter((r) => r.student_id === s.id && inScope(r.late_date));
       const points = positives.reduce((sum, r) => sum + r.points, 0) + badgePoints;
-      const deduction = violations.reduce((sum, r) => sum + (r.deduction_points ?? 0), 0) + absences.reduce((sum, r) => sum + (r.deduction_points ?? 0), 0) + late.reduce((sum, r) => sum + (r.deduction_points ?? 0), 0);
+      const deduction = violations.reduce((sum, r) => sum + (r.deduction_points ?? 0), 0) + logicalAbsenceDeduction(absenceRows) + late.reduce((sum, r) => sum + (r.deduction_points ?? 0), 0);
       return { name: s.full_name, number: s.student_number, points, violations: violations.length, absences: absences.length, late: late.length, minutes: late.reduce((sum, r) => sum + r.minutes_late, 0), net: points - deduction };
     }).sort((a, b) => b.net - a.net);
     await downloadOfficialReport({

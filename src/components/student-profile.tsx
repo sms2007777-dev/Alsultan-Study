@@ -10,6 +10,7 @@ import { getStudentList, getStudentProfile } from "@/lib/people-data";
 import { getExcuseUrl } from "@/lib/school-data";
 import { toast } from "sonner";
 import { StudentAchievements } from "@/components/student-achievements";
+import { logicalAbsenceDays, logicalAbsenceDeduction, logicalFullDayAbsences, logicalPeriodAbsences } from "@/lib/attendance-analytics";
 
 async function openAttachment(path: string) {
   try { window.open(await getExcuseUrl(path), "_blank", "noopener"); } catch { toast.error("تعذر فتح المرفق"); }
@@ -76,16 +77,19 @@ export function StudentProfileView() {
     const positives = data.positives.filter((r) => inTerm(r.awarded_at.slice(0, 10), term));
     const violations = data.violations.filter((r) => inTerm(r.occurred_at.slice(0, 10), term));
     const absenceRows = attendance.filter((r) => r.status !== "present");
-    const absenceDeduction = absenceRows.reduce((s, r) => s + (r.deduction_points ?? 0), 0);
+    const absenceDays = logicalAbsenceDays(absenceRows);
+    const fullDayAbsences = logicalFullDayAbsences(absenceRows);
+    const periodAbsences = logicalPeriodAbsences(absenceRows);
+    const absenceDeduction = logicalAbsenceDeduction(absenceRows);
     const latenessDeduction = lateness.reduce((s, r) => s + (r.deduction_points ?? 0), 0);
     const violationDeduction = violations.reduce((s, r) => s + (r.deduction_points ?? 0), 0);
     return {
       attendance, lateness, positives, violations,
-      absences: absenceRows.length,
-      excusedAbsences: absenceRows.filter((r) => r.status === "excused").length,
-      unexcusedAbsences: absenceRows.filter((r) => r.status === "absent").length,
-      fullDayAbsences: absenceRows.filter((r) => (r.absence_type ?? "full_day") === "full_day").length,
-      periodAbsences: absenceRows.filter((r) => r.absence_type === "period").length,
+      absences: absenceDays.length,
+      excusedAbsences: absenceDays.filter((r) => r.status === "excused").length,
+      unexcusedAbsences: absenceDays.filter((r) => r.status === "absent").length,
+      fullDayAbsences: fullDayAbsences.length,
+      periodAbsences: periodAbsences.length,
       morningLate: lateness.filter((r) => (r.late_type ?? "morning") === "morning").length,
       classLate: lateness.filter((r) => r.late_type === "class").length,
       minutes: lateness.reduce((s, r) => s + r.minutes_late, 0),
@@ -165,7 +169,7 @@ export function StudentProfileView() {
     {studentId && profile.isLoading && <Loading />}
     {studentId && view && <div className="space-y-6">
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-        {([["إجمالي الغياب بعذر", view.excusedAbsences], ["إجمالي الغياب بدون عذر", view.unexcusedAbsences], ["إجمالي أيام الغياب", view.fullDayAbsences], ["إجمالي الحصص الغائب عنها", view.periodAbsences], ["إجمالي مرات التأخر", view.lateness.length], ["التأخر عن الطابور", view.morningLate], ["التأخر عن الحصص", view.classLate], ["إجمالي مدة التأخر", duration(view.minutes)], ["حسم الغياب", view.absenceDeduction], ["حسم التأخر", view.latenessDeduction], ["حسم المخالفات", view.violationDeduction], ["إجمالي الحسم الكلي", view.deductions], ["نقاط السلوك الإيجابي", view.points], ["عدد المخالفات", view.violations.length], ["الإحالات المفتوحة", data!.cases.filter(c => !["resolved", "closed"].includes(c.status)).length], ["الإحالات المغلقة", data!.cases.filter(c => c.status === "closed").length]] as [string, string | number][]).map(([label, value]) => (
+        {([["إجمالي الغياب بعذر", view.excusedAbsences], ["إجمالي الغياب بدون عذر", view.unexcusedAbsences], ["إجمالي أيام الغياب الفعلية", view.absences], ["غياب اليوم الكامل", view.fullDayAbsences], ["إجمالي الحصص الغائب عنها", view.periodAbsences], ["إجمالي مرات التأخر", view.lateness.length], ["التأخر عن الطابور", view.morningLate], ["التأخر عن الحصص", view.classLate], ["إجمالي مدة التأخر", duration(view.minutes)], ["حسم الغياب", view.absenceDeduction], ["حسم التأخر", view.latenessDeduction], ["حسم المخالفات", view.violationDeduction], ["إجمالي الحسم الكلي", view.deductions], ["نقاط السلوك الإيجابي", view.points], ["عدد المخالفات", view.violations.length], ["الإحالات المفتوحة", data!.cases.filter(c => !["resolved", "closed"].includes(c.status)).length], ["الإحالات المغلقة", data!.cases.filter(c => c.status === "closed").length]] as [string, string | number][]).map(([label, value]) => (
           <div key={label} className="rounded-lg border bg-card p-4"><p className="text-sm text-muted-foreground">{label}</p><p className="mt-1 text-2xl font-bold">{value}</p></div>
         ))}
       </div>
@@ -174,7 +178,7 @@ export function StudentProfileView() {
         <Button variant="outline" onClick={pdf}><FileDown /> PDF</Button>
         <Button variant="outline" onClick={() => window.print()}><Printer /> طباعة</Button>
       </div>
-      <section><h3 className="mb-3 font-bold">سجل الغياب</h3><DataTable headers={["التاريخ", "نوع العذر", "نوع الغياب", "الحصة", "درجة الحسم", "الملاحظات"]} rows={view.attendance.filter((r) => r.status !== "present").map((r) => [r.attendance_date, r.status === "excused" ? "بعذر" : "بدون عذر", (r.absence_type ?? "full_day") === "period" ? "حصة دراسية" : "يوم كامل", r.period_number ? `الحصة ${r.period_number}` : "—", r.deduction_points ?? 0, r.reason ?? "—"])} /></section>
+      <section><h3 className="mb-3 font-bold">جميع عمليات تسجيل الغياب</h3><DataTable headers={["التاريخ", "نوع العذر", "نوع الغياب", "الحصة", "وقت التسجيل", "المعلم المسجل", "صفته", "آخر تعديل", "المستخدم المعدّل", "درجة الحسم", "الملاحظات"]} rows={view.attendance.filter((r) => r.status !== "present").map((r) => [r.attendance_date, r.status === "excused" ? "بعذر" : "بدون عذر", (r.absence_type ?? "full_day") === "period" ? "حصة دراسية" : "يوم كامل", r.period_number ? `الحصة ${r.period_number}` : "—", new Date(r.recorded_at).toLocaleTimeString("ar-SA"), r.recorder?.full_name ?? "—", r.recorder?.user_roles?.map((item) => item.role).join("، ") || "—", r.updated_by ? new Date(r.updated_at).toLocaleString("ar-SA") : "—", r.editor?.full_name ?? "—", r.deduction_points ?? 0, r.reason ?? "—"])} /></section>
       <section><h3 className="mb-3 font-bold">سجل التأخر</h3><DataTable headers={["التاريخ", "نوع العذر", "نوع التأخر", "الحصة", "مدة التأخر", "درجة الحسم", "الملاحظات"]} rows={view.lateness.map((r) => [r.late_date, r.excused ? "بعذر" : "بدون عذر", r.late_type === "class" ? "عن حصة" : "عن الطابور", r.period_number ? `الحصة ${r.period_number}` : "—", duration(r.minutes_late), r.deduction_points ?? 0, r.reason ?? "—"])} /></section>
       <section>
         <h3 className="mb-3 font-bold">سجل السلوك الإيجابي والتحفيز</h3>

@@ -12,6 +12,7 @@ import { DataTable, Loading, Module, formatDate } from "@/components/shared-ui";
 import { getBadgeData, getSavedReports, periodLabels, periodStart, saveReportRecord, type PeriodKey } from "@/lib/badges-data";
 import { getSchoolContext, getTeacherRankingData, teacherPointLabels, type TeacherPointWeights } from "@/lib/people-data";
 import { downloadOfficialReport, previewOfficialReport, printOfficialReport, type OfficialReportOptions } from "@/lib/official-pdf";
+import { logicalPeriodAbsences } from "@/lib/attendance-analytics";
 
 const medals = ["🥇", "🥈", "🥉"];
 
@@ -32,7 +33,7 @@ export function LeaderboardView({ userId, roles }: { userId?: string | undefined
     const positives = (data.positives ?? []).filter((p) => !p.is_cancelled && (!start || new Date(p.awarded_at ?? p.occurred_on) >= start));
     const deductOn = data.deductViolations !== false;
     const violations = (data.violations ?? []).filter((v) => !start || new Date(v.occurred_at) >= start);
-    const periodAbsences = (data.periodAbsences ?? []).filter((a) => !start || new Date(a.attendance_date) >= start);
+    const periodAbsences = logicalPeriodAbsences((data.periodAbsences ?? []).filter((a) => !start || new Date(a.attendance_date) >= start));
     const className = (id: string | null) => data.classes.find((c) => c.id === id)?.name ?? "—";
     const gradeName = (id: string | null) => (data.classes.find((c) => c.id === id)?.grades as { name?: string } | null)?.name ?? "—";
     const students = data.students.map((s) => {
