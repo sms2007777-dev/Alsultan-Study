@@ -338,6 +338,11 @@ export async function saveOutcomeWithIndicators(input: {
   if (outcomeId) {
     const { error } = await supabase.from("tanafas_outcomes").update(outcomeRow).eq("id", outcomeId);
     if (error) throw wrapError(error);
+    // حذف المؤشرات التي أزالها المستخدم من النموذج
+    const keep = list.map((i) => i.id).filter((id): id is string => Boolean(id));
+    const removal = supabase.from("tanafas_indicators").delete().eq("outcome_id", outcomeId);
+    const { error: removeError } = keep.length ? await removal.not("id", "in", `(${keep.join(",")})`) : await removal;
+    if (removeError) throw wrapError(removeError);
   } else {
     const { data, error } = await supabase.from("tanafas_outcomes")
       .insert({ ...outcomeRow, created_by: input.userId ?? null }).select("id").single();
