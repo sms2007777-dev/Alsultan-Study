@@ -187,7 +187,9 @@ export function SchoolPlatform() {
           {section === "cases" && <ReferralsView {...(profile?.id ? { userId: profile.id } : {})} {...(role ? { role } : {})} roles={roles} />}
           {section === "permits" && <PermitsView userId={profile?.id} />}
           {section === "participation" && <ParticipationView userId={profile?.id} canSeeAll={roles.some((r) => ["main_admin","principal"].includes(r))} teacherName={profile?.full_name} />}
-          {section === "tanafas" && <TanafasView userId={profile?.id} roles={roles} />}
+          {section === "tanafas" && (canTanafas
+            ? <TanafasView userId={profile?.id} roles={roles} />
+            : <Empty title="تنافس غير متاح" subtitle="برنامج تنافس مخصص للمعلمين المسندين للصف الثالث أو السادس." />)}
           {section === "communications" && <CommunicationsView data={data} />}
           {section === "directorate" && roles.some((r) => ["main_admin","principal","vice_principal","counselor","administrative_staff"].includes(r)) && <DirectorateBoardView />}
           {section === "reports" && roles.some((r) => ["main_admin","principal","vice_principal","counselor","administrative_staff"].includes(r)) && <DetailedReportsView />}
