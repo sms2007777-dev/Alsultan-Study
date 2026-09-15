@@ -494,6 +494,7 @@ export async function updateViolationRecord(id: string, input: { category: strin
     violation_degree: input.degree ?? null, deduction_points: input.deduction ?? null,
     ...(input.system !== undefined ? { violation_system: input.system } : {}),
     ...(input.occurrence !== undefined ? { occurrence: input.occurrence } : {}),
+    ...(input.periodNumber !== undefined ? { period_number: input.periodNumber } : {}),
     ...(input.occurredAt ? { occurred_at: new Date(input.occurredAt).toISOString() } : {}),
     ...(input.userId ? { updated_by: input.userId } : {}),
     edit_reason: input.editReason?.trim() || null,
