@@ -164,25 +164,37 @@ function ViolationComposer({ userId, students, types, onSaved }: {
     return list;
   }, [students, gradeId, classId, nameSearch]);
 
-  function add() {
-    if (!studentId) { toast.error("اختر الطالب"); return; }
-    if (!category) { toast.error("اختر وصف السلوك"); return; }
+  function buildCurrent(): PendingViolation | null {
+    if (!studentId || !category) return null;
     const t = options.find((x) => x.name === category);
-    setPending([...pending, {
+    return {
       key: `${Date.now()}-${pending.length}`, studentId, studentName: students.find((s) => s.id === studentId)?.full_name ?? "طالب",
       system, degree, category, behaviorTypeId: t?.id, guideCategory: t?.guide_category ?? null,
       severity: (t?.severity ?? "medium") as Severity, deduction, occurrence, occurredAt: date, notes,
-    }]);
+    };
+  }
+
+  function add() {
+    if (!studentId) { toast.error("اختر الطالب"); return; }
+    if (!category) { toast.error("اختر وصف السلوك"); return; }
+    const entry = buildCurrent();
+    if (!entry) return;
+    setPending([...pending, entry]);
     setCategory(""); setDeduction(null); setNotes("");
     toast.success("تمت إضافة المخالفة إلى القائمة");
   }
 
   async function save() {
     if (!userId) return;
-    if (!pending.length) { toast.error("أضف مخالفة واحدة على الأقل"); return; }
+    const current = buildCurrent();
+    const list = current ? [...pending, current] : pending;
+    if (!list.length) {
+      toast.error(!studentId ? "اختر الطالب" : "اختر وصف السلوك");
+      return;
+    }
     setBusy(true);
     try {
-      await addViolations(pending.map((p) => ({
+      await addViolations(list.map((p) => ({
         studentId: p.studentId, category: p.category, description: p.notes || p.category, severity: p.severity,
         userId, behaviorTypeId: p.behaviorTypeId, degree: p.degree, guideCategory: p.guideCategory,
         deduction: p.deduction, system: p.system, occurrence: p.occurrence,
