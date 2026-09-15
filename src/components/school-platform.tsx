@@ -136,7 +136,11 @@ export function SchoolPlatform() {
   const logoQuery = useQuery({ queryKey: ["school-logo", data?.school?.logo_path], queryFn: () => getSchoolLogoUrl(data?.school?.logo_path), enabled: Boolean(data?.school?.logo_path) });
   useEffect(() => { if (data?.school?.primary_color) applyPrimaryColor(data.school.primary_color); }, [data?.school?.primary_color]);
   const today = new Date().toISOString().slice(0,10);
-  
+  // «تنافس» للمعلم مقصور على من لديه إسناد في الصف الثالث أو السادس
+  const teacherOnly = roles.includes("teacher") && !roles.some((r) => ["main_admin","principal","vice_principal","counselor","administrative_staff"].includes(r));
+  const tanafasAccessQuery = useQuery({ queryKey: ["tanafas-access", profile?.id], queryFn: () => getMyTanafasAccess(profile!.id), enabled: Boolean(profile?.id && teacherOnly) });
+  const canTanafas = !teacherOnly || tanafasAccessQuery.data === true;
+
   const title = navigation.find((item) => item.id === section)?.label ?? "نظرة عامة";
 
   async function signOut() {
