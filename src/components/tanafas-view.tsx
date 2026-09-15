@@ -595,7 +595,7 @@ function ManageTab({ data, userId }: { data: TanafasData; userId: string | undef
       </p>
     </div>
 
-    <QuickContentBuilder data={data} userId={userId} onSaved={refresh} />
+    <ContentManager data={data} userId={userId} onSaved={refresh} />
 
     <Section title="شارات تنافس" onAdd={() => setEdit({ table: "tanafas_badges", values: { title: "", icon: "🏅", description: "", condition_type: "points", threshold: 100, subject_id: null, order_index: data.badges.length + 1, is_active: true } })}
       headers={["الشارة", "الشرط", "الحد", "المادة", "الحالة", "إجراءات"]}
