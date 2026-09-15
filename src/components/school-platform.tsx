@@ -201,8 +201,8 @@ export function SchoolPlatform() {
             : <Empty title="تنافس غير متاح" subtitle="برنامج تنافس مخصص للمعلمين المسندين للصف الثالث أو السادس." />)}
           {section === "communications" && <CommunicationsView data={data} />}
           {section === "directorate" && roles.some((r) => ["main_admin","principal","vice_principal","counselor","administrative_staff"].includes(r)) && <DirectorateBoardView />}
-          {section === "reports" && roles.some((r) => ["main_admin","principal","vice_principal","counselor","administrative_staff"].includes(r)) && <DetailedReportsView />}
-          {section === "my-reports" && <MyReportsView userId={profile?.id} canSeeAll={roles.some((r) => ["main_admin","principal"].includes(r))} teacherName={profile?.full_name} />}
+          {(section === "reports" || section === "my-reports") && <ReportsHub userId={profile?.id} roles={roles} teacherName={profile?.full_name} />}
+
           {section === "student-file" && <StudentProfileView />}
           {section === "rules" && <BehaviorRulesView canManage={roles.includes("main_admin")} />}
           {section === "settings" && <SettingsView school={data?.school} canManageTheme={roles.includes("main_admin")} onSaved={()=>queryClient.invalidateQueries({queryKey:["dashboard"]})} />}
