@@ -225,10 +225,12 @@ function AbsenceTab({ records, loading, onCreate, onEdit, canModify, onAttachmen
   const [search, setSearch] = useState("");
   const [excuse, setExcuse] = useState("all");
   const [type, setType] = useState("all");
+  const [date, setDate] = useState("");
   const [showCancelled, setShowCancelled] = useState(false);
 
   const rows = useMemo(() => records.filter((r) => {
     if (r.status === "present") return false;
+    if (date && r.attendance_date !== date) return false;
     const info = studentText(r);
     const text = `${info.name} ${info.number} ${info.className} ${info.grade} ${r.attendance_date}`;
     if (search && !text.includes(search.trim())) return false;
@@ -237,7 +239,7 @@ function AbsenceTab({ records, loading, onCreate, onEdit, canModify, onAttachmen
     if (type !== "all" && (r.absence_type ?? "full_day") !== type) return false;
     if (!showCancelled && r.is_cancelled) return false;
     return true;
-  }), [records, search, excuse, type]);
+  }), [records, search, excuse, type, date, showCancelled]);
 
   const active = rows.filter((r) => !r.is_cancelled);
   const logicalDays = logicalAbsenceDays(active);
