@@ -686,16 +686,31 @@ function QuickContentBuilder({ data, userId, editing, onCancelEdit, onSaved }: {
   const [subjectId, setSubjectId] = useState("");
   const [subdomainName, setSubdomainName] = useState("");
   const [outcomeTitle, setOutcomeTitle] = useState("");
-  const [indicators, setIndicators] = useState([{ title: "" }]);
+  const [indicators, setIndicators] = useState<{ id?: string; title: string }[]>([{ title: "" }]);
   const [points, setPoints] = useState(5);
   const [saving, setSaving] = useState(false);
+  const [loadedId, setLoadedId] = useState<string | null>(null);
+
+  // تحميل السجل المحفوظ عند الضغط على «تعديل»
+  if (editing && editing.id !== loadedId) {
+    setLoadedId(editing.id);
+    setGradeId(editing.gradeId);
+    setSubjectId(editing.subjectId);
+    setSubdomainName(editing.subdomainName);
+    setOutcomeTitle(editing.title);
+    setIndicators(editing.indicators.map((row) => ({ id: row.id, title: row.title })));
+    setPoints(editing.points);
+  }
+  if (!editing && loadedId) setLoadedId(null);
 
   function reset() {
     setSubdomainName("");
     setOutcomeTitle("");
     setIndicators([{ title: "" }]);
     setPoints(5);
+    setLoadedId(null);
   }
+
 
   async function save() {
     if (!gradeId) { toast.error("اختر الصف"); return; }
