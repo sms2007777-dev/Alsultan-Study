@@ -334,7 +334,18 @@ function ClassBoard({ data, computed }: { data: TanafasData; computed: TanafasCo
 function StudentTab({ data, computed }: { data: TanafasData; computed: TanafasComputed }) {
   const [studentId, setStudentId] = useState("");
   const [search, setSearch] = useState("");
-  const options = computed.students.filter((s) => !search.trim() || s.name.includes(search.trim()) || s.number.includes(search.trim())).slice(0, 60);
+  const [gradeName, setGradeName] = useState("all");
+  const [classId, setClassId] = useState("all");
+  const gradeNames = [...new Set(computed.students.map((s) => s.gradeName).filter(Boolean))];
+  const classOptions = [...new Map(computed.students
+    .filter((s) => gradeName === "all" || s.gradeName === gradeName)
+    .filter((s) => s.classId)
+    .map((s) => [s.classId!, [s.gradeName, s.className].filter(Boolean).join(" / ")])).entries()];
+  const options = computed.students
+    .filter((s) => gradeName === "all" || s.gradeName === gradeName)
+    .filter((s) => classId === "all" || s.classId === classId)
+    .filter((s) => !search.trim() || s.name.includes(search.trim()) || s.number.includes(search.trim()))
+    .slice(0, 100);
   const stat = computed.students.find((s) => s.id === studentId);
   const rank = stat ? computed.students.findIndex((s) => s.id === studentId) + 1 : 0;
   const classPeers = stat ? computed.students.filter((s) => s.classId === stat.classId) : [];
