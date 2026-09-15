@@ -106,7 +106,7 @@ function OverviewPanel({ data, computed, canDelete }: { data: TanafasData; compu
           </div>
           <div className="flex shrink-0 items-center gap-1">
             <span className="text-lg font-black text-primary">{s.points}</span>
-            {canDelete && <Button size="icon" variant="ghost" className="text-destructive" aria-label="حذف نقاط الطالب" onClick={() => clearPoints("student", s.id, s.name)}><Trash2 className="h-4 w-4" /></Button>}
+            {canDelete && <Button size="sm" variant="outline" className="gap-1 border-destructive/50 text-destructive hover:bg-destructive/10" aria-label="حذف نقاط الطالب" onClick={() => clearPoints("student", s.id, s.name)}><Trash2 className="h-4 w-4" /><span className="text-xs">حذف</span></Button>}
           </div>
         </li>)}</ol> : <p className="text-sm text-muted-foreground">لا توجد نقاط مرصودة بعد.</p>}
       </section>
@@ -119,7 +119,7 @@ function OverviewPanel({ data, computed, canDelete }: { data: TanafasData; compu
           </div>
           <div className="flex shrink-0 items-center gap-1">
             <span className="text-lg font-black text-primary">{c.points}</span>
-            {canDelete && <Button size="icon" variant="ghost" className="text-destructive" aria-label="حذف نقاط الفصل" onClick={() => clearPoints("class", c.id, c.name)}><Trash2 className="h-4 w-4" /></Button>}
+            {canDelete && <Button size="sm" variant="outline" className="gap-1 border-destructive/50 text-destructive hover:bg-destructive/10" aria-label="حذف نقاط الفصل" onClick={() => clearPoints("class", c.id, c.name)}><Trash2 className="h-4 w-4" /><span className="text-xs">حذف</span></Button>}
           </div>
         </li>)}</ol> : <p className="text-sm text-muted-foreground">لا توجد فصول لها نقاط بعد.</p>}
       </section>
