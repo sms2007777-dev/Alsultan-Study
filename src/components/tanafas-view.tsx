@@ -463,6 +463,8 @@ function ManageTab({ data, userId }: { data: TanafasData; userId: string | undef
   const outcomeName = (id: string) => data.outcomes.find((o) => o.id === id)?.title ?? "";
 
   return <div className="mt-4 space-y-6">
+    <OutcomeBuilder data={data} userId={userId} onSaved={refresh} />
+
     <Section title="المراحل التعليمية" onAdd={() => setEdit({ table: "tanafas_stages", values: { name: "", order_index: data.stages.length + 1, is_active: true } })}
       headers={["المرحلة", "الترتيب", "الحالة", "إجراءات"]}
       rows={data.stages.map((s) => [s.name, s.order_index, s.is_active ? "فعالة" : "موقوفة", <RowActions key="a" onEdit={() => setEdit({ table: "tanafas_stages", id: s.id, values: { name: s.name, order_index: s.order_index, is_active: s.is_active } })} onDelete={() => remove("tanafas_stages", s.id)} />])} />
