@@ -44,7 +44,7 @@ import { AttendanceModule } from "@/components/attendance-views";
 import { PermitsView } from "@/components/permits-view";
 import { applyPrimaryColor, colorPresets, fontOptions, fontScales, useAppearance } from "@/lib/appearance";
 import { primaryRole, getStaffList, routeCase, acknowledgeCase, getMyNotifications, markNotificationRead, getBehaviorTypes } from "@/lib/people-data";
-import { logicalFullDayAbsences, logicalPeriodAbsences } from "@/lib/attendance-analytics";
+import { logicalAbsenceDays, logicalFullDayAbsences, logicalPeriodAbsences } from "@/lib/attendance-analytics";
 
 type Section = "dashboard" | "teacher" | "students" | "teachers" | "staff" | "classes" | "attendance" | "permits" | "positive" | "violations" | "boards" | "motivation" | "badges" | "leaderboard" | "cases" | "communications" | "directorate" | "reports" | "student-file" | "rules" | "settings" | "audit" | "cancelled";
 const navigation = [
@@ -192,10 +192,12 @@ function Dashboard({ data, onAction, navigate, userId, role }: { data: Awaited<R
   const isPeriod=(a:{absence_type?:string|null})=>(a.absence_type??"full_day")==="period";
   const fullDayToday=logicalFullDayAbsences(absences.filter(a=>a.attendance_date===today));
   const periodToday=logicalPeriodAbsences(absences.filter(a=>a.attendance_date===today));
+  const absentStudentsToday=logicalAbsenceDays(absences.filter(a=>a.attendance_date===today));
   const fullDayStudentsToday=new Set(fullDayToday.map(a=>a.student_id));
   const totalStudents=data?.students.length??0;
   const metrics = [
     ["إجمالي الطلاب", totalStudents, Users, "مسجل نشط", "students"],
+    ["إجمالي الطلاب الغائبين اليوم", absentStudentsToday.length, UserX, `${absentStudentsToday.filter(a=>a.status==="excused").length} بعذر · ${absentStudentsToday.filter(a=>a.status==="absent").length} بدون عذر`, "attendance"],
     ["الحضور اليوم", Math.max(totalStudents-fullDayStudentsToday.size,0), UserRoundCheck, "حاضر تلقائيًا (غير المسجلين غيابًا ليوم كامل)", "attendance"],
     ["غياب يوم كامل اليوم", fullDayStudentsToday.size, UserX, "طالب غائب اليوم الكامل", "attendance"],
     ["غياب عن الحصص اليوم", periodToday.length, ClipboardCheck, `${new Set(periodToday.map(a=>a.student_id)).size} طالب · من رصد المعلمين والوكيل والموجه`, "attendance"],

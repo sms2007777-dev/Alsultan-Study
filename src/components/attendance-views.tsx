@@ -240,6 +240,8 @@ function AbsenceTab({ records, loading, onCreate, onEdit, canModify, onAttachmen
   }), [records, search, excuse, type]);
 
   const active = rows.filter((r) => !r.is_cancelled);
+  const logicalDays = logicalAbsenceDays(active);
+  const logicalPeriods = logicalPeriodAbsences(active);
 
   if (loading) return <Loading />;
 
@@ -249,10 +251,12 @@ function AbsenceTab({ records, loading, onCreate, onEdit, canModify, onAttachmen
       <Select value={type} onValueChange={setType}><SelectTrigger><SelectValue /></SelectTrigger><SelectContent><SelectItem value="all">كل الأنواع</SelectItem><SelectItem value="full_day">يوم كامل</SelectItem><SelectItem value="period">حصة دراسية</SelectItem></SelectContent></Select>
       <Button variant={showCancelled ? "secondary" : "outline"} onClick={() => setShowCancelled(!showCancelled)}>{showCancelled ? "إخفاء الملغاة" : "عرض السجلات الملغاة"}</Button>
     </>} />
-    <div className="mb-4 grid gap-3 sm:grid-cols-3">
-      <Stat label="عدد السجلات المعتمدة" value={active.length} />
-      <Stat label="بعذر / بدون عذر" value={`${active.filter((r) => r.status === "excused").length} / ${active.filter((r) => r.status === "absent").length}`} />
-      <Stat label="مجموع درجات الحسم" value={active.reduce((s, r) => s + (r.deduction_points ?? 0), 0)} />
+    <div className="mb-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
+      <Stat label="أيام الغياب الفعلية" value={logicalDays.length} />
+      <Stat label="حصص الغياب الفعلية" value={logicalPeriods.length} />
+      <Stat label="عمليات التسجيل" value={active.length} />
+      <Stat label="بعذر / بدون عذر" value={`${logicalDays.filter((r) => r.status === "excused").length} / ${logicalDays.filter((r) => r.status === "absent").length}`} />
+      <Stat label="مجموع درجات الحسم" value={logicalAbsenceDeduction(active)} />
     </div>
     <DataTable
       headers={["الطالب", "الصف/الفصل", "التاريخ", "نوع العذر", "نوع الغياب", "الحصة", "درجة الحسم", "الملاحظات", "الحالة", "آخر تعديل", "الإجراءات"]}
