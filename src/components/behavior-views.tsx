@@ -198,7 +198,7 @@ function ViolationComposer({ userId, students, types, onSaved }: {
       await addViolations(list.map((p) => ({
         studentId: p.studentId, category: p.category, description: p.notes || p.category, severity: p.severity,
         userId, behaviorTypeId: p.behaviorTypeId, degree: p.degree, guideCategory: p.guideCategory,
-        deduction: p.deduction, system: p.system, occurrence: p.occurrence,
+        deduction: p.deduction, system: p.system, occurrence: p.occurrence, periodNumber: p.periodNumber,
         occurredAt: new Date(`${p.occurredAt}T08:00:00`).toISOString(),
       })));
       toast.success("تم حفظ المخالفات");
@@ -216,6 +216,7 @@ function ViolationComposer({ userId, students, types, onSaved }: {
     <div><Label>وصف السلوك</Label><Select value={category} onValueChange={(v) => { setCategory(v); setDeduction(options.find((t) => t.name === v)?.deduction_points ?? null); }}><SelectTrigger className="mt-2"><SelectValue placeholder={options.length ? "اختر وصف السلوك" : "لا توجد بنود لهذه الدرجة"} /></SelectTrigger><SelectContent>{options.map((t) => <SelectItem key={t.id} value={t.name}>{t.name}</SelectItem>)}</SelectContent></Select></div>
     <div><Label>درجة الحسم</Label><Input className="mt-2" type="number" min={0} max={100} value={deduction ?? 0} onChange={(e) => setDeduction(Number(e.target.value) || null)} /></div>
     <div><Label>مرة التكرار</Label><Select value={String(occurrence)} onValueChange={(v) => setOccurrence(Number(v))}><SelectTrigger className="mt-2"><SelectValue /></SelectTrigger><SelectContent>{[1,2,3,4].map((o) => <SelectItem key={o} value={String(o)}>{occurrenceLabels[o]}</SelectItem>)}</SelectContent></Select></div>
+    <div><Label>رقم الحصة (اختياري)</Label><Select value={periodNumber == null ? "none" : String(periodNumber)} onValueChange={(v) => setPeriodNumber(v === "none" ? null : Number(v))}><SelectTrigger className="mt-2"><SelectValue placeholder="اختر الحصة" /></SelectTrigger><SelectContent><SelectItem value="none">بدون تحديد</SelectItem>{[1,2,3,4,5,6,7,8].map((p) => <SelectItem key={p} value={String(p)}>الحصة {p}</SelectItem>)}</SelectContent></Select></div>
     <div><Label>التاريخ</Label><Input className="mt-2" type="date" value={date} onChange={(e) => setDate(e.target.value)} /></div>
     <div><Label>ملاحظات (اختياري)</Label><Textarea className="mt-2" value={notes} onChange={(e) => setNotes(e.target.value)} /></div>
     <Button variant="outline" className="w-full" onClick={add}><Plus className="size-4" /> إضافة المخالفة</Button>
@@ -225,7 +226,7 @@ function ViolationComposer({ userId, students, types, onSaved }: {
       {pending.map((p) => <div key={p.key} className="flex items-start justify-between gap-2 rounded-md bg-muted/40 p-2 text-xs">
         <div className="space-y-1">
           <p className="font-bold">{p.studentName} — {p.category}</p>
-          <p className="text-muted-foreground">{p.system} · {violationDegreeLabels[p.degree]} · {occurrenceLabels[p.occurrence]} · {p.deduction != null ? `حسم ${p.deduction}` : "بدون حسم"} · {p.occurredAt}</p>
+          <p className="text-muted-foreground">{p.system} · {violationDegreeLabels[p.degree]} · {occurrenceLabels[p.occurrence]} · {p.periodNumber ? `الحصة ${p.periodNumber}` : "بدون حصة"} · {p.deduction != null ? `حسم ${p.deduction}` : "بدون حسم"} · {p.occurredAt}</p>
         </div>
         <Button size="icon" variant="ghost" aria-label="إزالة" onClick={() => setPending(pending.filter((x) => x.key !== p.key))}><Trash2 className="size-4 text-destructive" /></Button>
       </div>)}
