@@ -27,7 +27,7 @@ function useStudents() {
 type PendingViolation = {
   key: string; studentId: string; studentName: string; system: string; degree: number;
   category: string; behaviorTypeId?: string | undefined; guideCategory?: string | null | undefined; severity: Severity;
-  deduction: number | null; occurrence: number; occurredAt: string; notes: string;
+  deduction: number | null; occurrence: number; periodNumber: number | null; occurredAt: string; notes: string;
 };
 
 export function ViolationsView({ userId, canManage = false, roles = [] }: { userId: string | undefined; canManage?: boolean; roles?: string[] }) {
