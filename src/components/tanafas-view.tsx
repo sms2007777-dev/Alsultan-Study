@@ -746,8 +746,8 @@ function QuickContentBuilder({ data, userId, editing, onCancelEdit, onSaved }: {
 
   return <section className="rounded-lg border-2 border-primary/30 bg-card p-4">
     <div className="mb-4">
-      <h3 className="font-black">إضافة محتوى للرصد السريع</h3>
-      <p className="mt-1 text-xs text-muted-foreground">أدخل الحقول بالترتيب، ثم اضغط حفظ مرة واحدة.</p>
+      <h3 className="font-black">{editing ? "تعديل محتوى محفوظ" : "إضافة محتوى للرصد السريع"}</h3>
+      <p className="mt-1 text-xs text-muted-foreground">{editing ? "عدّل الحقول ثم احفظ — سيُحدَّث المحتوى في قاعدة البيانات والرصد السريع." : "أدخل الحقول بالترتيب، ثم اضغط حفظ مرة واحدة."}</p>
     </div>
     <div className="space-y-4">
       <div><Label>الصف</Label><Select value={gradeId} onValueChange={(value) => { setGradeId(value); setSubjectId(""); setSubdomainName(""); }}><SelectTrigger><SelectValue placeholder="اختر الصف" /></SelectTrigger><SelectContent>{data.grades.filter((row) => row.is_active).map((row) => <SelectItem key={row.id} value={row.id}>{row.name}</SelectItem>)}</SelectContent></Select></div>
