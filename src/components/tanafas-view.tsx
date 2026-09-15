@@ -492,6 +492,7 @@ function ManageTab({ data, userId }: { data: TanafasData; userId: string | undef
   </div>;
 }
 
+
 function OutcomeBuilder({ data, userId, onSaved }: { data: TanafasData; userId: string | undefined; onSaved: () => void }) {
   const [gradeId, setGradeId] = useState(data.grades[0]?.id ?? "");
   const [subjectId, setSubjectId] = useState(data.subjects[0]?.id ?? "");
