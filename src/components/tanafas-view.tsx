@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { BarChart3, FileDown, FileSpreadsheet, Medal, Plus, Printer, Search, Settings2, Sparkles, Star, Trash2, Trophy } from "lucide-react";
+import { FileDown, FileSpreadsheet, Plus, Printer, Search, Settings2, Sparkles, Star, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -13,7 +13,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/u
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { DataTable, Empty, Loading, Module, exportSheet, formatDate } from "@/components/shared-ui";
 import { confirmAction } from "@/components/ui/confirm-dialog";
-import { runAction, notifySuccess } from "@/lib/action-feedback";
+import { runAction } from "@/lib/action-feedback";
 import { downloadOfficialReport, printOfficialReport } from "@/lib/official-pdf";
 import {
   awardIndicator, computeTanafas, conditionLabels, deleteCatalogRow, earnedBadges, getTanafasData,
