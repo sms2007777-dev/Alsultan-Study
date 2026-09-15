@@ -84,8 +84,8 @@ export async function getTanafasData() {
     : { id: "", levels: defaultLevels, quotes: defaultQuotes };
 
   return {
-    stages: (stages.data ?? []) as TanafasStage[],
-    grades: (grades.data ?? []) as TanafasGrade[],
+    stages: (stages.data ?? []).map((s): TanafasStage => ({ id: s.id, name: s.name, order_index: s.order_index, is_active: true })),
+    grades: (grades.data ?? []).map((g): TanafasGrade => ({ id: g.id, stage_id: g.stage_id, name: g.name, order_index: g.level_number, is_active: true })),
     subjects: (subjects.data ?? []) as TanafasSubject[],
     subdomains: (subdomains.data ?? []) as TanafasSubdomain[],
     outcomes: (outcomes.data ?? []) as TanafasOutcome[],
