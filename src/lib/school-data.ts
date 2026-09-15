@@ -290,6 +290,7 @@ function violationRow(input: ViolationInput) {
     reported_by: input.userId, behavior_type_id: input.behaviorTypeId ?? null, violation_degree: input.degree ?? null,
     guide_category: input.guideCategory ?? null, deduction_points: input.deduction ?? null,
     violation_system: input.system ?? null, occurrence: input.occurrence ?? null,
+    period_number: input.periodNumber ?? null,
     ...(input.occurredAt ? { occurred_at: new Date(input.occurredAt).toISOString() } : {}),
   };
 }
