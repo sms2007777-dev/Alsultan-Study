@@ -179,10 +179,79 @@ export async function saveSubdomain(input: { id?: string; subjectId: string; nam
   if (!input.subjectId) throw new Error("اختر المادة / المجال أولًا");
   if (!name) throw new Error("اكتب اسم المجال الفرعي");
   const row = { subject_id: input.subjectId, name, order_index: input.orderIndex, is_active: input.isActive ?? true };
-  const { error } = input.id
-    ? await supabase.from("tanafas_subdomains").update(row).eq("id", input.id)
-    : await supabase.from("tanafas_subdomains").insert({ ...row, created_by: input.userId ?? null });
+  const { data, error } = input.id
+    ? await supabase.from("tanafas_subdomains").update(row).eq("id", input.id).select("id").single()
+    : await supabase.from("tanafas_subdomains").insert({ ...row, created_by: input.userId ?? null }).select("id").single();
   if (error) throw wrapError(error);
+  return data.id;
+}
+
+/** حفظ النموذج اليدوي الكامل وإرجاع العناصر المحفوظة للرصد السريع. */
+export async function saveTanafasContentBundle(input: {
+  subjectId: string;
+  subdomainName: string;
+  outcomeTitle: string;
+  points: number;
+  indicators: { title: string }[];
+  userId?: string | undefined;
+}) {
+  if (!input.subjectId) throw new Error("اختر المجال");
+  const subdomainName = input.subdomainName.trim();
+  if (!subdomainName) throw new Error("اكتب المجال الفرعي");
+
+  const existingSubdomain = await supabase
+    .from("tanafas_subdomains")
+    .select("id,is_active")
+    .eq("subject_id", input.subjectId)
+    .ilike("name", subdomainName)
+    .maybeSingle();
+  if (existingSubdomain.error) throw existingSubdomain.error;
+
+  let subdomainId = existingSubdomain.data?.id;
+  if (subdomainId && !existingSubdomain.data?.is_active) {
+    const { error } = await supabase.from("tanafas_subdomains").update({ is_active: true }).eq("id", subdomainId);
+    if (error) throw error;
+  }
+  if (!subdomainId) {
+    const countResult = await supabase
+      .from("tanafas_subdomains")
+      .select("id", { count: "exact", head: true })
+      .eq("subject_id", input.subjectId);
+    if (countResult.error) throw countResult.error;
+    subdomainId = await saveSubdomain({
+      subjectId: input.subjectId,
+      name: subdomainName,
+      orderIndex: (countResult.count ?? 0) + 1,
+      userId: input.userId,
+    });
+  }
+
+  const duplicateOutcome = await supabase
+    .from("tanafas_outcomes")
+    .select("id")
+    .eq("subdomain_id", subdomainId)
+    .ilike("title", input.outcomeTitle.trim())
+    .maybeSingle();
+  if (duplicateOutcome.error) throw duplicateOutcome.error;
+  if (duplicateOutcome.data) throw new Error("ناتج التعلم محفوظ مسبقًا داخل هذا المجال الفرعي.");
+
+  const outcomeCount = await supabase
+    .from("tanafas_outcomes")
+    .select("id", { count: "exact", head: true })
+    .eq("subdomain_id", subdomainId);
+  if (outcomeCount.error) throw outcomeCount.error;
+
+  const outcomeId = await saveOutcomeWithIndicators({
+    subdomainId,
+    subjectId: input.subjectId,
+    title: input.outcomeTitle,
+    orderIndex: (outcomeCount.count ?? 0) + 1,
+    points: input.points,
+    splitPoints: false,
+    indicators: input.indicators,
+    userId: input.userId,
+  });
+  return { subdomainId, outcomeId };
 }
 
 /** إعادة ترتيب عناصر أي مستوى */
