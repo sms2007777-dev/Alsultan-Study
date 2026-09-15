@@ -98,16 +98,28 @@ function RecordTab({ userId, canSeeAll }: { userId: string; canSeeAll: boolean }
   async function save() {
     if (!classId) { toast.error("اختر الصف والفصل أولًا"); return; }
     if (!students.length) { toast.error("لا يوجد طلاب في هذا الفصل"); return; }
+    if (saving) return;
     setSaving(true);
-    try {
-      await saveParticipation({ teacherId: userId, classId, date, entries: students.map((s) => ({ studentId: s.id, score: values[s.id] ?? 0 })) });
-      toast.success("تم حفظ المشاركة الصفية بنجاح");
+    const className = classes.find((c) => c.id === classId)?.name ?? "";
+    const result = await runAction(
+      {
+        key: `participation:${classId}:${date}`,
+        success: "تم حفظ المشاركة الصفية بنجاح",
+        error: "تعذر حفظ المشاركة الصفية",
+        summary: [
+          { label: "الفصل", value: className },
+          { label: "عدد الطلاب", value: students.length },
+          { label: "التاريخ", value: date },
+        ],
+      },
+      () => saveParticipation({ teacherId: userId, classId, date, entries: students.map((s) => ({ studentId: s.id, score: values[s.id] ?? 0 })) }),
+    );
+    if (result.ok) {
       qc.invalidateQueries({ queryKey: ["participation-day"] });
       qc.invalidateQueries({ queryKey: ["participation-today"] });
       qc.invalidateQueries({ queryKey: ["participation-records"] });
-    } catch (error) {
-      toast.error(error instanceof Error ? error.message : "تعذر حفظ المشاركة الصفية");
-    } finally { setSaving(false); }
+    }
+    setSaving(false);
   }
 
   if (classesQuery.isLoading) return <Loading />;
