@@ -8,6 +8,7 @@ import { Badge } from "@/components/ui/badge";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { SearchField } from "@/components/shared-ui";
+import { NotificationBody } from "@/components/notification-body";
 import { notifySuccess, notifyError } from "@/lib/action-feedback";
 
 export type AlertKind = "attendance" | "violation" | "participation" | "tanafas" | "other";
@@ -38,8 +39,6 @@ function parseKind(body: string): AlertKind {
   return "other";
 }
 
-const cleanBody = (body: string) => body.replace(/\s*\[[a-z]+:[^\]]*\]\s*$/i, "").trim();
-
 async function getAlerts(userId: string): Promise<AlertRow[]> {
   const { data, error } = await supabase
     .from("notifications")
@@ -49,7 +48,7 @@ async function getAlerts(userId: string): Promise<AlertRow[]> {
     .order("created_at", { ascending: false })
     .limit(300);
   if (error) throw error;
-  return (data ?? []).map((n) => ({ ...n, kind: parseKind(n.body), body: cleanBody(n.body) }));
+  return (data ?? []).map((n) => ({ ...n, kind: parseKind(n.body) }));
 }
 
 function formatTime(value: string) {
@@ -156,7 +155,7 @@ export function AlertsView({ userId }: { userId: string | undefined }) {
         <Badge className={kindColors[a.kind]}>{kindLabels[a.kind]}</Badge>
         <div className="min-w-0 flex-1">
           <p className="font-semibold">{a.title}</p>
-          <p className="text-sm text-muted-foreground">{a.body}</p>
+          <NotificationBody body={a.body} />
           <p className="text-xs text-muted-foreground">{formatTime(a.created_at)}</p>
         </div>
         {!a.read_at && <Button size="sm" variant="outline" disabled={busy} onClick={() => markRead([a.id])}>تعليم كمقروء</Button>}
