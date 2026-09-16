@@ -330,7 +330,8 @@ function Dashboard({ data, onAction, navigate, userId, role }: { data: Awaited<R
     ["لدى الموجه الطلابي", data?.cases.filter((c) => ["with_counselor", "follow_up", "awaiting_guardian"].includes(c.status)).length ?? 0, UserRoundCheck, "إحالات إرشادية", "cases"],
     ["الحالات المغلقة", data?.cases.filter((c) => c.status === "closed").length ?? 0, CheckCircle2, "مكتملة ومعتمدة", "cases"],
   ] as const;
-  const actorIds=new Set([...(data?.attendance.map(r=>r.recorded_by)??[]),...(data?.lateness.map(r=>r.recorded_by)??[]),...(data?.positives.map(r=>r.awarded_by)??[]),...(data?.violations.map(r=>r.reported_by)??[])]);
+  const adminIds=data?.adminIds??new Set<string>();
+  const actorIds=new Set([...(data?.attendance.map(r=>r.recorded_by)??[]),...(data?.lateness.map(r=>r.recorded_by)??[]),...(data?.positives.map(r=>r.awarded_by)??[]),...(data?.violations.map(r=>r.reported_by)??[])].filter((id):id is string=>!!id&&!adminIds.has(id)));
   const activity=[...actorIds].map(id=>({id,name:data?.profiles.find(p=>p.id===id)?.full_name??"مستخدم",count:(data?.attendance.filter(r=>r.recorded_by===id).length??0)+(data?.lateness.filter(r=>r.recorded_by===id).length??0)+(data?.positives.filter(r=>r.awarded_by===id).length??0)+(data?.violations.filter(r=>r.reported_by===id).length??0),points:data?.positives.filter(r=>r.awarded_by===id).reduce((sum,r)=>sum+r.points,0)??0})).sort((a,b)=>b.count-a.count);
   const totalOps=activity.reduce((sum,a)=>sum+a.count,0)||1;
   const monthPrefix=today.slice(0,7);
