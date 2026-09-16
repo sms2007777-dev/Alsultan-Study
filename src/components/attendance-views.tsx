@@ -12,7 +12,8 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { DataTable, Loading, Module, SearchField } from "@/components/shared-ui";
-import { CancelledBadge, RecordActions, useRecordPolicy } from "@/components/record-actions";
+import { BulkDeleteBar, CancelledBadge, RecordActions, useRecordPolicy } from "@/components/record-actions";
+import { Checkbox } from "@/components/ui/checkbox";
 import { PeriodAbsenceTab, DailyAbsenceBoard, NoAbsenceTab } from "@/components/absence-detail-views";
 import { getStudentList, getClassList } from "@/lib/people-data";
 import {
@@ -167,7 +168,7 @@ export function AttendanceModule({ userId, role }: { userId?: string | undefined
       </TabsContent>
 
       <TabsContent value="periods">
-        <PeriodAbsenceTab records={attendance.data ?? []} loading={attendance.isLoading} />
+        <PeriodAbsenceTab records={attendance.data ?? []} loading={attendance.isLoading} policy={policy} />
       </TabsContent>
 
       <TabsContent value="daily">
@@ -231,6 +232,7 @@ function AbsenceTab({ records, loading, onCreate, onEdit, canModify, onAttachmen
   const [type, setType] = useState("all");
   const [date, setDate] = useState("");
   const [showCancelled, setShowCancelled] = useState(false);
+  const [selected, setSelected] = useState<string[]>([]);
 
   const rows = useMemo(() => records.filter((r) => {
     if (r.status === "present") return false;
@@ -265,11 +267,17 @@ function AbsenceTab({ records, loading, onCreate, onEdit, canModify, onAttachmen
       <Stat label="بعذر / بدون عذر" value={`${logicalDays.filter((r) => r.status === "excused").length} / ${logicalDays.filter((r) => r.status === "absent").length}`} />
       <Stat label="مجموع درجات الحسم" value={logicalAbsenceDeduction(active)} />
     </div>
+    {policy.isMainAdmin && <BulkDeleteBar entity="attendance" ids={selected.filter((id) => rows.some((r) => r.id === id))} total={rows.length}
+      onToggleAll={(checked) => setSelected(checked ? rows.map((r) => r.id) : [])}
+      onClear={() => setSelected([])} noun="سجل غياب"
+      invalidate={[["attendance-records"], ["dashboard"], ["boards"], ["student-profile"], ["cancelled-records"]]} />}
     <DataTable
-      headers={["الطالب", "الصف/الفصل", "التاريخ", "نوع العذر", "نوع الغياب", "الحصة", "درجة الحسم", "الملاحظات", "الحالة", "آخر تعديل", "الإجراءات"]}
+      headers={[...(policy.isMainAdmin ? ["تحديد"] : []), "الطالب", "الصف/الفصل", "التاريخ", "نوع العذر", "نوع الغياب", "الحصة", "درجة الحسم", "الملاحظات", "الحالة", "آخر تعديل", "الإجراءات"]}
       rows={rows.map((r) => {
         const info = studentText(r);
         return [
+          ...(policy.isMainAdmin ? [<Checkbox key="s" aria-label="تحديد السجل" checked={selected.includes(r.id)}
+            onCheckedChange={(v) => setSelected((prev) => (v ? [...new Set([...prev, r.id])] : prev.filter((id) => id !== r.id)))} />] : []),
           <span key="n"><span className="font-medium">{info.name}</span><span className="block text-xs text-muted-foreground">{info.number}</span></span>,
           `${info.grade} / ${info.className}`,
           r.attendance_date,
