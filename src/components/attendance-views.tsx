@@ -267,17 +267,18 @@ function AbsenceTab({ records, loading, onCreate, onEdit, canModify, onAttachmen
       <Stat label="بعذر / بدون عذر" value={`${logicalDays.filter((r) => r.status === "excused").length} / ${logicalDays.filter((r) => r.status === "absent").length}`} />
       <Stat label="مجموع درجات الحسم" value={logicalAbsenceDeduction(active)} />
     </div>
-    {policy.isMainAdmin && <BulkDeleteBar entity="attendance" ids={selected.filter((id) => rows.some((r) => r.id === id))} total={rows.length}
-      onToggleAll={(checked) => setSelected(checked ? rows.map((r) => r.id) : [])}
+    {deletableIds.length > 0 && <BulkDeleteBar entity="attendance" mode={policy.isMainAdmin ? "admin" : "self"}
+      ids={selected.filter((id) => deletableIds.includes(id))} total={deletableIds.length}
+      onToggleAll={(checked) => setSelected(checked ? deletableIds : [])}
       onClear={() => setSelected([])} noun="سجل غياب"
       invalidate={[["attendance-records"], ["dashboard"], ["boards"], ["student-profile"], ["cancelled-records"]]} />}
     <DataTable
-      headers={[...(policy.isMainAdmin ? ["تحديد"] : []), "الطالب", "الصف/الفصل", "التاريخ", "نوع العذر", "نوع الغياب", "الحصة", "درجة الحسم", "الملاحظات", "الحالة", "آخر تعديل", "الإجراءات"]}
+      headers={[...(deletableIds.length > 0 ? ["تحديد"] : []), "الطالب", "الصف/الفصل", "التاريخ", "نوع العذر", "نوع الغياب", "الحصة", "درجة الحسم", "الملاحظات", "الحالة", "آخر تعديل", "الإجراءات"]}
       rows={rows.map((r) => {
         const info = studentText(r);
         return [
-          ...(policy.isMainAdmin ? [<Checkbox key="s" aria-label="تحديد السجل" checked={selected.includes(r.id)}
-            onCheckedChange={(v) => setSelected((prev) => (v ? [...new Set([...prev, r.id])] : prev.filter((id) => id !== r.id)))} />] : []),
+          ...(deletableIds.length > 0 ? [canDeleteRow(r) ? <Checkbox key="s" aria-label="تحديد السجل" checked={selected.includes(r.id)}
+            onCheckedChange={(v) => setSelected((prev) => (v ? [...new Set([...prev, r.id])] : prev.filter((id) => id !== r.id)))} /> : <span key="s" />] : []),
           <span key="n"><span className="font-medium">{info.name}</span><span className="block text-xs text-muted-foreground">{info.number}</span></span>,
           `${info.grade} / ${info.className}`,
           r.attendance_date,
