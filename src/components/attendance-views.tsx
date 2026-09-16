@@ -468,19 +468,45 @@ function QuickTab({ classes, students, grades, userId, onSaved, attendance, late
         <Button variant="outline" size="sm" onClick={() => setSelected(classStudents.filter((s) => !existing.has(s.id)).map((s) => s.id))}>تحديد الكل</Button>
         <Button variant="outline" size="sm" onClick={() => setSelected([])}>إلغاء التحديد</Button>
         <Badge variant="secondary">المحددون: {selected.length} من {classStudents.length}</Badge>
-        {existing.size > 0 && <Badge variant="outline">مرصود مسبقًا في هذا التاريخ: {existing.size}</Badge>}
+        {existing.size > 0 && <Badge variant="outline">مثبّت مسبقًا في هذا التاريخ: {existing.size}</Badge>}
       </div>
       <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
         {classStudents.map((s) => {
           const recorded = existing.get(s.id);
-          return <label key={s.id} className={`flex items-center gap-3 rounded-lg border p-3 text-sm ${recorded ? "cursor-not-allowed border-amber-300 bg-amber-50 dark:bg-amber-950/20" : `cursor-pointer ${selected.includes(s.id) ? "border-primary bg-primary/5" : ""}`}`}>
-            <input type="checkbox" className="size-4" disabled={!!recorded} checked={selected.includes(s.id)} onChange={() => toggle(s.id)} />
-            <span className="min-w-0 flex-1"><span className="block truncate font-medium">{s.full_name}</span><span className="block text-xs text-muted-foreground">{s.student_number}</span></span>
-            {recorded && <Badge variant="outline" className="shrink-0 border-amber-400 text-amber-700 dark:text-amber-400">{recorded}</Badge>}
+          return <label key={s.id} className={`flex items-start gap-3 rounded-lg border p-3 text-sm ${recorded ? "cursor-not-allowed border-amber-300 bg-amber-50 dark:bg-amber-950/20" : `cursor-pointer ${selected.includes(s.id) ? "border-primary bg-primary/5" : ""}`}`}>
+            <input type="checkbox" className="mt-1 size-4" disabled={!!recorded} checked={selected.includes(s.id)} onChange={() => toggle(s.id)} />
+            <span className="min-w-0 flex-1">
+              <span className="block truncate font-medium">{s.full_name}</span>
+              <span className="block text-xs text-muted-foreground">{s.student_number}</span>
+              {recorded && <span className="mt-1 block text-xs text-amber-700 dark:text-amber-400">سجّله: {recorded.by}</span>}
+            </span>
+            {recorded && <Badge variant="outline" className="shrink-0 border-amber-400 text-amber-700 dark:text-amber-400">{recorded.label}</Badge>}
           </label>;
         })}
       </div>
-      <Button className="w-full sm:w-auto" onClick={submit} disabled={busy || selected.length === 0}>{busy ? "جارٍ الحفظ..." : `تسجيل ${kind === "absence" ? "الغياب" : "التأخر"} للمحددين (${selected.length})`}</Button>
+      <Button className="w-full sm:w-auto" onClick={() => setConfirming(true)} disabled={busy || selected.length === 0}>{busy ? "جارٍ الحفظ..." : `تأكيد ${kind === "absence" ? "الغياب" : "التأخر"} للمحددين (${selected.length})`}</Button>
+
+      <Dialog open={confirming} onOpenChange={(open) => { if (!busy) setConfirming(open); }}>
+        <DialogContent dir="rtl">
+          <DialogHeader><DialogTitle>{kind === "absence" ? "تأكيد الغياب" : "تأكيد التأخر"}</DialogTitle></DialogHeader>
+          <div className="space-y-3 text-sm">
+            <p className="text-muted-foreground">سيتم تثبيت السجل وسيظهر لجميع المعلمين، ولن يتمكن معلم آخر من إدخاله مرة أخرى.</p>
+            <div className="rounded-lg border bg-muted/40 p-3">
+              <p><span className="text-muted-foreground">الفصل:</span> {classOptions.find((c) => c.id === classId)?.name ?? "—"}</p>
+              <p><span className="text-muted-foreground">التاريخ:</span> {date}</p>
+              <p><span className="text-muted-foreground">النوع:</span> {kind === "absence" ? (absenceType === "period" ? `غياب ${periodLabels[period]}` : "غياب يوم كامل") : (lateType === "class" ? `تأخر ${periodLabels[period]}` : "تأخر صباحي")} — {excused ? "بعذر" : "بدون عذر"}</p>
+              <p><span className="text-muted-foreground">عدد الطلاب:</span> {selected.length}</p>
+            </div>
+            <div className="max-h-40 overflow-y-auto rounded-lg border p-3">
+              {classStudents.filter((s) => selected.includes(s.id)).map((s) => <p key={s.id} className="truncate">{s.full_name}</p>)}
+            </div>
+            <div className="flex gap-2">
+              <Button className="flex-1" disabled={busy} onClick={() => { void submit().finally(() => setConfirming(false)); }}>{busy ? "جارٍ الحفظ..." : "تأكيد الغياب"}</Button>
+              <Button className="flex-1" variant="outline" disabled={busy} onClick={() => setConfirming(false)}>رجوع</Button>
+            </div>
+          </div>
+        </DialogContent>
+      </Dialog>
     </>}
   </div>;
 }
