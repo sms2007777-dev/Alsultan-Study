@@ -203,8 +203,8 @@ export function SchoolPlatform() {
             ? <TanafasView userId={profile?.id} roles={roles} />
             : <Empty title="تنافس غير متاح" subtitle="برنامج تنافس مخصص للمعلمين المسندين للصف الثالث أو السادس." />)}
           {section === "communications" && <CommunicationsView data={data} />}
-          {section === "directorate" && roles.some((r) => ["main_admin","principal","vice_principal","counselor","administrative_staff"].includes(r)) && <DirectorateBoardView />}
           {(section === "reports" || section === "my-reports") && <ReportsHub userId={profile?.id} roles={roles} teacherName={profile?.full_name} />}
+
 
           {section === "student-file" && <StudentProfileView />}
           {section === "rules" && <BehaviorRulesView canManage={roles.includes("main_admin")} />}
