@@ -52,7 +52,7 @@ import { AttendanceModule } from "@/components/attendance-views";
 import { PermitsView } from "@/components/permits-view";
 import { applyPrimaryColor, colorPresets, fontOptions, fontScales, useAppearance } from "@/lib/appearance";
 import { primaryRole, getStaffList, routeCase, acknowledgeCase, getMyNotifications, markNotificationRead, getBehaviorTypes, getMyTanafasAccess } from "@/lib/people-data";
-import { logicalAbsenceDays, logicalFullDayAbsences, logicalPeriodAbsences } from "@/lib/attendance-analytics";
+import { logicalFullDayAbsences, logicalPeriodAbsences } from "@/lib/attendance-analytics";
 
 type Section = "dashboard" | "teacher" | "teacher-activity" | "students" | "teachers" | "staff" | "classes" | "discipline" | "alerts" | "attendance" | "permits" | "participation" | "tanafas" | "positive" | "violations" | "boards" | "motivation" | "badges" | "leaderboard" | "cases" | "communications" | "directorate" | "reports" | "my-reports" | "student-file" | "rules" | "settings" | "audit" | "cancelled";
 const navigation = [
@@ -313,7 +313,7 @@ function Dashboard({ data, onAction, navigate, userId, role }: { data: Awaited<R
   const absences=(data?.attendance??[]).filter(a=>a.status!=="present");
   const fullDayToday=logicalFullDayAbsences(absences.filter(a=>a.attendance_date===today));
   const periodToday=logicalPeriodAbsences(absences.filter(a=>a.attendance_date===today));
-  const absentStudentsToday=logicalAbsenceDays(absences.filter(a=>a.attendance_date===today));
+  
   const fullDayStudentsToday=new Set(fullDayToday.map(a=>a.student_id));
   const totalStudents=data?.students.length??0;
   const metrics = [
