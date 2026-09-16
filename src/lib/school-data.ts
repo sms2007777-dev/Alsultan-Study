@@ -186,9 +186,9 @@ export async function saveLateness(input: LatenessInput) {
 }
 
 const attendanceSelect =
-  "id,student_id,class_id,attendance_date,status,absence_type,period_number,deduction_points,reason,attachment_path,recorded_by,updated_by,updated_at,recorded_at,is_cancelled,cancel_reason,cancelled_at,cancelled_by,edit_reason,students(full_name,student_number,class_id,classes(name,grades(name)))";
+  "id,student_id,class_id,attendance_date,status,absence_type,period_number,deduction_points,reason,attachment_path,recorded_by,updated_by,updated_at,recorded_at,is_cancelled,cancel_reason,cancelled_at,cancelled_by,edit_reason,recorder:profiles!attendance_recorded_by_fkey(full_name),students(full_name,student_number,class_id,classes(name,grades(name)))";
 const latenessSelect =
-  "id,student_id,class_id,late_date,minutes_late,late_type,period_number,excused,deduction_points,reason,attachment_path,recorded_by,updated_by,updated_at,created_at,is_cancelled,cancel_reason,cancelled_at,cancelled_by,edit_reason,students(full_name,student_number,class_id,classes(name,grades(name)))";
+  "id,student_id,class_id,late_date,minutes_late,late_type,period_number,excused,deduction_points,reason,attachment_path,recorded_by,updated_by,updated_at,created_at,is_cancelled,cancel_reason,cancelled_at,cancelled_by,edit_reason,recorder:profiles!lateness_recorded_by_fkey(full_name),students(full_name,student_number,class_id,classes(name,grades(name)))";
 
 export async function listAttendanceRecords() {
   const { data, error } = await supabase.from("attendance").select(attendanceSelect).order("attendance_date", { ascending: false }).limit(2000);
