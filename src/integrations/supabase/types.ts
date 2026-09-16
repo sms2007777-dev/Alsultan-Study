@@ -2764,6 +2764,10 @@ export type Database = {
       }
       can_manage_records: { Args: { _user_id: string }; Returns: boolean }
       delete_behavior_type: { Args: { _id: string }; Returns: undefined }
+      delete_own_attendance_record: {
+        Args: { _entity: string; _id: string }
+        Returns: undefined
+      }
       has_role: {
         Args: {
           _role: Database["public"]["Enums"]["app_role"]
