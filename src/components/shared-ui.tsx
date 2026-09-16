@@ -1,5 +1,34 @@
-import { BookOpenCheck } from "lucide-react";
+import { useEffect, useState } from "react";
+import { BookOpenCheck, Search, X } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+
+/** خانة بحث موحّدة: الكتابة لا تُطبّق فورًا — زر «تطبيق» يثبّت البحث وزر «مسح» يلغيه. */
+export function SearchField({ value, onChange, placeholder, disabled, className }: {
+  value: string; onChange: (v: string) => void; placeholder?: string; disabled?: boolean; className?: string;
+}) {
+  const [draft, setDraft] = useState(value);
+  useEffect(() => setDraft(value), [value]);
+  const dirty = draft.trim() !== value;
+  const empty = !draft.trim() && !value;
+  return <div className={className}>
+    <div className="relative">
+      <Search className="pointer-events-none absolute right-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
+      <Input className="pr-9" value={draft} disabled={disabled} placeholder={placeholder}
+        onChange={(e) => setDraft(e.target.value)}
+        onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); if (dirty) onChange(draft.trim()); } }} />
+    </div>
+    <div className="mt-2 flex gap-2">
+      <Button type="button" size="sm" className="flex-1" disabled={disabled || !dirty} onClick={() => onChange(draft.trim())}>
+        <Search className="size-4" /> تطبيق
+      </Button>
+      {!empty && <Button type="button" size="sm" variant="ghost" disabled={disabled} onClick={() => { setDraft(""); onChange(""); }}>
+        <X className="size-4" /> مسح
+      </Button>}
+    </div>
+  </div>;
+}
 
 export function Module({ title, subtitle, actions, children }: { title: string; subtitle: string; actions?: React.ReactNode; children: React.ReactNode }) {
   return <div><div className="mb-7 flex flex-col justify-between gap-4 sm:flex-row sm:items-end"><div><h2 className="text-2xl font-black">{title}</h2><p className="mt-1 text-sm text-muted-foreground">{subtitle}</p></div><div className="flex flex-wrap gap-2">{actions}</div></div>{children}</div>;
