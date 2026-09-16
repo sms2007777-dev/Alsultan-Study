@@ -35,6 +35,7 @@ import { PositiveModule } from "@/components/positive-behavior";
 import { TeacherWorkspace } from "@/components/teacher-workspace";
 import { MotivationBoardView } from "@/components/motivation-board";
 import { BadgesView } from "@/components/badges-view";
+import { TeacherActivityView } from "@/components/teacher-activity-view";
 import { LeaderboardView } from "@/components/leaderboard-view";
 import { DetailedReportsView } from "@/components/reports-view";
 import { MyReportsView } from "@/components/my-reports";
@@ -211,6 +212,7 @@ export function SchoolPlatform() {
           {section === "teachers" && <TeachersView />}
           {section === "staff" && <StaffView />}
           {section === "classes" && <ClassesView />}
+          {section === "teacher-activity" && <TeacherActivityView />}
           {section === "positive" && <PositiveModule userId={profile?.id} roles={roles} canManage={roles.includes("main_admin") || roles.includes("principal")} />}
           {section === "violations" && <ViolationsView userId={profile?.id} roles={roles} canManage={roles.includes("main_admin") || roles.includes("principal")} />}
           {section === "boards" && <BoardsView canSeeViolations={!roles.includes("student") || roles.length > 1} />}
@@ -259,6 +261,7 @@ function Sidebar({ logoUrl, schoolName, profileName, role, roleCode, roles, canT
     if(code==="student")return ["dashboard","boards","motivation","leaderboard","discipline","tanafas"].includes(item.id);
     if(item.id==="teacher")return code==="teacher";
     if(item.id==="rules")return code!=="student";
+    if(item.id==="teacher-activity")return ["main_admin","principal","vice_principal","counselor","activity_leader"].includes(code);
     if(code==="teacher")return ["dashboard","teacher","discipline","attendance","participation","positive","violations","boards","motivation","badges","leaderboard","cases","reports","student-file","rules","tanafas"].includes(item.id);
     if(item.id==="alerts")return code==="main_admin"||code==="principal";
     if(item.id==="participation")return code==="main_admin"||code==="principal";
