@@ -35,7 +35,7 @@ import { PositiveModule } from "@/components/positive-behavior";
 import { TeacherWorkspace } from "@/components/teacher-workspace";
 import { MotivationBoardView } from "@/components/motivation-board";
 import { BadgesView } from "@/components/badges-view";
-import { TeacherActivityView, TeacherActivityPanel } from "@/components/teacher-activity-view";
+import { TeacherActivityView } from "@/components/teacher-activity-view";
 import { LeaderboardView } from "@/components/leaderboard-view";
 import { DetailedReportsView } from "@/components/reports-view";
 import { MyReportsView } from "@/components/my-reports";
@@ -209,8 +209,8 @@ export function SchoolPlatform() {
           {section === "attendance" && <AttendanceModule {...(profile?.id ? { userId: profile.id } : {})} {...(role ? { role } : {})} />}
           {section === "teacher" && <TeacherWorkspace userId={profile?.id} />}
           {section === "students" && <StudentsView />}
-          {section === "teachers" && <div className="space-y-6"><TeacherActivityPanel embedded /><TeachersView /></div>}
-          {section === "staff" && <div className="space-y-6"><TeacherActivityPanel embedded /><StaffView /></div>}
+          {section === "teachers" && <TeachersView />}
+          {section === "staff" && <StaffView />}
           {section === "classes" && <ClassesView />}
           {section === "teacher-activity" && <TeacherActivityView />}
           {section === "positive" && <PositiveModule userId={profile?.id} roles={roles} canManage={roles.includes("main_admin") || roles.includes("principal")} />}
