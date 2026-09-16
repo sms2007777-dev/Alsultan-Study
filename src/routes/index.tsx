@@ -113,18 +113,20 @@ function Index() {
     window.location.replace("/dashboard");
   }
 
-  return <main dir="rtl" className="grid min-h-screen lg:grid-cols-[1.1fr_.9fr]">
-    <section className="relative hidden overflow-hidden bg-primary p-12 text-primary-foreground lg:flex lg:flex-col lg:justify-between">
-      <div className="absolute inset-0 opacity-10 school-pattern" />
-      <div className="relative flex items-center gap-3"><BrandMark logoUrl={branding.logoUrl} dark/><div><p className="text-xl font-black">{branding.name}</p><p className="text-sm opacity-75">منصة السلطان الذكية</p></div></div>
-      <div className="relative max-w-xl"><p className="mb-4 text-sm font-bold opacity-80">بيانات واضحة · قرارات أسرع · رعاية أفضل</p><h1 className="text-5xl font-black leading-tight">كل يوم دراسي<br/>في صورة واحدة.</h1><p className="mt-6 max-w-lg text-lg leading-8 opacity-80">إدارة الحضور والسلوك والإحالات والتواصل مع أولياء الأمور من مساحة عربية آمنة ومترابطة.</p></div>
+  return <main dir="rtl" className="grid min-h-screen bg-background lg:grid-cols-[1.08fr_.92fr]">
+    <section className="relative hidden overflow-hidden bg-[image:var(--gradient-hero)] p-12 text-primary-foreground lg:flex lg:flex-col lg:justify-between xl:p-16">
+      <div className="absolute inset-0 opacity-[.08] school-pattern" />
+      <div className="absolute inset-x-0 top-0 h-52 bg-gradient-to-b from-card/10 to-transparent" />
+      <div className="relative flex items-center gap-4"><BrandMark logoUrl={branding.logoUrl} dark/><div><p className="text-xl font-black">{branding.name}</p><p className="mt-0.5 text-sm opacity-70">منصة السلطان الذكية</p></div></div>
+      <div className="relative max-w-xl"><div className="mb-5 inline-flex items-center gap-2 rounded-full border border-primary-foreground/20 bg-primary-foreground/10 px-3 py-1.5 text-xs font-bold backdrop-blur"><span className="size-1.5 rounded-full bg-sidebar-primary"/>بيانات واضحة · قرارات أسرع · رعاية أفضل</div><h1 className="text-5xl font-black leading-tight xl:text-6xl">كل يوم دراسي<br/>في صورة واحدة.</h1><p className="mt-6 max-w-lg text-lg leading-8 opacity-75">إدارة الحضور والسلوك والإحالات والتواصل مع أولياء الأمور من مساحة عربية آمنة ومترابطة.</p></div>
       <div className="relative flex gap-6 text-sm opacity-80"><span className="flex items-center gap-2"><ShieldCheck className="size-4"/>صلاحيات دقيقة</span><span className="flex items-center gap-2"><LockKeyhole className="size-4"/>سجل أمني كامل</span></div>
     </section>
-    <section className="flex items-center justify-center bg-background p-5 md:p-10">
-      <div className="w-full max-w-md">
-        <div className="mb-9 lg:hidden"><BrandMark logoUrl={branding.logoUrl}/><p className="mt-3 text-xl font-black">{branding.name}</p></div>
-        <p className="text-sm font-semibold text-primary">مرحبًا بعودتك</p>
-        <h2 className="mt-2 text-3xl font-black">تسجيل الدخول</h2>
+    <section className="relative flex items-center justify-center overflow-hidden bg-background p-5 md:p-10">
+      <div className="absolute inset-x-0 top-0 h-48 bg-[image:var(--gradient-soft)] opacity-70 lg:hidden" />
+      <div className="relative w-full max-w-md rounded-2xl border border-border/70 bg-card/90 p-6 shadow-[var(--shadow-overlay)] backdrop-blur-xl sm:p-8 lg:border-0 lg:bg-transparent lg:p-0 lg:shadow-none">
+        <div className="mb-9 flex items-center gap-3 lg:hidden"><BrandMark logoUrl={branding.logoUrl}/><div><p className="text-lg font-black">{branding.name}</p><p className="text-xs text-muted-foreground">منصة السلطان الذكية</p></div></div>
+        <div className="mb-2 inline-flex items-center gap-2 rounded-full bg-secondary px-3 py-1.5 text-xs font-bold text-secondary-foreground"><span className="size-1.5 rounded-full bg-primary"/>مرحبًا بعودتك</div>
+        <h2 className="mt-3 text-3xl font-black md:text-4xl">تسجيل الدخول</h2>
 
 
         {mode === "otp" ? <>
@@ -152,7 +154,7 @@ function Index() {
 
         {error && <p className="mt-4 rounded-md bg-destructive/10 p-3 text-sm text-destructive">{error}</p>}
 
-        <div className="mt-6 space-y-2 border-t pt-5 text-sm">
+        <div className="mt-7 space-y-2 border-t border-border/70 pt-5 text-sm">
           <button type="button" className="text-primary" onClick={()=>{setMode(mode==="otp"?"password":"otp");setError("");setNotice("");setStep("email");setCode("")}}>
             {mode==="otp"?"الدخول بالبريد وكلمة المرور":"نسيت كلمة المرور؟ الدخول برمز يصل إلى بريدك"}
           </button>
@@ -165,6 +167,6 @@ function Index() {
 
 function BrandMark({ logoUrl, dark = false }: { logoUrl: string | null; dark?: boolean }) {
   return logoUrl
-    ? <img src={logoUrl} alt="شعار المدرسة" className="size-14 rounded-md object-contain" />
-    : <div className={`grid size-12 place-items-center rounded-md ${dark ? "border border-primary-foreground/30" : "bg-primary text-primary-foreground"}`}><GraduationCap/></div>;
+    ? <img src={logoUrl} alt="شعار المدرسة" className="size-14 rounded-xl border border-border/50 bg-card object-contain p-1 shadow-md" />
+    : <div className={`grid size-12 place-items-center rounded-xl shadow-md ${dark ? "border border-primary-foreground/25 bg-primary-foreground/10" : "bg-primary text-primary-foreground"}`}><GraduationCap/></div>;
 }

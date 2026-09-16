@@ -164,22 +164,22 @@ export function SchoolPlatform() {
     window.location.replace("/");
   }
   return <div dir="rtl" className="min-h-screen bg-background text-foreground">
-    <aside className="fixed inset-y-0 right-0 z-40 hidden w-64 border-l bg-sidebar lg:block">
+    <aside className="fixed inset-y-0 right-0 z-40 hidden w-72 border-l border-sidebar-border bg-sidebar text-sidebar-foreground shadow-[var(--shadow-overlay)] lg:block">
       <Sidebar logoUrl={logoQuery.data} schoolName={data?.school?.name} profileName={profile?.full_name} role={role ? roleLabels[role] : ""} roleCode={role} roles={roles} canTanafas={canTanafas} section={section} setSection={setSection} signOut={signOut} />
     </aside>
     <Sheet open={mobileNav} onOpenChange={setMobileNav}><SheetContent side="right" className="w-72 p-0"><SheetHeader className="sr-only"><SheetTitle>التنقل</SheetTitle></SheetHeader><Sidebar logoUrl={logoQuery.data} schoolName={data?.school?.name} profileName={profile?.full_name} role={role ? roleLabels[role] : ""} roleCode={role} roles={roles} canTanafas={canTanafas} section={section} setSection={(value) => { setSection(value); setMobileNav(false); }} signOut={signOut} /></SheetContent></Sheet>
-    <div className="lg:mr-64">
-      <header className="sticky top-0 z-30 flex h-16 items-center gap-3 border-b bg-background/95 px-4 backdrop-blur md:px-8">
+    <div className="lg:mr-72">
+      <header className="sticky top-0 z-30 flex h-[72px] items-center gap-3 border-b border-border/60 bg-background/80 px-4 shadow-sm backdrop-blur-xl md:px-8">
         <Button variant="ghost" size="icon" className="lg:hidden" onClick={() => setMobileNav(true)} aria-label="فتح القائمة"><Menu /></Button>
-        <div><p className="text-xs text-muted-foreground">منصة السلطان الذكية /</p><h1 className="font-bold">{title}</h1></div>
-        <div className="mr-auto flex items-center gap-1">
+        <div className="min-w-0"><p className="truncate text-xs font-medium text-muted-foreground">منصة السلطان الذكية</p><h1 className="truncate text-lg font-black">{title}</h1></div>
+        <div className="mr-auto flex items-center gap-1 rounded-xl border border-border/60 bg-card/70 p-1 shadow-sm">
           <Button variant="ghost" size="icon" onClick={() => step(-1)} aria-label="تصغير الخط"><span className="text-xs font-black">أ-</span></Button>
           <Button variant="ghost" size="icon" onClick={() => step(1)} aria-label="تكبير الخط"><span className="text-base font-black">أ+</span></Button>
           <Button variant="ghost" size="icon" onClick={() => setDark(!dark)} aria-label="تبديل الوضع">{dark ? <Sun /> : <Moon />}</Button>
           <NotificationsBell userId={profile?.id} />
         </div>
       </header>
-      <main className="mx-auto max-w-[1500px] p-4 md:p-8">
+      <main className="mx-auto max-w-[1500px] p-4 pb-10 md:p-8">
         {dashboard.isLoading ? <Loading /> : dashboard.error ? <Empty title="تعذر تحميل البيانات" subtitle="تحقق من الاتصال ثم حاول مجددًا." /> : <>
           {section === "dashboard" && <Dashboard data={data} onAction={setDialog} navigate={setSection} {...(profile?.id ? { userId: profile.id } : {})} {...(role ? { role } : {})} />}
           {section === "discipline" && <DisciplineView />}
@@ -213,7 +213,7 @@ export function SchoolPlatform() {
           {section === "audit" && <AuditView />}
         </>}
       </main>
-      <footer className="border-t py-4 text-center text-sm text-muted-foreground">
+      <footer className="border-t border-border/60 bg-card/35 py-5 text-center text-sm text-muted-foreground">
         جميع الحقوق محفوظة — SulTaN AlkhaiBari
       </footer>
     </div>
@@ -254,24 +254,24 @@ function Sidebar({ logoUrl, schoolName, profileName, role, roleCode, roles, canT
   }, [section]);
   const rest = visible.filter((item) => !groupedIds.has(item.id) && !topOrder.includes(item.id as Section) && !bottomOrder.includes(item.id as Section));
   const NavButton = ({ item, nested = false }: { item: typeof navigation[number]; nested?: boolean }) => (
-    <Button variant={section === item.id ? "secondary" : "ghost"} className={`w-full justify-start gap-3 rounded-xl ${nested ? "h-9 ps-9 text-[13px] font-medium" : "h-10 font-semibold"}`} onClick={() => setSection(item.id)}>
-      <item.icon className={nested ? "size-4 text-muted-foreground" : "size-4 text-primary"} />
+    <Button variant="ghost" className={`w-full justify-start gap-3 rounded-lg border ${section === item.id ? "border-sidebar-primary/25 bg-sidebar-accent text-sidebar-accent-foreground shadow-sm" : "border-transparent text-sidebar-foreground/75 hover:bg-sidebar-accent hover:text-sidebar-accent-foreground"} ${nested ? "h-9 ps-9 text-[13px] font-medium" : "h-10 font-semibold"}`} onClick={() => setSection(item.id)}>
+      <item.icon className={nested ? "size-4 text-sidebar-foreground/55" : section === item.id ? "size-4 text-sidebar-primary" : "size-4 text-sidebar-foreground/60"} />
       <span className="truncate">{item.label}</span>
     </Button>
   );
   return <div className="flex h-full flex-col p-4">
-    <div className="flex items-center gap-3 px-2 py-3">{logoUrl?<img src={logoUrl} alt="شعار المدرسة" className="size-12 shrink-0 rounded-md object-contain"/>:<div className="grid size-11 place-items-center rounded-md bg-primary text-primary-foreground"><GraduationCap /></div>}<div className="min-w-0"><p className="truncate font-black">{schoolName??"منصة السلطان الذكية"}</p><p className="text-xs text-muted-foreground">منصة السلطان الذكية</p></div></div>
-    <nav className="mt-5 space-y-1.5 overflow-y-auto pb-4">
+    <div className="flex items-center gap-3 border-b border-sidebar-border px-2 pb-5 pt-2">{logoUrl?<img src={logoUrl} alt="شعار المدرسة" className="size-12 shrink-0 rounded-xl border border-sidebar-border bg-card object-contain p-1 shadow-md"/>:<div className="grid size-11 place-items-center rounded-xl bg-sidebar-primary text-sidebar-primary-foreground shadow-md"><GraduationCap /></div>}<div className="min-w-0"><p className="truncate font-black text-sidebar-foreground">{schoolName??"منصة السلطان الذكية"}</p><p className="mt-0.5 text-xs text-sidebar-foreground/55">منصة تعليمية ذكية</p></div></div>
+    <nav className="mt-4 space-y-1.5 overflow-y-auto pb-4 [scrollbar-width:thin]">
       {topOrder.map((id) => { const item = byId.get(id); return item ? <NavButton key={id} item={item} /> : null; })}
       {navGroups.map((group) => {
         const items = group.items.map((id) => byId.get(id)).filter(Boolean) as typeof navigation[number][];
         if (!items.length) return null;
         const isOpen = open.includes(group.id);
-        return <div key={group.id} className="rounded-xl border bg-muted/30">
-          <button type="button" onClick={() => setOpen((prev) => prev.includes(group.id) ? prev.filter((x) => x !== group.id) : [...prev, group.id])} className="flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-right text-sm font-bold hover:bg-muted">
-            <group.icon className="size-4 text-primary" />
+        return <div key={group.id} className="rounded-xl border border-sidebar-border bg-sidebar-accent/35 p-1">
+          <button type="button" onClick={() => setOpen((prev) => prev.includes(group.id) ? prev.filter((x) => x !== group.id) : [...prev, group.id])} className="flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-right text-sm font-bold text-sidebar-foreground/85 transition-colors hover:bg-sidebar-accent">
+            <group.icon className="size-4 text-sidebar-primary" />
             <span className="flex-1 truncate">{group.label}</span>
-            <ChevronLeft className={`size-4 shrink-0 text-muted-foreground transition-transform ${isOpen ? "-rotate-90" : ""}`} />
+            <ChevronLeft className={`size-4 shrink-0 text-sidebar-foreground/45 transition-transform ${isOpen ? "-rotate-90" : ""}`} />
           </button>
           {isOpen && <div className="space-y-1 px-1.5 pb-2">{items.map((item) => <NavButton key={item.id} item={item} nested />)}</div>}
         </div>;
@@ -279,7 +279,7 @@ function Sidebar({ logoUrl, schoolName, profileName, role, roleCode, roles, canT
       {rest.map((item) => <NavButton key={item.id} item={item} />)}
       {bottomOrder.map((id) => { const item = byId.get(id); return item ? <NavButton key={id} item={item} /> : null; })}
     </nav>
-    <div className="mt-auto border-t pt-4"><div className="mb-3 px-2"><p className="truncate text-sm font-semibold">{profileName ?? "المستخدم"}</p><p className="text-xs text-muted-foreground">{role}</p></div><Button variant="outline" className="w-full" onClick={signOut}>تسجيل الخروج</Button></div>
+    <div className="mt-auto border-t border-sidebar-border pt-4"><div className="mb-3 rounded-xl bg-sidebar-accent/55 px-3 py-2.5"><p className="truncate text-sm font-bold text-sidebar-foreground">{profileName ?? "المستخدم"}</p><p className="mt-0.5 text-xs text-sidebar-foreground/55">{role}</p></div><Button variant="ghost" className="w-full border border-sidebar-border text-sidebar-foreground/75 hover:bg-sidebar-accent hover:text-sidebar-foreground" onClick={signOut}>تسجيل الخروج</Button></div>
   </div>;
 }
 
@@ -319,10 +319,10 @@ function Dashboard({ data, onAction, navigate, userId, role }: { data: Awaited<R
   const badgeAwards=(badgeBoard.data?.awards??[]).filter(a=>a.status==="active");
   const badgeLeaders=Object.entries(badgeAwards.reduce<Record<string,{count:number;points:number}>>((acc,a)=>{const row=acc[a.student_id]??(acc[a.student_id]={count:0,points:0});row.count+=1;row.points+=a.points_granted;return acc;},{})).map(([id,v])=>({id,...studentMeta(id),...v})).sort((a,b)=>b.count-a.count||b.points-a.points).slice(0,5);
   const classRanking=(data?.classes??[]).map(c=>({id:c.id,name:c.name.includes(c.grades?.name??"￼")?c.name:`${c.grades?.name??""} / ${c.name}`.trim(),points:(data?.positives.filter(p=>data.students.find(s=>s.id===p.student_id)?.class_id===c.id).reduce((sum,p)=>sum+p.points,0)??0),members:(data?.students.filter(s=>s.class_id===c.id).length??0)})).filter(c=>c.members>0).sort((a,b)=>b.points-a.points).slice(0,10);
-  return <div className="space-y-7"><section><p className="text-sm text-muted-foreground">متابعة يومية دقيقة لأداء المدرسة</p><h2 className="mt-1 text-2xl font-black md:text-3xl">صباح الخير، هذه صورة اليوم</h2></section>
+  return <div className="app-enter space-y-7"><section className="relative overflow-hidden rounded-2xl bg-[image:var(--gradient-hero)] p-6 text-primary-foreground shadow-[var(--shadow-card-hover)] md:p-8"><div className="absolute inset-0 opacity-[.07] school-pattern"/><div className="relative"><div className="mb-3 inline-flex items-center gap-2 rounded-full border border-primary-foreground/20 bg-primary-foreground/10 px-3 py-1 text-xs font-bold backdrop-blur"><span className="size-1.5 rounded-full bg-sidebar-primary"/>متابعة يومية دقيقة لأداء المدرسة</div><h2 className="text-2xl font-black md:text-4xl">صباح الخير، هذه صورة اليوم</h2><p className="mt-2 max-w-2xl text-sm leading-6 opacity-75">مؤشرات المدرسة الأساسية في مساحة موحدة تساعدك على المتابعة واتخاذ القرار.</p></div></section>
     <DisciplineSummaryCard onOpen={()=>navigate("discipline")} />
-    <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">{metrics.map(([label, value, Icon, note,target]) => <button type="button" onClick={()=>navigate(target)} key={label} className="rounded-lg border bg-card p-5 text-right transition hover:-translate-y-0.5 hover:border-primary hover:shadow-sm"><div className="flex items-start justify-between"><div><p className="text-sm text-muted-foreground">{label}</p><p className="mt-2 text-3xl font-black">{value}</p><p className="mt-1 text-xs text-muted-foreground">{note}</p></div><div className="rounded-md bg-secondary p-3 text-primary"><Icon className="size-5" /></div></div></button>)}</div>
-    <section><div className="mb-3 flex items-center justify-between"><h3 className="font-bold">إجراءات سريعة</h3></div><div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-5">{actionKinds.map((a) => <Button key={a.id} variant="outline" className="h-auto justify-start gap-3 py-4" onClick={() => onAction(a.id)}><a.icon className="size-5 text-primary" /><span>{a.label}</span></Button>)}</div></section>
+    <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">{metrics.map(([label, value, Icon, note,target]) => <button type="button" onClick={()=>navigate(target)} key={label} className="group rounded-xl border border-border/70 bg-card p-5 text-right shadow-[var(--shadow-card)] transition-all duration-300 hover:-translate-y-1 hover:border-primary/25 hover:shadow-[var(--shadow-card-hover)]"><div className="flex items-start justify-between gap-4"><div><p className="text-sm font-medium text-muted-foreground">{label}</p><p className="mt-2 text-3xl font-black">{value}</p><p className="mt-1 text-xs leading-5 text-muted-foreground">{note}</p></div><div className="grid size-11 shrink-0 place-items-center rounded-xl bg-secondary text-primary transition-transform duration-300 group-hover:scale-105"><Icon className="size-5" /></div></div></button>)}</div>
+    <section className="rounded-xl border border-border/70 bg-card p-5 shadow-[var(--shadow-card)]"><div className="mb-4 flex items-center justify-between"><div><h3 className="font-black">إجراءات سريعة</h3><p className="mt-1 text-xs text-muted-foreground">الوصول المباشر إلى أكثر العمليات استخدامًا</p></div></div><div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-5">{actionKinds.map((a) => <Button key={a.id} variant="outline" className="h-auto justify-start gap-3 py-4" onClick={() => onAction(a.id)}><span className="grid size-8 place-items-center rounded-lg bg-secondary"><a.icon className="size-4 text-primary" /></span><span>{a.label}</span></Button>)}</div></section>
     <div className="grid gap-5 lg:grid-cols-3">
       {([{title:"الطلاب الأكثر غيابًا (يوم كامل)",rows:topAbsent.map(s=>({...s,badge:`${s.count} يوم`})),target:"attendance" as Section,empty:"لا توجد حالات غياب يوم كامل."},{title:"الطلاب الأكثر غيابًا عن الحصص",rows:topPeriodAbsent.map(s=>({...s,badge:`${s.count} حصة`})),target:"attendance" as Section,empty:"لا توجد حالات غياب عن الحصص."},{title:"الطلاب الأكثر تأخرًا",rows:topLate.map(s=>({...s,badge:`${s.count} تأخر · ${s.minutes} دقيقة`})),target:"attendance" as Section,empty:"لا توجد حالات تأخر مسجلة."},{title:"الطلاب الأكثر مخالفات",rows:topViolators.map(s=>({...s,badge:`${s.count} مخالفة`})),target:"violations" as Section,empty:"لا توجد مخالفات مسجلة."}]).map(card=><section key={card.title} className="rounded-lg border bg-card p-5">
         <h3 className="font-bold">{card.title}</h3><p className="mt-1 text-xs text-muted-foreground">أعلى ١٠ طلاب</p>
