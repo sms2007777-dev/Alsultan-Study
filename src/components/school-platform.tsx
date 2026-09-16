@@ -93,6 +93,7 @@ const navGroups: { id: string; label: string; icon: typeof Activity; items: Sect
 ];
 const groupedIds = new Set<string>(navGroups.flatMap((g) => g.items));
 const topOrder: Section[] = ["dashboard", "alerts", "discipline"];
+const bottomOrder: Section[] = ["reports", "settings"];
 
 
 /** قراءة القسم المفتوح من رابط الصفحة حتى لا يعود المستخدم للرئيسية عند التحديث */
@@ -251,7 +252,7 @@ function Sidebar({ logoUrl, schoolName, profileName, role, roleCode, roles, canT
     const active = navGroups.find((g) => (g.items as string[]).includes(section));
     if (active) setOpen((prev) => (prev.includes(active.id) ? prev : [...prev, active.id]));
   }, [section]);
-  const rest = visible.filter((item) => !groupedIds.has(item.id) && !topOrder.includes(item.id as Section));
+  const rest = visible.filter((item) => !groupedIds.has(item.id) && !topOrder.includes(item.id as Section) && !bottomOrder.includes(item.id as Section));
   const NavButton = ({ item, nested = false }: { item: typeof navigation[number]; nested?: boolean }) => (
     <Button variant={section === item.id ? "secondary" : "ghost"} className={`w-full justify-start gap-3 rounded-xl ${nested ? "h-9 ps-9 text-[13px] font-medium" : "h-10 font-semibold"}`} onClick={() => setSection(item.id)}>
       <item.icon className={nested ? "size-4 text-muted-foreground" : "size-4 text-primary"} />
@@ -276,6 +277,7 @@ function Sidebar({ logoUrl, schoolName, profileName, role, roleCode, roles, canT
         </div>;
       })}
       {rest.map((item) => <NavButton key={item.id} item={item} />)}
+      {bottomOrder.map((id) => { const item = byId.get(id); return item ? <NavButton key={id} item={item} /> : null; })}
     </nav>
     <div className="mt-auto border-t pt-4"><div className="mb-3 px-2"><p className="truncate text-sm font-semibold">{profileName ?? "المستخدم"}</p><p className="text-xs text-muted-foreground">{role}</p></div><Button variant="outline" className="w-full" onClick={signOut}>تسجيل الخروج</Button></div>
   </div>;
