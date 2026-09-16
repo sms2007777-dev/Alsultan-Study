@@ -9,7 +9,7 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { formatDate } from "@/components/shared-ui";
-import { adminDeleteRecord, canEditRecord, getEditSettings, getRecordHistory, setRecordCancelled, type RecordEntity } from "@/lib/people-data";
+import { adminDeleteRecord, canEditRecord, deleteOwnRecord, getEditSettings, getRecordHistory, setRecordCancelled, type RecordEntity } from "@/lib/people-data";
 import { confirmAction } from "@/components/ui/confirm-dialog";
 
 const managerRoles = ["main_admin", "principal", "vice_principal"];
