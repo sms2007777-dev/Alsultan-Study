@@ -13,7 +13,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/u
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { DataTable, Empty, Loading, Module, formatDate } from "@/components/shared-ui";
 import { CancelledBadge, RecordActions, useRecordPolicy } from "@/components/record-actions";
-import { addPositive, addViolation, addViolations, occurrenceLabels, severityLabels, violationDegreeLabels, violationSystems, type Severity } from "@/lib/school-data";
+import { addPositive, addViolation, addViolations, occurrenceLabels, severityLabels, sortGradeNames, violationDegreeLabels, violationSystems, type Severity } from "@/lib/school-data";
 import {
   deleteBehaviorType, setBehaviorTypeActive, deletePositiveRecord, deleteViolationRecord, getBehaviorTypes, getBoardsData,
   getPositiveRecords, getSchoolContext, getStudentList, getViolationRecords, saveBehaviorType,
@@ -149,7 +149,7 @@ function ViolationComposer({ userId, students, types, onSaved }: {
     for (const s of students) {
       if (s.classes?.grade_id && s.classes.grades?.name && !map.has(s.classes.grade_id)) map.set(s.classes.grade_id, s.classes.grades.name);
     }
-    return Array.from(map.entries()).map(([id, name]) => ({ id, name }));
+    return sortGradeNames(Array.from(map.entries()).map(([id, name]) => ({ id, name })), (g) => g.name);
   }, [students]);
 
   const classOptions = useMemo(() => {

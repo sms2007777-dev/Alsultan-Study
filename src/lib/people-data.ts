@@ -1,5 +1,6 @@
 import { supabase } from "@/integrations/supabase/client";
 import type { Database } from "@/integrations/supabase/types";
+import { gradeOrderOf, sortGradeNames } from "@/lib/school-data";
 
 export type Severity = Database["public"]["Enums"]["severity_level"];
 type AppRole = Database["public"]["Enums"]["app_role"];
@@ -31,7 +32,10 @@ export async function getClassList() {
     .select("id,name,room,capacity,grade_id,academic_year_id,school_id,grades(name,level_number,stage_id,school_stages(name,order_index))")
     .order("name");
   if (error) throw error;
-  return data;
+  // ترتيب الصفوف: الأول ثم الثاني حتى السادس، والفصول أبجديًا داخل كل صف
+  return [...(data ?? [])].sort((a, b) =>
+    (a.grades?.level_number ?? gradeOrderOf(a.grades?.name)) - (b.grades?.level_number ?? gradeOrderOf(b.grades?.name))
+    || a.name.localeCompare(b.name, "ar"));
 }
 
 export async function createClassRow(input: { schoolId: string; academicYearId: string; gradeId: string; name: string; room?: string }) {
@@ -173,7 +177,7 @@ export async function upsertStudentsBulk(rows: { school_id: string; full_name: s
 }
 
 
-export const rolePriority: AppRole[] = ["main_admin", "principal", "vice_principal", "counselor", "teacher", "administrative_staff", "student"];
+export const rolePriority: AppRole[] = ["main_admin", "principal", "vice_principal", "counselor", "teacher", "administrative_staff", "activity_leader", "student"];
 export function primaryRole(roles: AppRole[]): AppRole | undefined {
   return rolePriority.find((role) => roles.includes(role)) ?? roles[0];
 }
@@ -279,7 +283,7 @@ export async function getStaffList() {
   if (profiles.error) throw profiles.error;
   return sortByArabicName((profiles.data ?? [])
     .map((profile) => { const roles = roleMap.get(profile.id) ?? []; return { ...profile, roles, role: primaryRole(roles) }; })
-    .filter((profile) => profile.roles.includes("vice_principal") || profile.roles.includes("counselor")));
+    .filter((profile) => profile.roles.some((r) => ["vice_principal", "counselor", "administrative_staff", "activity_leader"].includes(r))));
 }
 
 export async function assignClass(staffId: string, classId: string, isHomeroom: boolean) {
@@ -302,7 +306,9 @@ export async function getMyAssignedClasses(userId: string) {
     if (!prev) unique.set(row.class_id, row);
     else if (row.is_homeroom && !prev.is_homeroom) unique.set(row.class_id, row);
   }
-  return [...unique.values()];
+  // ترتيب الصفوف: الأول حتى السادس، والفصول أبجديًا داخل كل صف
+  return sortGradeNames([...unique.values()], (row) => row.classes?.grades?.name)
+    .sort((a, b) => (a.classes?.name ?? "").localeCompare(b.classes?.name ?? "", "ar"));
 }
 
 // صلاحية «تنافس» للمعلم: إسناد في الصف الثالث أو السادس فقط
@@ -559,7 +565,7 @@ export async function getReportsData() {
   ]);
   const error = [students, classes, attendance, lateness, positives, violations, cases, profiles, badges].find((result) => result.error)?.error;
   if (error) throw error;
-  return { students: students.data ?? [], classes: classes.data ?? [], attendance: attendance.data ?? [], lateness: lateness.data ?? [], positives: positives.data ?? [], violations: violations.data ?? [], cases: cases.data ?? [], profiles: profiles.data ?? [], badges: badges.data ?? [], school: school.data ?? null, permits: permits.data ?? [], assignments: assignments.data ?? [], staffSubjects: staffSubjects.data ?? [] };
+  return { students: students.data ?? [], classes: sortGradeNames(classes.data ?? [], (c) => c.grades?.name), attendance: attendance.data ?? [], lateness: lateness.data ?? [], positives: positives.data ?? [], violations: violations.data ?? [], cases: cases.data ?? [], profiles: profiles.data ?? [], badges: badges.data ?? [], school: school.data ?? null, permits: permits.data ?? [], assignments: assignments.data ?? [], staffSubjects: staffSubjects.data ?? [] };
 }
 
 

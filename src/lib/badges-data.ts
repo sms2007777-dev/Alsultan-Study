@@ -1,4 +1,5 @@
 import { supabase } from "@/integrations/supabase/client";
+import { sortGradeNames } from "@/lib/school-data";
 
 export type BadgeRow = {
   id: string; title: string; description: string | null; icon: string; color: string;
@@ -96,7 +97,7 @@ export async function getBadgeData() {
   const error = [students, classes, awards, profiles, badges, rules, positives, violations, settings, periodAbsences].find((r) => r.error)?.error;
   if (error) throw error;
   return {
-    students: students.data ?? [], classes: classes.data ?? [],
+    students: students.data ?? [], classes: sortGradeNames(classes.data ?? [], (c) => c.grades?.name),
     awards: (awards.data ?? []) as StudentBadgeRow[], profiles: profiles.data ?? [],
     badges: (badges.data ?? []) as BadgeRow[], rules: rules.data ?? [],
     positives: (positives.data ?? []) as PositiveRow[],

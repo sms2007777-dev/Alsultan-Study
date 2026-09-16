@@ -7,8 +7,8 @@ const teacherSchema = z.object({
   nationalId: z.string().regex(/^\d{10}$/),
   phone: z.string().regex(/^05\d{8}$/),
   email: z.string().email(),
-  role: z.enum(["teacher", "vice_principal", "counselor"]).default("teacher"),
-  specialty: z.enum(["student_affairs", "educational_affairs", "school_affairs", "student_guidance"]).optional(),
+  role: z.enum(["teacher", "vice_principal", "counselor", "administrative_staff", "activity_leader"]).default("teacher"),
+  specialty: z.enum(["student_affairs", "educational_affairs", "school_affairs", "student_guidance", "activity"]).optional(),
 });
 
 function generateTemporaryPassword() {
@@ -252,8 +252,8 @@ export const setStaffRoles = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((input) => z.object({
     staffId: z.string().uuid(),
-    roles: z.array(z.enum(["teacher", "vice_principal", "counselor", "administrative_staff"])).min(1).max(4),
-    specialty: z.enum(["student_affairs", "educational_affairs", "school_affairs", "student_guidance"]).nullable().optional(),
+    roles: z.array(z.enum(["teacher", "vice_principal", "counselor", "administrative_staff", "activity_leader"])).min(1).max(5),
+    specialty: z.enum(["student_affairs", "educational_affairs", "school_affairs", "student_guidance", "activity"]).nullable().optional(),
   }).parse(input))
   .handler(async ({ data, context }) => {
     const { data: allowed } = await context.supabase.rpc("has_role", { _user_id: context.userId, _role: "main_admin" });

@@ -14,6 +14,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/u
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { DataTable, Loading, Module, SearchField, formatDate } from "@/components/shared-ui";
 import { getMyAssignedClasses } from "@/lib/people-data";
+import { sortGradeNames } from "@/lib/school-data";
 import {
   awardBadge, deleteAutoRule, getBadgeData, revokeBadge, saveAutoRule, saveBadge, setBadgeActive,
   type BadgeRow, type StudentBadgeRow,
@@ -42,7 +43,7 @@ export function BadgesView({ userId, roles }: { userId?: string | undefined; rol
         map.set(c.grade_id, { id: c.grade_id, name: c.grades?.name ?? c.name });
       }
     }
-    return Array.from(map.values()).sort((a, b) => a.name.localeCompare(b.name, "ar"));
+    return sortGradeNames(Array.from(map.values()), (g) => g.name);
   }, [data?.classes]);
 
   const [selectedGradeId, setSelectedGradeId] = useState("");

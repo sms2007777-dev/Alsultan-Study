@@ -149,7 +149,7 @@ export function SchoolPlatform() {
   useEffect(() => { if (data?.school?.primary_color) applyPrimaryColor(data.school.primary_color); }, [data?.school?.primary_color]);
   const today = new Date().toISOString().slice(0,10);
   // «تنافس» للمعلم مقصور على من لديه إسناد في الصف الثالث أو السادس
-  const teacherOnly = roles.includes("teacher") && !roles.some((r) => ["main_admin","principal","vice_principal","counselor","administrative_staff"].includes(r));
+  const teacherOnly = roles.includes("teacher") && !roles.some((r) => ["main_admin","principal","vice_principal","counselor","administrative_staff","activity_leader"].includes(r));
   const tanafasAccessQuery = useQuery({ queryKey: ["tanafas-access", profile?.id], queryFn: () => getMyTanafasAccess(profile!.id), enabled: Boolean(profile?.id && teacherOnly) });
   const canTanafas = !teacherOnly || tanafasAccessQuery.data === true;
 
@@ -223,7 +223,7 @@ export function SchoolPlatform() {
 
 /** التقارير الشخصية والعامة في مكان واحد */
 function ReportsHub({ userId, roles, teacherName }: { userId?: string | undefined; roles: string[]; teacherName?: string | undefined }) {
-  const canSeeGeneral = roles.some((r) => ["main_admin","principal","vice_principal","counselor","administrative_staff"].includes(r));
+  const canSeeGeneral = roles.some((r) => ["main_admin","principal","vice_principal","counselor","administrative_staff","activity_leader"].includes(r));
   if (!canSeeGeneral) return <MyReportsView userId={userId} canSeeAll={false} teacherName={teacherName} />;
   return <Tabs defaultValue="mine" className="space-y-4">
     <TabsList className="flex w-full flex-wrap gap-1"><TabsTrigger value="mine" className="flex-1">تقاريري</TabsTrigger><TabsTrigger value="general" className="flex-1">التقارير العامة</TabsTrigger></TabsList>

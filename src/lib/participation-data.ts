@@ -1,4 +1,5 @@
 import { supabase } from "@/integrations/supabase/client";
+import { sortGradeNames } from "@/lib/school-data";
 
 export type ParticipationLevel = "none" | "participated" | "excellent";
 
@@ -36,7 +37,7 @@ export async function getParticipationClasses(userId: string, allClasses: boolea
   if (allClasses) {
     const { data, error } = await supabase.from("classes").select("id,name,grades(name)").order("name");
     if (error) throw error;
-    return (data ?? []).map((c) => ({ id: c.id, name: c.name, gradeName: c.grades?.name ?? "" }));
+    return sortGradeNames((data ?? []).map((c) => ({ id: c.id, name: c.name, gradeName: c.grades?.name ?? "" })), (c) => c.gradeName);
   }
   const { data, error } = await supabase
     .from("staff_class_assignments")
@@ -48,7 +49,8 @@ export async function getParticipationClasses(userId: string, allClasses: boolea
     if (!row.classes) continue;
     unique.set(row.class_id, { id: row.classes.id, name: row.classes.name, gradeName: row.classes.grades?.name ?? "" });
   }
-  return [...unique.values()].sort((a, b) => a.gradeName.localeCompare(b.gradeName, "ar") || a.name.localeCompare(b.name, "ar"));
+  return sortGradeNames([...unique.values()], (c) => c.gradeName)
+    .sort((a, b) => a.name.localeCompare(b.name, "ar"));
 }
 
 /** سجلات مشاركة فصل في يوم محدد للمعلم الحالي */

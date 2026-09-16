@@ -21,7 +21,7 @@ const medals = ["🥇", "🥈", "🥉"];
 
 export function LeaderboardView({ userId, roles }: { userId?: string | undefined; roles: string[] }) {
   const queryClient = useQueryClient();
-  const isAdmin = roles.some((r) => ["main_admin", "principal", "vice_principal", "counselor", "administrative_staff"].includes(r));
+  const isAdmin = roles.some((r) => ["main_admin", "principal", "vice_principal", "counselor", "administrative_staff", "activity_leader"].includes(r));
   const query = useQuery({ queryKey: ["badges-data"], queryFn: getBadgeData });
   const context = useQuery({ queryKey: ["school-context"], queryFn: getSchoolContext });
   const saved = useQuery({ queryKey: ["saved-reports"], queryFn: getSavedReports, enabled: isAdmin });
@@ -218,7 +218,7 @@ export function LeaderboardView({ userId, roles }: { userId?: string | undefined
 
 const roleLabels: Record<string, string> = {
   main_admin: "المدير الرئيسي", principal: "مدير المدرسة", vice_principal: "وكيل",
-  counselor: "موجه طلابي", teacher: "معلم", administrative_staff: "إداري",
+  counselor: "موجه طلابي", teacher: "معلم", administrative_staff: "إداري", activity_leader: "رائد نشاط",
 };
 
 function StaffRanking({ data, period, base, reportBar }: {
