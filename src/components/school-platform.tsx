@@ -87,7 +87,7 @@ const navigation = [
 
 /** تجميع الأيقونات في مجموعات مرتبة داخل القائمة الجانبية */
 const navGroups: { id: string; label: string; icon: typeof Activity; items: Section[] }[] = [
-  { id: "g-users", label: "إدارة المستخدمين", icon: Users, items: ["students", "teachers", "staff", "classes"] },
+  { id: "g-users", label: "إدارة المستخدمين", icon: Users, items: ["students", "teachers", "staff", "classes", "teacher-activity"] },
   { id: "g-discipline", label: "الانضباط المدرسي", icon: ShieldCheck, items: ["attendance", "permits", "violations"] },
   { id: "g-motivation", label: "التحفيز", icon: Trophy, items: ["positive", "boards", "motivation", "badges", "leaderboard"] },
   { id: "g-records", label: "الملفات والسجلات", icon: FolderKanban, items: ["student-file", "rules", "cancelled", "audit"] },
