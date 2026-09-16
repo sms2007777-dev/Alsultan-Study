@@ -118,14 +118,14 @@ function Index() {
     <section className="relative hidden overflow-hidden bg-[image:var(--gradient-hero)] p-12 text-primary-foreground lg:flex lg:flex-col lg:justify-between xl:p-16">
       <div className="absolute inset-0 opacity-[.08] school-pattern" />
       <div className="absolute inset-x-0 top-0 h-52 bg-gradient-to-b from-card/10 to-transparent" />
-      <div className="relative flex items-center gap-5"><BrandMark logoUrl={branding.logoUrl} dark/><div><p className="text-xl font-black">{branding.name}</p><p className="mt-0.5 text-sm opacity-70">منصة السلطان الذكية</p></div></div>
+      <div className="relative flex items-center gap-5"><BrandMark dark/><div><p className="text-xl font-black">{branding.name}</p><p className="mt-0.5 text-sm opacity-70">منصة السلطان الذكية</p></div></div>
       <div className="relative max-w-xl"><div className="mb-5 inline-flex items-center gap-2 rounded-full border border-primary-foreground/20 bg-primary-foreground/10 px-3 py-1.5 text-xs font-bold backdrop-blur"><span className="size-1.5 rounded-full bg-sidebar-primary"/>بيانات واضحة · قرارات أسرع · رعاية أفضل</div><h1 className="text-5xl font-black leading-tight xl:text-6xl">كل يوم دراسي<br/>في صورة واحدة.</h1><p className="mt-6 max-w-lg text-lg leading-8 opacity-75">إدارة الحضور والسلوك والإحالات والتواصل مع أولياء الأمور من مساحة عربية آمنة ومترابطة.</p></div>
       <div className="relative flex gap-6 text-sm opacity-80"><span className="flex items-center gap-2"><ShieldCheck className="size-4"/>صلاحيات دقيقة</span><span className="flex items-center gap-2"><LockKeyhole className="size-4"/>سجل أمني كامل</span></div>
     </section>
     <section className="relative flex items-center justify-center overflow-hidden bg-background p-5 md:p-10">
       <div className="absolute inset-x-0 top-0 h-48 bg-[image:var(--gradient-soft)] opacity-70 lg:hidden" />
       <div className="relative w-full max-w-md rounded-2xl border border-border/70 bg-card/90 p-6 shadow-[var(--shadow-overlay)] backdrop-blur-xl sm:p-8 lg:border-0 lg:bg-transparent lg:p-0 lg:shadow-none">
-        <div className="mb-9 flex items-center gap-3 lg:hidden"><BrandMark logoUrl={branding.logoUrl}/><div><p className="text-lg font-black">{branding.name}</p><p className="text-xs text-muted-foreground">منصة السلطان الذكية</p></div></div>
+        <div className="mb-9 flex items-center gap-3 lg:hidden"><BrandMark/><div><p className="text-lg font-black">{branding.name}</p><p className="text-xs text-muted-foreground">منصة السلطان الذكية</p></div></div>
         <div className="mb-2 inline-flex items-center gap-2 rounded-full bg-secondary px-3 py-1.5 text-xs font-bold text-secondary-foreground"><span className="size-1.5 rounded-full bg-primary"/>مرحبًا بعودتك</div>
         <h2 className="mt-3 text-3xl font-black md:text-4xl">تسجيل الدخول</h2>
 
@@ -166,9 +166,8 @@ function Index() {
   </main>;
 }
 
-function BrandMark({ logoUrl, dark = false }: { logoUrl: string | null; dark?: boolean }) {
-  return <div className={`relative shrink-0 rounded-xl border p-2 shadow-md ${dark ? "border-primary-foreground/20 bg-card/95" : "border-border/60 bg-card"}`}>
+function BrandMark({ dark = false }: { dark?: boolean }) {
+  return <div className={`shrink-0 rounded-xl border p-2 shadow-md ${dark ? "border-primary-foreground/20 bg-card/95" : "border-border/60 bg-card"}`}>
     <img src={officialLogoAsset.url} alt="شعار منصة السلطان الذكية" className="h-20 w-24 object-contain sm:h-24 sm:w-28" />
-    {logoUrl && <img src={logoUrl} alt="شعار المدرسة" className="absolute -bottom-2 -start-2 size-9 rounded-lg border border-border bg-card object-contain p-1 shadow-md" />}
   </div>;
 }

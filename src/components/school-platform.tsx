@@ -148,7 +148,6 @@ export function SchoolPlatform() {
   const profile = profileQuery.data?.profile;
   const roles = profileQuery.data?.roles ?? [];
   const role = primaryRole(roles);
-  const logoQuery = useQuery({ queryKey: ["school-logo", data?.school?.logo_path], queryFn: () => getSchoolLogoUrl(data?.school?.logo_path), enabled: Boolean(data?.school?.logo_path) });
   useEffect(() => { if (data?.school?.primary_color) applyPrimaryColor(data.school.primary_color); }, [data?.school?.primary_color]);
   const today = new Date().toISOString().slice(0,10);
   // «تنافس» للمعلم مقصور على من لديه إسناد في الصف الثالث أو السادس
@@ -187,9 +186,9 @@ export function SchoolPlatform() {
   }
   return <div dir="rtl" className="min-h-screen bg-background text-foreground">
     <aside className="fixed inset-y-0 right-0 z-40 hidden w-72 border-l border-sidebar-border bg-sidebar text-sidebar-foreground shadow-[var(--shadow-overlay)] lg:block">
-      <Sidebar logoUrl={logoQuery.data} schoolName={data?.school?.name} profileName={profile?.full_name} role={role ? roleLabels[role] : ""} roleCode={role} roles={roles} canTanafas={canTanafas} section={section} setSection={openSection} signOut={signOut} />
+      <Sidebar schoolName={data?.school?.name} profileName={profile?.full_name} role={role ? roleLabels[role] : ""} roleCode={role} roles={roles} canTanafas={canTanafas} section={section} setSection={openSection} signOut={signOut} />
     </aside>
-    <Sheet open={mobileNav} onOpenChange={setMobileNav}><SheetContent side="right" className="w-72 p-0"><SheetHeader className="sr-only"><SheetTitle>التنقل</SheetTitle></SheetHeader><Sidebar logoUrl={logoQuery.data} schoolName={data?.school?.name} profileName={profile?.full_name} role={role ? roleLabels[role] : ""} roleCode={role} roles={roles} canTanafas={canTanafas} section={section} setSection={(value) => { openSection(value); setMobileNav(false); }} signOut={signOut} /></SheetContent></Sheet>
+    <Sheet open={mobileNav} onOpenChange={setMobileNav}><SheetContent side="right" className="w-72 p-0"><SheetHeader className="sr-only"><SheetTitle>التنقل</SheetTitle></SheetHeader><Sidebar schoolName={data?.school?.name} profileName={profile?.full_name} role={role ? roleLabels[role] : ""} roleCode={role} roles={roles} canTanafas={canTanafas} section={section} setSection={(value) => { openSection(value); setMobileNav(false); }} signOut={signOut} /></SheetContent></Sheet>
     <div className="lg:ms-72">
       <header className="sticky top-0 z-30 flex h-[72px] items-center gap-3 border-b border-border/60 bg-background/80 px-4 shadow-sm backdrop-blur-xl md:px-8">
         <Button variant="ghost" size="icon" className="lg:hidden" onClick={() => setMobileNav(true)} aria-label="فتح القائمة"><Menu /></Button>
@@ -256,7 +255,7 @@ function ReportsHub({ userId, roles, teacherName }: { userId?: string | undefine
   </Tabs>;
 }
 
-function Sidebar({ logoUrl, schoolName, profileName, role, roleCode, roles, canTanafas = true, section, setSection, signOut }: { logoUrl?: string | null | undefined; schoolName?: string | undefined; profileName: string | undefined; role: string; roleCode: string | undefined; roles?: string[]; canTanafas?: boolean; section: Section; setSection: (s: Section) => void; signOut: () => void }) {
+function Sidebar({ schoolName, profileName, role, roleCode, roles, canTanafas = true, section, setSection, signOut }: { schoolName?: string | undefined; profileName: string | undefined; role: string; roleCode: string | undefined; roles?: string[]; canTanafas?: boolean; section: Section; setSection: (s: Section) => void; signOut: () => void }) {
   const codes = roles && roles.length ? roles : roleCode ? [roleCode] : [];
   const allowed=(code:string,item:typeof navigation[number])=>{
     if(code==="student")return ["dashboard","boards","motivation","leaderboard","discipline","tanafas"].includes(item.id);
@@ -285,7 +284,7 @@ function Sidebar({ logoUrl, schoolName, profileName, role, roleCode, roles, canT
     </Button>
   );
   return <div className="flex h-full flex-col p-4">
-    <div className="border-b border-sidebar-border px-2 pb-5 pt-2"><div className="flex items-center gap-3"><div className="relative shrink-0 rounded-xl border border-sidebar-border bg-card p-1.5 shadow-md"><img src={officialLogoAsset.url} alt="شعار منصة السلطان الذكية" className="h-14 w-16 object-contain"/>{logoUrl&&<img src={logoUrl} alt="شعار المدرسة" className="absolute -bottom-1.5 -start-1.5 size-7 rounded-md border border-sidebar-border bg-card object-contain p-0.5"/>}</div><div className="min-w-0"><p className="truncate font-black text-sidebar-foreground">منصة السلطان الذكية</p><p className="mt-0.5 truncate text-xs text-sidebar-foreground/55">{schoolName??"منصة تعليمية ذكية"}</p></div></div></div>
+    <div className="border-b border-sidebar-border px-2 pb-5 pt-2"><div className="flex items-center gap-3"><div className="shrink-0 rounded-xl border border-sidebar-border bg-card p-1.5 shadow-md"><img src={officialLogoAsset.url} alt="شعار منصة السلطان الذكية" className="h-14 w-16 object-contain"/></div><div className="min-w-0"><p className="truncate font-black text-sidebar-foreground">منصة السلطان الذكية</p><p className="mt-0.5 truncate text-xs text-sidebar-foreground/55">{schoolName??"منصة تعليمية ذكية"}</p></div></div></div>
     <nav className="mt-4 space-y-1.5 overflow-y-auto pb-4 [scrollbar-width:thin]">
       {topOrder.map((id) => { const item = byId.get(id); return item ? <NavButton key={id} item={item} /> : null; })}
       {navGroups.map((group) => {
