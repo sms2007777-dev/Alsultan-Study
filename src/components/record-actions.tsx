@@ -34,9 +34,9 @@ export function CancelledBadge({ reason }: { reason?: string | null }) {
   return <Badge variant="outline" className="border-destructive text-destructive" title={reason ?? undefined}>ملغى</Badge>;
 }
 
-export function RecordActions({ entity, id, isCancelled, canCancel, canRestore, canDelete, invalidate }: {
+export function RecordActions({ entity, id, isCancelled, canCancel, canRestore, canDelete, canSelfDelete, invalidate }: {
   entity: RecordEntity; id: string; isCancelled: boolean;
-  canCancel: boolean; canRestore: boolean; canDelete?: boolean; invalidate: string[][];
+  canCancel: boolean; canRestore: boolean; canDelete?: boolean; canSelfDelete?: boolean; invalidate: string[][];
 }) {
   const qc = useQueryClient();
   const [cancelOpen, setCancelOpen] = useState(false);
