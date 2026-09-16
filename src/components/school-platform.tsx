@@ -41,6 +41,7 @@ import { MyReportsView } from "@/components/my-reports";
 import { ParticipationView } from "@/components/participation-view";
 import { TanafasView } from "@/components/tanafas-view";
 import { AlertsView } from "@/components/alerts-view";
+import { NotificationBody } from "@/components/notification-body";
 import { DisciplineView, DisciplineSummaryCard } from "@/components/discipline-view";
 import { LetterheadSettings } from "@/components/letterhead-settings";
 import { DirectorateBoardView } from "@/components/directorate-view";
@@ -490,7 +491,7 @@ function NotificationsBell({ userId }: { userId: string | undefined }) {
     <Dialog open={open} onOpenChange={setOpen}><DialogContent dir="rtl"><DialogHeader><DialogTitle>الإشعارات</DialogTitle></DialogHeader>
       <div className="max-h-96 space-y-2 overflow-auto">
         {(notifications.data ?? []).map((n) => <button type="button" key={n.id} onClick={() => read(n.id)} className={`w-full rounded-md border p-3 text-right ${n.read_at ? "opacity-60" : "border-primary"}`}>
-          <p className="font-semibold">{n.title}</p><p className="text-sm text-muted-foreground">{n.body}</p><p className="text-xs text-muted-foreground">{formatDate(n.created_at)}</p>
+          <p className="font-semibold">{n.title}</p><NotificationBody body={n.body} /><p className="mt-1 text-xs text-muted-foreground">وقت وصول الإشعار: {formatDate(n.created_at)}</p>
         </button>)}
         {!notifications.data?.length && <p className="text-sm text-muted-foreground">لا توجد إشعارات.</p>}
       </div>
