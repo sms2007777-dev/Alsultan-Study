@@ -27,7 +27,7 @@ import { confirmAction } from "@/components/ui/confirm-dialog";
 
 const periods = [1, 2, 3, 4, 5, 6, 7];
 const periodLabels: Record<number, string> = { 1: "الحصة الأولى", 2: "الحصة الثانية", 3: "الحصة الثالثة", 4: "الحصة الرابعة", 5: "الحصة الخامسة", 6: "الحصة السادسة", 7: "الحصة السابعة" };
-const managementRoles = ["main_admin", "principal", "vice_principal", "counselor", "administrative_staff"];
+const managementRoles = ["main_admin", "principal", "vice_principal", "counselor", "administrative_staff", "activity_leader"];
 const today = () => new Date().toISOString().slice(0, 10);
 
 function minutesLabel(total: number) {
