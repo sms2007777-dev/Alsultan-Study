@@ -13,8 +13,24 @@ export const roleLabels: Record<AppRole, string> = {
   counselor: "الموجه الطلابي",
   teacher: "معلم",
   administrative_staff: "إداري",
+  activity_leader: "رائد نشاط",
   student: "طالب",
 };
+
+const gradeLevelWords = ["الأول", "الثاني", "الثالث", "الرابع", "الخامس", "السادس"];
+
+/** رقم ترتيب الصف: ابتدائي 1-6، متوسط 101-103، ثانوي 201-203 */
+export function gradeOrderOf(name?: string | null): number {
+  if (!name) return 999;
+  const stage = /متوسط/.test(name) ? 100 : /ثانوي|ثانوية/.test(name) ? 200 : 0;
+  const idx = gradeLevelWords.findIndex((w) => name.includes(w));
+  return stage + (idx >= 0 ? idx + 1 : 99);
+}
+
+/** يرتب عناصر حسب ترتيب الصف: الأول ثم الثاني حتى السادس */
+export function sortGradeNames<T>(items: T[], nameOf: (item: T) => string | null | undefined): T[] {
+  return [...items].sort((a, b) => gradeOrderOf(nameOf(a)) - gradeOrderOf(nameOf(b)));
+}
 
 export const severityLabels: Record<Severity, string> = {
   low: "منخفضة",
