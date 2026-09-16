@@ -72,6 +72,7 @@ export async function getDashboardData() {
     students: students.data ?? [], attendance: attendance.data ?? [], lateness: lateness.data ?? [],
     violations: violations.data ?? [], positives: positives.data ?? [], cases: cases.data ?? [],
     classes: sortGradeNames(classes.data ?? [], (c) => c.grades?.name), school: school.data, profiles: profiles.data ?? [],
+    adminIds: new Set((adminRoles.data ?? []).map((r) => r.user_id)),
   };
 }
 
