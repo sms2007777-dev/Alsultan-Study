@@ -196,7 +196,9 @@ export function DailyAbsenceBoard({ records, loading }: { records: AttendanceRec
       <DataTable headers={headers} rows={board.map((c) => [
         c.grade, c.name,
         <Badge key="f" variant={c.fullDay.length ? "destructive" : "secondary"}>{c.fullDay.length}</Badge>,
-        <span key="s" className="text-xs">{c.namesText}</span>,
+        <div key="s" className="flex max-w-md flex-wrap gap-1.5">
+          {c.names.map((n, i) => <span key={i} className="rounded-md border bg-muted px-2.5 py-1 text-xs leading-5 text-foreground/80 transition-colors hover:bg-accent">{n}</span>)}
+        </div>,
         c.periodsMissed.length,
         <span key="p" className="text-xs text-muted-foreground">{c.periodsText}</span>,
       ])} />
@@ -207,8 +209,13 @@ export function DailyAbsenceBoard({ records, loading }: { records: AttendanceRec
           <p className="min-w-0 truncate font-black">{c.grade} / {c.name}</p>
           <Badge className="shrink-0" variant={c.fullDay.length ? "destructive" : "secondary"}>{c.fullDay.length} غياب</Badge>
         </div>
-        <p className="mt-2 break-words text-xs leading-6"><span className="text-muted-foreground">الغائبون: </span>{c.namesText}</p>
-        <p className="mt-1 break-words text-xs leading-6 text-muted-foreground">سجلات غياب الحصص: {c.periodsMissed.length} — {c.periodsText}</p>
+        {c.names.length > 0 && <div className="mt-3">
+          <p className="mb-2 text-xs font-bold text-muted-foreground">الغائبون:</p>
+          <div className="flex flex-wrap gap-1.5">
+            {c.names.map((n, i) => <span key={i} className="rounded-md border bg-muted px-2.5 py-1 text-xs leading-5 text-foreground/80">{n}</span>)}
+          </div>
+        </div>}
+        <p className="mt-2 break-words text-xs leading-6 text-muted-foreground">سجلات غياب الحصص: {c.periodsMissed.length} — {c.periodsText}</p>
       </div>)}
     </div>
     {!board.length && <p className="mt-4 text-sm text-muted-foreground">لا توجد حالات غياب مسجلة في هذا التاريخ.</p>}
