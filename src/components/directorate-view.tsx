@@ -1,9 +1,10 @@
 import { useMemo, useState } from "react";
+import type { ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { FileDown, Printer } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
-import { DataTable, Loading, Module } from "@/components/shared-ui";
+import { DataTable, Loading } from "@/components/shared-ui";
 import { getReportsData } from "@/lib/people-data";
 import { downloadOfficialReport } from "@/lib/official-pdf";
 import { logicalAbsenceDays, logicalAbsenceDeduction } from "@/lib/attendance-analytics";
@@ -114,7 +115,8 @@ export function DirectorateBoardView() {
 }
 
 export function DirectorateBoardContent({ toolbar, periodText, scope, month, onScopeChange, onMonthChange, rows, onExportClass }: {
-  toolbar?: React.ReactNode;
+}) {
+  return <>
   periodText: string;
   scope: "month" | "all";
   month: string;
