@@ -154,7 +154,7 @@ export function AttendanceModule({ userId, role }: { userId?: string | undefined
       </div>
 
       <TabsContent value="quick">
-        <QuickTab classes={classes.data ?? []} students={students.data ?? []} grades={grades} userId={userId} onSaved={refresh} />
+        <QuickTab classes={classes.data ?? []} students={students.data ?? []} grades={grades} userId={userId} onSaved={refresh} attendance={attendance.data ?? []} lateness={lateness.data ?? []} />
       </TabsContent>
 
       <TabsContent value="absence">
