@@ -1,6 +1,7 @@
 import { supabase } from "@/integrations/supabase/client";
 import { logicalFullDayAbsences, type AttendanceAnalyticsRow } from "@/lib/attendance-analytics";
 import { periodStart, type PeriodKey } from "@/lib/badges-data";
+import { sortGradeNames } from "@/lib/school-data";
 
 export type DisciplineLevel = { label: string; icon: string; tone: string };
 
@@ -33,7 +34,7 @@ export async function getDisciplineSource(): Promise<DisciplineSource> {
   if (error) throw error;
   return {
     students: (students.data ?? []) as StudentRow[],
-    classes: (classes.data ?? []) as unknown as ClassRow[],
+    classes: sortGradeNames((classes.data ?? []) as unknown as ClassRow[], (c) => c.grades?.name),
     attendance: (attendance.data ?? []) as (AttendanceAnalyticsRow & { id: string })[],
   };
 }
