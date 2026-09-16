@@ -71,6 +71,8 @@ export function PeriodAbsenceTab({ records, loading, policy }: { records: Attend
   }).sort((a, b) => b.attendance_date.localeCompare(a.attendance_date) || (a.period_number ?? 0) - (b.period_number ?? 0)), [records, classId, gradeId, period, from, to, search, scopedClasses]);
 
   const headers = ["الطالب", "الصف/الفصل", "التاريخ", "الحصة", "وقت الرصد", "نوع العذر", "السبب", "درجة الحسم", "الراصد", "صفة الراصد"];
+  const canDelete = policy?.isMainAdmin ?? false;
+  const tableHeaders = canDelete ? ["تحديد", ...headers, "الإجراءات"] : headers;
   const exportRows = rows.map((r) => {
     const who = recorder(r.recorded_by);
     return [
