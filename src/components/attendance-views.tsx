@@ -393,17 +393,28 @@ function QuickTab({ classes, students, grades, userId, onSaved, attendance, late
   const classStudents = students.filter((s) => s.class_id === classId && s.status === "active");
   const toggle = (id: string) => setSelected((prev) => prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]);
 
-  // السجلات المحفوظة مسبقًا لهذا الفصل والتاريخ — تُعرض وتمنع إعادة الرصد المكرر
-  const existing = new Map<string, string>();
+  // السجلات المحفوظة مسبقًا لهذا الفصل والتاريخ — يراها جميع المعلمين وتمنع تكرار الإدخال
+  const existing = new Map<string, { label: string; by: string }>();
   if (classId && date) {
-    attendance.forEach((r) => {
-      if (r.class_id === classId && r.attendance_date === date && r.status !== "present" && !existing.has(r.student_id))
-        existing.set(r.student_id, r.status === "excused" ? "غائب بعذر" : "غائب");
-    });
-    lateness.forEach((r) => {
-      if (r.class_id === classId && r.late_date === date && !existing.has(r.student_id))
-        existing.set(r.student_id, "متأخر");
-    });
+    const put = (id: string, label: string, by?: string | null) => { if (!existing.has(id)) existing.set(id, { label, by: by || "معلم آخر" }); };
+    if (kind === "absence") {
+      attendance.forEach((r) => {
+        if (r.is_cancelled || r.class_id !== classId || r.attendance_date !== date || r.status === "present") return;
+        const rowType = (r.absence_type ?? "full_day") as "full_day" | "period";
+        if (rowType !== absenceType) return;
+        if (absenceType === "period" && r.period_number !== period) return;
+        const base = absenceType === "period" ? `غياب ${periodLabels[period]}` : "غياب يوم كامل";
+        put(r.student_id, r.status === "excused" ? `${base} بعذر` : base, r.recorder?.full_name);
+      });
+    } else {
+      lateness.forEach((r) => {
+        if (r.is_cancelled || r.class_id !== classId || r.late_date !== date) return;
+        const rowType = (r.late_type ?? "morning") as "morning" | "class";
+        if (rowType !== lateType) return;
+        if (lateType === "class" && r.period_number !== period) return;
+        put(r.student_id, lateType === "class" ? `تأخر ${periodLabels[period]}` : "تأخر صباحي", r.recorder?.full_name);
+      });
+    }
   }
 
   async function submit() {
