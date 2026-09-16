@@ -12,7 +12,8 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { DataTable, Loading, Module, SearchField } from "@/components/shared-ui";
-import { CancelledBadge, RecordActions, useRecordPolicy } from "@/components/record-actions";
+import { BulkDeleteBar, CancelledBadge, RecordActions, useRecordPolicy } from "@/components/record-actions";
+import { Checkbox } from "@/components/ui/checkbox";
 import { PeriodAbsenceTab, DailyAbsenceBoard, NoAbsenceTab } from "@/components/absence-detail-views";
 import { getStudentList, getClassList } from "@/lib/people-data";
 import {
