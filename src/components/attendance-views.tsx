@@ -231,6 +231,7 @@ function AbsenceTab({ records, loading, onCreate, onEdit, canModify, onAttachmen
   const [type, setType] = useState("all");
   const [date, setDate] = useState("");
   const [showCancelled, setShowCancelled] = useState(false);
+  const [selected, setSelected] = useState<string[]>([]);
 
   const rows = useMemo(() => records.filter((r) => {
     if (r.status === "present") return false;
