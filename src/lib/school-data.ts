@@ -53,7 +53,7 @@ export async function getCurrentProfile() {
 
 export async function getDashboardData() {
   const today = new Date().toISOString().slice(0, 10);
-  const [students, attendance, lateness, violations, positives, cases, classes, school, profiles] =
+  const [students, attendance, lateness, violations, positives, cases, classes, school, profiles, adminRoles] =
     await Promise.all([
       supabase.from("students").select("id,full_name,student_number,class_id,status").eq("status", "active"),
       supabase.from("attendance").select("id,status,student_id,class_id,attendance_date,recorded_by,absence_type,period_number").eq("is_cancelled", false),
@@ -64,13 +64,15 @@ export async function getDashboardData() {
       supabase.from("classes").select("id,name,grade_id,grades(name)").order("name"),
       supabase.from("schools").select("*").limit(1).single(),
       supabase.from("profiles").select("id,full_name"),
+      supabase.from("user_roles").select("user_id").eq("role", "main_admin"),
     ]);
-  const firstError = [students, attendance, lateness, violations, positives, cases, classes, school, profiles].find((result) => result.error)?.error;
+  const firstError = [students, attendance, lateness, violations, positives, cases, classes, school, profiles, adminRoles].find((result) => result.error)?.error;
   if (firstError) throw firstError;
   return {
     students: students.data ?? [], attendance: attendance.data ?? [], lateness: lateness.data ?? [],
     violations: violations.data ?? [], positives: positives.data ?? [], cases: cases.data ?? [],
     classes: sortGradeNames(classes.data ?? [], (c) => c.grades?.name), school: school.data, profiles: profiles.data ?? [],
+    adminIds: new Set((adminRoles.data ?? []).map((r) => r.user_id)),
   };
 }
 
