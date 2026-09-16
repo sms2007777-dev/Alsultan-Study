@@ -1,9 +1,10 @@
 import { useMemo, useState } from "react";
+import type { ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { FileDown, Printer } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
-import { DataTable, Loading, Module } from "@/components/shared-ui";
+import { DataTable, Loading } from "@/components/shared-ui";
 import { getReportsData } from "@/lib/people-data";
 import { downloadOfficialReport } from "@/lib/official-pdf";
 import { logicalAbsenceDays, logicalAbsenceDeduction } from "@/lib/attendance-analytics";
@@ -21,7 +22,7 @@ export function termLabel(month: string) {
 
 const headers = ["الترتيب", "الفصل", "الصف / المرحلة", "عدد الطلاب", "نقاط التحفيز", "عدد المخالفات", "حسم المخالفات", "مرات الغياب", "مرات التأخر", "دقائق التأخر", "صافي النقاط"];
 
-export function DirectorateBoardView() {
+export function DirectorateEmbedded() {
   const query = useQuery({ queryKey: ["detailed-reports"], queryFn: getReportsData });
   const [month, setMonth] = useState(() => new Date().toISOString().slice(0, 7));
   const [scope, setScope] = useState<"month" | "all">("month");
@@ -98,14 +99,7 @@ export function DirectorateBoardView() {
 
   if (query.isLoading) return <Loading />;
 
-  return <Module
-    title="لوحة المديرية"
-    subtitle="ترتيب الفصول بالنقاط والمخالفات والغياب والتأخر مع تقارير PDF لكل فصل"
-    actions={<>
-      <Button onClick={exportAll}><FileDown /> PDF ترتيب الفصول</Button>
-      <Button variant="outline" onClick={() => window.print()}><Printer /> طباعة</Button>
-    </>}
-  >
+  return <>
     <div className="mb-4 flex flex-wrap items-center gap-2">
       <Label>النطاق</Label>
       <Button size="sm" variant={scope === "month" ? "default" : "outline"} onClick={() => setScope("month")}>شهري</Button>
@@ -115,11 +109,15 @@ export function DirectorateBoardView() {
         <span className="text-sm text-muted-foreground">{termLabel(month)}</span>
       </>}
       <span className="mr-auto text-sm font-bold">{period}</span>
+      <Button onClick={exportAll}><FileDown /> PDF ترتيب الفصول</Button>
+      <Button variant="outline" onClick={() => window.print()}><Printer /> طباعة</Button>
     </div>
     <DataTable
       headers={[...headers, "تقرير الفصل"]}
       rows={rows.map((r, i) => [i + 1, r.name, r.grade, r.students, r.points, r.violations, r.deduction, r.absences, r.lateness, r.minutes, r.net,
         <Button key={r.id} size="sm" variant="outline" onClick={() => exportClass(r.id)}><FileDown /> PDF</Button>])}
     />
-  </Module>;
+  </>;
 }
+
+

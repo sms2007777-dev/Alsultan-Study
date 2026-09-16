@@ -44,7 +44,7 @@ import { AlertsView } from "@/components/alerts-view";
 import { NotificationBody } from "@/components/notification-body";
 import { DisciplineView, DisciplineSummaryCard } from "@/components/discipline-view";
 import { LetterheadSettings } from "@/components/letterhead-settings";
-import { DirectorateBoardView } from "@/components/directorate-view";
+
 import { StudentProfileView } from "@/components/student-profile";
 import { ReferralsView } from "@/components/referrals-view";
 import { AttendanceModule } from "@/components/attendance-views";
@@ -68,7 +68,7 @@ const navigation = [
   { id: "motivation" as const, label: "لوحة التحفيز", icon: Trophy },
   { id: "badges" as const, label: "الشارات", icon: Medal },
   { id: "leaderboard" as const, label: "لوحة المتصدرين", icon: Trophy },
-  { id: "directorate" as const, label: "لوحة المديرية", icon: Trophy },
+  
   { id: "reports" as const, label: "التقارير", icon: FileSpreadsheet },
   { id: "teacher" as const, label: "صفحة المعلم", icon: UserRoundCheck },
   { id: "discipline" as const, label: "لوحة الانضباط", icon: ShieldCheck },
@@ -88,7 +88,7 @@ const navigation = [
 const navGroups: { id: string; label: string; icon: typeof Activity; items: Section[] }[] = [
   { id: "g-users", label: "إدارة المستخدمين", icon: Users, items: ["students", "teachers", "staff", "classes"] },
   { id: "g-discipline", label: "الانضباط المدرسي", icon: ShieldCheck, items: ["attendance", "permits", "violations"] },
-  { id: "g-motivation", label: "التحفيز", icon: Trophy, items: ["positive", "boards", "motivation", "badges", "leaderboard", "directorate"] },
+  { id: "g-motivation", label: "التحفيز", icon: Trophy, items: ["positive", "boards", "motivation", "badges", "leaderboard"] },
   { id: "g-records", label: "الملفات والسجلات", icon: FolderKanban, items: ["student-file", "rules", "cancelled", "audit"] },
 ];
 const groupedIds = new Set<string>(navGroups.flatMap((g) => g.items));
@@ -203,8 +203,8 @@ export function SchoolPlatform() {
             ? <TanafasView userId={profile?.id} roles={roles} />
             : <Empty title="تنافس غير متاح" subtitle="برنامج تنافس مخصص للمعلمين المسندين للصف الثالث أو السادس." />)}
           {section === "communications" && <CommunicationsView data={data} />}
-          {section === "directorate" && roles.some((r) => ["main_admin","principal","vice_principal","counselor","administrative_staff"].includes(r)) && <DirectorateBoardView />}
           {(section === "reports" || section === "my-reports") && <ReportsHub userId={profile?.id} roles={roles} teacherName={profile?.full_name} />}
+
 
           {section === "student-file" && <StudentProfileView />}
           {section === "rules" && <BehaviorRulesView canManage={roles.includes("main_admin")} />}
