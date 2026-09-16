@@ -2842,6 +2842,7 @@ export type Database = {
         | "teacher"
         | "administrative_staff"
         | "student"
+        | "activity_leader"
       attendance_status: "present" | "absent" | "excused"
       case_status:
         | "new"
@@ -2991,6 +2992,7 @@ export const Constants = {
         "teacher",
         "administrative_staff",
         "student",
+        "activity_leader",
       ],
       attendance_status: ["present", "absent", "excused"],
       case_status: [
