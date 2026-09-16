@@ -167,7 +167,7 @@ export function AttendanceModule({ userId, role }: { userId?: string | undefined
       </TabsContent>
 
       <TabsContent value="periods">
-        <PeriodAbsenceTab records={attendance.data ?? []} loading={attendance.isLoading} />
+        <PeriodAbsenceTab records={attendance.data ?? []} loading={attendance.isLoading} policy={policy} />
       </TabsContent>
 
       <TabsContent value="daily">
