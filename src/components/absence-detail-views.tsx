@@ -40,7 +40,7 @@ async function exportExcel(name: string, headers: string[], rows: (string | numb
   XLSX.writeFile(book, `${name}.xlsx`);
 }
 
-export function PeriodAbsenceTab({ records, loading, policy }: { records: AttendanceRecord[]; loading: boolean; policy?: { isMainAdmin: boolean; userId?: string } }) {
+export function PeriodAbsenceTab({ records, loading, policy }: { records: AttendanceRecord[]; loading: boolean; policy?: { isMainAdmin: boolean; userId?: string | undefined } }) {
   const { classes, context, recorder } = useLookups();
   const [selected, setSelected] = useState<string[]>([]);
   const [gradeId, setGradeId] = useState("all");
