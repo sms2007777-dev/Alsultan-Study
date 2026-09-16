@@ -365,12 +365,14 @@ function Stat({ label, value }: { label: string; value: string | number }) {
 }
 
 /** رصد سريع: اختيار عدة طلاب وتسجيل الغياب أو التأخر لهم دفعة واحدة */
-function QuickTab({ classes, students, grades, userId, onSaved }: {
+function QuickTab({ classes, students, grades, userId, onSaved, attendance, lateness }: {
   classes: Awaited<ReturnType<typeof getClassList>>;
   students: Awaited<ReturnType<typeof getStudentList>>;
   grades: { id: string; name: string }[];
   userId?: string | undefined;
   onSaved: () => void;
+  attendance: AttendanceRecord[];
+  lateness: LatenessRecord[];
 }) {
   const [gradeId, setGradeId] = useState("");
   const [classId, setClassId] = useState("");
