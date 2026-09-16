@@ -8,6 +8,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { DataTable, Empty, Loading, Module } from "@/components/shared-ui";
 import { periodLabels, type PeriodKey } from "@/lib/badges-data";
+import { gradeOrderOf } from "@/lib/school-data";
 import { getSchoolContext } from "@/lib/people-data";
 import { downloadOfficialReport, printOfficialReport, type OfficialReportOptions } from "@/lib/official-pdf";
 import { computeDiscipline, disciplineLevel, getDisciplineSource, type DisciplineFilters } from "@/lib/discipline-data";

@@ -13,7 +13,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/u
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { DataTable, Empty, Loading, Module, formatDate } from "@/components/shared-ui";
 import { CancelledBadge, RecordActions, useRecordPolicy } from "@/components/record-actions";
-import { addPositive, addViolation, addViolations, occurrenceLabels, severityLabels, violationDegreeLabels, violationSystems, type Severity } from "@/lib/school-data";
+import { addPositive, addViolation, addViolations, occurrenceLabels, severityLabels, sortGradeNames, violationDegreeLabels, violationSystems, type Severity } from "@/lib/school-data";
 import {
   deleteBehaviorType, setBehaviorTypeActive, deletePositiveRecord, deleteViolationRecord, getBehaviorTypes, getBoardsData,
   getPositiveRecords, getSchoolContext, getStudentList, getViolationRecords, saveBehaviorType,
