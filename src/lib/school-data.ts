@@ -70,7 +70,7 @@ export async function getDashboardData() {
   return {
     students: students.data ?? [], attendance: attendance.data ?? [], lateness: lateness.data ?? [],
     violations: violations.data ?? [], positives: positives.data ?? [], cases: cases.data ?? [],
-    classes: classes.data ?? [], school: school.data, profiles: profiles.data ?? [],
+    classes: sortGradeNames(classes.data ?? [], (c) => c.grades?.name), school: school.data, profiles: profiles.data ?? [],
   };
 }
 
