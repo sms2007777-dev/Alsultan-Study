@@ -67,7 +67,14 @@ export function RecordActions({ entity, id, isCancelled, canCancel, canRestore, 
     catch (error) { toast.error(error instanceof Error ? error.message : "تعذر حذف السجل"); }
   }
 
+  async function selfDelete() {
+    if (!(await confirmAction({ destructive: true, title: "هل تريد حذف هذا السجل الذي سجّلته؟ لا يمكن التراجع عن الحذف." }))) return;
+    try { await deleteOwnRecord(entity as "attendance" | "lateness", id); notifySuccess("تم حذف السجل بنجاح"); refresh(); }
+    catch (error) { toast.error(error instanceof Error ? error.message : "تعذر حذف السجل"); }
+  }
+
   return <>
+    {canSelfDelete && !canDelete && <Button size="icon" variant="ghost" aria-label="حذف السجل" title="حذف السجل الذي سجلته" onClick={selfDelete}><Trash2 className="size-4 text-destructive" /></Button>}
     {!isCancelled && canCancel && <Button size="icon" variant="ghost" aria-label="تراجع عن السجل" title="تراجع" onClick={() => setCancelOpen(true)}><Undo2 className="size-4 text-destructive" /></Button>}
     {isCancelled && canRestore && <Button size="icon" variant="ghost" aria-label="استعادة السجل" title="استعادة" onClick={restore}><RotateCcw className="size-4" /></Button>}
     {canDelete && <Button size="icon" variant="ghost" aria-label="حذف نهائي" title="حذف نهائي" onClick={hardDelete}><Trash2 className="size-4 text-destructive" /></Button>}
