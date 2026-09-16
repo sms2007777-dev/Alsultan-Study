@@ -115,8 +115,7 @@ export function DirectorateBoardView() {
 }
 
 export function DirectorateBoardContent({ toolbar, periodText, scope, month, onScopeChange, onMonthChange, rows, onExportClass }: {
-}) {
-  return <>
+  toolbar?: ReactNode;
   periodText: string;
   scope: "month" | "all";
   month: string;
@@ -126,6 +125,7 @@ export function DirectorateBoardContent({ toolbar, periodText, scope, month, onS
   onExportClass: (classId: string) => void;
 }) {
   return <>
+
     <div className="mb-4 flex flex-wrap items-center gap-2">
       <Label>النطاق</Label>
       <Button size="sm" variant={scope === "month" ? "default" : "outline"} onClick={() => onScopeChange("month")}>شهري</Button>
