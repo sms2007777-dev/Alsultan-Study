@@ -165,7 +165,10 @@
     min-width: 320px;
     background-image: radial-gradient(circle at 85% -10%, color-mix(in oklab, var(--primary) 8%, transparent), transparent 30rem);
     background-attachment: fixed;
+    overflow-x: hidden;
   }
+
+  main, main > *, main .grid > * { min-width: 0; }
 
   ::selection { background: color-mix(in oklab, var(--primary) 22%, transparent); }
   h1, h2, h3 { text-wrap: balance; }
@@ -221,5 +224,5 @@ main :where(button.rounded-md, button.rounded-lg):hover {
 
 @media print {
   aside, header, button, input[type="file"] { display: none !important; }
-  .lg\:mr-64 { margin: 0 !important; }
+  .lg\:mr-72 { margin: 0 !important; }
 }
