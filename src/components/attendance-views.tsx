@@ -453,15 +453,20 @@ function QuickTab({ classes, students, grades, userId, onSaved, attendance, late
 
     {!classId ? <p className="rounded-lg border border-dashed p-8 text-center text-sm text-muted-foreground">اختر الصف والفصل لعرض الطلاب.</p> : <>
       <div className="flex flex-wrap items-center gap-2">
-        <Button variant="outline" size="sm" onClick={() => setSelected(classStudents.map((s) => s.id))}>تحديد الكل</Button>
+        <Button variant="outline" size="sm" onClick={() => setSelected(classStudents.filter((s) => !existing.has(s.id)).map((s) => s.id))}>تحديد الكل</Button>
         <Button variant="outline" size="sm" onClick={() => setSelected([])}>إلغاء التحديد</Button>
         <Badge variant="secondary">المحددون: {selected.length} من {classStudents.length}</Badge>
+        {existing.size > 0 && <Badge variant="outline">مرصود مسبقًا في هذا التاريخ: {existing.size}</Badge>}
       </div>
       <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
-        {classStudents.map((s) => <label key={s.id} className={`flex cursor-pointer items-center gap-3 rounded-lg border p-3 text-sm ${selected.includes(s.id) ? "border-primary bg-primary/5" : ""}`}>
-          <input type="checkbox" className="size-4" checked={selected.includes(s.id)} onChange={() => toggle(s.id)} />
-          <span className="min-w-0 flex-1"><span className="block truncate font-medium">{s.full_name}</span><span className="block text-xs text-muted-foreground">{s.student_number}</span></span>
-        </label>)}
+        {classStudents.map((s) => {
+          const recorded = existing.get(s.id);
+          return <label key={s.id} className={`flex items-center gap-3 rounded-lg border p-3 text-sm ${recorded ? "cursor-not-allowed border-amber-300 bg-amber-50 dark:bg-amber-950/20" : `cursor-pointer ${selected.includes(s.id) ? "border-primary bg-primary/5" : ""}`}`}>
+            <input type="checkbox" className="size-4" disabled={!!recorded} checked={selected.includes(s.id)} onChange={() => toggle(s.id)} />
+            <span className="min-w-0 flex-1"><span className="block truncate font-medium">{s.full_name}</span><span className="block text-xs text-muted-foreground">{s.student_number}</span></span>
+            {recorded && <Badge variant="outline" className="shrink-0 border-amber-400 text-amber-700 dark:text-amber-400">{recorded}</Badge>}
+          </label>;
+        })}
       </div>
       <Button className="w-full sm:w-auto" onClick={submit} disabled={busy || selected.length === 0}>{busy ? "جارٍ الحفظ..." : `تسجيل ${kind === "absence" ? "الغياب" : "التأخر"} للمحددين (${selected.length})`}</Button>
     </>}
