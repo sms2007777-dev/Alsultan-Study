@@ -38,8 +38,9 @@ async function exportExcel(name: string, headers: string[], rows: (string | numb
   XLSX.writeFile(book, `${name}.xlsx`);
 }
 
-export function PeriodAbsenceTab({ records, loading }: { records: AttendanceRecord[]; loading: boolean }) {
+export function PeriodAbsenceTab({ records, loading, policy }: { records: AttendanceRecord[]; loading: boolean; policy?: { isMainAdmin: boolean } }) {
   const { classes, context, recorder } = useLookups();
+  const [selected, setSelected] = useState<string[]>([]);
   const [gradeId, setGradeId] = useState("all");
   const [classId, setClassId] = useState("all");
   const [period, setPeriod] = useState("all");
