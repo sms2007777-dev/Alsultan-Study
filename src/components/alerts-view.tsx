@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Bell, CheckCheck, RefreshCw } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
@@ -89,6 +89,18 @@ export function AlertsView({ userId }: { userId: string | undefined }) {
       tanafas: list.filter((a) => a.kind === "tanafas").length,
     };
   }, [alerts.data]);
+
+  const autoMarked = useRef(false);
+  useEffect(() => {
+    if (autoMarked.current || !alerts.data) return;
+    const unreadIds = alerts.data.filter((a) => !a.read_at).map((a) => a.id);
+    if (!unreadIds.length) { autoMarked.current = true; return; }
+    autoMarked.current = true;
+    void supabase.from("notifications").update({ read_at: new Date().toISOString() }).in("id", unreadIds).then(() => {
+      qc.invalidateQueries({ queryKey: ["school-alerts", userId] });
+      qc.invalidateQueries({ queryKey: ["my-notifications", userId] });
+    });
+  }, [alerts.data, qc, userId]);
 
   async function markRead(ids: string[]) {
     if (!ids.length) return;
