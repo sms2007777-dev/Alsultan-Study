@@ -47,7 +47,7 @@ type FormState = {
 
 const emptyForm = (): FormState => ({
   gradeId: "", classId: "", studentId: "", date: today(), excused: false,
-  absenceType: "full_day", lateType: "morning", period: 1, hours: 0, minutes: 15,
+  absenceType: "full_day", lateType: "morning", period: 1, hours: 0, minutes: 5,
   deduction: 0, notes: "", attachmentPath: null, editReason: "",
 });
 
@@ -382,7 +382,7 @@ function QuickTab({ classes, students, grades, userId, onSaved, attendance, late
   const [absenceType, setAbsenceType] = useState<"full_day" | "period">("full_day");
   const [lateType, setLateType] = useState<"morning" | "class">("morning");
   const [period, setPeriod] = useState(1);
-  const [minutes, setMinutes] = useState(15);
+  const [minutes, setMinutes] = useState(5);
   const [deduction, setDeduction] = useState(0);
   const [notes, setNotes] = useState("");
   const [selected, setSelected] = useState<string[]>([]);
