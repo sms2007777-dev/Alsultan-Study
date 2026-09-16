@@ -14,8 +14,8 @@ export function SearchField({ value, onChange, placeholder, disabled, className 
   const empty = !draft.trim() && !value;
   return <div className={className}>
     <div className="relative">
-      <Search className="pointer-events-none absolute right-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
-      <Input className="pr-9" value={draft} disabled={disabled} placeholder={placeholder}
+      <Search className="pointer-events-none absolute end-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
+      <Input className="pe-9" value={draft} disabled={disabled} placeholder={placeholder}
         onChange={(e) => setDraft(e.target.value)}
         onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); if (dirty) onChange(draft.trim()); } }} />
     </div>
@@ -31,7 +31,7 @@ export function SearchField({ value, onChange, placeholder, disabled, className 
 }
 
 export function Module({ title, subtitle, actions, children }: { title: string; subtitle: string; actions?: React.ReactNode; children: React.ReactNode }) {
-  return <div><div className="mb-7 flex flex-col justify-between gap-4 sm:flex-row sm:items-end"><div><h2 className="text-2xl font-black">{title}</h2><p className="mt-1 text-sm text-muted-foreground">{subtitle}</p></div><div className="flex flex-wrap gap-2">{actions}</div></div>{children}</div>;
+  return <div className="app-enter"><div className="mb-7 flex flex-col justify-between gap-4 border-b border-border/60 pb-5 sm:flex-row sm:items-end"><div><div className="mb-2 h-1 w-10 rounded-full bg-primary"/><h2 className="text-2xl font-black md:text-3xl">{title}</h2><p className="mt-1.5 text-sm leading-6 text-muted-foreground">{subtitle}</p></div><div className="flex flex-wrap gap-2">{actions}</div></div>{children}</div>;
 }
 
 export function DataTable({ headers, rows }: { headers: React.ReactNode[]; rows: React.ReactNode[][] }) {

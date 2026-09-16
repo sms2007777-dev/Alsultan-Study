@@ -193,6 +193,28 @@
   animation: rise-in 360ms cubic-bezier(.2,.8,.2,1) both;
 }
 
+main :where(section.rounded-lg, section.rounded-xl),
+main :where(div.rounded-lg.border.bg-card, div.rounded-xl.border.bg-card) {
+  border-color: color-mix(in oklab, var(--border) 76%, transparent);
+  box-shadow: var(--shadow-card);
+}
+
+main :where(section.rounded-lg, section.rounded-xl) {
+  border-radius: var(--radius-xl);
+}
+
+main :where(button.rounded-md, button.rounded-lg) {
+  transition: transform 180ms ease, border-color 180ms ease, box-shadow 180ms ease, background-color 180ms ease;
+}
+
+main :where(button.rounded-md, button.rounded-lg):hover {
+  border-color: color-mix(in oklab, var(--primary) 24%, var(--border));
+}
+
+@media (hover: hover) {
+  main :where(button.rounded-md, button.rounded-lg):hover { transform: translateY(-1px); }
+}
+
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { scroll-behavior: auto !important; animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
 }
