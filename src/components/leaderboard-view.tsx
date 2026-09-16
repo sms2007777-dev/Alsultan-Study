@@ -218,7 +218,7 @@ export function LeaderboardView({ userId, roles }: { userId?: string | undefined
 
 const roleLabels: Record<string, string> = {
   main_admin: "المدير الرئيسي", principal: "مدير المدرسة", vice_principal: "وكيل",
-  counselor: "موجه طلابي", teacher: "معلم", administrative_staff: "إداري",
+  counselor: "موجه طلابي", teacher: "معلم", administrative_staff: "إداري", activity_leader: "رائد نشاط",
 };
 
 function StaffRanking({ data, period, base, reportBar }: {
