@@ -251,6 +251,7 @@ function AbsenceTab({ records, loading, onCreate, onEdit, canModify, onAttachmen
   const active = rows.filter((r) => !r.is_cancelled);
   const logicalDays = logicalAbsenceDays(active);
   const logicalPeriods = logicalPeriodAbsences(active);
+  const deletableIds = rows.filter(canDeleteRow).map((r) => r.id);
 
   if (loading) return <Loading />;
 
