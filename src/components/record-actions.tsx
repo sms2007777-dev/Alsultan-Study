@@ -9,7 +9,7 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { formatDate } from "@/components/shared-ui";
-import { adminDeleteRecord, canEditRecord, getEditSettings, getRecordHistory, setRecordCancelled, type RecordEntity } from "@/lib/people-data";
+import { adminDeleteRecord, canEditRecord, deleteOwnRecord, getEditSettings, getRecordHistory, setRecordCancelled, type RecordEntity } from "@/lib/people-data";
 import { confirmAction } from "@/components/ui/confirm-dialog";
 
 const managerRoles = ["main_admin", "principal", "vice_principal"];
@@ -34,9 +34,9 @@ export function CancelledBadge({ reason }: { reason?: string | null }) {
   return <Badge variant="outline" className="border-destructive text-destructive" title={reason ?? undefined}>ملغى</Badge>;
 }
 
-export function RecordActions({ entity, id, isCancelled, canCancel, canRestore, canDelete, invalidate }: {
+export function RecordActions({ entity, id, isCancelled, canCancel, canRestore, canDelete, canSelfDelete, invalidate }: {
   entity: RecordEntity; id: string; isCancelled: boolean;
-  canCancel: boolean; canRestore: boolean; canDelete?: boolean; invalidate: string[][];
+  canCancel: boolean; canRestore: boolean; canDelete?: boolean; canSelfDelete?: boolean; invalidate: string[][];
 }) {
   const qc = useQueryClient();
   const [cancelOpen, setCancelOpen] = useState(false);
@@ -67,7 +67,14 @@ export function RecordActions({ entity, id, isCancelled, canCancel, canRestore, 
     catch (error) { toast.error(error instanceof Error ? error.message : "تعذر حذف السجل"); }
   }
 
+  async function selfDelete() {
+    if (!(await confirmAction({ destructive: true, title: "هل تريد حذف هذا السجل الذي سجّلته؟ لا يمكن التراجع عن الحذف." }))) return;
+    try { await deleteOwnRecord(entity as "attendance" | "lateness", id); notifySuccess("تم حذف السجل بنجاح"); refresh(); }
+    catch (error) { toast.error(error instanceof Error ? error.message : "تعذر حذف السجل"); }
+  }
+
   return <>
+    {canSelfDelete && !canDelete && <Button size="icon" variant="ghost" aria-label="حذف السجل" title="حذف السجل الذي سجلته" onClick={selfDelete}><Trash2 className="size-4 text-destructive" /></Button>}
     {!isCancelled && canCancel && <Button size="icon" variant="ghost" aria-label="تراجع عن السجل" title="تراجع" onClick={() => setCancelOpen(true)}><Undo2 className="size-4 text-destructive" /></Button>}
     {isCancelled && canRestore && <Button size="icon" variant="ghost" aria-label="استعادة السجل" title="استعادة" onClick={restore}><RotateCcw className="size-4" /></Button>}
     {canDelete && <Button size="icon" variant="ghost" aria-label="حذف نهائي" title="حذف نهائي" onClick={hardDelete}><Trash2 className="size-4 text-destructive" /></Button>}
@@ -89,9 +96,9 @@ export function RecordActions({ entity, id, isCancelled, canCancel, canRestore, 
   </>;
 }
 
-export function BulkDeleteBar({ entity, ids, total, onToggleAll, onClear, invalidate, noun = "سجل" }: {
+export function BulkDeleteBar({ entity, ids, total, onToggleAll, onClear, invalidate, noun = "سجل", mode = "admin" }: {
   entity: RecordEntity; ids: string[]; total: number;
-  onToggleAll: (checked: boolean) => void; onClear: () => void; invalidate: string[][]; noun?: string;
+  onToggleAll: (checked: boolean) => void; onClear: () => void; invalidate: string[][]; noun?: string; mode?: "admin" | "self";
 }) {
   const qc = useQueryClient();
   const [busy, setBusy] = useState(false);
@@ -99,12 +106,17 @@ export function BulkDeleteBar({ entity, ids, total, onToggleAll, onClear, invali
 
   async function removeSelected() {
     if (!ids.length) return;
-    const why = window.prompt(`سيتم حذف ${ids.length} ${noun} نهائيًا ولا يمكن التراجع. اكتب سبب الحذف:`);
-    if (why === null) return;
+    let why: string | null = null;
+    if (mode === "self") {
+      if (!(await confirmAction({ destructive: true, title: `سيتم حذف ${ids.length} ${noun} سجّلتها ولا يمكن التراجع. متابعة؟` }))) return;
+    } else {
+      why = window.prompt(`سيتم حذف ${ids.length} ${noun} نهائيًا ولا يمكن التراجع. اكتب سبب الحذف:`);
+      if (why === null) return;
+    }
     setBusy(true);
     let done = 0;
     try {
-      for (const id of ids) { await adminDeleteRecord(entity, id, why); done += 1; }
+      for (const id of ids) { if (mode === "self") await deleteOwnRecord(entity as "attendance" | "lateness", id); else await adminDeleteRecord(entity, id, why ?? undefined); done += 1; }
       notifySuccess("تم الحذف بنجاح", [{ label: "عدد السجلات المحذوفة", value: done }]);
       onClear();
     } catch (error) {

@@ -804,3 +804,8 @@ export async function adminDeleteRecord(entity: RecordEntity | "student_permits"
   const { error } = await supabase.rpc("admin_delete_record", { _entity: entity, _id: id, ...(reason?.trim() ? { _reason: reason.trim() } : {}) });
   if (error) throw error;
 }
+
+export async function deleteOwnRecord(entity: "attendance" | "lateness", id: string) {
+  const { error } = await supabase.rpc("delete_own_attendance_record", { _entity: entity, _id: id });
+  if (error) throw error;
+}

@@ -233,6 +233,7 @@ function AbsenceTab({ records, loading, onCreate, onEdit, canModify, onAttachmen
   const [date, setDate] = useState("");
   const [showCancelled, setShowCancelled] = useState(false);
   const [selected, setSelected] = useState<string[]>([]);
+  const canDeleteRow = (r: AttendanceRecord) => policy.isMainAdmin || Boolean(policy.userId && r.recorded_by === policy.userId);
 
   const rows = useMemo(() => records.filter((r) => {
     if (r.status === "present") return false;
@@ -250,6 +251,7 @@ function AbsenceTab({ records, loading, onCreate, onEdit, canModify, onAttachmen
   const active = rows.filter((r) => !r.is_cancelled);
   const logicalDays = logicalAbsenceDays(active);
   const logicalPeriods = logicalPeriodAbsences(active);
+  const deletableIds = rows.filter(canDeleteRow).map((r) => r.id);
 
   if (loading) return <Loading />;
 
@@ -267,17 +269,18 @@ function AbsenceTab({ records, loading, onCreate, onEdit, canModify, onAttachmen
       <Stat label="بعذر / بدون عذر" value={`${logicalDays.filter((r) => r.status === "excused").length} / ${logicalDays.filter((r) => r.status === "absent").length}`} />
       <Stat label="مجموع درجات الحسم" value={logicalAbsenceDeduction(active)} />
     </div>
-    {policy.isMainAdmin && <BulkDeleteBar entity="attendance" ids={selected.filter((id) => rows.some((r) => r.id === id))} total={rows.length}
-      onToggleAll={(checked) => setSelected(checked ? rows.map((r) => r.id) : [])}
+    {deletableIds.length > 0 && <BulkDeleteBar entity="attendance" mode={policy.isMainAdmin ? "admin" : "self"}
+      ids={selected.filter((id) => deletableIds.includes(id))} total={deletableIds.length}
+      onToggleAll={(checked) => setSelected(checked ? deletableIds : [])}
       onClear={() => setSelected([])} noun="سجل غياب"
       invalidate={[["attendance-records"], ["dashboard"], ["boards"], ["student-profile"], ["cancelled-records"]]} />}
     <DataTable
-      headers={[...(policy.isMainAdmin ? ["تحديد"] : []), "الطالب", "الصف/الفصل", "التاريخ", "نوع العذر", "نوع الغياب", "الحصة", "درجة الحسم", "الملاحظات", "الحالة", "آخر تعديل", "الإجراءات"]}
+      headers={[...(deletableIds.length > 0 ? ["تحديد"] : []), "الطالب", "الصف/الفصل", "التاريخ", "نوع العذر", "نوع الغياب", "الحصة", "درجة الحسم", "الملاحظات", "الحالة", "آخر تعديل", "الإجراءات"]}
       rows={rows.map((r) => {
         const info = studentText(r);
         return [
-          ...(policy.isMainAdmin ? [<Checkbox key="s" aria-label="تحديد السجل" checked={selected.includes(r.id)}
-            onCheckedChange={(v) => setSelected((prev) => (v ? [...new Set([...prev, r.id])] : prev.filter((id) => id !== r.id)))} />] : []),
+          ...(deletableIds.length > 0 ? [canDeleteRow(r) ? <Checkbox key="s" aria-label="تحديد السجل" checked={selected.includes(r.id)}
+            onCheckedChange={(v) => setSelected((prev) => (v ? [...new Set([...prev, r.id])] : prev.filter((id) => id !== r.id)))} /> : <span key="s" />] : []),
           <span key="n"><span className="font-medium">{info.name}</span><span className="block text-xs text-muted-foreground">{info.number}</span></span>,
           `${info.grade} / ${info.className}`,
           r.attendance_date,
@@ -291,7 +294,7 @@ function AbsenceTab({ records, loading, onCreate, onEdit, canModify, onAttachmen
           <span key="a" className="flex gap-1">
             {!r.is_cancelled && canModify(r.recorded_by, r.recorded_at) && <Button size="icon" variant="ghost" onClick={() => onEdit(r)} aria-label="تعديل" title="تعديل"><Pencil className="size-4" /></Button>}
             <RecordActions entity="attendance" id={r.id} isCancelled={r.is_cancelled}
-              canCancel={policy.canCancel(r.recorded_by, r.recorded_at)} canRestore={policy.isAdmin} canDelete={policy.isMainAdmin}
+              canCancel={policy.canCancel(r.recorded_by, r.recorded_at)} canRestore={policy.isAdmin} canDelete={policy.isMainAdmin} canSelfDelete={canDeleteRow(r)}
               invalidate={[["attendance-records"], ["dashboard"], ["boards"], ["student-profile"], ["cancelled-records"]]} />
           </span>,
         ];
@@ -359,7 +362,7 @@ function LatenessTab({ records, loading, onCreate, onEdit, canModify, onAttachme
           <span key="a" className="flex gap-1">
             {!r.is_cancelled && canModify(r.recorded_by, r.created_at) && <Button size="icon" variant="ghost" onClick={() => onEdit(r)} aria-label="تعديل" title="تعديل"><Pencil className="size-4" /></Button>}
             <RecordActions entity="lateness" id={r.id} isCancelled={r.is_cancelled}
-              canCancel={policy.canCancel(r.recorded_by, r.created_at)} canRestore={policy.isAdmin} canDelete={policy.isMainAdmin}
+              canCancel={policy.canCancel(r.recorded_by, r.created_at)} canRestore={policy.isAdmin} canDelete={policy.isMainAdmin} canSelfDelete={Boolean(policy.userId && r.recorded_by === policy.userId)}
               invalidate={[["lateness-records"], ["dashboard"], ["boards"], ["student-profile"], ["cancelled-records"]]} />
           </span>,
         ];

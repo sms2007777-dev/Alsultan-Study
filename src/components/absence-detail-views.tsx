@@ -40,7 +40,7 @@ async function exportExcel(name: string, headers: string[], rows: (string | numb
   XLSX.writeFile(book, `${name}.xlsx`);
 }
 
-export function PeriodAbsenceTab({ records, loading, policy }: { records: AttendanceRecord[]; loading: boolean; policy?: { isMainAdmin: boolean } }) {
+export function PeriodAbsenceTab({ records, loading, policy }: { records: AttendanceRecord[]; loading: boolean; policy?: { isMainAdmin: boolean; userId?: string | undefined } }) {
   const { classes, context, recorder } = useLookups();
   const [selected, setSelected] = useState<string[]>([]);
   const [gradeId, setGradeId] = useState("all");
@@ -71,7 +71,10 @@ export function PeriodAbsenceTab({ records, loading, policy }: { records: Attend
   }).sort((a, b) => b.attendance_date.localeCompare(a.attendance_date) || (a.period_number ?? 0) - (b.period_number ?? 0)), [records, classId, gradeId, period, from, to, search, scopedClasses]);
 
   const headers = ["الطالب", "الصف/الفصل", "التاريخ", "الحصة", "وقت الرصد", "نوع العذر", "السبب", "درجة الحسم", "الراصد", "صفة الراصد"];
-  const canDelete = policy?.isMainAdmin ?? false;
+  const isMainAdmin = policy?.isMainAdmin ?? false;
+  const canDeleteRow = (r: AttendanceRecord) => isMainAdmin || Boolean(policy?.userId && r.recorded_by === policy.userId);
+  const deletableIds = rows.filter(canDeleteRow).map((r) => r.id);
+  const canDelete = deletableIds.length > 0;
   const tableHeaders = canDelete ? ["تحديد", ...headers, "الإجراءات"] : headers;
   const exportRows = rows.map((r) => {
     const who = recorder(r.recorded_by);
@@ -118,15 +121,15 @@ export function PeriodAbsenceTab({ records, loading, policy }: { records: Attend
       <Button variant="outline" onClick={() => window.print()}><Printer /> طباعة</Button>
       <span className="mr-auto text-sm font-bold">{summary}</span>
     </div>
-    {canDelete && <BulkDeleteBar entity="attendance" ids={selected.filter((id) => rows.some((r) => r.id === id))} total={rows.length}
-      onToggleAll={(checked) => setSelected(checked ? rows.map((r) => r.id) : [])}
+    {canDelete && <BulkDeleteBar entity="attendance" mode={isMainAdmin ? "admin" : "self"} ids={selected.filter((id) => deletableIds.includes(id))} total={deletableIds.length}
+      onToggleAll={(checked) => setSelected(checked ? deletableIds : [])}
       onClear={() => setSelected([])} noun="سجل غياب حصة"
       invalidate={[["attendance-records"], ["dashboard"], ["boards"], ["student-profile"], ["cancelled-records"]]} />}
     <DataTable headers={tableHeaders} rows={rows.map((r) => {
       const who = recorder(r.recorded_by);
       return [
-        ...(canDelete ? [<Checkbox key="s" aria-label="تحديد السجل" checked={selected.includes(r.id)}
-          onCheckedChange={(v) => setSelected((prev) => (v ? [...new Set([...prev, r.id])] : prev.filter((id) => id !== r.id)))} />] : []),
+        ...(canDelete ? [canDeleteRow(r) ? <Checkbox key="s" aria-label="تحديد السجل" checked={selected.includes(r.id)}
+          onCheckedChange={(v) => setSelected((prev) => (v ? [...new Set([...prev, r.id])] : prev.filter((id) => id !== r.id)))} /> : <span key="s" />] : []),
         <span key="n"><span className="font-medium">{r.students?.full_name ?? "—"}</span><span className="block text-xs text-muted-foreground">{r.students?.student_number ?? "—"}</span></span>,
         `${r.students?.classes?.grades?.name ?? "—"} / ${r.students?.classes?.name ?? "—"}`,
         r.attendance_date,
@@ -138,7 +141,7 @@ export function PeriodAbsenceTab({ records, loading, policy }: { records: Attend
         who.name,
         <span key="r" className="text-xs text-muted-foreground">{who.role}</span>,
         ...(canDelete ? [<span key="a" className="flex gap-1"><RecordActions entity="attendance" id={r.id} isCancelled={r.is_cancelled}
-          canCancel={false} canRestore={false} canDelete
+          canCancel={false} canRestore={false} canDelete={isMainAdmin} canSelfDelete={canDeleteRow(r)}
           invalidate={[["attendance-records"], ["dashboard"], ["boards"], ["student-profile"], ["cancelled-records"]]} /></span>] : []),
       ];
     })} />
