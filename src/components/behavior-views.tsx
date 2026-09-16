@@ -149,7 +149,7 @@ function ViolationComposer({ userId, students, types, onSaved }: {
     for (const s of students) {
       if (s.classes?.grade_id && s.classes.grades?.name && !map.has(s.classes.grade_id)) map.set(s.classes.grade_id, s.classes.grades.name);
     }
-    return Array.from(map.entries()).map(([id, name]) => ({ id, name }));
+    return sortGradeNames(Array.from(map.entries()).map(([id, name]) => ({ id, name })), (g) => g.name);
   }, [students]);
 
   const classOptions = useMemo(() => {

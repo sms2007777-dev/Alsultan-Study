@@ -68,7 +68,7 @@ export function DisciplineView() {
   const filters: DisciplineFilters = { period, gradeName, classId, countExcused, excuseView };
   const { result, isLoading, data } = useDisciplineData(filters);
 
-  const grades = useMemo(() => [...new Set((data?.classes ?? []).map((c) => c.grades?.name ?? "—"))], [data]);
+  const grades = useMemo(() => [...new Set((data?.classes ?? []).map((c) => c.grades?.name ?? "—"))].sort((a, b) => gradeOrderOf(a) - gradeOrderOf(b)), [data]);
   const classOptions = useMemo(() => (data?.classes ?? []).filter((c) => gradeName === "all" || (c.grades?.name ?? "—") === gradeName), [data, gradeName]);
 
   function toggleExcused(value: boolean) {
