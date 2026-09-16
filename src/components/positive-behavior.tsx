@@ -12,7 +12,7 @@ import { Switch } from "@/components/ui/switch";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { DataTable, Empty, Loading, Module, formatDate } from "@/components/shared-ui";
+import { DataTable, Empty, Loading, Module, SearchField, formatDate } from "@/components/shared-ui";
 import { CancelledBadge, RecordActions, useRecordPolicy } from "@/components/record-actions";
 import { TypesManager } from "@/components/behavior-views";
 import { getExcuseUrl, uploadExcuseFile } from "@/lib/school-data";
@@ -176,7 +176,7 @@ export function PositiveModule({ userId, canManage = false, roles = [] }: { user
 
       <TabsContent value="records" className="space-y-4 max-w-full overflow-hidden">
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
-          <Input placeholder="بحث باسم الطالب أو رقمه" value={filters.search} onChange={(e) => setFilters({ ...filters, search: e.target.value })} className="min-w-0" />
+          <SearchField placeholder="بحث باسم الطالب أو رقمه" value={filters.search} onChange={(v) => setFilters({ ...filters, search: v })} className="min-w-0" />
           <Select value={filters.classId} onValueChange={(v) => setFilters({ ...filters, classId: v })}>
             <SelectTrigger className="min-w-0"><SelectValue placeholder="الفصل" /></SelectTrigger>
             <SelectContent><SelectItem value="all">كل الفصول</SelectItem>{classOptions.map(([id, label]) => <SelectItem key={id} value={id}>{label}</SelectItem>)}</SelectContent>

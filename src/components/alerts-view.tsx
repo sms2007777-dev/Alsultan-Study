@@ -7,6 +7,7 @@ import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { SearchField } from "@/components/shared-ui";
 import { notifySuccess, notifyError } from "@/lib/action-feedback";
 
 export type AlertKind = "attendance" | "violation" | "participation" | "tanafas" | "other";
@@ -139,7 +140,7 @@ export function AlertsView({ userId }: { userId: string | undefined }) {
       </div>
       <div>
         <Label>بحث (اسم الطالب أو الفصل)</Label>
-        <Input className="mt-2" value={search} onChange={(e) => setSearch(e.target.value)} placeholder="اكتب للبحث" />
+        <SearchField className="mt-2" value={search} onChange={setSearch} placeholder="اكتب للبحث" />
       </div>
       <div className="flex items-end">
         <Button variant={unreadOnly ? "secondary" : "outline"} className="w-full" onClick={() => setUnreadOnly(!unreadOnly)}>

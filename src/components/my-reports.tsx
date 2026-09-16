@@ -6,7 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { DataTable, Empty, Loading, Module } from "@/components/shared-ui";
+import { DataTable, Empty, Loading, Module, SearchField } from "@/components/shared-ui";
 import { getClassList } from "@/lib/people-data";
 import { getMyRecords, myRecordKindLabels, type MyRecordKind, type MyRecordRow } from "@/lib/my-reports-data";
 import { downloadOfficialReport, printOfficialReport } from "@/lib/official-pdf";
@@ -116,7 +116,7 @@ export function MyReportsView({ userId, canSeeAll, teacherName }: { userId: stri
       <div><Label>نوع السجل</Label><Select value={kind} onValueChange={(v) => { setKind(v as typeof kind); setVisible(PAGE); }}><SelectTrigger className="mt-2"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="all">الكل</SelectItem>{kinds.map((k) => <SelectItem key={k} value={k}>{myRecordKindLabels[k]}</SelectItem>)}</SelectContent></Select></div>
       <div><Label>الصف</Label><Select value={gradeName} onValueChange={(v) => { setGradeName(v); setClassName("all"); setVisible(PAGE); }}><SelectTrigger className="mt-2"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="all">كل الصفوف</SelectItem>{grades.map((g) => <SelectItem key={g} value={g}>{g}</SelectItem>)}</SelectContent></Select></div>
       <div><Label>الفصل</Label><Select value={className} onValueChange={(v) => { setClassName(v); setVisible(PAGE); }}><SelectTrigger className="mt-2"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="all">كل الفصول</SelectItem>{classOptions.map((c) => <SelectItem key={c} value={c}>{c}</SelectItem>)}</SelectContent></Select></div>
-      <div><Label>الطالب (الاسم أو الرقم)</Label><Input className="mt-2" value={search} onChange={(e) => { setSearch(e.target.value); setVisible(PAGE); }} placeholder="ابحث باسم الطالب أو رقمه" /></div>
+      <div><Label>الطالب (الاسم أو الرقم)</Label><SearchField className="mt-2" value={search} onChange={(v) => { setSearch(v); setVisible(PAGE); }} placeholder="ابحث باسم الطالب أو رقمه" /></div>
       <div><Label>من تاريخ</Label><Input className="mt-2" type="date" value={from} onChange={(e) => setFrom(e.target.value)} /></div>
       <div><Label>إلى تاريخ</Label><Input className="mt-2" type="date" value={to} onChange={(e) => setTo(e.target.value)} /></div>
     </div>

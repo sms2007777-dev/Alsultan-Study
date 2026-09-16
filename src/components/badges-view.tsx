@@ -12,7 +12,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { DataTable, Loading, Module, formatDate } from "@/components/shared-ui";
+import { DataTable, Loading, Module, SearchField, formatDate } from "@/components/shared-ui";
 import { getMyAssignedClasses } from "@/lib/people-data";
 import {
   awardBadge, deleteAutoRule, getBadgeData, revokeBadge, saveAutoRule, saveBadge, setBadgeActive,
@@ -141,7 +141,7 @@ export function BadgesView({ userId, roles }: { userId?: string | undefined; rol
           </div>
           <div>
             <Label>بحث عن الطالب</Label>
-            <Input className="mt-2" value={search} onChange={(e) => setSearch(e.target.value)} placeholder={selectedGradeId ? "الاسم أو رقم الطالب داخل الصف" : "اختر الصف أولاً"} disabled={!selectedGradeId} />
+            <SearchField className="mt-2" value={search} onChange={setSearch} placeholder={selectedGradeId ? "الاسم أو رقم الطالب داخل الصف" : "اختر الصف أولاً"} disabled={!selectedGradeId} />
           </div>
           <div className="md:col-span-2">
             <Label>الطالب</Label>

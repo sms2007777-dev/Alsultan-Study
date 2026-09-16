@@ -9,7 +9,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { DataTable, Empty, Loading, Module } from "@/components/shared-ui";
+import { DataTable, Empty, Loading, Module, SearchField } from "@/components/shared-ui";
 import { getStudentsForClass } from "@/lib/school-data";
 import { sortByArabicName } from "@/lib/people-data";
 import {
@@ -136,7 +136,7 @@ function RecordTab({ userId, canSeeAll }: { userId: string; canSeeAll: boolean }
       <div><Label>الصف</Label><Select value={gradeName} onValueChange={(v) => { setGradeName(v); setClassId(""); }}><SelectTrigger className="mt-2"><SelectValue placeholder="اختر الصف" /></SelectTrigger><SelectContent>{grades.map((g) => <SelectItem key={g} value={g}>{g}</SelectItem>)}</SelectContent></Select></div>
       <div><Label>الفصل</Label><Select value={classId} onValueChange={setClassId}><SelectTrigger className="mt-2"><SelectValue placeholder="اختر الفصل" /></SelectTrigger><SelectContent>{classOptions.map((c) => <SelectItem key={c.id} value={c.id}>{c.gradeName ? `${c.gradeName} / ${c.name}` : c.name}</SelectItem>)}</SelectContent></Select></div>
       <div><Label>التاريخ</Label><Input className="mt-2" type="date" value={date} onChange={(e) => setDate(e.target.value)} /></div>
-      <div><Label>بحث عن طالب</Label><div className="relative mt-2"><Search className="pointer-events-none absolute right-3 top-2.5 size-4 text-muted-foreground" /><Input className="pr-9" value={search} onChange={(e) => setSearch(e.target.value)} placeholder="الاسم أو رقم الطالب" /></div></div>
+      <div><Label>بحث عن طالب</Label><SearchField className="mt-2" value={search} onChange={setSearch} placeholder="الاسم أو رقم الطالب" /></div>
     </div>
 
     {!classId ? <Empty title="اختر الصف ثم الفصل" subtitle="ستظهر قائمة الطلاب مباشرة للرصد السريع بنقرة واحدة." /> : studentsQuery.isLoading ? <Loading /> : <>

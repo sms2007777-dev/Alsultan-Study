@@ -6,7 +6,7 @@ import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { DataTable, Loading } from "@/components/shared-ui";
+import { DataTable, Loading, SearchField } from "@/components/shared-ui";
 import { getStaffDirectory, getClassList, getSchoolContext, getStudentList } from "@/lib/people-data";
 import { roleLabels } from "@/lib/school-data";
 import { downloadOfficialReport } from "@/lib/official-pdf";
@@ -105,7 +105,7 @@ export function PeriodAbsenceTab({ records, loading }: { records: AttendanceReco
       <div><Label>الحصة</Label><Select value={period} onValueChange={setPeriod}><SelectTrigger className="mt-2"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="all">كل الحصص</SelectItem>{[1, 2, 3, 4, 5, 6, 7].map((p) => <SelectItem key={p} value={String(p)}>{periodLabels[p]}</SelectItem>)}</SelectContent></Select></div>
       <div><Label>من تاريخ</Label><Input className="mt-2" type="date" value={from} onChange={(e) => setFrom(e.target.value)} /></div>
       <div><Label>إلى تاريخ</Label><Input className="mt-2" type="date" value={to} onChange={(e) => setTo(e.target.value)} /></div>
-      <div><Label>بحث بالطالب</Label><Input className="mt-2" placeholder="الاسم أو رقم الطالب" value={search} onChange={(e) => setSearch(e.target.value)} /></div>
+      <div><Label>بحث بالطالب</Label><SearchField className="mt-2" placeholder="الاسم أو رقم الطالب" value={search} onChange={setSearch} /></div>
     </div>
     <div className="mb-4 flex flex-wrap items-center gap-2">
       <Button onClick={() => exportExcel("غياب الحصص", headers, exportRows)}><FileSpreadsheet /> Excel</Button>
@@ -280,7 +280,7 @@ export function NoAbsenceTab({ records, loading }: { records: AttendanceRecord[]
       <div><Label>نوع الحصر</Label><Select value={scope} onValueChange={(v) => setScope(v as "all" | "full" | "period")}><SelectTrigger className="mt-2"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="all">بدون أي غياب</SelectItem><SelectItem value="full">بدون غياب يوم كامل</SelectItem><SelectItem value="period">بدون غياب حصص</SelectItem></SelectContent></Select></div>
       <div><Label>من تاريخ</Label><Input className="mt-2" type="date" value={from} onChange={(e) => setFrom(e.target.value)} /></div>
       <div><Label>إلى تاريخ</Label><Input className="mt-2" type="date" value={to} onChange={(e) => setTo(e.target.value)} /></div>
-      <div><Label>بحث بالطالب</Label><Input className="mt-2" placeholder="الاسم أو رقم الطالب" value={search} onChange={(e) => setSearch(e.target.value)} /></div>
+      <div><Label>بحث بالطالب</Label><SearchField className="mt-2" placeholder="الاسم أو رقم الطالب" value={search} onChange={setSearch} /></div>
     </div>
     <div className="mb-4 flex flex-wrap items-center gap-2">
       <Button onClick={() => exportExcel("الطلاب بدون غياب", headers, exportRows)}><FileSpreadsheet /> Excel</Button>

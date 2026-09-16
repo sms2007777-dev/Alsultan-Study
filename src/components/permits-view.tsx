@@ -11,7 +11,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { Loading, Module } from "@/components/shared-ui";
+import { Loading, Module, SearchField } from "@/components/shared-ui";
 import { getStudentList, getClassList } from "@/lib/people-data";
 import { listPermits, savePermit, deletePermit, permitKindLabels, permitTypeLabels, type PermitKind, type PermitType } from "@/lib/permits-data";
 
@@ -121,7 +121,7 @@ export function PermitsView({ userId }: { userId?: string | undefined }) {
       <div className="mb-4 grid gap-3 rounded-lg border bg-card p-4 md:grid-cols-2">
         <div>
           <Label>بحث باسم الطالب</Label>
-          <div className="relative mt-2"><Search className="pointer-events-none absolute right-3 top-2.5 size-4 text-muted-foreground" /><Input className="pr-9" value={search} onChange={(e) => setSearch(e.target.value)} placeholder="اكتب اسم الطالب" /></div>
+          <SearchField className="mt-2" value={search} onChange={setSearch} placeholder="اكتب اسم الطالب" />
         </div>
         <div>
           <Label>الفصل</Label>
