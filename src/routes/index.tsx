@@ -2,7 +2,7 @@ import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useEffect, useState, type FormEvent } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { GraduationCap, LockKeyhole, MailCheck, ShieldCheck } from "lucide-react";
+import { LockKeyhole, MailCheck, ShieldCheck } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { requestLoginOtp, checkOtpAllowed, recordOtpVerification } from "@/lib/auth.functions";
 import { getPublicSchoolBranding } from "@/lib/branding.functions";
