@@ -6,7 +6,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   UserX,
 
-  Activity, AlertTriangle, Award, Bell, BookOpenCheck, CheckCircle2, ChevronLeft, ClipboardCheck,
+  Activity, AlertTriangle, ArrowRight, Award, Bell, BookOpenCheck, CheckCircle2, ChevronLeft, ClipboardCheck,
   Clock3, FileDown, FileSpreadsheet, FolderKanban, GraduationCap, Menu, MessageCircle,
   Moon, Plus, Settings, ShieldCheck, Sparkles, Sun, Upload, UserRoundCheck, Users, Download, ImagePlus, Trash2,
   Undo2, Trophy, Medal, Hand,
@@ -155,6 +155,25 @@ export function SchoolPlatform() {
 
   const title = navigation.find((item) => item.id === section)?.label ?? "نظرة عامة";
 
+  function openSection(nextSection: Section) {
+    if (nextSection === section) return;
+    const url = new URL(window.location.href);
+    if (nextSection === "dashboard") url.searchParams.delete("s"); else url.searchParams.set("s", nextSection);
+    window.history.pushState({ ...window.history.state, schoolSection: true }, "", url.toString());
+    setSection(nextSection);
+  }
+
+  function goBack() {
+    if (window.history.state?.schoolSection) {
+      window.history.back();
+      return;
+    }
+    const url = new URL(window.location.href);
+    url.searchParams.delete("s");
+    window.history.replaceState(window.history.state, "", url.toString());
+    setSection("dashboard");
+  }
+
   async function signOut() {
     await queryClient.cancelQueries();
     queryClient.clear();
@@ -165,12 +184,13 @@ export function SchoolPlatform() {
   }
   return <div dir="rtl" className="min-h-screen bg-background text-foreground">
     <aside className="fixed inset-y-0 right-0 z-40 hidden w-72 border-l border-sidebar-border bg-sidebar text-sidebar-foreground shadow-[var(--shadow-overlay)] lg:block">
-      <Sidebar logoUrl={logoQuery.data} schoolName={data?.school?.name} profileName={profile?.full_name} role={role ? roleLabels[role] : ""} roleCode={role} roles={roles} canTanafas={canTanafas} section={section} setSection={setSection} signOut={signOut} />
+      <Sidebar logoUrl={logoQuery.data} schoolName={data?.school?.name} profileName={profile?.full_name} role={role ? roleLabels[role] : ""} roleCode={role} roles={roles} canTanafas={canTanafas} section={section} setSection={openSection} signOut={signOut} />
     </aside>
-    <Sheet open={mobileNav} onOpenChange={setMobileNav}><SheetContent side="right" className="w-72 p-0"><SheetHeader className="sr-only"><SheetTitle>التنقل</SheetTitle></SheetHeader><Sidebar logoUrl={logoQuery.data} schoolName={data?.school?.name} profileName={profile?.full_name} role={role ? roleLabels[role] : ""} roleCode={role} roles={roles} canTanafas={canTanafas} section={section} setSection={(value) => { setSection(value); setMobileNav(false); }} signOut={signOut} /></SheetContent></Sheet>
+    <Sheet open={mobileNav} onOpenChange={setMobileNav}><SheetContent side="right" className="w-72 p-0"><SheetHeader className="sr-only"><SheetTitle>التنقل</SheetTitle></SheetHeader><Sidebar logoUrl={logoQuery.data} schoolName={data?.school?.name} profileName={profile?.full_name} role={role ? roleLabels[role] : ""} roleCode={role} roles={roles} canTanafas={canTanafas} section={section} setSection={(value) => { openSection(value); setMobileNav(false); }} signOut={signOut} /></SheetContent></Sheet>
     <div className="lg:ms-72">
       <header className="sticky top-0 z-30 flex h-[72px] items-center gap-3 border-b border-border/60 bg-background/80 px-4 shadow-sm backdrop-blur-xl md:px-8">
         <Button variant="ghost" size="icon" className="lg:hidden" onClick={() => setMobileNav(true)} aria-label="فتح القائمة"><Menu /></Button>
+        {section !== "dashboard" && <Button variant="outline" size="icon" onClick={goBack} aria-label="العودة" title="العودة"><ArrowRight /></Button>}
         <div className="min-w-0"><p className="truncate text-xs font-medium text-muted-foreground">منصة السلطان الذكية</p><h1 className="truncate text-lg font-black">{title}</h1></div>
         <div className="ms-auto flex items-center gap-1 rounded-xl border border-border/60 bg-card/70 p-1 shadow-sm">
           <Button variant="ghost" size="icon" onClick={() => step(-1)} aria-label="تصغير الخط"><span className="text-xs font-black">أ-</span></Button>
@@ -181,7 +201,7 @@ export function SchoolPlatform() {
       </header>
       <main className="mx-auto max-w-[1500px] p-4 pb-10 md:p-8">
         {dashboard.isLoading ? <Loading /> : dashboard.error ? <Empty title="تعذر تحميل البيانات" subtitle="تحقق من الاتصال ثم حاول مجددًا." /> : <>
-          {section === "dashboard" && <Dashboard data={data} onAction={setDialog} navigate={setSection} {...(profile?.id ? { userId: profile.id } : {})} {...(role ? { role } : {})} />}
+          {section === "dashboard" && <Dashboard data={data} onAction={setDialog} navigate={openSection} {...(profile?.id ? { userId: profile.id } : {})} {...(role ? { role } : {})} />}
           {section === "discipline" && <DisciplineView />}
           {section === "alerts" && <AlertsView userId={profile?.id} />}
           {section === "attendance" && <AttendanceModule {...(profile?.id ? { userId: profile.id } : {})} {...(role ? { role } : {})} />}
