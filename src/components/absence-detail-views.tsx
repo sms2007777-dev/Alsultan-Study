@@ -157,13 +157,13 @@ export function DailyAbsenceBoard({ records, loading }: { records: AttendanceRec
       name: c.name,
       fullDay,
       periodsMissed,
+      names: fullDay.map((r) => r.students?.full_name ?? "—"),
       periodsText: [...new Set(periodsMissed.map((r) => r.period_number).filter(Boolean))].sort((a, b) => (a ?? 0) - (b ?? 0)).map((p) => periodLabels[p as number] ?? `الحصة ${p}`).join("، ") || "—",
-      namesText: fullDay.map((r) => r.students?.full_name ?? "—").join("، ") || "—",
     };
   }).filter((c) => c.fullDay.length || c.periodsMissed.length);
 
   const headers = ["الصف", "الفصل", "غياب يوم كامل", "أسماء الغائبين", "سجلات غياب الحصص", "الحصص المفقودة"];
-  const exportRows = board.map((c) => [c.grade, c.name, c.fullDay.length, c.namesText, c.periodsMissed.length, c.periodsText] as (string | number)[]);
+  const exportRows = board.map((c) => [c.grade, c.name, c.fullDay.length, c.names.join("، ") || "—", c.periodsMissed.length, c.periodsText] as (string | number)[]);
   const summary = `التاريخ: ${date} · غياب يوم كامل: ${board.reduce((s, c) => s + c.fullDay.length, 0)} · غياب حصص: ${board.reduce((s, c) => s + c.periodsMissed.length, 0)}`;
 
   async function pdf() {
