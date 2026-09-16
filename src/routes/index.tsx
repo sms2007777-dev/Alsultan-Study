@@ -9,6 +9,7 @@ import { getPublicSchoolBranding } from "@/lib/branding.functions";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import officialLogoAsset from "@/assets/sultan-smart-official-logo.png.asset.json";
 
 export const Route = createFileRoute("/")({
   head: () => ({ meta: [
@@ -117,7 +118,7 @@ function Index() {
     <section className="relative hidden overflow-hidden bg-[image:var(--gradient-hero)] p-12 text-primary-foreground lg:flex lg:flex-col lg:justify-between xl:p-16">
       <div className="absolute inset-0 opacity-[.08] school-pattern" />
       <div className="absolute inset-x-0 top-0 h-52 bg-gradient-to-b from-card/10 to-transparent" />
-      <div className="relative flex items-center gap-4"><BrandMark logoUrl={branding.logoUrl} dark/><div><p className="text-xl font-black">{branding.name}</p><p className="mt-0.5 text-sm opacity-70">منصة السلطان الذكية</p></div></div>
+      <div className="relative flex items-center gap-5"><BrandMark logoUrl={branding.logoUrl} dark/><div><p className="text-xl font-black">{branding.name}</p><p className="mt-0.5 text-sm opacity-70">منصة السلطان الذكية</p></div></div>
       <div className="relative max-w-xl"><div className="mb-5 inline-flex items-center gap-2 rounded-full border border-primary-foreground/20 bg-primary-foreground/10 px-3 py-1.5 text-xs font-bold backdrop-blur"><span className="size-1.5 rounded-full bg-sidebar-primary"/>بيانات واضحة · قرارات أسرع · رعاية أفضل</div><h1 className="text-5xl font-black leading-tight xl:text-6xl">كل يوم دراسي<br/>في صورة واحدة.</h1><p className="mt-6 max-w-lg text-lg leading-8 opacity-75">إدارة الحضور والسلوك والإحالات والتواصل مع أولياء الأمور من مساحة عربية آمنة ومترابطة.</p></div>
       <div className="relative flex gap-6 text-sm opacity-80"><span className="flex items-center gap-2"><ShieldCheck className="size-4"/>صلاحيات دقيقة</span><span className="flex items-center gap-2"><LockKeyhole className="size-4"/>سجل أمني كامل</span></div>
     </section>
@@ -166,7 +167,8 @@ function Index() {
 }
 
 function BrandMark({ logoUrl, dark = false }: { logoUrl: string | null; dark?: boolean }) {
-  return logoUrl
-    ? <img src={logoUrl} alt="شعار المدرسة" className="size-14 rounded-xl border border-border/50 bg-card object-contain p-1 shadow-md" />
-    : <div className={`grid size-12 place-items-center rounded-xl shadow-md ${dark ? "border border-primary-foreground/25 bg-primary-foreground/10" : "bg-primary text-primary-foreground"}`}><GraduationCap/></div>;
+  return <div className={`relative shrink-0 rounded-xl border p-2 shadow-md ${dark ? "border-primary-foreground/20 bg-card/95" : "border-border/60 bg-card"}`}>
+    <img src={officialLogoAsset.url} alt="شعار منصة السلطان الذكية" className="h-20 w-24 object-contain sm:h-24 sm:w-28" />
+    {logoUrl && <img src={logoUrl} alt="شعار المدرسة" className="absolute -bottom-2 -start-2 size-9 rounded-lg border border-border bg-card object-contain p-1 shadow-md" />}
+  </div>;
 }
