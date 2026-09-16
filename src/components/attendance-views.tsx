@@ -233,6 +233,7 @@ function AbsenceTab({ records, loading, onCreate, onEdit, canModify, onAttachmen
   const [date, setDate] = useState("");
   const [showCancelled, setShowCancelled] = useState(false);
   const [selected, setSelected] = useState<string[]>([]);
+  const canDeleteRow = (r: AttendanceRecord) => policy.isMainAdmin || Boolean(policy.userId && r.recorded_by === policy.userId);
 
   const rows = useMemo(() => records.filter((r) => {
     if (r.status === "present") return false;
