@@ -392,6 +392,19 @@ function QuickTab({ classes, students, grades, userId, onSaved, attendance, late
   const classStudents = students.filter((s) => s.class_id === classId && s.status === "active");
   const toggle = (id: string) => setSelected((prev) => prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]);
 
+  // السجلات المحفوظة مسبقًا لهذا الفصل والتاريخ — تُعرض وتمنع إعادة الرصد المكرر
+  const existing = new Map<string, string>();
+  if (classId && date) {
+    attendance.forEach((r) => {
+      if (r.class_id === classId && r.attendance_date === date && r.status !== "present" && !existing.has(r.student_id))
+        existing.set(r.student_id, r.status === "excused" ? "غائب بعذر" : "غائب");
+    });
+    lateness.forEach((r) => {
+      if (r.class_id === classId && r.late_date === date && !existing.has(r.student_id))
+        existing.set(r.student_id, "متأخر");
+    });
+  }
+
   async function submit() {
     if (!userId) { toast.error("تعذر التعرف على المستخدم"); return; }
     if (!classId || selected.length === 0) { toast.error("اختر الفصل وحدد الطلاب"); return; }
