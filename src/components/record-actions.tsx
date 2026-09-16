@@ -89,6 +89,41 @@ export function RecordActions({ entity, id, isCancelled, canCancel, canRestore, 
   </>;
 }
 
+export function BulkDeleteBar({ entity, ids, total, onToggleAll, onClear, invalidate, noun = "سجل" }: {
+  entity: RecordEntity; ids: string[]; total: number;
+  onToggleAll: (checked: boolean) => void; onClear: () => void; invalidate: string[][]; noun?: string;
+}) {
+  const qc = useQueryClient();
+  const [busy, setBusy] = useState(false);
+  const allSelected = total > 0 && ids.length === total;
+
+  async function removeSelected() {
+    if (!ids.length) return;
+    const why = window.prompt(`سيتم حذف ${ids.length} ${noun} نهائيًا ولا يمكن التراجع. اكتب سبب الحذف:`);
+    if (why === null) return;
+    setBusy(true);
+    let done = 0;
+    try {
+      for (const id of ids) { await adminDeleteRecord(entity, id, why); done += 1; }
+      notifySuccess("تم الحذف بنجاح", [{ label: "عدد السجلات المحذوفة", value: done }]);
+      onClear();
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "تعذر حذف السجلات", { description: done ? `تم حذف ${done} سجل قبل توقف العملية` : undefined });
+    }
+    for (const key of invalidate) qc.invalidateQueries({ queryKey: key });
+    setBusy(false);
+  }
+
+  return <div className="mb-3 flex flex-wrap items-center gap-2 rounded-lg border bg-muted/40 p-3">
+    <Button size="sm" variant="outline" onClick={() => onToggleAll(!allSelected)}>{allSelected ? "إلغاء تحديد الكل" : "تحديد الكل"}</Button>
+    <span className="text-sm font-medium">المحدد: {ids.length} من {total}</span>
+    <Button size="sm" variant="destructive" className="mr-auto" disabled={!ids.length || busy} onClick={removeSelected}>
+      <Trash2 className="size-4" /> {busy ? "جارٍ الحذف…" : `حذف المحدد (${ids.length})`}
+    </Button>
+    {ids.length > 0 && <Button size="sm" variant="ghost" onClick={onClear}>إلغاء التحديد</Button>}
+  </div>;
+}
+
 const actionLabels: Record<string, string> = {
   insert: "إضافة", update: "تعديل", delete: "حذف",
 };
