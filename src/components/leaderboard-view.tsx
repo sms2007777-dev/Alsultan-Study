@@ -13,6 +13,8 @@ import { DataTable, Loading, Module, formatDate } from "@/components/shared-ui";
 import { getBadgeData, getSavedReports, periodLabels, periodStart, saveReportRecord, type PeriodKey } from "@/lib/badges-data";
 import { getSchoolContext, getTeacherRankingData, teacherPointLabels, type TeacherPointWeights } from "@/lib/people-data";
 import { downloadOfficialReport, previewOfficialReport, printOfficialReport, type OfficialReportOptions } from "@/lib/official-pdf";
+import { DirectorateBoardContent } from "@/components/directorate-view";
+
 import { logicalPeriodAbsences } from "@/lib/attendance-analytics";
 
 const medals = ["🥇", "🥈", "🥉"];
@@ -145,7 +147,9 @@ export function LeaderboardView({ userId, roles }: { userId?: string | undefined
         <TabsTrigger value="classes">ترتيب الفصول</TabsTrigger>
         {ranking.data?.enabled && <TabsTrigger value="staff">ترتيب المعلمين</TabsTrigger>}
         {isAdmin && <TabsTrigger value="admin">إحصائيات المدير</TabsTrigger>}
+        {isAdmin && <TabsTrigger value="directorate">لوحة المديرية</TabsTrigger>}
         {isAdmin && <TabsTrigger value="reports">التقارير الرسمية</TabsTrigger>}
+
       </TabsList>
 
       <TabsContent value="students">
