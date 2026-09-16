@@ -137,6 +137,9 @@ export function PeriodAbsenceTab({ records, loading, policy }: { records: Attend
         r.deduction_points ?? 0,
         who.name,
         <span key="r" className="text-xs text-muted-foreground">{who.role}</span>,
+        ...(canDelete ? [<span key="a" className="flex gap-1"><RecordActions entity="attendance" id={r.id} isCancelled={r.is_cancelled}
+          canCancel={false} canRestore={false} canDelete
+          invalidate={[["attendance-records"], ["dashboard"], ["boards"], ["student-profile"], ["cancelled-records"]]} /></span>] : []),
       ];
     })} />
   </div>;
