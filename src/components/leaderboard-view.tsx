@@ -195,7 +195,12 @@ export function LeaderboardView({ userId, roles }: { userId?: string | undefined
         </div>
       </TabsContent>}
 
+      {isAdmin && <TabsContent value="directorate">
+        <DirectorateEmbedded />
+      </TabsContent>}
+
       {isAdmin && <TabsContent value="reports">
+
         <div className="space-y-6">
           <div><h3 className="mb-2 font-bold">تقرير المتصدرين</h3>{reportBar(studentsReport)}</div>
           <div><h3 className="mb-2 font-bold">تقرير الفصول</h3>{reportBar(classesReport)}</div>
