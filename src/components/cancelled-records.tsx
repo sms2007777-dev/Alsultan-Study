@@ -5,12 +5,12 @@ import { RotateCcw } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import { Input } from "@/components/ui/input";
+
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { DataTable, Empty, Loading, Module, formatDate } from "@/components/shared-ui";
+import { DataTable, Empty, Loading, Module, SearchField, formatDate } from "@/components/shared-ui";
 import { RecordHistoryDialog } from "@/components/record-actions";
 import {
   entityLabels, getCancelledRecords, getEditSettings, getSchoolContext, saveEditSettings, setRecordCancelled,
@@ -54,7 +54,7 @@ export function CancelledRecordsView({ userId, canManage }: { userId: string | u
 
       <TabsContent value="cancelled" className="space-y-4">
         <div className="grid gap-3 sm:grid-cols-2">
-          <Input placeholder="بحث بالطالب أو السبب أو المستخدم" value={search} onChange={(e) => setSearch(e.target.value)} />
+          <SearchField placeholder="بحث بالطالب أو السبب أو المستخدم" value={search} onChange={setSearch} />
           <Select value={entity} onValueChange={setEntity}>
             <SelectTrigger><SelectValue /></SelectTrigger>
             <SelectContent>

@@ -10,7 +10,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { DataTable, Empty, Loading, Module, downloadTemplate, exportSheet, readSheet } from "@/components/shared-ui";
+import { DataTable, Empty, Loading, Module, SearchField, downloadTemplate, exportSheet, readSheet } from "@/components/shared-ui";
 import {
   createClassRow, createStudentRow, createSubject, deleteClassRow, deleteStudentRow, ensureClass,
   getClassList, getSchoolContext, getStaffList, getStudentList, getSubjects, getTeacherList, gradeCodeMap, parseGradeLevel,
@@ -283,7 +283,7 @@ export function StudentsView() {
     </div>
 
     <div className="mb-4">
-      <Input placeholder="بحث بالاسم أو رقم الطالب أو رقم الهوية" value={search} onChange={(e) => setSearch(e.target.value)} />
+      <SearchField placeholder="بحث بالاسم أو رقم الطالب أو رقم الهوية" value={search} onChange={setSearch} />
     </div>
     <div className="mb-3 flex flex-wrap items-center gap-3">
       <label className="flex items-center gap-2 text-sm">

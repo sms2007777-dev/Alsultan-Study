@@ -11,7 +11,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { DataTable, Empty, Loading, Module, exportSheet, formatDate } from "@/components/shared-ui";
+import { DataTable, Empty, Loading, Module, SearchField, exportSheet, formatDate } from "@/components/shared-ui";
 import { confirmAction } from "@/components/ui/confirm-dialog";
 import { runAction } from "@/lib/action-feedback";
 import { downloadOfficialReport, printOfficialReport } from "@/lib/official-pdf";
@@ -311,7 +311,7 @@ function RecordTab({ data, computed, userId }: { data: TanafasData; computed: Ta
 
     {!outcomeId || !indicators.length ? <Empty title="اختر ناتج التعلم للبدء" subtitle="الصف ← المادة / المجال ← المجال الفرعي ← ناتج التعلم ← رصد الطلاب." /> : <>
       <div className="space-y-3 rounded-lg border bg-muted/40 p-3">
-        <div className="relative"><Search className="absolute right-3 top-2.5 size-4 text-muted-foreground" /><Input className="pr-9" placeholder="بحث باسم الطالب أو رقمه" value={search} onChange={(e) => setSearch(e.target.value)} /></div>
+        <SearchField placeholder="بحث باسم الطالب أو رقمه" value={search} onChange={setSearch} />
         <div className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap">
           <Button variant="outline" size="sm" onClick={() => setSelected(new Set(students.map((s) => s.id)))}>تحديد الجميع</Button>
           <Button variant="outline" size="sm" onClick={() => setSelected(new Set())}>مسح التحديد</Button>
@@ -509,7 +509,7 @@ function StudentTab({ data, computed }: { data: TanafasData; computed: TanafasCo
     <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
       <div><Label>الصف</Label><Select value={gradeName} onValueChange={(v) => { setGradeName(v); setClassId("all"); setStudentId(""); }}><SelectTrigger><SelectValue /></SelectTrigger><SelectContent><SelectItem value="all">كل الصفوف</SelectItem>{gradeNames.map((g) => <SelectItem key={g} value={g}>{g}</SelectItem>)}</SelectContent></Select></div>
       <div><Label>الفصل</Label><Select value={classId} onValueChange={(v) => { setClassId(v); setStudentId(""); }}><SelectTrigger><SelectValue /></SelectTrigger><SelectContent><SelectItem value="all">كل الفصول</SelectItem>{classOptions.map(([id, name]) => <SelectItem key={id} value={id}>{name}</SelectItem>)}</SelectContent></Select></div>
-      <div><Label>بحث بالاسم</Label><Input placeholder="اسم الطالب أو رقمه" value={search} onChange={(e) => setSearch(e.target.value)} /></div>
+      <div><Label>بحث بالاسم</Label><SearchField placeholder="اسم الطالب أو رقمه" value={search} onChange={setSearch} /></div>
       <div><Label>الطالب</Label><Select value={studentId} onValueChange={setStudentId}><SelectTrigger><SelectValue placeholder="اختر الطالب" /></SelectTrigger><SelectContent>{options.map((s) => <SelectItem key={s.id} value={s.id}>{s.name} — {s.className}</SelectItem>)}</SelectContent></Select></div>
     </div>
     {!stat ? <Empty title="اختر طالبًا" subtitle="ستظهر نقاطه ومستواه وشاراته وترتيبه." /> : <>

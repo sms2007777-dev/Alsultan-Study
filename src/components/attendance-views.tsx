@@ -11,7 +11,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { DataTable, Loading, Module } from "@/components/shared-ui";
+import { DataTable, Loading, Module, SearchField } from "@/components/shared-ui";
 import { CancelledBadge, RecordActions, useRecordPolicy } from "@/components/record-actions";
 import { PeriodAbsenceTab, DailyAbsenceBoard, NoAbsenceTab } from "@/components/absence-detail-views";
 import { getStudentList, getClassList } from "@/lib/people-data";
@@ -204,7 +204,7 @@ export function AttendanceModule({ userId, role }: { userId?: string | undefined
 function Toolbar({ search, setSearch, filters, onCreate, createLabel }: { search: string; setSearch: (v: string) => void; filters: React.ReactNode; onCreate: () => void; createLabel: string }) {
   return <div className="mb-4 grid gap-3 rounded-lg border bg-card p-4 md:grid-cols-[1fr_auto]">
     <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
-      <div className="relative"><Search className="absolute right-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" /><Input className="pr-9" placeholder="بحث بالاسم أو الفصل أو التاريخ" value={search} onChange={(e) => setSearch(e.target.value)} /></div>
+      <SearchField placeholder="بحث بالاسم أو الفصل أو التاريخ" value={search} onChange={setSearch} />
       {filters}
     </div>
     <Button onClick={onCreate}><Plus className="size-4" /> {createLabel}</Button>
@@ -553,7 +553,7 @@ function StatsTab({ attendance, lateness, classes }: { attendance: AttendanceRec
       <div><Label>الفصل</Label><Select value={classId} onValueChange={setClassId}><SelectTrigger className="mt-2"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="all">كل الفصول</SelectItem>{classes.map((c) => <SelectItem key={c.id} value={c.id}>{c.grades?.name} / {c.name}</SelectItem>)}</SelectContent></Select></div>
       <div><Label>من تاريخ</Label><Input className="mt-2" type="date" value={from} onChange={(e) => setFrom(e.target.value)} /></div>
       <div><Label>إلى تاريخ</Label><Input className="mt-2" type="date" value={to} onChange={(e) => setTo(e.target.value)} /></div>
-      <div><Label>بحث بالطالب</Label><Input className="mt-2" placeholder="الاسم أو رقم الطالب" value={search} onChange={(e) => setSearch(e.target.value)} /></div>
+      <div><Label>بحث بالطالب</Label><SearchField className="mt-2" placeholder="الاسم أو رقم الطالب" value={search} onChange={setSearch} /></div>
       <div className="flex items-end gap-2">
         <Button variant="outline" onClick={exportExcel}><FileSpreadsheet className="size-4" /> Excel</Button>
         <Button variant="outline" onClick={exportPdf}><FileDown className="size-4" /> PDF</Button>
