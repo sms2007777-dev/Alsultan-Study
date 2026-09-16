@@ -518,15 +518,15 @@ export function StaffView() {
   const [credentials,setCredentials]=useState<{email:string;password:string}|null>(null);
   const [passwordFor,setPasswordFor]=useState<{id:string;name:string}|null>(null);
   const [rolesFor,setRolesFor]=useState<{id:string;name:string;roles:string[];specialty:string|null}|null>(null);
-  const [form,setForm]=useState({fullName:"",nationalId:"",phone:"",email:"",role:"vice_principal" as "vice_principal"|"counselor",specialty:"student_affairs" as "student_affairs"|"educational_affairs"|"school_affairs"|"student_guidance"});
-  const specialtyLabels: Record<string,string>={student_affairs:"شؤون الطلاب",educational_affairs:"الشؤون التعليمية",school_affairs:"الشؤون المدرسية",student_guidance:"التوجيه الطلابي"};
+  const [form,setForm]=useState({fullName:"",nationalId:"",phone:"",email:"",role:"vice_principal" as "vice_principal"|"counselor"|"administrative_staff"|"activity_leader",specialty:"student_affairs" as "student_affairs"|"educational_affairs"|"school_affairs"|"student_guidance"|"activity"});
+  const specialtyLabels: Record<string,string>={student_affairs:"شؤون الطلاب",educational_affairs:"الشؤون التعليمية",school_affairs:"الشؤون المدرسية",student_guidance:"التوجيه الطلابي",activity:"نشاط الطلاب"};
   async function save(){const cleaned={...form,fullName:form.fullName.trim(),email:form.email.trim(),nationalId:toWesternDigits(form.nationalId).replace(/\D/g,""),phone:toWesternDigits(form.phone).replace(/\D/g,"")};if(!cleaned.fullName){toast.error("أدخل اسم الموجه أو الوكيل");return;}if(!cleaned.email.includes("@")){toast.error("أدخل بريدًا إلكترونيًا صحيحًا");return;}if(!/^\d{10}$/.test(cleaned.nationalId)){toast.error("رقم الهوية يجب أن يكون 10 أرقام");return;}if(!/^05\d{8}$/.test(cleaned.phone)){toast.error("رقم الجوال يجب أن يبدأ بـ 05 ويتكون من 10 أرقام");return;}setBusy(true);try{const result=await create({data:{...cleaned}});if(!result.ok){toast.error(result.error);return;}setCredentials({email:result.email,password:result.temporaryPassword});setOpen(false);qc.invalidateQueries({queryKey:["staff-list"]});notifySuccess("تم إنشاء الحساب");}catch{toast.error("تعذر إنشاء الحساب");}finally{setBusy(false)}}
   async function drop(id:string){try{await remove({data:{teacherId:id}});qc.invalidateQueries({queryKey:["staff-list"]});notifySuccess("تم حذف الحساب");}catch{toast.error("تعذر حذف الحساب")}}
-  return <Module title="الوكلاء والموجهون الطلابيون" subtitle="إدارة حسابات الوكلاء بتخصصاتهم والموجهين الطلابيين" actions={<Button onClick={()=>setOpen(true)}><Plus/> إضافة حساب</Button>}>
+  return <Module title="الوكلاء والموجهون والإداريون" subtitle="إدارة حسابات الوكلاء والموجهين الطلابيين والإداريين ورائدي النشاط" actions={<Button onClick={()=>setOpen(true)}><Plus/> إضافة حساب</Button>}>
     <DataTable headers={["الاسم","الدور","التخصص","البريد","الجوال","إجراءات"]} rows={(staff.data??[]).map(item=>[item.full_name,item.roles.map(r=>roleLabels[r]??r).join("، "),specialtyLabels[item.staff_specialty??""]??"—",item.email,item.phone??"—",<div key="d" className="flex gap-1"><Button size="sm" variant="outline" onClick={()=>setRolesFor({id:item.id,name:item.full_name,roles:item.roles,specialty:item.staff_specialty})}>التكليفات</Button><Button size="sm" variant="outline" onClick={()=>setPasswordFor({id:item.id,name:item.full_name})}>كلمة المرور</Button><Button size="icon" variant="ghost" aria-label="حذف" onClick={()=>drop(item.id)}><Trash2 className="size-4 text-destructive"/></Button></div>])}/>
     {passwordFor && <PasswordDialog target={passwordFor} close={()=>setPasswordFor(null)} />}
     {rolesFor && <RolesDialog target={rolesFor} close={()=>setRolesFor(null)} onChanged={()=>qc.invalidateQueries({queryKey:["staff-list"]})} />}
-    <Dialog open={open} onOpenChange={setOpen}><DialogContent dir="rtl"><DialogHeader><DialogTitle>إضافة وكيل أو موجه</DialogTitle></DialogHeader><div className="space-y-3"><div><Label>الدور</Label><Select value={form.role} onValueChange={v=>setForm({...form,role:v as typeof form.role,specialty:v==="counselor"?"student_guidance":"student_affairs"})}><SelectTrigger className="mt-2"><SelectValue/></SelectTrigger><SelectContent><SelectItem value="vice_principal">وكيل مدرسة</SelectItem><SelectItem value="counselor">موجه طلابي</SelectItem></SelectContent></Select></div><div><Label>التخصص</Label><Select value={form.specialty} onValueChange={v=>setForm({...form,specialty:v as typeof form.specialty})}><SelectTrigger className="mt-2"><SelectValue/></SelectTrigger><SelectContent>{(form.role==="counselor"?["student_guidance"]:["student_affairs","educational_affairs","school_affairs"]).map(v=><SelectItem key={v} value={v}>{specialtyLabels[v]}</SelectItem>)}</SelectContent></Select></div><div><Label>الاسم</Label><Input value={form.fullName} onChange={e=>setForm({...form,fullName:e.target.value})}/></div><div><Label>رقم الهوية</Label><Input value={form.nationalId} onChange={e=>setForm({...form,nationalId:e.target.value})}/></div><div><Label>الجوال</Label><Input value={form.phone} onChange={e=>setForm({...form,phone:e.target.value})}/></div><div><Label>البريد الإلكتروني</Label><Input type="email" value={form.email} onChange={e=>setForm({...form,email:e.target.value})}/></div><Button className="w-full" disabled={busy} onClick={save}>إنشاء الحساب</Button></div></DialogContent></Dialog>
+    <Dialog open={open} onOpenChange={setOpen}><DialogContent dir="rtl"><DialogHeader><DialogTitle>إضافة حساب</DialogTitle></DialogHeader><div className="space-y-3"><div><Label>الدور</Label><Select value={form.role} onValueChange={v=>setForm({...form,role:v as typeof form.role,specialty:v==="counselor"?"student_guidance":v==="activity_leader"?"activity":"student_affairs"})}><SelectTrigger className="mt-2"><SelectValue/></SelectTrigger><SelectContent><SelectItem value="vice_principal">وكيل مدرسة</SelectItem><SelectItem value="counselor">موجه طلابي</SelectItem><SelectItem value="activity_leader">رائد نشاط</SelectItem><SelectItem value="administrative_staff">إداري</SelectItem></SelectContent></Select></div><div><Label>التخصص</Label><Select value={form.specialty} onValueChange={v=>setForm({...form,specialty:v as typeof form.specialty})}><SelectTrigger className="mt-2"><SelectValue/></SelectTrigger><SelectContent>{(form.role==="counselor"?["student_guidance"]:form.role==="activity_leader"?["activity"]:["student_affairs","educational_affairs","school_affairs"]).map(v=><SelectItem key={v} value={v}>{specialtyLabels[v]}</SelectItem>)}</SelectContent></Select></div><div><Label>الاسم</Label><Input value={form.fullName} onChange={e=>setForm({...form,fullName:e.target.value})}/></div><div><Label>رقم الهوية</Label><Input value={form.nationalId} onChange={e=>setForm({...form,nationalId:e.target.value})}/></div><div><Label>الجوال</Label><Input value={form.phone} onChange={e=>setForm({...form,phone:e.target.value})}/></div><div><Label>البريد الإلكتروني</Label><Input type="email" value={form.email} onChange={e=>setForm({...form,email:e.target.value})}/></div><Button className="w-full" disabled={busy} onClick={save}>إنشاء الحساب</Button></div></DialogContent></Dialog>
     <Dialog open={Boolean(credentials)} onOpenChange={v=>!v&&setCredentials(null)}><DialogContent dir="rtl"><DialogHeader><DialogTitle>بيانات الدخول المباشر</DialogTitle></DialogHeader>{credentials&&<div className="rounded-md bg-muted p-4 font-mono" dir="ltr">{credentials.email}<br/><b>{credentials.password}</b></div>}</DialogContent></Dialog>
   </Module>;
 }
@@ -750,17 +750,19 @@ function PasswordDialog({ target, close }: { target: { id: string; name: string 
   </DialogContent></Dialog>;
 }
 
-const assignableRoles: { value: "teacher" | "vice_principal" | "counselor" | "administrative_staff"; label: string }[] = [
+const assignableRoles: { value: "teacher" | "vice_principal" | "counselor" | "administrative_staff" | "activity_leader"; label: string }[] = [
   { value: "teacher", label: "معلم" },
   { value: "vice_principal", label: "وكيل مدرسة" },
   { value: "counselor", label: "موجه طلابي" },
   { value: "administrative_staff", label: "إداري" },
+  { value: "activity_leader", label: "رائد نشاط" },
 ];
-const specialtyOptions: { value: "student_affairs" | "educational_affairs" | "school_affairs" | "student_guidance"; label: string }[] = [
+const specialtyOptions: { value: "student_affairs" | "educational_affairs" | "school_affairs" | "student_guidance" | "activity"; label: string }[] = [
   { value: "student_affairs", label: "شؤون الطلاب" },
   { value: "educational_affairs", label: "الشؤون التعليمية" },
   { value: "school_affairs", label: "الشؤون المدرسية" },
   { value: "student_guidance", label: "التوجيه الطلابي" },
+  { value: "activity", label: "نشاط الطلاب" },
 ];
 
 export function RolesDialog({ target, close, onChanged }: { target: { id: string; name: string; roles: string[]; specialty: string | null }; close: () => void; onChanged: () => void }) {
@@ -773,7 +775,7 @@ export function RolesDialog({ target, close, onChanged }: { target: { id: string
     if (!roles.length) { toast.error("اختر تكليفًا واحدًا على الأقل"); return; }
     setBusy(true);
     try {
-      const response = await apply({ data: { staffId: target.id, roles: roles as ("teacher" | "vice_principal" | "counselor" | "administrative_staff")[], specialty: specialty === "none" ? null : specialty as "student_affairs" | "educational_affairs" | "school_affairs" | "student_guidance" } });
+      const response = await apply({ data: { staffId: target.id, roles: roles as ("teacher" | "vice_principal" | "counselor" | "administrative_staff" | "activity_leader")[], specialty: specialty === "none" ? null : specialty as "student_affairs" | "educational_affairs" | "school_affairs" | "student_guidance" | "activity" } });
       if (!response.ok) { toast.error(response.error); return; }
       notifySuccess("تم حفظ التكليفات، تظهر الصلاحيات عند دخول صاحب الحساب");
       onChanged(); close();
