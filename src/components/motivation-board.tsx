@@ -167,7 +167,7 @@ export function DisplayScreen({ onClose }: { onClose: () => void }) {
   return <div className="fixed inset-0 z-50 overflow-y-auto bg-background p-6 md:p-10" dir="rtl">
     <div className="mx-auto max-w-6xl space-y-8">
       <div className="flex items-center justify-between">
-        <div><p className="text-sm text-muted-foreground">منصة السلطان الذكية</p><h2 className="text-3xl font-black md:text-4xl">لوحة التميز والتحفيز</h2></div>
+        <div><p className="text-sm text-muted-foreground">منصة السلطان الذكية</p><h2 className="text-3xl font-black md:text-4xl">لوحة السلوك والانضباط</h2></div>
         <Button variant="outline" size="icon" aria-label="إغلاق شاشة العرض" onClick={onClose}><X /></Button>
       </div>
 

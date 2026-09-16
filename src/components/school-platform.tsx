@@ -64,7 +64,7 @@ const navigation = [
   { id: "attendance" as const, label: "الحضور والتأخر", icon: ClipboardCheck },
   { id: "permits" as const, label: "الاستئذان والملاحظات", icon: ClipboardCheck },
   { id: "violations" as const, label: "المخالفات", icon: AlertTriangle },
-  { id: "boards" as const, label: "لوحة التميز", icon: Award },
+  { id: "boards" as const, label: "لوحة السلوك والانضباط", icon: Award },
   { id: "motivation" as const, label: "لوحة التحفيز", icon: Trophy },
   { id: "badges" as const, label: "الشارات", icon: Medal },
   { id: "leaderboard" as const, label: "لوحة المتصدرين", icon: Trophy },
