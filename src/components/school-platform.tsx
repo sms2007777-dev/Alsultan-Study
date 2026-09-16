@@ -318,9 +318,7 @@ function Dashboard({ data, onAction, navigate, userId, role }: { data: Awaited<R
   const totalStudents=data?.students.length??0;
   const metrics = [
     ["إجمالي الطلاب", totalStudents, Users, "مسجل نشط", "students"],
-    ["إجمالي الطلاب الغائبين اليوم", absentStudentsToday.length, UserX, `${absentStudentsToday.filter(a=>a.status==="excused").length} بعذر · ${absentStudentsToday.filter(a=>a.status==="absent").length} بدون عذر`, "attendance"],
-    ["الحضور اليوم", Math.max(totalStudents-fullDayStudentsToday.size,0), UserRoundCheck, "حاضر تلقائيًا (غير المسجلين غيابًا ليوم كامل)", "attendance"],
-    ["غياب يوم كامل اليوم", fullDayStudentsToday.size, UserX, "طالب غائب اليوم الكامل", "attendance"],
+    ["غياب يوم كامل اليوم", fullDayStudentsToday.size, UserX, `${fullDayToday.filter(a=>a.status==="excused").length} بعذر · ${fullDayToday.filter(a=>a.status!=="excused").length} بدون عذر`, "attendance"],
     ["غياب عن الحصص اليوم", periodToday.length, ClipboardCheck, `${new Set(periodToday.map(a=>a.student_id)).size} طالب · من رصد المعلمين والوكيل والموجه`, "attendance"],
     ["حالات التأخر", data?.lateness.filter((a)=>a.late_date===today).length ?? 0, Clock3, "اليوم", "attendance"],
     ["طلاب السلوك الإيجابي", new Set(data?.positives.map(p=>p.student_id)).size, Sparkles, "طلاب حاصلون على نقاط", "positive"],
