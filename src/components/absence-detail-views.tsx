@@ -114,9 +114,15 @@ export function PeriodAbsenceTab({ records, loading, policy }: { records: Attend
       <Button variant="outline" onClick={() => window.print()}><Printer /> طباعة</Button>
       <span className="mr-auto text-sm font-bold">{summary}</span>
     </div>
-    <DataTable headers={headers} rows={rows.map((r) => {
+    {canDelete && <BulkDeleteBar entity="attendance" ids={selected.filter((id) => rows.some((r) => r.id === id))} total={rows.length}
+      onToggleAll={(checked) => setSelected(checked ? rows.map((r) => r.id) : [])}
+      onClear={() => setSelected([])} noun="سجل غياب حصة"
+      invalidate={[["attendance-records"], ["dashboard"], ["boards"], ["student-profile"], ["cancelled-records"]]} />}
+    <DataTable headers={tableHeaders} rows={rows.map((r) => {
       const who = recorder(r.recorded_by);
       return [
+        ...(canDelete ? [<Checkbox key="s" aria-label="تحديد السجل" checked={selected.includes(r.id)}
+          onCheckedChange={(v) => setSelected((prev) => (v ? [...new Set([...prev, r.id])] : prev.filter((id) => id !== r.id)))} />] : []),
         <span key="n"><span className="font-medium">{r.students?.full_name ?? "—"}</span><span className="block text-xs text-muted-foreground">{r.students?.student_number ?? "—"}</span></span>,
         `${r.students?.classes?.grades?.name ?? "—"} / ${r.students?.classes?.name ?? "—"}`,
         r.attendance_date,
