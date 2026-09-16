@@ -387,6 +387,7 @@ function QuickTab({ classes, students, grades, userId, onSaved, attendance, late
   const [notes, setNotes] = useState("");
   const [selected, setSelected] = useState<string[]>([]);
   const [busy, setBusy] = useState(false);
+  const [confirming, setConfirming] = useState(false);
 
   const classOptions = classes.filter((c) => !gradeId || c.grade_id === gradeId);
   const classStudents = students.filter((s) => s.class_id === classId && s.status === "active");
