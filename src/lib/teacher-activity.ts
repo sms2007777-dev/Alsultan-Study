@@ -96,7 +96,7 @@ export async function getTeacherActivityData() {
     const owner = ensure(r.assigned_to);
     if (owner && ["resolved", "closed"].includes(r.status)) owner.casesDone += 1;
   }
-  for (const r of actions.data ?? []) { const row = ensure(r.actor_id); if (row) row.casesDone += 0; }
+  for (const r of actions.data ?? []) { const row = ensure(r.actor_id); if (row) row.casesDone += 1; }
 
   const list = [...rows.values()].map((row) => {
     row.total = row.attendance + row.lateness + row.permits + row.positives + row.violations + row.cases;
