@@ -22,7 +22,7 @@ export function termLabel(month: string) {
 
 const headers = ["الترتيب", "الفصل", "الصف / المرحلة", "عدد الطلاب", "نقاط التحفيز", "عدد المخالفات", "حسم المخالفات", "مرات الغياب", "مرات التأخر", "دقائق التأخر", "صافي النقاط"];
 
-export function DirectorateBoardView() {
+export function DirectorateEmbedded() {
   const query = useQuery({ queryKey: ["detailed-reports"], queryFn: getReportsData });
   const [month, setMonth] = useState(() => new Date().toISOString().slice(0, 7));
   const [scope, setScope] = useState<"month" | "all">("month");
@@ -99,53 +99,25 @@ export function DirectorateBoardView() {
 
   if (query.isLoading) return <Loading />;
 
-  return <DirectorateBoardContent
-    toolbar={<>
-      <Button onClick={exportAll}><FileDown /> PDF ترتيب الفصول</Button>
-      <Button variant="outline" onClick={() => window.print()}><Printer /> طباعة</Button>
-    </>}
-    periodText={period}
-    scope={scope}
-    month={month}
-    onScopeChange={setScope}
-    onMonthChange={setMonth}
-    rows={rows}
-    onExportClass={exportClass}
-  />;
-}
-
-export function DirectorateBoardContent({ toolbar, periodText, scope, month, onScopeChange, onMonthChange, rows, onExportClass }: {
-  toolbar?: ReactNode;
-  periodText: string;
-  scope: "month" | "all";
-  month: string;
-  onScopeChange: (scope: "month" | "all") => void;
-  onMonthChange: (month: string) => void;
-  rows: ReturnType<typeof useDirectorateRows>;
-  onExportClass: (classId: string) => void;
-}) {
   return <>
-
     <div className="mb-4 flex flex-wrap items-center gap-2">
       <Label>النطاق</Label>
-      <Button size="sm" variant={scope === "month" ? "default" : "outline"} onClick={() => onScopeChange("month")}>شهري</Button>
-      <Button size="sm" variant={scope === "all" ? "default" : "outline"} onClick={() => onScopeChange("all")}>كامل العام</Button>
+      <Button size="sm" variant={scope === "month" ? "default" : "outline"} onClick={() => setScope("month")}>شهري</Button>
+      <Button size="sm" variant={scope === "all" ? "default" : "outline"} onClick={() => setScope("all")}>كامل العام</Button>
       {scope === "month" && <>
-        <input type="month" className="h-9 rounded-md border bg-background px-2" value={month} onChange={(e) => onMonthChange(e.target.value)} />
+        <input type="month" className="h-9 rounded-md border bg-background px-2" value={month} onChange={(e) => setMonth(e.target.value)} />
         <span className="text-sm text-muted-foreground">{termLabel(month)}</span>
       </>}
-      <span className="mr-auto text-sm font-bold">{periodText}</span>
-      {toolbar}
+      <span className="mr-auto text-sm font-bold">{period}</span>
+      <Button onClick={exportAll}><FileDown /> PDF ترتيب الفصول</Button>
+      <Button variant="outline" onClick={() => window.print()}><Printer /> طباعة</Button>
     </div>
     <DataTable
       headers={[...headers, "تقرير الفصل"]}
       rows={rows.map((r, i) => [i + 1, r.name, r.grade, r.students, r.points, r.violations, r.deduction, r.absences, r.lateness, r.minutes, r.net,
-        <Button key={r.id} size="sm" variant="outline" onClick={() => onExportClass(r.id)}><FileDown /> PDF</Button>])}
+        <Button key={r.id} size="sm" variant="outline" onClick={() => exportClass(r.id)}><FileDown /> PDF</Button>])}
     />
   </>;
 }
 
-function useDirectorateRows() {
-  return [] as { id: string; name: string; grade: string; students: number; points: number; violations: number; deduction: number; absences: number; lateness: number; minutes: number; net: number }[];
-}
 
