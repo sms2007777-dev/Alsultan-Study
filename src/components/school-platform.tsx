@@ -35,6 +35,7 @@ import { PositiveModule } from "@/components/positive-behavior";
 import { TeacherWorkspace } from "@/components/teacher-workspace";
 import { MotivationBoardView } from "@/components/motivation-board";
 import { BadgesView } from "@/components/badges-view";
+import { TeacherActivityView } from "@/components/teacher-activity-view";
 import { LeaderboardView } from "@/components/leaderboard-view";
 import { DetailedReportsView } from "@/components/reports-view";
 import { MyReportsView } from "@/components/my-reports";
@@ -53,7 +54,7 @@ import { applyPrimaryColor, colorPresets, fontOptions, fontScales, useAppearance
 import { primaryRole, getStaffList, routeCase, acknowledgeCase, getMyNotifications, markNotificationRead, getBehaviorTypes, getMyTanafasAccess } from "@/lib/people-data";
 import { logicalAbsenceDays, logicalFullDayAbsences, logicalPeriodAbsences } from "@/lib/attendance-analytics";
 
-type Section = "dashboard" | "teacher" | "students" | "teachers" | "staff" | "classes" | "discipline" | "alerts" | "attendance" | "permits" | "participation" | "tanafas" | "positive" | "violations" | "boards" | "motivation" | "badges" | "leaderboard" | "cases" | "communications" | "directorate" | "reports" | "my-reports" | "student-file" | "rules" | "settings" | "audit" | "cancelled";
+type Section = "dashboard" | "teacher" | "teacher-activity" | "students" | "teachers" | "staff" | "classes" | "discipline" | "alerts" | "attendance" | "permits" | "participation" | "tanafas" | "positive" | "violations" | "boards" | "motivation" | "badges" | "leaderboard" | "cases" | "communications" | "directorate" | "reports" | "my-reports" | "student-file" | "rules" | "settings" | "audit" | "cancelled";
 const navigation = [
   { id: "dashboard" as const, label: "نظرة عامة", icon: Activity },
   { id: "alerts" as const, label: "التنبيهات", icon: Bell },
@@ -61,6 +62,7 @@ const navigation = [
   { id: "teachers" as const, label: "المعلمون", icon: GraduationCap },
   { id: "staff" as const, label: "الوكلاء والموجهون", icon: ShieldCheck },
   { id: "classes" as const, label: "إدارة الفصول", icon: BookOpenCheck },
+  { id: "teacher-activity" as const, label: "فعالية المعلم", icon: Activity },
   { id: "attendance" as const, label: "الحضور والتأخر", icon: ClipboardCheck },
   { id: "permits" as const, label: "الاستئذان والملاحظات", icon: ClipboardCheck },
   { id: "violations" as const, label: "المخالفات", icon: AlertTriangle },
@@ -86,7 +88,7 @@ const navigation = [
 
 /** تجميع الأيقونات في مجموعات مرتبة داخل القائمة الجانبية */
 const navGroups: { id: string; label: string; icon: typeof Activity; items: Section[] }[] = [
-  { id: "g-users", label: "إدارة المستخدمين", icon: Users, items: ["students", "teachers", "staff", "classes"] },
+  { id: "g-users", label: "إدارة المستخدمين", icon: Users, items: ["students", "teachers", "staff", "classes", "teacher-activity"] },
   { id: "g-discipline", label: "الانضباط المدرسي", icon: ShieldCheck, items: ["attendance", "permits", "violations"] },
   { id: "g-motivation", label: "التحفيز", icon: Trophy, items: ["positive", "boards", "motivation", "badges", "leaderboard"] },
   { id: "g-records", label: "الملفات والسجلات", icon: FolderKanban, items: ["student-file", "rules", "cancelled", "audit"] },
@@ -210,6 +212,7 @@ export function SchoolPlatform() {
           {section === "teachers" && <TeachersView />}
           {section === "staff" && <StaffView />}
           {section === "classes" && <ClassesView />}
+          {section === "teacher-activity" && <TeacherActivityView />}
           {section === "positive" && <PositiveModule userId={profile?.id} roles={roles} canManage={roles.includes("main_admin") || roles.includes("principal")} />}
           {section === "violations" && <ViolationsView userId={profile?.id} roles={roles} canManage={roles.includes("main_admin") || roles.includes("principal")} />}
           {section === "boards" && <BoardsView canSeeViolations={!roles.includes("student") || roles.length > 1} />}
@@ -258,6 +261,7 @@ function Sidebar({ logoUrl, schoolName, profileName, role, roleCode, roles, canT
     if(code==="student")return ["dashboard","boards","motivation","leaderboard","discipline","tanafas"].includes(item.id);
     if(item.id==="teacher")return code==="teacher";
     if(item.id==="rules")return code!=="student";
+    if(item.id==="teacher-activity")return ["main_admin","principal","vice_principal","counselor","activity_leader"].includes(code);
     if(code==="teacher")return ["dashboard","teacher","discipline","attendance","participation","positive","violations","boards","motivation","badges","leaderboard","cases","reports","student-file","rules","tanafas"].includes(item.id);
     if(item.id==="alerts")return code==="main_admin"||code==="principal";
     if(item.id==="participation")return code==="main_admin"||code==="principal";
@@ -328,6 +332,9 @@ function Dashboard({ data, onAction, navigate, userId, role }: { data: Awaited<R
   ] as const;
   const actorIds=new Set([...(data?.attendance.map(r=>r.recorded_by)??[]),...(data?.lateness.map(r=>r.recorded_by)??[]),...(data?.positives.map(r=>r.awarded_by)??[]),...(data?.violations.map(r=>r.reported_by)??[])]);
   const activity=[...actorIds].map(id=>({id,name:data?.profiles.find(p=>p.id===id)?.full_name??"مستخدم",count:(data?.attendance.filter(r=>r.recorded_by===id).length??0)+(data?.lateness.filter(r=>r.recorded_by===id).length??0)+(data?.positives.filter(r=>r.awarded_by===id).length??0)+(data?.violations.filter(r=>r.reported_by===id).length??0),points:data?.positives.filter(r=>r.awarded_by===id).reduce((sum,r)=>sum+r.points,0)??0})).sort((a,b)=>b.count-a.count);
+  const totalOps=activity.reduce((sum,a)=>sum+a.count,0)||1;
+  const monthPrefix=today.slice(0,7);
+  const monthOps=(id:string)=>(data?.attendance.filter(r=>r.recorded_by===id&&String(r.attendance_date).startsWith(monthPrefix)).length??0)+(data?.lateness.filter(r=>r.recorded_by===id&&String(r.late_date).startsWith(monthPrefix)).length??0)+(data?.positives.filter(r=>r.awarded_by===id&&String(r.awarded_at??"").startsWith(monthPrefix)).length??0)+(data?.violations.filter(r=>r.reported_by===id&&String(r.created_at??"").startsWith(monthPrefix)).length??0);
   const repeatedStudents=(data?.students??[]).map(student=>({id:student.id,name:student.full_name,count:(data?.cases.filter(c=>c.student_id===student.id).length??0)})).filter(s=>s.count>0).sort((a,b)=>b.count-a.count).slice(0,5);
   const badgeBoard=useQuery({queryKey:["dashboard-badges"],queryFn:getBadgeData});
   const studentMeta=(id:string)=>{const s=data?.students.find(x=>x.id===id);return{name:s?.full_name??"طالب",cls:className(data,s?.class_id??null)};};
@@ -343,7 +350,16 @@ function Dashboard({ data, onAction, navigate, userId, role }: { data: Awaited<R
     <DisciplineSummaryCard onOpen={()=>navigate("discipline")} />
     <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">{metrics.map(([label, value, Icon, note,target]) => <button type="button" onClick={()=>navigate(target)} key={label} className="group rounded-xl border border-border/70 bg-card p-5 text-right shadow-[var(--shadow-card)] transition-all duration-300 hover:-translate-y-1 hover:border-primary/25 hover:shadow-[var(--shadow-card-hover)]"><div className="flex items-start justify-between gap-4"><div><p className="text-sm font-medium text-muted-foreground">{label}</p><p className="mt-2 text-3xl font-black">{value}</p><p className="mt-1 text-xs leading-5 text-muted-foreground">{note}</p></div><div className="grid size-11 shrink-0 place-items-center rounded-xl bg-secondary text-primary transition-transform duration-300 group-hover:scale-105"><Icon className="size-5" /></div></div></button>)}</div>
     <section className="rounded-xl border border-border/70 bg-card p-5 shadow-[var(--shadow-card)]"><div className="mb-4 flex items-center justify-between"><div><h3 className="font-black">إجراءات سريعة</h3><p className="mt-1 text-xs text-muted-foreground">الوصول المباشر إلى أكثر العمليات استخدامًا</p></div></div><div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-5">{actionKinds.map((a) => <Button key={a.id} variant="outline" className="h-auto justify-start gap-3 py-4" onClick={() => onAction(a.id)}><span className="grid size-8 place-items-center rounded-lg bg-secondary"><a.icon className="size-4 text-primary" /></span><span>{a.label}</span></Button>)}</div></section>
-    <section className="rounded-xl border border-border/70 bg-card p-5 shadow-[var(--shadow-card)]"><div className="mb-4"><h3 className="font-black">{role==="teacher"?"إحصائياتي":"أكثر المعلمين تفاعلاً"}</h3><p className="mt-1 text-xs text-muted-foreground">{role==="teacher"?"عملياتك المسجلة في المنصة":"الترتيب حسب عدد العمليات المسجلة (غياب وتأخر وسلوك ومخالفات)"}</p></div><div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">{activity.filter(a=>role!=="teacher"||a.id===userId).slice(0,5).map(a=><div key={a.id} className="flex items-center justify-between gap-3 rounded-lg bg-muted p-3"><div className="min-w-0"><p className="truncate text-sm font-bold">{a.name}</p><p className="mt-0.5 text-xs text-muted-foreground">{a.count} عملية · {a.points} نقطة إيجابية</p></div><Badge variant="outline">{a.points} نقطة</Badge></div>)}{!activity.length&&<p className="text-sm text-muted-foreground">لا توجد تفاعلات مسجلة بعد.</p>}</div></section>
+    <section className="rounded-xl border border-border/70 bg-card p-5 shadow-[var(--shadow-card)]">
+      <div className="mb-4 flex flex-wrap items-end justify-between gap-3">
+        <div><h3 className="font-black">{role==="teacher"?"إحصائياتي":"أكثر المعلمين تفاعلاً"}</h3><p className="mt-1 text-xs text-muted-foreground">{role==="teacher"?"عملياتك المسجلة في المنصة":"نسبة التفاعل من إجمالي العمليات المسجلة (غياب وتأخر وسلوك ومخالفات)"}</p></div>
+        {role!=="teacher"&&<div className="flex flex-wrap gap-2"><Button size="sm" variant="outline" onClick={()=>navigate("teacher-activity")}>تقرير فعالية المعلم</Button><Button size="sm" variant="ghost" onClick={()=>navigate("leaderboard")}>لوحة المتصدرين</Button></div>}
+      </div>
+      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">{activity.filter(a=>role!=="teacher"||a.id===userId).slice(0,6).map((a,i)=>{const share=Math.round((a.count/totalOps)*1000)/10;const month=monthOps(a.id);return <button type="button" key={a.id} onClick={()=>navigate(role==="teacher"?"leaderboard":"teacher-activity")} className="rounded-lg border border-border/60 bg-muted/60 p-4 text-right transition hover:border-primary/30 hover:bg-muted">
+        <div className="flex items-center justify-between gap-3"><div className="min-w-0"><p className="truncate text-sm font-bold">{i+1}. {a.name}</p><p className="mt-0.5 text-xs text-muted-foreground">{a.count} عملية · {month} هذا الشهر · {a.points} نقطة إيجابية</p></div><Badge variant="outline">{share}%</Badge></div>
+        <div className="mt-3 h-2 overflow-hidden rounded-full bg-background"><div className="h-full rounded-full bg-primary" style={{width:`${Math.min(share,100)}%`}}/></div>
+      </button>;})}{!activity.length&&<p className="text-sm text-muted-foreground">لا توجد تفاعلات مسجلة بعد.</p>}</div>
+    </section>
     <div className="grid gap-5 lg:grid-cols-3">
       {([{title:"الطلاب الأكثر غيابًا (يوم كامل)",rows:topAbsent.map(s=>({...s,badge:`${s.count} يوم`})),target:"attendance" as Section,empty:"لا توجد حالات غياب يوم كامل."},{title:"الطلاب الأكثر غيابًا عن الحصص",rows:topPeriodAbsent.map(s=>({...s,badge:`${s.count} حصة`})),target:"attendance" as Section,empty:"لا توجد حالات غياب عن الحصص."},{title:"الطلاب الأكثر تأخرًا",rows:topLate.map(s=>({...s,badge:`${s.count} تأخر · ${s.minutes} دقيقة`})),target:"attendance" as Section,empty:"لا توجد حالات تأخر مسجلة."},{title:"الطلاب الأكثر مخالفات",rows:topViolators.map(s=>({...s,badge:`${s.count} مخالفة`})),target:"violations" as Section,empty:"لا توجد مخالفات مسجلة."}]).map(card=><section key={card.title} className="rounded-lg border bg-card p-5">
         <h3 className="font-bold">{card.title}</h3><p className="mt-1 text-xs text-muted-foreground">أعلى ١٠ طلاب</p>

@@ -14,6 +14,7 @@ import { getBadgeData, getSavedReports, periodLabels, periodStart, saveReportRec
 import { getSchoolContext, getTeacherRankingData, teacherPointLabels, type TeacherPointWeights } from "@/lib/people-data";
 import { downloadOfficialReport, previewOfficialReport, printOfficialReport, type OfficialReportOptions } from "@/lib/official-pdf";
 import { DirectorateEmbedded } from "@/components/directorate-view";
+import { TeacherActivityPanel } from "@/components/teacher-activity-view";
 
 import { logicalPeriodAbsences } from "@/lib/attendance-analytics";
 
@@ -146,6 +147,7 @@ export function LeaderboardView({ userId, roles }: { userId?: string | undefined
         <TabsTrigger value="badges">الأكثر شارات</TabsTrigger>
         <TabsTrigger value="classes">ترتيب الفصول</TabsTrigger>
         {ranking.data?.enabled && <TabsTrigger value="staff">ترتيب المعلمين</TabsTrigger>}
+        {isAdmin && <TabsTrigger value="effectiveness">تقرير المعلمين التفصيلي</TabsTrigger>}
         {isAdmin && <TabsTrigger value="admin">إحصائيات المدير</TabsTrigger>}
         {isAdmin && <TabsTrigger value="directorate">لوحة المديرية</TabsTrigger>}
         {isAdmin && <TabsTrigger value="reports">التقارير الرسمية</TabsTrigger>}
@@ -179,6 +181,10 @@ export function LeaderboardView({ userId, roles }: { userId?: string | undefined
 
       {ranking.data?.enabled && <TabsContent value="staff">
         <StaffRanking data={ranking.data} period={period} base={base} reportBar={reportBar} />
+      </TabsContent>}
+
+      {isAdmin && <TabsContent value="effectiveness">
+        <TeacherActivityPanel embedded />
       </TabsContent>}
 
       {isAdmin && <TabsContent value="admin">
