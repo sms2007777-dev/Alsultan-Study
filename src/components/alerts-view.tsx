@@ -90,6 +90,18 @@ export function AlertsView({ userId }: { userId: string | undefined }) {
     };
   }, [alerts.data]);
 
+  const autoMarked = useRef(false);
+  useEffect(() => {
+    if (autoMarked.current || !alerts.data) return;
+    const unreadIds = alerts.data.filter((a) => !a.read_at).map((a) => a.id);
+    if (!unreadIds.length) { autoMarked.current = true; return; }
+    autoMarked.current = true;
+    void supabase.from("notifications").update({ read_at: new Date().toISOString() }).in("id", unreadIds).then(() => {
+      qc.invalidateQueries({ queryKey: ["school-alerts", userId] });
+      qc.invalidateQueries({ queryKey: ["my-notifications", userId] });
+    });
+  }, [alerts.data, qc, userId]);
+
   async function markRead(ids: string[]) {
     if (!ids.length) return;
     setBusy(true);
