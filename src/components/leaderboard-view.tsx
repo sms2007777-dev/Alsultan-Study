@@ -13,7 +13,7 @@ import { DataTable, Loading, Module, formatDate } from "@/components/shared-ui";
 import { getBadgeData, getSavedReports, periodLabels, periodStart, saveReportRecord, type PeriodKey } from "@/lib/badges-data";
 import { getSchoolContext, getTeacherRankingData, teacherPointLabels, type TeacherPointWeights } from "@/lib/people-data";
 import { downloadOfficialReport, previewOfficialReport, printOfficialReport, type OfficialReportOptions } from "@/lib/official-pdf";
-import { DirectorateBoardContent } from "@/components/directorate-view";
+import { DirectorateEmbedded } from "@/components/directorate-view";
 
 import { logicalPeriodAbsences } from "@/lib/attendance-analytics";
 
@@ -197,7 +197,7 @@ export function LeaderboardView({ userId, roles }: { userId?: string | undefined
 
       {isAdmin && <TabsContent value="directorate">
         <DirectorateEmbedded />
-      </TabsContent>}
+
 
       {isAdmin && <TabsContent value="reports">
 
