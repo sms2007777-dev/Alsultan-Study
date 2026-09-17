@@ -459,17 +459,19 @@ function QuickTab({ classes, students, grades, userId, onSaved, attendance, late
 
 
   async function submit() {
-    if (!userId) { toast.error("تعذر التعرف على المستخدم"); return; }
     if (!classId || selected.length === 0) { toast.error("اختر الفصل وحدد الطلاب"); return; }
+    // نقرأ هوية المستخدم من الجلسة إن لم تكن بيانات الحساب قد اكتملت بعد
+    const actorId = await resolveCurrentUserId(userId);
+    if (!actorId) { toast.error("انتهت الجلسة، سجّل الدخول مرة أخرى"); return; }
     setBusy(true);
     let done = 0;
     const failures: string[] = [];
     for (const studentId of selected) {
       try {
         if (kind === "absence") {
-          await saveAttendance({ studentId, classId, status: excused ? "excused" : "absent", reason: notes, userId, date, absenceType, periodNumber: absenceType === "period" ? period : null, deduction });
+          await saveAttendance({ studentId, classId, status: excused ? "excused" : "absent", reason: notes, userId: actorId, date, absenceType, periodNumber: absenceType === "period" ? period : null, deduction });
         } else {
-          await saveLateness({ studentId, classId, minutes, reason: notes, userId, date, lateType, periodNumber: lateType === "class" ? period : null, excused, deduction });
+          await saveLateness({ studentId, classId, minutes, reason: notes, userId: actorId, date, lateType, periodNumber: lateType === "class" ? period : null, excused, deduction });
         }
         done += 1;
       } catch (error) { failures.push(error instanceof Error ? error.message : "تعذر الحفظ"); }
