@@ -1,7 +1,7 @@
 import { notifyError, notifySuccess } from "@/lib/action-feedback";
 import { useMemo, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { CalendarDays, Clock3, FileDown, FileSpreadsheet, Paperclip, Pencil, Plus, Printer, Search, ShieldCheck, Users } from "lucide-react";
+import { CalendarDays, Clock3, FileDown, FileSpreadsheet, Paperclip, Pencil, Plus, Printer, Repeat2, Search, ShieldCheck, Users } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -216,7 +216,7 @@ export function AttendanceModule({ userId, role }: { userId?: string | undefined
       <TabsContent value="absence">
         <AbsenceTab
           records={attendance.data ?? []} loading={attendance.isLoading}
-          onCreate={() => openCreate("absence")} onEdit={openEditAttendance}
+          onCreate={() => openCreate("absence")} onEdit={openEditAttendance} onToggleExcuse={(r) => { void toggleAttendanceExcuse(r); }}
           canModify={canModify}
           onAttachment={openAttachment} policy={policy}
           grades={grades} classes={classes.data ?? []}
@@ -238,7 +238,7 @@ export function AttendanceModule({ userId, role }: { userId?: string | undefined
       <TabsContent value="late">
         <LatenessTab
           records={lateness.data ?? []} loading={lateness.isLoading}
-          onCreate={() => openCreate("late")} onEdit={openEditLateness}
+          onCreate={() => openCreate("late")} onEdit={openEditLateness} onToggleExcuse={(r) => { void toggleLatenessExcuse(r); }}
           canModify={canModify}
           onAttachment={openAttachment} policy={policy}
         />
@@ -295,9 +295,9 @@ function studentText(record: { students: { full_name: string; student_number: st
   };
 }
 
-function AbsenceTab({ records, loading, onCreate, onEdit, canModify, onAttachment, policy, grades, classes }: {
+function AbsenceTab({ records, loading, onCreate, onEdit, onToggleExcuse, canModify, onAttachment, policy, grades, classes }: {
   records: AttendanceRecord[]; loading: boolean; onCreate: () => void;
-  onEdit: (r: AttendanceRecord) => void;
+  onEdit: (r: AttendanceRecord) => void; onToggleExcuse: (r: AttendanceRecord) => void;
   canModify: (recordedBy: string, createdAt?: string | null) => boolean; onAttachment: (path: string) => void;
   policy: ReturnType<typeof useRecordPolicy>;
   grades: { id: string; name: string }[];
@@ -394,6 +394,7 @@ function AbsenceTab({ records, loading, onCreate, onEdit, canModify, onAttachmen
           r.updated_by ? new Date(r.updated_at).toLocaleString("ar-SA") : "—",
           <span key="a" className="flex gap-1">
             {!r.is_cancelled && canModify(r.recorded_by, r.recorded_at) && <Button size="icon" variant="ghost" onClick={() => onEdit(r)} aria-label="تعديل" title="تعديل"><Pencil className="size-4" /></Button>}
+            {!r.is_cancelled && canModify(r.recorded_by, r.recorded_at) && <Button size="icon" variant="ghost" onClick={() => onToggleExcuse(r)} aria-label={r.status === "excused" ? "تحويل إلى بدون عذر" : "تحويل إلى بعذر"} title={r.status === "excused" ? "تحويل الغياب إلى بدون عذر" : "تحويل الغياب إلى بعذر"}><Repeat2 className="size-4" /></Button>}
             <RecordActions entity="attendance" id={r.id} isCancelled={r.is_cancelled}
               canCancel={policy.canCancel(r.recorded_by, r.recorded_at)} canRestore={policy.isAdmin} canDelete={policy.isMainAdmin} canSelfDelete={canDeleteRow(r)}
               invalidate={[["attendance-records"], ["dashboard"], ["boards"], ["student-profile"], ["cancelled-records"]]} />
@@ -404,9 +405,9 @@ function AbsenceTab({ records, loading, onCreate, onEdit, canModify, onAttachmen
   </div>;
 }
 
-function LatenessTab({ records, loading, onCreate, onEdit, canModify, onAttachment, policy }: {
+function LatenessTab({ records, loading, onCreate, onEdit, onToggleExcuse, canModify, onAttachment, policy }: {
   records: LatenessRecord[]; loading: boolean; onCreate: () => void;
-  onEdit: (r: LatenessRecord) => void;
+  onEdit: (r: LatenessRecord) => void; onToggleExcuse: (r: LatenessRecord) => void;
   canModify: (recordedBy: string, createdAt?: string | null) => boolean; onAttachment: (path: string) => void;
   policy: ReturnType<typeof useRecordPolicy>;
 }) {
@@ -462,6 +463,7 @@ function LatenessTab({ records, loading, onCreate, onEdit, canModify, onAttachme
           r.updated_by ? new Date(r.updated_at).toLocaleString("ar-SA") : "—",
           <span key="a" className="flex gap-1">
             {!r.is_cancelled && canModify(r.recorded_by, r.created_at) && <Button size="icon" variant="ghost" onClick={() => onEdit(r)} aria-label="تعديل" title="تعديل"><Pencil className="size-4" /></Button>}
+            {!r.is_cancelled && canModify(r.recorded_by, r.created_at) && <Button size="icon" variant="ghost" onClick={() => onToggleExcuse(r)} aria-label={r.excused ? "تحويل إلى بدون عذر" : "تحويل إلى بعذر"} title={r.excused ? "تحويل التأخر إلى بدون عذر" : "تحويل التأخر إلى بعذر"}><Repeat2 className="size-4" /></Button>}
             <RecordActions entity="lateness" id={r.id} isCancelled={r.is_cancelled}
               canCancel={policy.canCancel(r.recorded_by, r.created_at)} canRestore={policy.isAdmin} canDelete={policy.isMainAdmin} canSelfDelete={Boolean(policy.userId && r.recorded_by === policy.userId)}
               invalidate={[["lateness-records"], ["dashboard"], ["boards"], ["student-profile"], ["cancelled-records"]]} />
