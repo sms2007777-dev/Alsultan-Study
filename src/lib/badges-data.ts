@@ -1,4 +1,5 @@
 import { supabase } from "@/integrations/supabase/client";
+import { fetchAllRows } from "@/lib/fetch-all";
 import { sortGradeNames } from "@/lib/school-data";
 
 export type BadgeRow = {

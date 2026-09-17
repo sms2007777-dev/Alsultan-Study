@@ -1,4 +1,5 @@
 import { supabase } from "@/integrations/supabase/client";
+import { fetchAllRows } from "@/lib/fetch-all";
 
 export type TeacherMonthly = { month: string; attendance: number; lateness: number; permits: number; positives: number; violations: number; cases: number; total: number };
 
