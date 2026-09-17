@@ -213,6 +213,24 @@ function Toolbar({ search, setSearch, filters, onCreate, createLabel }: { search
   </div>;
 }
 
+/** بحث نصي يتحمل الأرقام العربية وصيغ التاريخ المختلفة (17/09/2026 أو 2026-9-17). */
+function matchesQuery(text: string, query: string) {
+  const digits = (v: string) => v.replace(/[٠-٩]/g, (d) => String("٠١٢٣٤٥٦٧٨٩".indexOf(d))).replace(/[۰-۹]/g, (d) => String("۰۱۲۳۴۵۶۷۸۹".indexOf(d)));
+  const q = digits(query.trim());
+  if (!q) return true;
+  const haystack = digits(text);
+  if (haystack.includes(q)) return true;
+  const parts = q.split(/[\/\-.\s]+/).filter(Boolean);
+  if (parts.length === 3 && parts.every((p) => /^\d+$/.test(p))) {
+    const [a, b, c] = parts as [string, string, string];
+    const iso = a.length === 4
+      ? `${a}-${b.padStart(2, "0")}-${c.padStart(2, "0")}`
+      : `${c}-${b.padStart(2, "0")}-${a.padStart(2, "0")}`;
+    return haystack.includes(iso);
+  }
+  return false;
+}
+
 function studentText(record: { students: { full_name: string; student_number: string; classes: { name: string; grades: { name: string } | null } | null } | null }) {
   return {
     name: record.students?.full_name ?? "—",
