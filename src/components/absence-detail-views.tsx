@@ -220,6 +220,7 @@ export function DailyAbsenceBoard({ records, loading }: { records: AttendanceRec
         </div>,
         c.periodsMissed.length,
         <span key="p" className="text-xs text-muted-foreground">{c.periodsText}</span>,
+        <span key="rec" className="text-xs text-muted-foreground">{c.recorders}</span>,
       ])} />
     </div>
     <div className="grid gap-3 md:hidden">
@@ -235,6 +236,7 @@ export function DailyAbsenceBoard({ records, loading }: { records: AttendanceRec
           </div>
         </div>}
         <p className="mt-2 break-words text-xs leading-6 text-muted-foreground">سجلات غياب الحصص: {c.periodsMissed.length} — {c.periodsText}</p>
+        <p className="mt-1 break-words text-xs leading-6 text-muted-foreground">المعلم المُدخل: <span className="font-medium text-foreground/80">{c.recorders}</span></p>
       </div>)}
     </div>
     {!board.length && <p className="mt-4 text-sm text-muted-foreground">لا توجد حالات غياب مسجلة في هذا التاريخ.</p>}
