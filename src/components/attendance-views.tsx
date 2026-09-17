@@ -251,8 +251,6 @@ function AbsenceTab({ records, loading, onCreate, onEdit, canModify, onAttachmen
   const [search, setSearch] = useState("");
   const [excuse, setExcuse] = useState("all");
   const [type, setType] = useState("all");
-  const [fromDateDraft, setFromDateDraft] = useState("");
-  const [toDateDraft, setToDateDraft] = useState("");
   const [fromDate, setFromDate] = useState("");
   const [toDate, setToDate] = useState("");
   const [gradeId, setGradeId] = useState("all");
@@ -289,10 +287,10 @@ function AbsenceTab({ records, loading, onCreate, onEdit, canModify, onAttachmen
 
   return <div>
     <Toolbar search={search} setSearch={setSearch} onCreate={onCreate} createLabel="تسجيل غياب" filters={<>
-      <div className="grid gap-1"><span className="text-xs font-medium text-muted-foreground">من تاريخ</span><Input type="date" dir="ltr" className="w-full" value={fromDateDraft} onInput={(e) => setFromDateDraft(e.currentTarget.value)} onChange={(e) => setFromDateDraft(e.target.value)} title="عرض الغائبين من هذا التاريخ" aria-label="من تاريخ" /></div>
-      <div className="grid gap-1"><span className="text-xs font-medium text-muted-foreground">إلى تاريخ</span><Input type="date" dir="ltr" className="w-full" value={toDateDraft} onInput={(e) => setToDateDraft(e.currentTarget.value)} onChange={(e) => setToDateDraft(e.target.value)} title="عرض الغائبين إلى هذا التاريخ" aria-label="إلى تاريخ" /></div>
-      <div className="grid gap-1"><span className="text-xs font-medium text-transparent">.</span><Button type="button" className="w-full" disabled={fromDateDraft === fromDate && toDateDraft === toDate} onClick={() => { setFromDate(fromDateDraft); setToDate(toDateDraft); }}><Search className="size-4" /> تطبيق التاريخ</Button></div>
-      {(fromDateDraft || toDateDraft || fromDate || toDate) && <div className="grid gap-1"><span className="text-xs font-medium text-transparent">.</span><Button type="button" variant="outline" className="w-full" onClick={() => { setFromDateDraft(""); setToDateDraft(""); setFromDate(""); setToDate(""); }}>مسح التاريخ</Button></div>}
+      <div className="grid gap-1"><span className="text-xs font-medium text-muted-foreground">من تاريخ</span><Input type="date" dir="ltr" className="w-full" value={fromDate} max={toDate || undefined} onChange={(e) => { const v = e.target.value; setFromDate(v); if (v && toDate && v > toDate) setToDate(v); }} title="عرض الغائبين من هذا التاريخ" aria-label="من تاريخ" /></div>
+      <div className="grid gap-1"><span className="text-xs font-medium text-muted-foreground">إلى تاريخ</span><Input type="date" dir="ltr" className="w-full" value={toDate} min={fromDate || undefined} onChange={(e) => { const v = e.target.value; setToDate(v); if (v && fromDate && v < fromDate) setFromDate(v); }} title="عرض الغائبين إلى هذا التاريخ" aria-label="إلى تاريخ" /></div>
+      <div className="grid gap-1"><span className="text-xs font-medium text-transparent">.</span><Button type="button" variant="outline" className="w-full" onClick={() => { const t = new Date(); const d = `${t.getFullYear()}-${String(t.getMonth() + 1).padStart(2, "0")}-${String(t.getDate()).padStart(2, "0")}`; setFromDate(d); setToDate(d); }}>اليوم</Button></div>
+      {(fromDate || toDate) && <div className="grid gap-1"><span className="text-xs font-medium text-transparent">.</span><Button type="button" variant="outline" className="w-full" onClick={() => { setFromDate(""); setToDate(""); }}>مسح التاريخ</Button></div>}
       <Select value={gradeId} onValueChange={(v) => { setGradeId(v); setClassId("all"); }}><SelectTrigger className="w-full"><SelectValue placeholder="كل الصفوف" /></SelectTrigger><SelectContent><SelectItem value="all">كل الصفوف</SelectItem>{grades.map((g) => <SelectItem key={g.id} value={g.id}>{g.name}</SelectItem>)}</SelectContent></Select>
       <Select value={classId} onValueChange={setClassId}><SelectTrigger className="w-full"><SelectValue placeholder="كل الفصول" /></SelectTrigger><SelectContent><SelectItem value="all">كل الفصول</SelectItem>{classOptions.map((c) => <SelectItem key={c.id} value={c.id}>{c.name}</SelectItem>)}</SelectContent></Select>
       <Select value={excuse} onValueChange={setExcuse}><SelectTrigger><SelectValue /></SelectTrigger><SelectContent><SelectItem value="all">كل حالات العذر</SelectItem><SelectItem value="excused">غياب بعذر</SelectItem><SelectItem value="unexcused">غياب بدون عذر</SelectItem></SelectContent></Select>
