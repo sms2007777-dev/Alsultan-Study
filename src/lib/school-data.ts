@@ -1,4 +1,5 @@
 import { supabase } from "@/integrations/supabase/client";
+import { fetchAllRows } from "@/lib/fetch-all";
 import type { Database } from "@/integrations/supabase/types";
 
 export type AppRole = Database["public"]["Enums"]["app_role"];
@@ -63,8 +64,8 @@ export async function getDashboardData() {
   const [students, attendance, lateness, violations, positives, cases, classes, school, profiles, adminRoles] =
     await Promise.all([
       supabase.from("students").select("id,full_name,student_number,class_id,status").eq("status", "active"),
-      supabase.from("attendance").select("id,status,student_id,class_id,attendance_date,recorded_by,absence_type,period_number").eq("is_cancelled", false),
-      supabase.from("lateness").select("id,minutes_late,student_id,class_id,late_date,recorded_by").eq("is_cancelled", false),
+      fetchAllRows((from, to) => supabase.from("attendance").select("id,status,student_id,class_id,attendance_date,recorded_by,absence_type,period_number").eq("is_cancelled", false).range(from, to)),
+      fetchAllRows((from, to) => supabase.from("lateness").select("id,minutes_late,student_id,class_id,late_date,recorded_by").eq("is_cancelled", false).range(from, to)),
       supabase.from("behavior_violations").select("id,severity,status,created_at,student_id,reported_by").eq("is_cancelled", false).order("created_at", { ascending: false }).limit(300),
       supabase.from("positive_behaviors").select("id,points,awarded_at,student_id,awarded_by").eq("is_cancelled", false).order("awarded_at", { ascending: false }).limit(300),
       supabase.from("cases").select("id,title,status,priority,student_id,created_at,assigned_to,referred_by,referral_reason,problem_details,referrer_action,case_type,occurred_at,due_at,resolved_at,final_action").order("created_at", { ascending: false }).limit(300),
@@ -216,14 +217,12 @@ const latenessSelect =
   "id,student_id,class_id,late_date,minutes_late,late_type,period_number,excused,deduction_points,reason,attachment_path,recorded_by,updated_by,updated_at,created_at,is_cancelled,cancel_reason,cancelled_at,cancelled_by,edit_reason,recorder:profiles!lateness_recorded_by_fkey(full_name),students(full_name,student_number,class_id,classes(name,grades(name)))";
 
 export async function listAttendanceRecords() {
-  const { data, error } = await supabase.from("attendance").select(attendanceSelect).order("attendance_date", { ascending: false }).limit(2000);
-  if (error) throw error;
+  const { data } = await fetchAllRows((from, to) => supabase.from("attendance").select(attendanceSelect).order("attendance_date", { ascending: false }).order("id").range(from, to));
   return data;
 }
 
 export async function listLatenessRecords() {
-  const { data, error } = await supabase.from("lateness").select(latenessSelect).order("late_date", { ascending: false }).limit(2000);
-  if (error) throw error;
+  const { data } = await fetchAllRows((from, to) => supabase.from("lateness").select(latenessSelect).order("late_date", { ascending: false }).order("id").range(from, to));
   return data;
 }
 
