@@ -157,7 +157,7 @@ export function AttendanceModule({ userId, role }: { userId?: string | undefined
       });
       notifySuccess(toExcused ? "تم تحويل الغياب إلى بعذر" : "تم تحويل الغياب إلى بدون عذر");
       refresh();
-    } catch (error) { notifyError(error, "تعذر تحويل حالة العذر"); }
+    } catch { notifyError("تعذر تحويل حالة العذر"); }
   }
 
   /** تحويل التأخر من «بعذر» إلى «بدون عذر» والعكس */
@@ -185,7 +185,7 @@ export function AttendanceModule({ userId, role }: { userId?: string | undefined
       });
       notifySuccess(toExcused ? "تم تحويل التأخر إلى بعذر" : "تم تحويل التأخر إلى بدون عذر");
       refresh();
-    } catch (error) { notifyError(error, "تعذر تحويل حالة العذر"); }
+    } catch { notifyError("تعذر تحويل حالة العذر"); }
   }
 
   async function openAttachment(path: string) {
