@@ -19,7 +19,7 @@ import { getStudentList, getClassList } from "@/lib/people-data";
 import {
   listAttendanceRecords, listLatenessRecords, saveAttendance, saveLateness,
   updateAttendanceRecord, updateLatenessRecord,
-  findDuplicateLateness, uploadExcuseFile, getExcuseUrl,
+  findDuplicateLateness, uploadExcuseFile, getExcuseUrl, resolveCurrentUserId,
   type AttendanceRecord, type LatenessRecord,
 } from "@/lib/school-data";
 import { logicalAbsenceDays, logicalAbsenceDeduction, logicalFullDayAbsences, logicalPeriodAbsences } from "@/lib/attendance-analytics";
