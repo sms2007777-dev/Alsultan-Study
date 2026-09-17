@@ -315,11 +315,11 @@ function AbsenceTab({ records, loading, onCreate, onEdit, onToggleExcuse, canMod
   const canDeleteRow = (r: AttendanceRecord) => policy.isMainAdmin || Boolean(policy.userId && r.recorded_by === policy.userId);
 
   const classGrade = useMemo(() => new Map(classes.map((c) => [c.id, c.grade_id])), [classes]);
-  /** عدد أيام الغياب الكامل لكل طالب — لتمييز من تجاوز حد الغياب (أكثر من ١٠ أيام) */
+  /** عدد أيام الغياب الكامل بدون عذر لكل طالب — لتمييز من تجاوز حد الغياب (أكثر من ١٠ أيام) */
   const absenceDaysByStudent = useMemo(() => {
     const map = new Map<string, Set<string>>();
     for (const r of records) {
-      if (r.is_cancelled || r.status === "present" || (r.absence_type ?? "full_day") !== "full_day") continue;
+      if (r.is_cancelled || r.status !== "absent" || (r.absence_type ?? "full_day") !== "full_day") continue;
       const set = map.get(r.student_id) ?? new Set<string>();
       set.add(r.attendance_date);
       map.set(r.student_id, set);
