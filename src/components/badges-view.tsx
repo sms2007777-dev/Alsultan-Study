@@ -141,6 +141,8 @@ export function BadgesView({ userId, roles }: { userId?: string | undefined; rol
     });
   }, [awards, data, recGrade, recClass, recSearch, classById]);
 
+  if (query.isLoading) return <Loading />;
+
   return <Module title="🏅 الشارات" subtitle="منح الشارات التحفيزية للطلاب وإدارتها واحتساب نقاطها تلقائيًا">
     {celebrate && <div className="mb-5 animate-in fade-in slide-in-from-top-2 rounded-lg border border-primary bg-primary/10 p-4 text-center text-lg font-black text-primary">🎉 {celebrate} 🎉</div>}
     <Tabs defaultValue="grant">
