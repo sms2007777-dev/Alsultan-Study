@@ -1,7 +1,7 @@
 import { notifyError, notifySuccess } from "@/lib/action-feedback";
 import { useMemo, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { CalendarDays, Clock3, FileDown, FileSpreadsheet, Paperclip, Pencil, Plus, Printer, Search, ShieldCheck, Users } from "lucide-react";
+import { CalendarDays, Clock3, FileDown, FileSpreadsheet, Paperclip, Pencil, Plus, Printer, Repeat2, Search, ShieldCheck, Users } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -133,6 +133,61 @@ export function AttendanceModule({ userId, role }: { userId?: string | undefined
     queryClient.invalidateQueries({ queryKey: ["student-profile"] });
   };
 
+  /** تحويل الغياب من «بعذر» إلى «بدون عذر» والعكس */
+  async function toggleAttendanceExcuse(record: AttendanceRecord) {
+    const toExcused = record.status !== "excused";
+    const ok = await confirmAction({
+      title: toExcused ? "تحويل الغياب إلى بعذر؟" : "تحويل الغياب إلى بدون عذر؟",
+      description: `سيتم تغيير حالة عذر الغياب للطالب ${record.students?.full_name ?? ""} بتاريخ ${record.attendance_date}.`,
+      confirmLabel: "تأكيد التحويل",
+    });
+    if (!ok) return;
+    try {
+      const actorId = await resolveCurrentUserId(userId);
+      if (!actorId) { toast.error("انتهت الجلسة، سجّل الدخول مرة أخرى"); return; }
+      await updateAttendanceRecord(record.id, {
+        studentId: record.student_id, classId: record.class_id,
+        status: toExcused ? "excused" : "absent",
+        absenceType: (record.absence_type as "full_day" | "period") ?? "full_day",
+        periodNumber: record.period_number ?? null,
+        deduction: record.deduction_points ?? 0,
+        reason: record.reason ?? "", userId: actorId, date: record.attendance_date,
+        attachmentPath: record.attachment_path,
+        editReason: toExcused ? "تحويل الغياب إلى بعذر" : "تحويل الغياب إلى بدون عذر",
+      });
+      notifySuccess(toExcused ? "تم تحويل الغياب إلى بعذر" : "تم تحويل الغياب إلى بدون عذر");
+      refresh();
+    } catch { notifyError("تعذر تحويل حالة العذر"); }
+  }
+
+  /** تحويل التأخر من «بعذر» إلى «بدون عذر» والعكس */
+  async function toggleLatenessExcuse(record: LatenessRecord) {
+    const toExcused = !record.excused;
+    const ok = await confirmAction({
+      title: toExcused ? "تحويل التأخر إلى بعذر؟" : "تحويل التأخر إلى بدون عذر؟",
+      description: `سيتم تغيير حالة عذر التأخر للطالب ${record.students?.full_name ?? ""} بتاريخ ${record.late_date}.`,
+      confirmLabel: "تأكيد التحويل",
+    });
+    if (!ok) return;
+    try {
+      const actorId = await resolveCurrentUserId(userId);
+      if (!actorId) { toast.error("انتهت الجلسة، سجّل الدخول مرة أخرى"); return; }
+      await updateLatenessRecord(record.id, {
+        studentId: record.student_id, classId: record.class_id,
+        minutes: record.minutes_late,
+        lateType: (record.late_type as "morning" | "class") ?? "morning",
+        periodNumber: record.period_number ?? null,
+        excused: toExcused,
+        deduction: record.deduction_points ?? 0,
+        reason: record.reason ?? "", userId: actorId, date: record.late_date,
+        attachmentPath: record.attachment_path,
+        editReason: toExcused ? "تحويل التأخر إلى بعذر" : "تحويل التأخر إلى بدون عذر",
+      });
+      notifySuccess(toExcused ? "تم تحويل التأخر إلى بعذر" : "تم تحويل التأخر إلى بدون عذر");
+      refresh();
+    } catch { notifyError("تعذر تحويل حالة العذر"); }
+  }
+
   async function openAttachment(path: string) {
     try { window.open(await getExcuseUrl(path), "_blank", "noopener"); }
     catch { toast.error("تعذر فتح المرفق"); }
@@ -161,7 +216,7 @@ export function AttendanceModule({ userId, role }: { userId?: string | undefined
       <TabsContent value="absence">
         <AbsenceTab
           records={attendance.data ?? []} loading={attendance.isLoading}
-          onCreate={() => openCreate("absence")} onEdit={openEditAttendance}
+          onCreate={() => openCreate("absence")} onEdit={openEditAttendance} onToggleExcuse={(r) => { void toggleAttendanceExcuse(r); }}
           canModify={canModify}
           onAttachment={openAttachment} policy={policy}
           grades={grades} classes={classes.data ?? []}
@@ -183,7 +238,7 @@ export function AttendanceModule({ userId, role }: { userId?: string | undefined
       <TabsContent value="late">
         <LatenessTab
           records={lateness.data ?? []} loading={lateness.isLoading}
-          onCreate={() => openCreate("late")} onEdit={openEditLateness}
+          onCreate={() => openCreate("late")} onEdit={openEditLateness} onToggleExcuse={(r) => { void toggleLatenessExcuse(r); }}
           canModify={canModify}
           onAttachment={openAttachment} policy={policy}
         />
@@ -240,9 +295,9 @@ function studentText(record: { students: { full_name: string; student_number: st
   };
 }
 
-function AbsenceTab({ records, loading, onCreate, onEdit, canModify, onAttachment, policy, grades, classes }: {
+function AbsenceTab({ records, loading, onCreate, onEdit, onToggleExcuse, canModify, onAttachment, policy, grades, classes }: {
   records: AttendanceRecord[]; loading: boolean; onCreate: () => void;
-  onEdit: (r: AttendanceRecord) => void;
+  onEdit: (r: AttendanceRecord) => void; onToggleExcuse: (r: AttendanceRecord) => void;
   canModify: (recordedBy: string, createdAt?: string | null) => boolean; onAttachment: (path: string) => void;
   policy: ReturnType<typeof useRecordPolicy>;
   grades: { id: string; name: string }[];
@@ -260,11 +315,11 @@ function AbsenceTab({ records, loading, onCreate, onEdit, canModify, onAttachmen
   const canDeleteRow = (r: AttendanceRecord) => policy.isMainAdmin || Boolean(policy.userId && r.recorded_by === policy.userId);
 
   const classGrade = useMemo(() => new Map(classes.map((c) => [c.id, c.grade_id])), [classes]);
-  /** عدد أيام الغياب الكامل لكل طالب — لتمييز من تجاوز حد الغياب (أكثر من ١٠ أيام) */
+  /** عدد أيام الغياب الكامل بدون عذر لكل طالب — لتمييز من تجاوز حد الغياب (أكثر من ١٠ أيام) */
   const absenceDaysByStudent = useMemo(() => {
     const map = new Map<string, Set<string>>();
     for (const r of records) {
-      if (r.is_cancelled || r.status === "present" || (r.absence_type ?? "full_day") !== "full_day") continue;
+      if (r.is_cancelled || r.status !== "absent" || (r.absence_type ?? "full_day") !== "full_day") continue;
       const set = map.get(r.student_id) ?? new Set<string>();
       set.add(r.attendance_date);
       map.set(r.student_id, set);
@@ -339,6 +394,7 @@ function AbsenceTab({ records, loading, onCreate, onEdit, canModify, onAttachmen
           r.updated_by ? new Date(r.updated_at).toLocaleString("ar-SA") : "—",
           <span key="a" className="flex gap-1">
             {!r.is_cancelled && canModify(r.recorded_by, r.recorded_at) && <Button size="icon" variant="ghost" onClick={() => onEdit(r)} aria-label="تعديل" title="تعديل"><Pencil className="size-4" /></Button>}
+            {!r.is_cancelled && canModify(r.recorded_by, r.recorded_at) && <Button size="icon" variant="ghost" onClick={() => onToggleExcuse(r)} aria-label={r.status === "excused" ? "تحويل إلى بدون عذر" : "تحويل إلى بعذر"} title={r.status === "excused" ? "تحويل الغياب إلى بدون عذر" : "تحويل الغياب إلى بعذر"}><Repeat2 className="size-4" /></Button>}
             <RecordActions entity="attendance" id={r.id} isCancelled={r.is_cancelled}
               canCancel={policy.canCancel(r.recorded_by, r.recorded_at)} canRestore={policy.isAdmin} canDelete={policy.isMainAdmin} canSelfDelete={canDeleteRow(r)}
               invalidate={[["attendance-records"], ["dashboard"], ["boards"], ["student-profile"], ["cancelled-records"]]} />
@@ -349,9 +405,9 @@ function AbsenceTab({ records, loading, onCreate, onEdit, canModify, onAttachmen
   </div>;
 }
 
-function LatenessTab({ records, loading, onCreate, onEdit, canModify, onAttachment, policy }: {
+function LatenessTab({ records, loading, onCreate, onEdit, onToggleExcuse, canModify, onAttachment, policy }: {
   records: LatenessRecord[]; loading: boolean; onCreate: () => void;
-  onEdit: (r: LatenessRecord) => void;
+  onEdit: (r: LatenessRecord) => void; onToggleExcuse: (r: LatenessRecord) => void;
   canModify: (recordedBy: string, createdAt?: string | null) => boolean; onAttachment: (path: string) => void;
   policy: ReturnType<typeof useRecordPolicy>;
 }) {
@@ -407,6 +463,7 @@ function LatenessTab({ records, loading, onCreate, onEdit, canModify, onAttachme
           r.updated_by ? new Date(r.updated_at).toLocaleString("ar-SA") : "—",
           <span key="a" className="flex gap-1">
             {!r.is_cancelled && canModify(r.recorded_by, r.created_at) && <Button size="icon" variant="ghost" onClick={() => onEdit(r)} aria-label="تعديل" title="تعديل"><Pencil className="size-4" /></Button>}
+            {!r.is_cancelled && canModify(r.recorded_by, r.created_at) && <Button size="icon" variant="ghost" onClick={() => onToggleExcuse(r)} aria-label={r.excused ? "تحويل إلى بدون عذر" : "تحويل إلى بعذر"} title={r.excused ? "تحويل التأخر إلى بدون عذر" : "تحويل التأخر إلى بعذر"}><Repeat2 className="size-4" /></Button>}
             <RecordActions entity="lateness" id={r.id} isCancelled={r.is_cancelled}
               canCancel={policy.canCancel(r.recorded_by, r.created_at)} canRestore={policy.isAdmin} canDelete={policy.isMainAdmin} canSelfDelete={Boolean(policy.userId && r.recorded_by === policy.userId)}
               invalidate={[["lateness-records"], ["dashboard"], ["boards"], ["student-profile"], ["cancelled-records"]]} />
