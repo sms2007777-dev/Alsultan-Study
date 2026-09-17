@@ -406,27 +406,45 @@ function QuickTab({ classes, students, grades, userId, onSaved, attendance, late
 
   // السجلات المحفوظة مسبقًا لهذا الفصل والتاريخ — يراها جميع المعلمين وتمنع تكرار الإدخال
   const existing = new Map<string, { label: string; by: string }>();
+  const otherKinds = new Map<string, { label: string; by: string }>();
   if (classId && date) {
-    const put = (id: string, label: string, by?: string | null) => { if (!existing.has(id)) existing.set(id, { label, by: by || "معلم آخر" }); };
-    if (kind === "absence") {
-      attendance.forEach((r) => {
-        if (r.is_cancelled || r.class_id !== classId || r.attendance_date !== date || r.status === "present") return;
-        const rowType = (r.absence_type ?? "full_day") as "full_day" | "period";
-        if (rowType !== absenceType) return;
-        if (absenceType === "period" && r.period_number !== period) return;
-        const base = absenceType === "period" ? `غياب ${periodLabels[period]}` : "غياب يوم كامل";
-        put(r.student_id, r.status === "excused" ? `${base} بعذر` : base, r.recorder?.full_name);
-      });
-    } else {
-      lateness.forEach((r) => {
-        if (r.is_cancelled || r.class_id !== classId || r.late_date !== date) return;
-        const rowType = (r.late_type ?? "morning") as "morning" | "class";
-        if (rowType !== lateType) return;
-        if (lateType === "class" && r.period_number !== period) return;
-        put(r.student_id, lateType === "class" ? `تأخر ${periodLabels[period]}` : "تأخر صباحي", r.recorder?.full_name);
-      });
-    }
+    const put = (map: Map<string, { label: string; by: string }>, id: string, label: string, by?: string | null) => {
+      const current = map.get(id);
+      if (!current) map.set(id, { label, by: by || "معلم آخر" });
+      else if (!current.label.includes(label)) map.set(id, { label: `${current.label} · ${label}`, by: current.by });
+    };
+    attendance.forEach((r) => {
+      if (r.is_cancelled || r.class_id !== classId || r.attendance_date !== date || r.status === "present") return;
+      const rowType = (r.absence_type ?? "full_day") as "full_day" | "period";
+      const base = rowType === "period" ? `غياب ${periodLabels[r.period_number ?? 1] ?? "حصة"}` : "غياب يوم كامل";
+      const label = r.status === "excused" ? `${base} بعذر` : base;
+      const sameSlot = kind === "absence" && rowType === absenceType && (absenceType !== "period" || r.period_number === period);
+      put(sameSlot ? existing : otherKinds, r.student_id, label, r.recorder?.full_name);
+    });
+    lateness.forEach((r) => {
+      if (r.is_cancelled || r.class_id !== classId || r.late_date !== date) return;
+      const rowType = (r.late_type ?? "morning") as "morning" | "class";
+      const label = rowType === "class" ? `تأخر ${periodLabels[r.period_number ?? 1] ?? "حصة"}` : "تأخر صباحي";
+      const sameSlot = kind === "late" && rowType === lateType && (lateType !== "class" || r.period_number === period);
+      put(sameSlot ? existing : otherKinds, r.student_id, label, r.recorder?.full_name);
+    });
   }
+
+  // كل ما سُجّل في هذا التاريخ على مستوى المدرسة (يشمل ما أدخله بقية المعلمين والأيام السابقة)
+  const dayRecords = date ? [
+    ...attendance.filter((r) => !r.is_cancelled && r.attendance_date === date && r.status !== "present").map((r) => ({
+      id: `a-${r.id}`, student: r.students?.full_name ?? "—", className: r.students?.classes?.name ?? "—",
+      label: `${(r.absence_type ?? "full_day") === "period" ? `غياب ${periodLabels[r.period_number ?? 1] ?? "حصة"}` : "غياب يوم كامل"}${r.status === "excused" ? " بعذر" : ""}`,
+      by: r.recorder?.full_name ?? "—",
+    })),
+    ...lateness.filter((r) => !r.is_cancelled && r.late_date === date).map((r) => ({
+      id: `l-${r.id}`, student: r.students?.full_name ?? "—", className: r.students?.classes?.name ?? "—",
+      label: (r.late_type ?? "morning") === "class" ? `تأخر ${periodLabels[r.period_number ?? 1] ?? "حصة"}` : "تأخر صباحي",
+      by: r.recorder?.full_name ?? "—",
+    })),
+  ].filter((row) => !classId || attendance.concat() ? true : true) : [];
+  const dayRows = dayRecords.sort((a, b) => a.className.localeCompare(b.className, "ar"));
+
 
   async function submit() {
     if (!userId) { toast.error("تعذر التعرف على المستخدم"); return; }
