@@ -69,6 +69,7 @@ export function BadgesView({ userId, roles }: { userId?: string | undefined; rol
     mutationFn: async () => {
       const badge = data?.badges.find((b) => b.id === badgeId);
       if (!studentId || !badge) throw new Error("اختر الطالب والشارة");
+      if (!reason.trim()) throw new Error("سبب المنح إلزامي — اكتب الموقف أو السبب");
       if (!userId) throw new Error("يجب تسجيل الدخول");
       await awardBadge({ studentId, badge, reason, userId });
       return badge;
