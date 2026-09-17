@@ -149,7 +149,7 @@ export function PeriodAbsenceTab({ records, loading, policy }: { records: Attend
 }
 
 export function DailyAbsenceBoard({ records, loading }: { records: AttendanceRecord[]; loading: boolean }) {
-  const { classes, context } = useLookups();
+  const { classes, context, recorder } = useLookups();
   const [date, setDate] = useState(() => new Date().toISOString().slice(0, 10));
   const [gradeId, setGradeId] = useState("all");
   const [classId, setClassId] = useState("all");
@@ -168,6 +168,7 @@ export function DailyAbsenceBoard({ records, loading }: { records: AttendanceRec
     const mine = dayRecords.filter((r) => r.class_id === c.id);
     const fullDay = logicalFullDayAbsences(mine);
     const periodsMissed = logicalPeriodAbsences(mine);
+    const recorders = [...new Set(mine.map((r) => recorder(r.recorded_by).name).filter((n) => n && n !== "—"))].join("، ") || "—";
     return {
       id: c.id,
       grade: c.grades?.name ?? "—",
@@ -176,11 +177,12 @@ export function DailyAbsenceBoard({ records, loading }: { records: AttendanceRec
       periodsMissed,
       names: fullDay.map((r) => r.students?.full_name ?? "—"),
       periodsText: [...new Set(periodsMissed.map((r) => r.period_number).filter(Boolean))].sort((a, b) => (a ?? 0) - (b ?? 0)).map((p) => periodLabels[p as number] ?? `الحصة ${p}`).join("، ") || "—",
+      recorders,
     };
   }).filter((c) => c.fullDay.length || c.periodsMissed.length);
 
-  const headers = ["الصف", "الفصل", "غياب يوم كامل", "أسماء الغائبين", "سجلات غياب الحصص", "الحصص المفقودة"];
-  const exportRows = board.map((c) => [c.grade, c.name, c.fullDay.length, c.names.join("، ") || "—", c.periodsMissed.length, c.periodsText] as (string | number)[]);
+  const headers = ["الصف", "الفصل", "غياب يوم كامل", "أسماء الغائبين", "سجلات غياب الحصص", "الحصص المفقودة", "المعلم المُدخل"];
+  const exportRows = board.map((c) => [c.grade, c.name, c.fullDay.length, c.names.join("، ") || "—", c.periodsMissed.length, c.periodsText, c.recorders] as (string | number)[]);
   const summary = `التاريخ: ${date} · غياب يوم كامل: ${board.reduce((s, c) => s + c.fullDay.length, 0)} · غياب حصص: ${board.reduce((s, c) => s + c.periodsMissed.length, 0)}`;
 
   async function pdf() {
