@@ -406,27 +406,45 @@ function QuickTab({ classes, students, grades, userId, onSaved, attendance, late
 
   // السجلات المحفوظة مسبقًا لهذا الفصل والتاريخ — يراها جميع المعلمين وتمنع تكرار الإدخال
   const existing = new Map<string, { label: string; by: string }>();
+  const otherKinds = new Map<string, { label: string; by: string }>();
   if (classId && date) {
-    const put = (id: string, label: string, by?: string | null) => { if (!existing.has(id)) existing.set(id, { label, by: by || "معلم آخر" }); };
-    if (kind === "absence") {
-      attendance.forEach((r) => {
-        if (r.is_cancelled || r.class_id !== classId || r.attendance_date !== date || r.status === "present") return;
-        const rowType = (r.absence_type ?? "full_day") as "full_day" | "period";
-        if (rowType !== absenceType) return;
-        if (absenceType === "period" && r.period_number !== period) return;
-        const base = absenceType === "period" ? `غياب ${periodLabels[period]}` : "غياب يوم كامل";
-        put(r.student_id, r.status === "excused" ? `${base} بعذر` : base, r.recorder?.full_name);
-      });
-    } else {
-      lateness.forEach((r) => {
-        if (r.is_cancelled || r.class_id !== classId || r.late_date !== date) return;
-        const rowType = (r.late_type ?? "morning") as "morning" | "class";
-        if (rowType !== lateType) return;
-        if (lateType === "class" && r.period_number !== period) return;
-        put(r.student_id, lateType === "class" ? `تأخر ${periodLabels[period]}` : "تأخر صباحي", r.recorder?.full_name);
-      });
-    }
+    const put = (map: Map<string, { label: string; by: string }>, id: string, label: string, by?: string | null) => {
+      const current = map.get(id);
+      if (!current) map.set(id, { label, by: by || "معلم آخر" });
+      else if (!current.label.includes(label)) map.set(id, { label: `${current.label} · ${label}`, by: current.by });
+    };
+    attendance.forEach((r) => {
+      if (r.is_cancelled || r.class_id !== classId || r.attendance_date !== date || r.status === "present") return;
+      const rowType = (r.absence_type ?? "full_day") as "full_day" | "period";
+      const base = rowType === "period" ? `غياب ${periodLabels[r.period_number ?? 1] ?? "حصة"}` : "غياب يوم كامل";
+      const label = r.status === "excused" ? `${base} بعذر` : base;
+      const sameSlot = kind === "absence" && rowType === absenceType && (absenceType !== "period" || r.period_number === period);
+      put(sameSlot ? existing : otherKinds, r.student_id, label, r.recorder?.full_name);
+    });
+    lateness.forEach((r) => {
+      if (r.is_cancelled || r.class_id !== classId || r.late_date !== date) return;
+      const rowType = (r.late_type ?? "morning") as "morning" | "class";
+      const label = rowType === "class" ? `تأخر ${periodLabels[r.period_number ?? 1] ?? "حصة"}` : "تأخر صباحي";
+      const sameSlot = kind === "late" && rowType === lateType && (lateType !== "class" || r.period_number === period);
+      put(sameSlot ? existing : otherKinds, r.student_id, label, r.recorder?.full_name);
+    });
   }
+
+  // كل ما سُجّل في هذا التاريخ على مستوى المدرسة (يشمل ما أدخله بقية المعلمين والأيام السابقة)
+  const dayRecords = date ? [
+    ...attendance.filter((r) => !r.is_cancelled && r.attendance_date === date && r.status !== "present").map((r) => ({
+      id: `a-${r.id}`, student: r.students?.full_name ?? "—", className: r.students?.classes?.name ?? "—",
+      label: `${(r.absence_type ?? "full_day") === "period" ? `غياب ${periodLabels[r.period_number ?? 1] ?? "حصة"}` : "غياب يوم كامل"}${r.status === "excused" ? " بعذر" : ""}`,
+      by: r.recorder?.full_name ?? "—",
+    })),
+    ...lateness.filter((r) => !r.is_cancelled && r.late_date === date).map((r) => ({
+      id: `l-${r.id}`, student: r.students?.full_name ?? "—", className: r.students?.classes?.name ?? "—",
+      label: (r.late_type ?? "morning") === "class" ? `تأخر ${periodLabels[r.period_number ?? 1] ?? "حصة"}` : "تأخر صباحي",
+      by: r.recorder?.full_name ?? "—",
+    })),
+  ] : [];
+  const dayRows = dayRecords.sort((a, b) => a.className.localeCompare(b.className, "ar"));
+
 
   async function submit() {
     if (!userId) { toast.error("تعذر التعرف على المستخدم"); return; }
@@ -474,6 +492,21 @@ function QuickTab({ classes, students, grades, userId, onSaved, attendance, late
       <div className="sm:col-span-2 lg:col-span-4"><Label>ملاحظات (تُطبق على جميع المحددين)</Label><Textarea className="mt-2" value={notes} onChange={(e) => setNotes(e.target.value)} /></div>
     </div>
 
+    <div className="rounded-lg border bg-card p-4">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <p className="text-sm font-bold">سجلات هذا التاريخ ({date}) — من جميع المعلمين</p>
+        <Badge variant="secondary">{dayRows.length} سجل</Badge>
+      </div>
+      {dayRows.length === 0
+        ? <p className="mt-3 text-sm text-muted-foreground">لا توجد سجلات محفوظة في هذا التاريخ.</p>
+        : <div className="mt-3 max-h-64 space-y-2 overflow-y-auto pe-1">
+            {dayRows.map((row) => <div key={row.id} className="flex flex-wrap items-center justify-between gap-2 rounded-md border bg-muted/30 px-3 py-2 text-xs">
+              <span className="font-medium">{row.student} <span className="text-muted-foreground">— {row.className}</span></span>
+              <span className="flex items-center gap-2"><Badge variant="outline">{row.label}</Badge><span className="text-muted-foreground">سجّله: {row.by}</span></span>
+            </div>)}
+          </div>}
+    </div>
+
     {!classId ? <p className="rounded-lg border border-dashed p-8 text-center text-sm text-muted-foreground">اختر الصف والفصل لعرض الطلاب.</p> : <>
       <div className="flex flex-wrap items-center gap-2">
         <Button variant="outline" size="sm" onClick={() => setSelected(classStudents.filter((s) => !existing.has(s.id)).map((s) => s.id))}>تحديد الكل</Button>
@@ -484,17 +517,20 @@ function QuickTab({ classes, students, grades, userId, onSaved, attendance, late
       <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
         {classStudents.map((s) => {
           const recorded = existing.get(s.id);
+          const other = otherKinds.get(s.id);
           return <label key={s.id} className={`flex items-start gap-3 rounded-lg border p-3 text-sm ${recorded ? "cursor-not-allowed border-amber-300 bg-amber-50 dark:bg-amber-950/20" : `cursor-pointer ${selected.includes(s.id) ? "border-primary bg-primary/5" : ""}`}`}>
             <input type="checkbox" className="mt-1 size-4" disabled={!!recorded} checked={selected.includes(s.id)} onChange={() => toggle(s.id)} />
             <span className="min-w-0 flex-1">
               <span className="block truncate font-medium">{s.full_name}</span>
               <span className="block text-xs text-muted-foreground">{s.student_number}</span>
               {recorded && <span className="mt-1 block text-xs text-amber-700 dark:text-amber-400">سجّله: {recorded.by}</span>}
+              {!recorded && other && <span className="mt-1 block text-xs text-muted-foreground">مسجّل مسبقًا: {other.label} — {other.by}</span>}
             </span>
             {recorded && <Badge variant="outline" className="shrink-0 border-amber-400 text-amber-700 dark:text-amber-400">{recorded.label}</Badge>}
           </label>;
         })}
       </div>
+
       <Button className="w-full sm:w-auto" onClick={() => setConfirming(true)} disabled={busy || selected.length === 0}>{busy ? "جارٍ الحفظ..." : `تأكيد ${kind === "absence" ? "الغياب" : "التأخر"} للمحددين (${selected.length})`}</Button>
 
       <Dialog open={confirming} onOpenChange={(open) => { if (!busy) setConfirming(open); }}>
