@@ -117,7 +117,7 @@ export function BadgesView({ userId, roles }: { userId?: string | undefined; rol
     onError: (error: Error) => toast.error(error.message || "تعذر حفظ القاعدة"),
   });
 
-  if (query.isLoading) return <Loading />;
+  
 
   const visibleStudents = useMemo(() => {
     return students.filter((s) => {
