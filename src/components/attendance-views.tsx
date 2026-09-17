@@ -19,7 +19,7 @@ import { getStudentList, getClassList } from "@/lib/people-data";
 import {
   listAttendanceRecords, listLatenessRecords, saveAttendance, saveLateness,
   updateAttendanceRecord, updateLatenessRecord,
-  findDuplicateLateness, uploadExcuseFile, getExcuseUrl,
+  findDuplicateLateness, uploadExcuseFile, getExcuseUrl, resolveCurrentUserId,
   type AttendanceRecord, type LatenessRecord,
 } from "@/lib/school-data";
 import { logicalAbsenceDays, logicalAbsenceDeduction, logicalFullDayAbsences, logicalPeriodAbsences } from "@/lib/attendance-analytics";
@@ -459,17 +459,19 @@ function QuickTab({ classes, students, grades, userId, onSaved, attendance, late
 
 
   async function submit() {
-    if (!userId) { toast.error("تعذر التعرف على المستخدم"); return; }
     if (!classId || selected.length === 0) { toast.error("اختر الفصل وحدد الطلاب"); return; }
+    // نقرأ هوية المستخدم من الجلسة إن لم تكن بيانات الحساب قد اكتملت بعد
+    const actorId = await resolveCurrentUserId(userId);
+    if (!actorId) { toast.error("انتهت الجلسة، سجّل الدخول مرة أخرى"); return; }
     setBusy(true);
     let done = 0;
     const failures: string[] = [];
     for (const studentId of selected) {
       try {
         if (kind === "absence") {
-          await saveAttendance({ studentId, classId, status: excused ? "excused" : "absent", reason: notes, userId, date, absenceType, periodNumber: absenceType === "period" ? period : null, deduction });
+          await saveAttendance({ studentId, classId, status: excused ? "excused" : "absent", reason: notes, userId: actorId, date, absenceType, periodNumber: absenceType === "period" ? period : null, deduction });
         } else {
-          await saveLateness({ studentId, classId, minutes, reason: notes, userId, date, lateType, periodNumber: lateType === "class" ? period : null, excused, deduction });
+          await saveLateness({ studentId, classId, minutes, reason: notes, userId: actorId, date, lateType, periodNumber: lateType === "class" ? period : null, excused, deduction });
         }
         done += 1;
       } catch (error) { failures.push(error instanceof Error ? error.message : "تعذر الحفظ"); }
@@ -719,8 +721,11 @@ function RecordDialog({ kind, form, setForm, onClose, grades, classes, students,
   const set = <K extends keyof FormState>(key: K, value: FormState[K]) => setForm((prev) => ({ ...prev, [key]: value }));
 
   async function submit() {
-    if (!kind || !userId) return;
+    if (!kind) return;
     if (!form.studentId || !form.classId || !form.date) { toast.error("اختر الصف والفصل والطالب والتاريخ"); return; }
+    // نقرأ هوية المستخدم من الجلسة إن لم تكن بيانات الحساب قد اكتملت بعد
+    const actorId = await resolveCurrentUserId(userId);
+    if (!actorId) { toast.error("انتهت الجلسة، سجّل الدخول مرة أخرى"); return; }
     const totalMinutes = form.hours * 60 + form.minutes;
     if (kind === "late" && (totalMinutes <= 0 || totalMinutes > 600 || form.minutes > 59 || form.minutes < 0 || form.hours < 0)) {
       toast.error("أدخل مدة تأخر صحيحة (الدقائق من 0 إلى 59)"); return;
@@ -738,11 +743,11 @@ function RecordDialog({ kind, form, setForm, onClose, grades, classes, students,
       }
 
       let attachmentPath = form.attachmentPath;
-      if (file) attachmentPath = await uploadExcuseFile(file, userId);
+      if (file) attachmentPath = await uploadExcuseFile(file, actorId);
 
       if (kind === "absence") {
         const payload = {
-          studentId: form.studentId, classId: form.classId, userId,
+          studentId: form.studentId, classId: form.classId, userId: actorId,
           status: (form.excused ? "excused" : "absent") as "excused" | "absent",
           date: form.date, absenceType: form.absenceType,
           periodNumber: form.absenceType === "period" ? form.period : null,
@@ -752,7 +757,7 @@ function RecordDialog({ kind, form, setForm, onClose, grades, classes, students,
         if (form.id) await updateAttendanceRecord(form.id, payload); else await saveAttendance(payload);
       } else {
         const payload = {
-          studentId: form.studentId, classId: form.classId, userId,
+          studentId: form.studentId, classId: form.classId, userId: actorId,
           minutes: totalMinutes, date: form.date, lateType: form.lateType,
           periodNumber: form.lateType === "class" ? form.period : null,
           excused: form.excused, deduction: form.deduction, reason: form.notes, attachmentPath,

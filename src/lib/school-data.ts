@@ -44,11 +44,18 @@ export async function getCurrentProfile() {
   if (authError || !authData.user) return null;
   const [{ data: profile, error: profileError }, { data: roles, error: rolesError }] =
     await Promise.all([
-      supabase.from("profiles").select("*").eq("id", authData.user.id).single(),
+      supabase.from("profiles").select("*").eq("id", authData.user.id).maybeSingle(),
       supabase.from("user_roles").select("role").eq("user_id", authData.user.id),
     ]);
   if (profileError || rolesError) throw profileError ?? rolesError;
-  return { user: authData.user, profile, roles: roles.map((item) => item.role) };
+  return { user: authData.user, profile, roles: (roles ?? []).map((item) => item.role) };
+}
+
+/** هوية المستخدم الحالية: نستخدم القيمة الجاهزة، وإن لم تتوفر نقرأها من الجلسة مباشرة */
+export async function resolveCurrentUserId(fallback?: string | undefined) {
+  if (fallback) return fallback;
+  const { data } = await supabase.auth.getUser();
+  return data.user?.id ?? null;
 }
 
 export async function getDashboardData() {
