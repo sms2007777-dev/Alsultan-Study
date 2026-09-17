@@ -252,7 +252,7 @@ function AbsenceTab({ records, loading, onCreate, onEdit, canModify, onAttachmen
     if (gradeId !== "all" && classGrade.get(r.class_id) !== gradeId) return false;
     const info = studentText(r);
     const text = `${info.name} ${info.number} ${info.className} ${info.grade} ${r.attendance_date}`;
-    if (search && !text.includes(search.trim())) return false;
+    if (search && !matchesQuery(text, search)) return false;
     if (excuse === "excused" && r.status !== "excused") return false;
     if (excuse === "unexcused" && r.status !== "absent") return false;
     if (type !== "all" && (r.absence_type ?? "full_day") !== type) return false;
