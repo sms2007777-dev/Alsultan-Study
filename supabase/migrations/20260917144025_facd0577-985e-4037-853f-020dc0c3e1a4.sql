@@ -1,0 +1,1 @@
+REVOKE ALL ON FUNCTION public.auto_refer_absence_threshold() FROM PUBLIC, anon, authenticated;

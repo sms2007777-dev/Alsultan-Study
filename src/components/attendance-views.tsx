@@ -260,6 +260,17 @@ function AbsenceTab({ records, loading, onCreate, onEdit, canModify, onAttachmen
   const canDeleteRow = (r: AttendanceRecord) => policy.isMainAdmin || Boolean(policy.userId && r.recorded_by === policy.userId);
 
   const classGrade = useMemo(() => new Map(classes.map((c) => [c.id, c.grade_id])), [classes]);
+  /** عدد أيام الغياب الكامل لكل طالب — لتمييز من تجاوز حد الغياب (أكثر من ١٠ أيام) */
+  const absenceDaysByStudent = useMemo(() => {
+    const map = new Map<string, Set<string>>();
+    for (const r of records) {
+      if (r.is_cancelled || r.status === "present" || (r.absence_type ?? "full_day") !== "full_day") continue;
+      const set = map.get(r.student_id) ?? new Set<string>();
+      set.add(r.attendance_date);
+      map.set(r.student_id, set);
+    }
+    return new Map(Array.from(map.entries()).map(([id, set]) => [id, set.size]));
+  }, [records]);
   const classOptions = useMemo(() => classes.filter((c) => gradeId === "all" || c.grade_id === gradeId), [classes, gradeId]);
 
   const rows = useMemo(() => records.filter((r) => {
@@ -316,7 +327,7 @@ function AbsenceTab({ records, loading, onCreate, onEdit, canModify, onAttachmen
         return [
           ...(deletableIds.length > 0 ? [canDeleteRow(r) ? <Checkbox key="s" aria-label="تحديد السجل" checked={selected.includes(r.id)}
             onCheckedChange={(v) => setSelected((prev) => (v ? [...new Set([...prev, r.id])] : prev.filter((id) => id !== r.id)))} /> : <span key="s" />] : []),
-          <span key="n"><span className="font-medium">{info.name}</span><span className="block text-xs text-muted-foreground">{info.number}</span></span>,
+          <span key="n"><span className="flex flex-wrap items-center gap-1.5"><span className={`font-medium ${(absenceDaysByStudent.get(r.student_id) ?? 0) > 10 ? "text-destructive" : ""}`}>{info.name}</span>{(absenceDaysByStudent.get(r.student_id) ?? 0) > 10 && <Badge variant="destructive">تجاوز حد الغياب · {absenceDaysByStudent.get(r.student_id)} يومًا</Badge>}</span><span className="block text-xs text-muted-foreground">{info.number}</span></span>,
           `${info.grade} / ${info.className}`,
           r.attendance_date,
           <Badge key="e" variant={r.status === "excused" ? "secondary" : "destructive"}>{r.status === "excused" ? "بعذر" : "بدون عذر"}</Badge>,
