@@ -108,7 +108,7 @@ export async function getAuditLogs() {
 }
 
 export async function getCaseActions(caseId: string) {
-  const { data, error } = await supabase.from("case_actions").select("id,action_type,from_status,to_status,notes,guidance_action,guardian_contact,treatment_plan,is_final,approved_at,created_at,profiles!case_actions_actor_id_fkey(full_name)").eq("case_id", caseId).order("created_at");
+  const { data, error } = await supabase.from("case_actions").select("id,actor_id,action_type,from_status,to_status,notes,guidance_action,guardian_contact,treatment_plan,is_final,approved_at,created_at,profiles!case_actions_actor_id_fkey(full_name)").eq("case_id", caseId).order("created_at");
   if (error) throw error;
   return data;
 }

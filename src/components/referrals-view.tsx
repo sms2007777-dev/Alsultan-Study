@@ -79,6 +79,7 @@ function ReferralDialog({item,userId,role,roles,close}:{item:Referral;userId?:st
   return <Dialog open onOpenChange={close}><DialogContent dir="rtl" className="max-h-[90vh] max-w-3xl overflow-y-auto"><DialogHeader><DialogTitle>{item.title}</DialogTitle></DialogHeader>
     <div className="grid gap-3 rounded-lg border bg-muted/40 p-4 sm:grid-cols-2"><Info label="الطالب" value={item.students?.full_name??"—"}/><Info label="الحالة" value={statusLabels[item.status]}/><Info label="نوع الحالة" value={typeLabels[item.case_type]??item.case_type}/><Info label="وقت الواقعة" value={new Intl.DateTimeFormat("ar-SA",{dateStyle:"medium",timeStyle:"short"}).format(new Date(item.occurred_at))}/><Info label="المعلم المحيل" value={item.referrer?.full_name??"—"}/><Info label="المسؤول الحالي" value={item.assignee?.full_name??"—"}/></div>
     <div><h3 className="mb-3 font-bold">تفاصيل الحالة</h3><p className="text-sm">{item.problem_details||item.description}</p>{item.referrer_action&&<p className="mt-2 text-sm"><b>إجراء المعلم:</b> {item.referrer_action}</p>}</div>
+    <ClosureSummary actions={actions.data??[]} staff={staff.data??[]} item={item}/>
     <div><h3 className="mb-3 font-bold">الخط الزمني</h3><div className="space-y-3">{(actions.data??[]).map(a=><div key={a.id} className="border-r-2 border-primary pr-4"><div className="flex flex-wrap justify-between gap-2"><p className="font-medium">{actionLabel(a.action_type)}</p><time className="text-xs text-muted-foreground">{new Intl.DateTimeFormat("ar-SA",{dateStyle:"medium",timeStyle:"short"}).format(new Date(a.created_at))}</time></div><p className="text-xs text-muted-foreground">{a.profiles?.full_name??"النظام"}</p>{a.notes&&<p className="mt-1 text-sm">{a.notes}</p>}{a.guidance_action&&<p className="text-sm"><b>الإجراء الإرشادي:</b> {a.guidance_action}</p>}{a.guardian_contact&&<p className="text-sm"><b>التواصل:</b> {a.guardian_contact}</p>}{a.treatment_plan&&<p className="text-sm"><b>الخطة:</b> {a.treatment_plan}</p>}</div>)}</div></div>
     <div><h3 className="mb-2 font-bold">الشواهد والمرفقات</h3><div className="flex flex-wrap gap-2">{attachments.data?.map(a=><Button key={a.id} variant="outline" size="sm" onClick={()=>openCaseAttachment(a.storage_path)}><FileText className="size-4"/>{a.file_name}</Button>)}<Label className="inline-flex cursor-pointer items-center gap-2 rounded-md border px-3 py-2 text-sm"><Paperclip className="size-4"/>إضافة مرفق<Input type="file" className="hidden" accept="image/*,.pdf,.doc,.docx" onChange={e=>{const file=e.target.files?.[0];if(file)upload(file)}}/></Label></div></div>
     {options.length>0&&<div className="space-y-3 border-t pt-4"><Label>الإجراء التالي</Label><Select value={action} onValueChange={setAction}><SelectTrigger><SelectValue placeholder="اختر الإجراء"/></SelectTrigger><SelectContent>{options.map(o=><SelectItem key={o.v} value={o.v}>{o.l}</SelectItem>)}</SelectContent></Select>{action==="escalated_to_counselor"&&<Select value={assignee} onValueChange={setAssignee}><SelectTrigger><SelectValue placeholder="اختر الموجه الطلابي"/></SelectTrigger><SelectContent>{counselors.map(c=><SelectItem key={c.id} value={c.id}>{c.full_name}</SelectItem>)}</SelectContent></Select>}<Textarea placeholder={action==="resolved"?"الإجراء النهائي (مطلوب)":"الملاحظات وسبب الإجراء"} value={notes} onChange={e=>setNotes(e.target.value)}/>{activeRoles.includes("counselor")&&<><Textarea placeholder="الإجراء الإرشادي" value={guidance} onChange={e=>setGuidance(e.target.value)}/><Textarea placeholder="تفاصيل التواصل مع ولي الأمر" value={guardian} onChange={e=>setGuardian(e.target.value)}/><Textarea placeholder="الخطة العلاجية أو الإرشادية" value={plan} onChange={e=>setPlan(e.target.value)}/></>}<Button onClick={save} disabled={busy}>{action==="returned_for_completion"?<RotateCcw/>:action==="closed"?<CheckCircle2/>:action==="escalated_to_counselor"?<Send/>:<Clock3/>}{busy?"جارٍ الحفظ...":"حفظ الإجراء"}</Button></div>}
@@ -91,4 +92,44 @@ function ReferralDialog({item,userId,role,roles,close}:{item:Referral;userId?:st
   </DialogContent></Dialog>
 }
 function Info({label,value}:{label:string;value:string}){return <div><p className="text-xs text-muted-foreground">{label}</p><p className="font-medium">{value}</p></div>}
+
+type CaseAction=Awaited<ReturnType<typeof getCaseActions>>[number];
+type StaffMember=Awaited<ReturnType<typeof getStaffList>>[number];
+const stageMeta=[
+  {key:"vice_principal" as AppRole,title:"ما قام به وكيل شؤون الطلاب",empty:"لم يسجّل وكيل شؤون الطلاب أي إجراء بعد."},
+  {key:"counselor" as AppRole,title:"ما قام به الموجه الطلابي",empty:"لم تُحوّل الإحالة إلى الموجه الطلابي بعد."},
+];
+
+function ClosureSummary({actions,staff,item}:{actions:CaseAction[];staff:StaffMember[];item:Referral}){
+  const rolesById=new Map(staff.map((s)=>[s.id,s.roles]));
+  const dateOf=(value:string)=>new Intl.DateTimeFormat("ar-SA",{dateStyle:"medium",timeStyle:"short"}).format(new Date(value));
+  const done=(role:AppRole)=>actions.filter((a)=>(rolesById.get(a.actor_id)??[]).includes(role));
+  const closed=item.status==="closed"||item.status==="resolved";
+  return <div className="rounded-xl border bg-muted/30 p-4">
+    <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+      <h3 className="font-bold">سير معالجة الإحالة حتى الإغلاق</h3>
+      <Badge variant={closed?"default":"outline"}>{closed?`اكتملت المعالجة · ${statusLabels[item.status]}`:`قيد المعالجة · ${statusLabels[item.status]}`}</Badge>
+    </div>
+    <div className="grid gap-3 md:grid-cols-2">
+      {stageMeta.map((stage)=>{
+        const list=done(stage.key);
+        return <div key={stage.key} className="rounded-lg border bg-card p-3">
+          <p className="mb-2 text-sm font-bold">{stage.title}</p>
+          {list.length?<ol className="space-y-2">{list.map((a,index)=><li key={a.id} className="rounded-md bg-muted/50 p-2 text-sm">
+            <div className="flex flex-wrap items-center justify-between gap-1">
+              <span className="font-medium">{index+1}. {actionLabel(a.action_type)}</span>
+              <time className="text-[11px] text-muted-foreground">{dateOf(a.created_at)}</time>
+            </div>
+            <p className="text-[11px] text-muted-foreground">{a.profiles?.full_name??"—"}</p>
+            {a.notes&&<p className="mt-1">{a.notes}</p>}
+            {a.guidance_action&&<p><b>الإجراء الإرشادي:</b> {a.guidance_action}</p>}
+            {a.guardian_contact&&<p><b>التواصل مع ولي الأمر:</b> {a.guardian_contact}</p>}
+            {a.treatment_plan&&<p><b>الخطة العلاجية:</b> {a.treatment_plan}</p>}
+          </li>)}</ol>:<p className="text-sm text-muted-foreground">{stage.empty}</p>}
+        </div>;
+      })}
+    </div>
+    {item.final_action&&<p className="mt-3 rounded-lg border bg-card p-3 text-sm"><b>الإجراء النهائي المعتمد:</b> {item.final_action}</p>}
+  </div>;
+}
 function actionLabel(action:string){return ({created:"تسجيل وإرسال الإحالة",acknowledged:"تأكيد الاستلام",returned_for_completion:"إعادة لاستكمال البيانات",resubmitted:"استكمال وإعادة إرسال",escalated_to_counselor:"تصعيد للموجه الطلابي",follow_up:"متابعة الحالة",awaiting_guardian:"التواصل مع ولي الأمر",returned_to_vice_principal:"إعادة لوكيل شؤون الطلاب",resolved:"تسجيل الإجراء النهائي",closed:"اعتماد وإغلاق الحالة"} as Record<string,string>)[action]??action}
