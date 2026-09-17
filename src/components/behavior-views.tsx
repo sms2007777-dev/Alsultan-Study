@@ -45,8 +45,35 @@ export function ViolationsView({ userId, canManage = false, roles = [] }: { user
   const policy = useRecordPolicy(roles, userId);
   const [editReason, setEditReason] = useState("");
   const [showCancelled, setShowCancelled] = useState(false);
+  const [gradeFilter, setGradeFilter] = useState("all");
+  const [classFilter, setClassFilter] = useState("all");
+  const [studentSearch, setStudentSearch] = useState("");
+  const [fromDate, setFromDate] = useState("");
+  const [toDate, setToDate] = useState("");
   const violationTypes = (types.data ?? []).filter((t) => t.kind === "violation" && t.is_active);
   const studentName = (id: string) => students.data?.find((s) => s.id === id)?.full_name ?? "طالب";
+
+  const gradeOptions = useMemo(() => {
+    const map = new Map<string, string>();
+    for (const s of students.data ?? []) { const gid = s.classes?.grade_id; const gname = s.classes?.grades?.name; if (gid && gname && !map.has(gid)) map.set(gid, gname); }
+    return Array.from(map.entries()).map(([id, name]) => ({ id, name })).sort((a, b) => sortGradeNames(a.name, b.name));
+  }, [students.data]);
+  const classOptions = useMemo(() => {
+    const map = new Map<string, string>();
+    for (const s of students.data ?? []) { const cls = s.classes; if (!cls) continue; if (gradeFilter !== "all" && cls.grade_id !== gradeFilter) continue; if (!map.has(cls.grade_id + cls.name)) map.set(cls.grade_id + cls.name, cls.name); }
+    return Array.from(map.values());
+  }, [students.data, gradeFilter]);
+  const filteredRecords = useMemo(() => {
+    const info = new Map((students.data ?? []).map((s) => [s.id, s]));
+    let all = (records.data ?? []).filter((r) => showCancelled || !r.is_cancelled);
+    if (gradeFilter !== "all") all = all.filter((r) => info.get(r.student_id)?.classes?.grade_id === gradeFilter);
+    if (classFilter !== "all") all = all.filter((r) => info.get(r.student_id)?.classes?.name === classFilter && (gradeFilter === "all" || info.get(r.student_id)?.classes?.grade_id === gradeFilter));
+    const q = studentSearch.trim();
+    if (q) all = all.filter((r) => (info.get(r.student_id)?.full_name ?? "").includes(q) || (info.get(r.student_id)?.student_number ?? "").includes(q));
+    if (fromDate || toDate) all = all.filter((r) => { const day = r.occurred_at.slice(0, 10); if (fromDate && day < fromDate) return false; if (toDate && day > toDate) return false; return true; });
+    return all;
+  }, [records.data, students.data, showCancelled, gradeFilter, classFilter, studentSearch, fromDate, toDate]);
+  const hasViolationFilters = gradeFilter !== "all" || classFilter !== "all" || studentSearch.trim() !== "" || fromDate !== "" || toDate !== "";
 
   async function saveEdit() {
     if (!userId || !editId) return;
