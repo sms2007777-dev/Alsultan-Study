@@ -1,7 +1,7 @@
 import { notifySuccess } from "@/lib/action-feedback";
 import { useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Award, Medal, Plus, Undo2 } from "lucide-react";
+import { Award, Medal, Plus, Undo2, X } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -47,7 +47,15 @@ export function BadgesView({ userId, roles }: { userId?: string | undefined; rol
   }, [data?.classes]);
 
   const [selectedGradeId, setSelectedGradeId] = useState("");
+  const [selectedClassId, setSelectedClassId] = useState("");
+  const [recGrade, setRecGrade] = useState("all");
+  const [recClass, setRecClass] = useState("all");
+  const [recSearch, setRecSearch] = useState("");
   const [search, setSearch] = useState("");
+
+  const classById = useMemo(() => new Map((data?.classes ?? []).map((c) => [c.id, c])), [data?.classes]);
+  const classOptions = useMemo(() => (data?.classes ?? []).filter((c) => !selectedGradeId || c.grade_id === selectedGradeId), [data?.classes, selectedGradeId]);
+  const recClassOptions = useMemo(() => (data?.classes ?? []).filter((c) => recGrade === "all" || c.grade_id === recGrade), [data?.classes, recGrade]);
   const [studentId, setStudentId] = useState("");
   const [badgeId, setBadgeId] = useState("");
   const [reason, setReason] = useState("");
@@ -109,17 +117,31 @@ export function BadgesView({ userId, roles }: { userId?: string | undefined; rol
     onError: (error: Error) => toast.error(error.message || "تعذر حفظ القاعدة"),
   });
 
-  if (query.isLoading) return <Loading />;
+  
 
   const visibleStudents = useMemo(() => {
     return students.filter((s) => {
-      const matchesGrade = !selectedGradeId || (s.class_id && gradeName(s.class_id) === grades.find((g) => g.id === selectedGradeId)?.name);
+      const cls = s.class_id ? classById.get(s.class_id) : undefined;
+      const matchesGrade = !selectedGradeId || cls?.grade_id === selectedGradeId;
+      const matchesClass = !selectedClassId || s.class_id === selectedClassId;
       const matchesSearch = !search || s.full_name.includes(search) || (s.student_number ?? "").includes(search);
-      return matchesGrade && matchesSearch;
+      return matchesGrade && matchesClass && matchesSearch;
     });
-  }, [students, selectedGradeId, search, grades]);
+  }, [students, selectedGradeId, selectedClassId, search, classById]);
   const awards = (data?.awards ?? []).filter((a) => !isTeacherOnly || students.some((s) => s.id === a.student_id));
   const activeAwards = awards.filter((a) => a.status === "active");
+  const filteredAwards = useMemo(() => {
+    return awards.filter((a) => {
+      const s = data?.students.find((st) => st.id === a.student_id);
+      const cls = s?.class_id ? classById.get(s.class_id) : undefined;
+      const matchesGrade = recGrade === "all" || cls?.grade_id === recGrade;
+      const matchesClass = recClass === "all" || s?.class_id === recClass;
+      const matchesSearch = !recSearch || (s?.full_name ?? "").includes(recSearch) || (s?.student_number ?? "").includes(recSearch);
+      return matchesGrade && matchesClass && matchesSearch;
+    });
+  }, [awards, data, recGrade, recClass, recSearch, classById]);
+
+  if (query.isLoading) return <Loading />;
 
   return <Module title="🏅 الشارات" subtitle="منح الشارات التحفيزية للطلاب وإدارتها واحتساب نقاطها تلقائيًا">
     {celebrate && <div className="mb-5 animate-in fade-in slide-in-from-top-2 rounded-lg border border-primary bg-primary/10 p-4 text-center text-lg font-black text-primary">🎉 {celebrate} 🎉</div>}
@@ -132,22 +154,29 @@ export function BadgesView({ userId, roles }: { userId?: string | undefined; rol
       </TabsList>
 
       <TabsContent value="grant">
-        <div className="grid gap-4 rounded-lg border bg-card p-5 md:grid-cols-2">
+        <div className="grid gap-4 rounded-lg border bg-card p-5 md:grid-cols-2 lg:grid-cols-3">
           <div>
             <Label>الصف</Label>
-            <Select value={selectedGradeId} onValueChange={(v) => { setSelectedGradeId(v); setStudentId(""); setSearch(""); }}>
-              <SelectTrigger className="mt-2"><SelectValue placeholder="اختر الصف أولاً" /></SelectTrigger>
-              <SelectContent>{grades.map((g) => <SelectItem key={g.id} value={g.id}>{g.name}</SelectItem>)}</SelectContent>
+            <Select value={selectedGradeId || "all"} onValueChange={(v) => { setSelectedGradeId(v === "all" ? "" : v); setSelectedClassId(""); setStudentId(""); }}>
+              <SelectTrigger className="mt-2"><SelectValue placeholder="كل الصفوف" /></SelectTrigger>
+              <SelectContent><SelectItem value="all">كل الصفوف</SelectItem>{grades.map((g) => <SelectItem key={g.id} value={g.id}>{g.name}</SelectItem>)}</SelectContent>
+            </Select>
+          </div>
+          <div>
+            <Label>الفصل</Label>
+            <Select value={selectedClassId || "all"} onValueChange={(v) => { setSelectedClassId(v === "all" ? "" : v); setStudentId(""); }}>
+              <SelectTrigger className="mt-2"><SelectValue placeholder="كل الفصول" /></SelectTrigger>
+              <SelectContent><SelectItem value="all">كل الفصول</SelectItem>{classOptions.map((c) => <SelectItem key={c.id} value={c.id}>{c.name}</SelectItem>)}</SelectContent>
             </Select>
           </div>
           <div>
             <Label>بحث عن الطالب</Label>
-            <SearchField className="mt-2" value={search} onChange={setSearch} placeholder={selectedGradeId ? "الاسم أو رقم الطالب داخل الصف" : "اختر الصف أولاً"} disabled={!selectedGradeId} />
+            <SearchField className="mt-2" value={search} onChange={setSearch} placeholder="اسم الطالب أو رقمه" />
           </div>
-          <div className="md:col-span-2">
+          <div className="md:col-span-2 lg:col-span-3">
             <Label>الطالب</Label>
-            <Select value={studentId} onValueChange={setStudentId} disabled={!selectedGradeId}>
-              <SelectTrigger className="mt-2"><SelectValue placeholder={visibleStudents.length ? "اختر الطالب" : "لا يوجد طلاب في هذا الصف"} /></SelectTrigger>
+            <Select value={studentId} onValueChange={setStudentId}>
+              <SelectTrigger className="mt-2"><SelectValue placeholder={visibleStudents.length ? "اختر الطالب" : "لا توجد نتائج مطابقة للبحث"} /></SelectTrigger>
               <SelectContent>{visibleStudents.map((s) => <SelectItem key={s.id} value={s.id}>{s.full_name} — {className(s.class_id)}</SelectItem>)}</SelectContent>
             </Select>
           </div>
@@ -161,9 +190,31 @@ export function BadgesView({ userId, roles }: { userId?: string | undefined; rol
       </TabsContent>
 
       <TabsContent value="records">
+        <div className="mb-4 grid gap-3 rounded-lg border p-4 sm:grid-cols-2 lg:grid-cols-4">
+          <div>
+            <Label>الصف</Label>
+            <Select value={recGrade} onValueChange={(v) => { setRecGrade(v); setRecClass("all"); }}>
+              <SelectTrigger className="mt-2"><SelectValue /></SelectTrigger>
+              <SelectContent><SelectItem value="all">كل الصفوف</SelectItem>{grades.map((g) => <SelectItem key={g.id} value={g.id}>{g.name}</SelectItem>)}</SelectContent>
+            </Select>
+          </div>
+          <div>
+            <Label>الفصل</Label>
+            <Select value={recClass} onValueChange={setRecClass}>
+              <SelectTrigger className="mt-2"><SelectValue /></SelectTrigger>
+              <SelectContent><SelectItem value="all">كل الفصول</SelectItem>{recClassOptions.map((c) => <SelectItem key={c.id} value={c.id}>{c.name}</SelectItem>)}</SelectContent>
+            </Select>
+          </div>
+          <div className="sm:col-span-2">
+            <Label>بحث باسم الطالب</Label>
+            <SearchField className="mt-2" value={recSearch} onChange={setRecSearch} placeholder="اسم الطالب أو رقمه" />
+          </div>
+        </div>
+        {(recGrade !== "all" || recClass !== "all" || recSearch) &&
+          <div className="mb-4"><Button size="sm" variant="outline" onClick={() => { setRecGrade("all"); setRecClass("all"); setRecSearch(""); }}><X className="size-4" /> مسح التصفية</Button></div>}
         <DataTable
           headers={["الطالب", "الفصل", "الشارة", "النقاط", "السبب", "المانح", "التاريخ", "الحالة", canManage ? "إجراء" : "—"]}
-          rows={awards.map((a) => [
+          rows={filteredAwards.map((a) => [
             studentName(a.student_id),
             className(data?.students.find((s) => s.id === a.student_id)?.class_id ?? null),
             `${a.badge_icon} ${a.badge_title}${a.is_automatic ? " (تلقائية)" : ""}`,
