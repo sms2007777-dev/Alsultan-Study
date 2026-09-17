@@ -233,7 +233,8 @@ function AbsenceTab({ records, loading, onCreate, onEdit, canModify, onAttachmen
   const [search, setSearch] = useState("");
   const [excuse, setExcuse] = useState("all");
   const [type, setType] = useState("all");
-  const [date, setDate] = useState("");
+  const [fromDate, setFromDate] = useState("");
+  const [toDate, setToDate] = useState("");
   const [gradeId, setGradeId] = useState("all");
   const [classId, setClassId] = useState("all");
   const [showCancelled, setShowCancelled] = useState(false);
@@ -245,7 +246,8 @@ function AbsenceTab({ records, loading, onCreate, onEdit, canModify, onAttachmen
 
   const rows = useMemo(() => records.filter((r) => {
     if (r.status === "present") return false;
-    if (date && r.attendance_date !== date) return false;
+    if (fromDate && r.attendance_date < fromDate) return false;
+    if (toDate && r.attendance_date > toDate) return false;
     if (classId !== "all" && r.class_id !== classId) return false;
     if (gradeId !== "all" && classGrade.get(r.class_id) !== gradeId) return false;
     const info = studentText(r);
@@ -256,7 +258,7 @@ function AbsenceTab({ records, loading, onCreate, onEdit, canModify, onAttachmen
     if (type !== "all" && (r.absence_type ?? "full_day") !== type) return false;
     if (!showCancelled && r.is_cancelled) return false;
     return true;
-  }), [records, search, excuse, type, date, showCancelled, gradeId, classId, classGrade]);
+  }), [records, search, excuse, type, fromDate, toDate, showCancelled, gradeId, classId, classGrade]);
 
   const active = rows.filter((r) => !r.is_cancelled);
   const logicalDays = logicalAbsenceDays(active);
@@ -267,7 +269,8 @@ function AbsenceTab({ records, loading, onCreate, onEdit, canModify, onAttachmen
 
   return <div>
     <Toolbar search={search} setSearch={setSearch} onCreate={onCreate} createLabel="تسجيل غياب" filters={<>
-      <Input type="date" value={date} onChange={(e) => setDate(e.target.value)} title="عرض الغائبين في تاريخ محدد" aria-label="البحث بالتاريخ" />
+      <div className="grid gap-1"><span className="text-xs font-medium text-muted-foreground">من تاريخ</span><Input type="date" value={fromDate} onChange={(e) => setFromDate(e.target.value)} title="عرض الغائبين من هذا التاريخ" aria-label="من تاريخ" /></div>
+      <div className="grid gap-1"><span className="text-xs font-medium text-muted-foreground">إلى تاريخ</span><Input type="date" value={toDate} onChange={(e) => setToDate(e.target.value)} title="عرض الغائبين إلى هذا التاريخ" aria-label="إلى تاريخ" /></div>
       <Select value={gradeId} onValueChange={(v) => { setGradeId(v); setClassId("all"); }}><SelectTrigger className="w-full"><SelectValue placeholder="كل الصفوف" /></SelectTrigger><SelectContent><SelectItem value="all">كل الصفوف</SelectItem>{grades.map((g) => <SelectItem key={g.id} value={g.id}>{g.name}</SelectItem>)}</SelectContent></Select>
       <Select value={classId} onValueChange={setClassId}><SelectTrigger className="w-full"><SelectValue placeholder="كل الفصول" /></SelectTrigger><SelectContent><SelectItem value="all">كل الفصول</SelectItem>{classOptions.map((c) => <SelectItem key={c.id} value={c.id}>{c.name}</SelectItem>)}</SelectContent></Select>
       <Select value={excuse} onValueChange={setExcuse}><SelectTrigger><SelectValue /></SelectTrigger><SelectContent><SelectItem value="all">كل حالات العذر</SelectItem><SelectItem value="excused">غياب بعذر</SelectItem><SelectItem value="unexcused">غياب بدون عذر</SelectItem></SelectContent></Select>
