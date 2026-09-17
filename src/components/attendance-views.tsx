@@ -442,7 +442,7 @@ function QuickTab({ classes, students, grades, userId, onSaved, attendance, late
       label: (r.late_type ?? "morning") === "class" ? `تأخر ${periodLabels[r.period_number ?? 1] ?? "حصة"}` : "تأخر صباحي",
       by: r.recorder?.full_name ?? "—",
     })),
-  ].filter((row) => !classId || attendance.concat() ? true : true) : [];
+  ] : [];
   const dayRows = dayRecords.sort((a, b) => a.className.localeCompare(b.className, "ar"));
 
 
