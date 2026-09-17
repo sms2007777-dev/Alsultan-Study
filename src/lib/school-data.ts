@@ -61,14 +61,20 @@ export async function resolveCurrentUserId(fallback?: string | undefined) {
 
 export async function getDashboardData() {
   const today = new Date().toISOString().slice(0, 10);
+  const attendanceQuery = fetchAllRows((from, to) => supabase.from("attendance").select("id,status,student_id,class_id,attendance_date,recorded_by,absence_type,period_number").eq("is_cancelled", false).range(from, to));
+  const latenessQuery = fetchAllRows((from, to) => supabase.from("lateness").select("id,minutes_late,student_id,class_id,late_date,recorded_by").eq("is_cancelled", false).range(from, to));
+  const studentsQuery = fetchAllRows((from, to) => supabase.from("students").select("id,full_name,student_number,class_id,status").eq("status", "active").range(from, to));
+  const violationsQuery = fetchAllRows((from, to) => supabase.from("behavior_violations").select("id,severity,status,created_at,student_id,reported_by").eq("is_cancelled", false).order("created_at", { ascending: false }).range(from, to));
+  const positivesQuery = fetchAllRows((from, to) => supabase.from("positive_behaviors").select("id,points,awarded_at,student_id,awarded_by").eq("is_cancelled", false).order("awarded_at", { ascending: false }).range(from, to));
+  const casesQuery = fetchAllRows((from, to) => supabase.from("cases").select("id,title,status,priority,student_id,created_at,assigned_to,referred_by,referral_reason,problem_details,referrer_action,case_type,occurred_at,due_at,resolved_at,final_action").order("created_at", { ascending: false }).range(from, to));
   const [students, attendance, lateness, violations, positives, cases, classes, school, profiles, adminRoles] =
     await Promise.all([
-      supabase.from("students").select("id,full_name,student_number,class_id,status").eq("status", "active"),
-      fetchAllRows((from, to) => supabase.from("attendance").select("id,status,student_id,class_id,attendance_date,recorded_by,absence_type,period_number").eq("is_cancelled", false).range(from, to)),
-      fetchAllRows((from, to) => supabase.from("lateness").select("id,minutes_late,student_id,class_id,late_date,recorded_by").eq("is_cancelled", false).range(from, to)),
-      supabase.from("behavior_violations").select("id,severity,status,created_at,student_id,reported_by").eq("is_cancelled", false).order("created_at", { ascending: false }).limit(300),
-      supabase.from("positive_behaviors").select("id,points,awarded_at,student_id,awarded_by").eq("is_cancelled", false).order("awarded_at", { ascending: false }).limit(300),
-      supabase.from("cases").select("id,title,status,priority,student_id,created_at,assigned_to,referred_by,referral_reason,problem_details,referrer_action,case_type,occurred_at,due_at,resolved_at,final_action").order("created_at", { ascending: false }).limit(300),
+      studentsQuery,
+      attendanceQuery,
+      latenessQuery,
+      violationsQuery,
+      positivesQuery,
+      casesQuery,
       supabase.from("classes").select("id,name,grade_id,grades(name)").order("name"),
       supabase.from("schools").select("*").limit(1).single(),
       supabase.from("profiles").select("id,full_name"),
@@ -96,7 +102,7 @@ export async function getGuardianCommunications() {
 }
 
 export async function getAuditLogs() {
-  const { data, error } = await supabase.from("audit_logs").select("id,actor_id,action,entity_type,entity_id,details,created_at,profiles(full_name)").order("created_at", { ascending: false }).limit(100);
+  const { data, error } = await fetchAllRows((from, to) => supabase.from("audit_logs").select("id,actor_id,action,entity_type,entity_id,details,created_at,profiles(full_name)").order("created_at", { ascending: false }).range(from, to));
   if (error) throw error;
   return data;
 }

@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
+import { fetchAllRows } from "@/lib/fetch-all";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Bell, CheckCheck, RefreshCw } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
@@ -40,13 +41,13 @@ function parseKind(body: string): AlertKind {
 }
 
 async function getAlerts(userId: string): Promise<AlertRow[]> {
-  const { data, error } = await supabase
+  const { data, error } = await fetchAllRows((from, to) => supabase
     .from("notifications")
     .select("id,title,body,created_at,read_at")
     .eq("recipient_id", userId)
     .eq("channel", "in_app")
     .order("created_at", { ascending: false })
-    .limit(300);
+    .range(from, to));
   if (error) throw error;
   return (data ?? []).map((n) => ({ ...n, kind: parseKind(n.body) }));
 }
