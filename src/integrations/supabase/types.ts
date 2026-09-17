@@ -2818,6 +2818,10 @@ export type Database = {
           isSetofReturn: false
         }
       }
+      refresh_absence_referrals: {
+        Args: { _actor: string; _student_id: string }
+        Returns: undefined
+      }
       revoke_student_badge: {
         Args: { _id: string; _reason: string }
         Returns: undefined
