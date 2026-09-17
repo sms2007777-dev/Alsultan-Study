@@ -246,7 +246,8 @@ function AbsenceTab({ records, loading, onCreate, onEdit, canModify, onAttachmen
 
   const rows = useMemo(() => records.filter((r) => {
     if (r.status === "present") return false;
-    if (date && r.attendance_date !== date) return false;
+    if (fromDate && r.attendance_date < fromDate) return false;
+    if (toDate && r.attendance_date > toDate) return false;
     if (classId !== "all" && r.class_id !== classId) return false;
     if (gradeId !== "all" && classGrade.get(r.class_id) !== gradeId) return false;
     const info = studentText(r);
@@ -257,7 +258,7 @@ function AbsenceTab({ records, loading, onCreate, onEdit, canModify, onAttachmen
     if (type !== "all" && (r.absence_type ?? "full_day") !== type) return false;
     if (!showCancelled && r.is_cancelled) return false;
     return true;
-  }), [records, search, excuse, type, date, showCancelled, gradeId, classId, classGrade]);
+  }), [records, search, excuse, type, fromDate, toDate, showCancelled, gradeId, classId, classGrade]);
 
   const active = rows.filter((r) => !r.is_cancelled);
   const logicalDays = logicalAbsenceDays(active);
