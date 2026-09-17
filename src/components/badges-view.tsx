@@ -46,7 +46,15 @@ export function BadgesView({ userId, roles }: { userId?: string | undefined; rol
     return sortGradeNames(Array.from(map.values()), (g) => g.name);
   }, [data?.classes]);
 
+  const classById = useMemo(() => new Map((data?.classes ?? []).map((c) => [c.id, c])), [data?.classes]);
+  const classOptions = useMemo(() => (data?.classes ?? []).filter((c) => !selectedGradeId || c.grade_id === selectedGradeId), [data?.classes, selectedGradeId]);
+  const recClassOptions = useMemo(() => (data?.classes ?? []).filter((c) => recGrade === "all" || c.grade_id === recGrade), [data?.classes, recGrade]);
+
   const [selectedGradeId, setSelectedGradeId] = useState("");
+  const [selectedClassId, setSelectedClassId] = useState("");
+  const [recGrade, setRecGrade] = useState("all");
+  const [recClass, setRecClass] = useState("all");
+  const [recSearch, setRecSearch] = useState("");
   const [search, setSearch] = useState("");
   const [studentId, setStudentId] = useState("");
   const [badgeId, setBadgeId] = useState("");
@@ -113,13 +121,25 @@ export function BadgesView({ userId, roles }: { userId?: string | undefined; rol
 
   const visibleStudents = useMemo(() => {
     return students.filter((s) => {
-      const matchesGrade = !selectedGradeId || (s.class_id && gradeName(s.class_id) === grades.find((g) => g.id === selectedGradeId)?.name);
+      const cls = s.class_id ? classById.get(s.class_id) : undefined;
+      const matchesGrade = !selectedGradeId || cls?.grade_id === selectedGradeId;
+      const matchesClass = !selectedClassId || s.class_id === selectedClassId;
       const matchesSearch = !search || s.full_name.includes(search) || (s.student_number ?? "").includes(search);
-      return matchesGrade && matchesSearch;
+      return matchesGrade && matchesClass && matchesSearch;
     });
-  }, [students, selectedGradeId, search, grades]);
+  }, [students, selectedGradeId, selectedClassId, search, classById]);
   const awards = (data?.awards ?? []).filter((a) => !isTeacherOnly || students.some((s) => s.id === a.student_id));
   const activeAwards = awards.filter((a) => a.status === "active");
+  const filteredAwards = useMemo(() => {
+    return awards.filter((a) => {
+      const s = data?.students.find((st) => st.id === a.student_id);
+      const cls = s?.class_id ? classById.get(s.class_id) : undefined;
+      const matchesGrade = recGrade === "all" || cls?.grade_id === recGrade;
+      const matchesClass = recClass === "all" || s?.class_id === recClass;
+      const matchesSearch = !recSearch || (s?.full_name ?? "").includes(recSearch) || (s?.student_number ?? "").includes(recSearch);
+      return matchesGrade && matchesClass && matchesSearch;
+    });
+  }, [awards, data, recGrade, recClass, recSearch, classById]);
 
   return <Module title="🏅 الشارات" subtitle="منح الشارات التحفيزية للطلاب وإدارتها واحتساب نقاطها تلقائيًا">
     {celebrate && <div className="mb-5 animate-in fade-in slide-in-from-top-2 rounded-lg border border-primary bg-primary/10 p-4 text-center text-lg font-black text-primary">🎉 {celebrate} 🎉</div>}
