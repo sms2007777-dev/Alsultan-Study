@@ -100,7 +100,15 @@ export function ViolationsView({ userId, canManage = false, roles = [] }: { user
       <TabsList><TabsTrigger value="records">السجلات</TabsTrigger><TabsTrigger value="types">أنواع المخالفات</TabsTrigger></TabsList>
       <TabsContent value="records">
         <div className="mb-3 flex justify-end"><Button variant={showCancelled ? "secondary" : "outline"} size="sm" onClick={() => setShowCancelled(!showCancelled)}>{showCancelled ? "إخفاء الملغاة" : "عرض السجلات الملغاة"}</Button></div>
-        <DataTable headers={["النظام", "الدرجة", "وصف السلوك", "درجة الحسم", "مرة التكرار", "الحصة", "الطالب", "الحالة", "التاريخ", "الاعتماد", "إجراءات"]} rows={(records.data ?? []).filter((r) => showCancelled || !r.is_cancelled).map((r) => [
+        <div className="mb-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+          <div><Label>الصف</Label><Select value={gradeFilter} onValueChange={(v) => { setGradeFilter(v); setClassFilter("all"); }}><SelectTrigger className="mt-2"><SelectValue placeholder="اختر الصف" /></SelectTrigger><SelectContent><SelectItem value="all">كل الصفوف</SelectItem>{gradeOptions.map((g) => <SelectItem key={g.id} value={g.id}>{g.name}</SelectItem>)}</SelectContent></Select></div>
+          <div><Label>الفصل</Label><Select value={classFilter} onValueChange={setClassFilter}><SelectTrigger className="mt-2"><SelectValue placeholder="اختر الفصل" /></SelectTrigger><SelectContent><SelectItem value="all">كل الفصول</SelectItem>{classOptions.map((name) => <SelectItem key={name} value={name}>{name}</SelectItem>)}</SelectContent></Select></div>
+          <div><Label>البحث بالطالب</Label><Input className="mt-2" value={studentSearch} onChange={(e) => setStudentSearch(e.target.value)} placeholder="اسم الطالب أو رقمه" /></div>
+          <div><Label>من تاريخ</Label><Input type="date" dir="ltr" className="mt-2" value={fromDate} onChange={(e) => setFromDate(e.target.value)} /></div>
+          <div><Label>إلى تاريخ</Label><Input type="date" dir="ltr" className="mt-2" value={toDate} onChange={(e) => setToDate(e.target.value)} /></div>
+          {hasViolationFilters && <div className="flex items-end"><Button variant="outline" size="sm" onClick={() => { setGradeFilter("all"); setClassFilter("all"); setStudentSearch(""); setFromDate(""); setToDate(""); }}><Trash2 className="size-4" />مسح التصفية</Button></div>}
+        </div>
+        <DataTable headers={["النظام", "الدرجة", "وصف السلوك", "درجة الحسم", "مرة التكرار", "الحصة", "الطالب", "الحالة", "التاريخ", "الاعتماد", "إجراءات"]} rows={filteredRecords.map((r) => [
           r.violation_system ?? "داخل المدرسة",
           violationDegreeLabels[r.violation_degree ?? 1] ?? `الدرجة ${r.violation_degree ?? 1}`, r.category,
           r.deduction_points != null ? `حسم ${r.deduction_points} درجة` : "بدون حسم",
