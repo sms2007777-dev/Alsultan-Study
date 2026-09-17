@@ -3,19 +3,17 @@
  * واجهة البيانات ترجع 1000 صف كحد أقصى لكل طلب، لذا نجلب على دفعات
  * حتى لا تختفي سجلات الأيام السابقة من الإحصائيات والتقارير.
  */
-type PageResult<T> = { data: T[] | null; error: { message: string } | null };
-
-export async function fetchAllRows<T>(
-  makeQuery: (from: number, to: number) => PromiseLike<PageResult<T>>,
+export async function fetchAllRows<R extends { data: unknown; error: unknown }>(
+  makeQuery: (from: number, to: number) => PromiseLike<R>,
   pageSize = 1000,
-): Promise<{ data: T[]; error: null }> {
-  const all: T[] = [];
+): Promise<{ data: NonNullable<R["data"]>; error: null }> {
+  const all: unknown[] = [];
   for (let page = 0; ; page += 1) {
-    const { data, error } = await makeQuery(page * pageSize, page * pageSize + pageSize - 1);
-    if (error) throw error;
-    const rows = data ?? [];
+    const result = await makeQuery(page * pageSize, page * pageSize + pageSize - 1);
+    if (result.error) throw result.error;
+    const rows = (result.data ?? []) as unknown[];
     all.push(...rows);
     if (rows.length < pageSize || page > 50) break;
   }
-  return { data: all, error: null };
+  return { data: all as NonNullable<R["data"]>, error: null };
 }
