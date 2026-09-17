@@ -1,4 +1,5 @@
 import { supabase } from "@/integrations/supabase/client";
+import { fetchAllRows } from "@/lib/fetch-all";
 import type { Database } from "@/integrations/supabase/types";
 import { gradeOrderOf, sortGradeNames } from "@/lib/school-data";
 
@@ -457,7 +458,7 @@ export async function getTeacherRankingData() {
     supabase.from("motivation_settings").select("teacher_ranking_enabled,teacher_points,season_label").limit(1).maybeSingle(),
     supabase.from("profiles").select("id,full_name,staff_specialty").eq("is_active", true),
     supabase.from("user_roles").select("user_id,role"),
-    supabase.from("attendance").select("recorded_by,attendance_date").eq("is_cancelled", false),
+    fetchAllRows((from, to) => supabase.from("attendance").select("recorded_by,attendance_date").eq("is_cancelled", false).range(from, to)),
     supabase.from("lateness").select("recorded_by,late_date").eq("is_cancelled", false),
     supabase.from("behavior_violations").select("reported_by,occurred_at").eq("is_cancelled", false),
     supabase.from("positive_behaviors").select("awarded_by,occurred_on").eq("is_cancelled", false),
@@ -533,7 +534,7 @@ export async function deleteViolationRecord(id: string) {
 export async function getBoardsData() {
   const [students, attendance, lateness, positives, violations, classes] = await Promise.all([
     supabase.from("students").select("id,full_name,class_id").eq("status", "active"),
-    supabase.from("attendance").select("student_id,status,attendance_date,absence_type,period_number,deduction_points").eq("is_cancelled", false),
+    fetchAllRows((from, to) => supabase.from("attendance").select("student_id,status,attendance_date,absence_type,period_number,deduction_points").eq("is_cancelled", false).range(from, to)),
     supabase.from("lateness").select("student_id").eq("is_cancelled", false),
     supabase.from("positive_behaviors").select("student_id,points").eq("is_cancelled", false),
     supabase.from("behavior_violations").select("student_id,severity").eq("is_cancelled", false),
@@ -551,7 +552,7 @@ export async function getReportsData() {
   const [students, classes, attendance, lateness, positives, violations, cases, profiles, badges, school, permits, assignments, staffSubjects] = await Promise.all([
     supabase.from("students").select("id,full_name,student_number,class_id,classes(name,grade_id,grades(name,school_stages(name)))").eq("status", "active"),
     supabase.from("classes").select("id,name,grade_id,grades(name,school_stages(name))"),
-    supabase.from("attendance").select("id,student_id,class_id,status,attendance_date,recorded_at,recorded_by,absence_type,period_number,deduction_points,reason").eq("is_cancelled", false),
+    fetchAllRows((from, to) => supabase.from("attendance").select("id,student_id,class_id,status,attendance_date,recorded_at,recorded_by,absence_type,period_number,deduction_points,reason").eq("is_cancelled", false).range(from, to)),
     supabase.from("lateness").select("id,student_id,class_id,late_date,late_type,period_number,minutes_late,recorded_by,excused,deduction_points,reason").eq("is_cancelled", false),
     supabase.from("positive_behaviors").select("id,student_id,category,points,awarded_at,awarded_by").eq("is_cancelled", false),
     supabase.from("behavior_violations").select("id,student_id,category,severity,status,occurred_at,reported_by,violation_degree,guide_category,deduction_points").eq("is_cancelled", false),

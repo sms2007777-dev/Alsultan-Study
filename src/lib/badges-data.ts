@@ -1,4 +1,5 @@
 import { supabase } from "@/integrations/supabase/client";
+import { fetchAllRows } from "@/lib/fetch-all";
 import { sortGradeNames } from "@/lib/school-data";
 
 export type BadgeRow = {
@@ -82,6 +83,7 @@ export async function revokeBadge(id: string, reason: string) {
 }
 
 export async function getBadgeData() {
+  const periodAbsencesQuery = fetchAllRows((from, to) => supabase.from("attendance").select("id,student_id,attendance_date,period_number,deduction_points,status,absence_type").eq("is_cancelled", false).eq("absence_type", "period").neq("status", "present").range(from, to));
   const [students, classes, awards, profiles, badges, rules, positives, violations, settings, periodAbsences] = await Promise.all([
     supabase.from("students").select("id,full_name,student_number,class_id").eq("status", "active").order("full_name"),
     supabase.from("classes").select("id,name,grade_id,grades(name)"),
@@ -92,7 +94,7 @@ export async function getBadgeData() {
     supabase.from("positive_behaviors").select("id,student_id,points,category,description,occurred_on,awarded_at,awarded_by,is_cancelled").eq("is_cancelled", false).order("awarded_at", { ascending: false }),
     supabase.from("behavior_violations").select("id,student_id,category,deduction_points,occurred_at").eq("is_cancelled", false).order("occurred_at", { ascending: false }),
     supabase.from("motivation_settings").select("*").limit(1).maybeSingle(),
-    supabase.from("attendance").select("id,student_id,attendance_date,period_number,deduction_points,status,absence_type").eq("is_cancelled", false).eq("absence_type", "period").neq("status", "present"),
+    periodAbsencesQuery,
   ]);
   const error = [students, classes, awards, profiles, badges, rules, positives, violations, settings, periodAbsences].find((r) => r.error)?.error;
   if (error) throw error;

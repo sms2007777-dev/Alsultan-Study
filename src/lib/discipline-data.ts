@@ -1,4 +1,5 @@
 import { supabase } from "@/integrations/supabase/client";
+import { fetchAllRows } from "@/lib/fetch-all";
 import { logicalFullDayAbsences, type AttendanceAnalyticsRow } from "@/lib/attendance-analytics";
 import { periodStart, type PeriodKey } from "@/lib/badges-data";
 import { sortGradeNames } from "@/lib/school-data";
@@ -28,7 +29,7 @@ export async function getDisciplineSource(): Promise<DisciplineSource> {
   const [students, classes, attendance] = await Promise.all([
     supabase.from("students").select("id,full_name,student_number,class_id,status").eq("status", "active"),
     supabase.from("classes").select("id,name,grades(name)").order("name"),
-    supabase.from("attendance").select("id,student_id,class_id,attendance_date,status,absence_type,period_number,is_cancelled").eq("is_cancelled", false).limit(20000),
+    fetchAllRows((from, to) => supabase.from("attendance").select("id,student_id,class_id,attendance_date,status,absence_type,period_number,is_cancelled").eq("is_cancelled", false).range(from, to)),
   ]);
   const error = [students, classes, attendance].find((r) => r.error)?.error;
   if (error) throw error;

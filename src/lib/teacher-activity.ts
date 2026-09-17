@@ -1,4 +1,5 @@
 import { supabase } from "@/integrations/supabase/client";
+import { fetchAllRows } from "@/lib/fetch-all";
 
 export type TeacherMonthly = { month: string; attendance: number; lateness: number; permits: number; positives: number; violations: number; cases: number; total: number };
 
@@ -38,7 +39,7 @@ export async function getTeacherActivityData() {
   const [profiles, roles, attendance, lateness, permits, positives, violations, cases, actions] = await Promise.all([
     supabase.from("profiles").select("id,full_name,is_active"),
     supabase.from("user_roles").select("user_id,role"),
-    supabase.from("attendance").select("id,recorded_by,attendance_date").eq("is_cancelled", false).limit(5000),
+    fetchAllRows((from, to) => supabase.from("attendance").select("id,recorded_by,attendance_date").eq("is_cancelled", false).range(from, to)),
     supabase.from("lateness").select("id,recorded_by,late_date").eq("is_cancelled", false).limit(5000),
     supabase.from("student_permits").select("id,recorded_by,entry_date").eq("is_cancelled", false).limit(5000),
     supabase.from("positive_behaviors").select("id,awarded_by,points,occurred_on").eq("is_cancelled", false).limit(5000),
