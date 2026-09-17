@@ -269,7 +269,8 @@ function AbsenceTab({ records, loading, onCreate, onEdit, canModify, onAttachmen
 
   return <div>
     <Toolbar search={search} setSearch={setSearch} onCreate={onCreate} createLabel="تسجيل غياب" filters={<>
-      <Input type="date" value={date} onChange={(e) => setDate(e.target.value)} title="عرض الغائبين في تاريخ محدد" aria-label="البحث بالتاريخ" />
+      <Input type="date" value={fromDate} onChange={(e) => setFromDate(e.target.value)} title="عرض الغائبين من هذا التاريخ" aria-label="من تاريخ" placeholder="من تاريخ" />
+      <Input type="date" value={toDate} onChange={(e) => setToDate(e.target.value)} title="عرض الغائبين إلى هذا التاريخ" aria-label="إلى تاريخ" placeholder="إلى تاريخ" />
       <Select value={gradeId} onValueChange={(v) => { setGradeId(v); setClassId("all"); }}><SelectTrigger className="w-full"><SelectValue placeholder="كل الصفوف" /></SelectTrigger><SelectContent><SelectItem value="all">كل الصفوف</SelectItem>{grades.map((g) => <SelectItem key={g.id} value={g.id}>{g.name}</SelectItem>)}</SelectContent></Select>
       <Select value={classId} onValueChange={setClassId}><SelectTrigger className="w-full"><SelectValue placeholder="كل الفصول" /></SelectTrigger><SelectContent><SelectItem value="all">كل الفصول</SelectItem>{classOptions.map((c) => <SelectItem key={c.id} value={c.id}>{c.name}</SelectItem>)}</SelectContent></Select>
       <Select value={excuse} onValueChange={setExcuse}><SelectTrigger><SelectValue /></SelectTrigger><SelectContent><SelectItem value="all">كل حالات العذر</SelectItem><SelectItem value="excused">غياب بعذر</SelectItem><SelectItem value="unexcused">غياب بدون عذر</SelectItem></SelectContent></Select>
