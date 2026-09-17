@@ -251,8 +251,6 @@ function AbsenceTab({ records, loading, onCreate, onEdit, canModify, onAttachmen
   const [search, setSearch] = useState("");
   const [excuse, setExcuse] = useState("all");
   const [type, setType] = useState("all");
-  const [fromDateDraft, setFromDateDraft] = useState("");
-  const [toDateDraft, setToDateDraft] = useState("");
   const [fromDate, setFromDate] = useState("");
   const [toDate, setToDate] = useState("");
   const [gradeId, setGradeId] = useState("all");
