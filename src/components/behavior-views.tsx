@@ -56,7 +56,7 @@ export function ViolationsView({ userId, canManage = false, roles = [] }: { user
   const gradeOptions = useMemo(() => {
     const map = new Map<string, string>();
     for (const s of students.data ?? []) { const gid = s.classes?.grade_id; const gname = s.classes?.grades?.name; if (gid && gname && !map.has(gid)) map.set(gid, gname); }
-    return Array.from(map.entries()).map(([id, name]) => ({ id, name })).sort((a, b) => sortGradeNames(a.name, b.name));
+    return sortGradeNames(Array.from(map.entries()).map(([id, name]) => ({ id, name })), (g) => g.name);
   }, [students.data]);
   const classOptions = useMemo(() => {
     const map = new Map<string, string>();
