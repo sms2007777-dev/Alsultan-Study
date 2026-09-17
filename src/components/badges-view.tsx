@@ -182,7 +182,7 @@ export function BadgesView({ userId, roles }: { userId?: string | undefined; rol
             </Select>
           </div>
           <div><Label>الشارة</Label><Select value={badgeId} onValueChange={setBadgeId}><SelectTrigger className="mt-2"><SelectValue placeholder="اختر الشارة" /></SelectTrigger><SelectContent>{(data?.badges ?? []).filter((b) => b.is_active).map((b) => <SelectItem key={b.id} value={b.id}>{b.icon} {b.title} — {b.points} نقطة</SelectItem>)}</SelectContent></Select></div>
-          <div className="md:col-span-2"><Label>سبب المنح / ملاحظة</Label><Textarea className="mt-2" value={reason} onChange={(e) => setReason(e.target.value)} placeholder="اكتب الموقف أو السبب الذي استحق عليه الطالب الشارة" /></div>
+          <div className="md:col-span-2"><Label>سبب المنح / ملاحظة <span className="text-destructive">*</span></Label><Textarea className="mt-2" value={reason} onChange={(e) => setReason(e.target.value)} placeholder="اكتب الموقف أو السبب الذي استحق عليه الطالب الشارة" /></div>
           <div className="md:col-span-2"><Button disabled={grant.isPending} onClick={() => grant.mutate()}><Award /> منح الشارة</Button></div>
         </div>
         <div className="mt-6 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
