@@ -1,4 +1,5 @@
 import { supabase } from "@/integrations/supabase/client";
+import { fetchAllRows } from "@/lib/fetch-all";
 
 export type MyRecordKind = "attendance" | "lateness" | "positive" | "violation" | "referral";
 
@@ -39,8 +40,6 @@ const student = (value: StudentJoin) => ({
   gradeName: value?.classes?.grades?.name ?? "—",
 });
 
-const LIMIT = 1500;
-
 export type MyRecordsInput = { userId: string; all: boolean; from?: string | undefined; to?: string | undefined };
 
 export async function getMyRecords({ userId, all, from, to }: MyRecordsInput): Promise<MyRecordRow[]> {
@@ -54,11 +53,11 @@ export async function getMyRecords({ userId, all, from, to }: MyRecordsInput): P
   const studentSelect = "students(full_name,student_number,classes(name,grades(name)))";
 
   const [attendance, lateness, positives, violations, cases] = await Promise.all([
-    scoped(supabase.from("attendance").select(`id,student_id,attendance_date,status,absence_type,period_number,deduction_points,reason,recorded_at,recorded_by,${studentSelect},recorder:profiles!attendance_recorded_by_fkey(full_name)`).eq("is_cancelled", false).order("attendance_date", { ascending: false }).limit(LIMIT), "recorded_by", "attendance_date", false),
-    scoped(supabase.from("lateness").select(`id,student_id,late_date,late_type,period_number,minutes_late,excused,deduction_points,reason,created_at,recorded_by,${studentSelect},recorder:profiles!lateness_recorded_by_fkey(full_name)`).eq("is_cancelled", false).order("late_date", { ascending: false }).limit(LIMIT), "recorded_by", "late_date", false),
-    scoped(supabase.from("positive_behaviors").select(`id,student_id,category,description,points,occurred_on,period_number,created_at,awarded_by,${studentSelect},recorder:profiles!positive_behaviors_awarded_by_fkey(full_name)`).eq("is_cancelled", false).order("occurred_on", { ascending: false }).limit(LIMIT), "awarded_by", "occurred_on", false),
-    scoped(supabase.from("behavior_violations").select(`id,student_id,category,description,violation_degree,violation_system,occurrence,period_number,deduction_points,occurred_at,created_at,reported_by,${studentSelect},recorder:profiles!behavior_violations_reported_by_fkey(full_name)`).eq("is_cancelled", false).order("occurred_at", { ascending: false }).limit(LIMIT), "reported_by", "occurred_at", true),
-    scoped(supabase.from("cases").select(`id,student_id,title,referral_reason,description,status,priority,case_type,occurred_at,created_at,referred_by,${studentSelect},recorder:profiles!cases_referred_by_fkey(full_name)`).order("created_at", { ascending: false }).limit(LIMIT), "referred_by", "created_at", true),
+    fetchAllRows((rangeFrom, rangeTo) => scoped(supabase.from("attendance").select(`id,student_id,attendance_date,status,absence_type,period_number,deduction_points,reason,recorded_at,recorded_by,${studentSelect},recorder:profiles!attendance_recorded_by_fkey(full_name)`).eq("is_cancelled", false).order("attendance_date", { ascending: false }).range(rangeFrom, rangeTo), "recorded_by", "attendance_date", false)),
+    fetchAllRows((rangeFrom, rangeTo) => scoped(supabase.from("lateness").select(`id,student_id,late_date,late_type,period_number,minutes_late,excused,deduction_points,reason,created_at,recorded_by,${studentSelect},recorder:profiles!lateness_recorded_by_fkey(full_name)`).eq("is_cancelled", false).order("late_date", { ascending: false }).range(rangeFrom, rangeTo), "recorded_by", "late_date", false)),
+    fetchAllRows((rangeFrom, rangeTo) => scoped(supabase.from("positive_behaviors").select(`id,student_id,category,description,points,occurred_on,period_number,created_at,awarded_by,${studentSelect},recorder:profiles!positive_behaviors_awarded_by_fkey(full_name)`).eq("is_cancelled", false).order("occurred_on", { ascending: false }).range(rangeFrom, rangeTo), "awarded_by", "occurred_on", false)),
+    fetchAllRows((rangeFrom, rangeTo) => scoped(supabase.from("behavior_violations").select(`id,student_id,category,description,violation_degree,violation_system,occurrence,period_number,deduction_points,occurred_at,created_at,reported_by,${studentSelect},recorder:profiles!behavior_violations_reported_by_fkey(full_name)`).eq("is_cancelled", false).order("occurred_at", { ascending: false }).range(rangeFrom, rangeTo), "reported_by", "occurred_at", true)),
+    fetchAllRows((rangeFrom, rangeTo) => scoped(supabase.from("cases").select(`id,student_id,title,referral_reason,description,status,priority,case_type,occurred_at,created_at,referred_by,${studentSelect},recorder:profiles!cases_referred_by_fkey(full_name)`).order("created_at", { ascending: false }).range(rangeFrom, rangeTo), "referred_by", "created_at", true)),
   ]);
 
   const failure = [attendance, lateness, positives, violations, cases].find((result) => result.error)?.error;
