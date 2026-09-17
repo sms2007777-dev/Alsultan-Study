@@ -133,6 +133,61 @@ export function AttendanceModule({ userId, role }: { userId?: string | undefined
     queryClient.invalidateQueries({ queryKey: ["student-profile"] });
   };
 
+  /** تحويل الغياب من «بعذر» إلى «بدون عذر» والعكس */
+  async function toggleAttendanceExcuse(record: AttendanceRecord) {
+    const toExcused = record.status !== "excused";
+    const ok = await confirmAction({
+      title: toExcused ? "تحويل الغياب إلى بعذر؟" : "تحويل الغياب إلى بدون عذر؟",
+      description: `سيتم تغيير حالة عذر الغياب للطالب ${record.students?.full_name ?? ""} بتاريخ ${record.attendance_date}.`,
+      confirmLabel: "تأكيد التحويل",
+    });
+    if (!ok) return;
+    try {
+      const actorId = await resolveCurrentUserId(userId);
+      if (!actorId) { toast.error("انتهت الجلسة، سجّل الدخول مرة أخرى"); return; }
+      await updateAttendanceRecord(record.id, {
+        studentId: record.student_id, classId: record.class_id,
+        status: toExcused ? "excused" : "absent",
+        absenceType: (record.absence_type as "full_day" | "period") ?? "full_day",
+        periodNumber: record.period_number ?? null,
+        deduction: record.deduction_points ?? 0,
+        reason: record.reason ?? "", userId: actorId, date: record.attendance_date,
+        attachmentPath: record.attachment_path,
+        editReason: toExcused ? "تحويل الغياب إلى بعذر" : "تحويل الغياب إلى بدون عذر",
+      });
+      notifySuccess(toExcused ? "تم تحويل الغياب إلى بعذر" : "تم تحويل الغياب إلى بدون عذر");
+      refresh();
+    } catch (error) { notifyError(error, "تعذر تحويل حالة العذر"); }
+  }
+
+  /** تحويل التأخر من «بعذر» إلى «بدون عذر» والعكس */
+  async function toggleLatenessExcuse(record: LatenessRecord) {
+    const toExcused = !record.excused;
+    const ok = await confirmAction({
+      title: toExcused ? "تحويل التأخر إلى بعذر؟" : "تحويل التأخر إلى بدون عذر؟",
+      description: `سيتم تغيير حالة عذر التأخر للطالب ${record.students?.full_name ?? ""} بتاريخ ${record.late_date}.`,
+      confirmLabel: "تأكيد التحويل",
+    });
+    if (!ok) return;
+    try {
+      const actorId = await resolveCurrentUserId(userId);
+      if (!actorId) { toast.error("انتهت الجلسة، سجّل الدخول مرة أخرى"); return; }
+      await updateLatenessRecord(record.id, {
+        studentId: record.student_id, classId: record.class_id,
+        minutes: record.minutes_late,
+        lateType: (record.late_type as "morning" | "class") ?? "morning",
+        periodNumber: record.period_number ?? null,
+        excused: toExcused,
+        deduction: record.deduction_points ?? 0,
+        reason: record.reason ?? "", userId: actorId, date: record.late_date,
+        attachmentPath: record.attachment_path,
+        editReason: toExcused ? "تحويل التأخر إلى بعذر" : "تحويل التأخر إلى بدون عذر",
+      });
+      notifySuccess(toExcused ? "تم تحويل التأخر إلى بعذر" : "تم تحويل التأخر إلى بدون عذر");
+      refresh();
+    } catch (error) { notifyError(error, "تعذر تحويل حالة العذر"); }
+  }
+
   async function openAttachment(path: string) {
     try { window.open(await getExcuseUrl(path), "_blank", "noopener"); }
     catch { toast.error("تعذر فتح المرفق"); }
