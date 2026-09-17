@@ -1,4 +1,5 @@
 import { supabase } from "@/integrations/supabase/client";
+import { fetchAllRows } from "@/lib/fetch-all";
 
 export type PermitKind = "note" | "permit";
 export type PermitType = "enter_class" | "early_leave" | "late_entry" | "visit_admin" | "received_by_guardian";
@@ -29,12 +30,12 @@ export type PermitRecord = {
 };
 
 export async function listPermits() {
-  const { data, error } = await supabase
+  const { data, error } = await fetchAllRows((from, to) => supabase
     .from("student_permits")
     .select("id,student_id,class_id,entry_date,kind,permit_type,note,recorded_by,is_cancelled,created_at,students(full_name,class_id,classes(name)),profiles!student_permits_recorded_by_fkey(full_name)")
     .eq("is_cancelled", false)
     .order("entry_date", { ascending: false })
-    .limit(2000);
+    .range(from, to));
   if (error) throw error;
   return (data ?? []) as unknown as PermitRecord[];
 }

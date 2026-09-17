@@ -36,16 +36,23 @@ function monthKey(value: string | null | undefined) {
 }
 
 export async function getTeacherActivityData() {
+  const attendanceQuery = fetchAllRows((from, to) => supabase.from("attendance").select("id,recorded_by,attendance_date").eq("is_cancelled", false).range(from, to));
+  const latenessQuery = fetchAllRows((from, to) => supabase.from("lateness").select("id,recorded_by,late_date").eq("is_cancelled", false).range(from, to));
+  const permitsQuery = fetchAllRows((from, to) => supabase.from("student_permits").select("id,recorded_by,entry_date").eq("is_cancelled", false).range(from, to));
+  const positivesQuery = fetchAllRows((from, to) => supabase.from("positive_behaviors").select("id,awarded_by,points,occurred_on").eq("is_cancelled", false).range(from, to));
+  const violationsQuery = fetchAllRows((from, to) => supabase.from("behavior_violations").select("id,reported_by,occurred_at").eq("is_cancelled", false).range(from, to));
+  const casesQuery = fetchAllRows((from, to) => supabase.from("cases").select("id,referred_by,assigned_to,status,created_at").range(from, to));
+  const actionsQuery = fetchAllRows((from, to) => supabase.from("case_actions").select("id,actor_id,created_at").range(from, to));
   const [profiles, roles, attendance, lateness, permits, positives, violations, cases, actions] = await Promise.all([
     supabase.from("profiles").select("id,full_name,is_active"),
     supabase.from("user_roles").select("user_id,role"),
-    fetchAllRows((from, to) => supabase.from("attendance").select("id,recorded_by,attendance_date").eq("is_cancelled", false).range(from, to)),
-    supabase.from("lateness").select("id,recorded_by,late_date").eq("is_cancelled", false).limit(5000),
-    supabase.from("student_permits").select("id,recorded_by,entry_date").eq("is_cancelled", false).limit(5000),
-    supabase.from("positive_behaviors").select("id,awarded_by,points,occurred_on").eq("is_cancelled", false).limit(5000),
-    supabase.from("behavior_violations").select("id,reported_by,occurred_at").eq("is_cancelled", false).limit(5000),
-    supabase.from("cases").select("id,referred_by,assigned_to,status,created_at").limit(2000),
-    supabase.from("case_actions").select("id,actor_id,created_at").limit(5000),
+    attendanceQuery,
+    latenessQuery,
+    permitsQuery,
+    positivesQuery,
+    violationsQuery,
+    casesQuery,
+    actionsQuery,
   ]);
   const error = [profiles, roles, attendance, lateness, permits, positives, violations, cases, actions].find((r) => r.error)?.error;
   if (error) throw error;

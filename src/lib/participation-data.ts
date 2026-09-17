@@ -1,4 +1,5 @@
 import { supabase } from "@/integrations/supabase/client";
+import { fetchAllRows } from "@/lib/fetch-all";
 import { sortGradeNames } from "@/lib/school-data";
 
 export type ParticipationLevel = "none" | "participated" | "excellent";
@@ -115,15 +116,16 @@ export type ParticipationRecord = {
 
 /** سجل المشاركة الصفية خلال فترة */
 export async function getParticipationRecords(params: { teacherId: string; all: boolean; from?: string; to?: string }) {
-  let query = supabase
-    .from("class_participation")
-    .select("id,participation_date,score,level,note,created_at,updated_at,class_id,student_id,students(full_name,student_number),classes(name,grades(name)),profiles!class_participation_teacher_id_fkey(full_name)")
-    .order("participation_date", { ascending: false })
-    .limit(3000);
-  if (!params.all) query = query.eq("teacher_id", params.teacherId);
-  if (params.from) query = query.gte("participation_date", params.from);
-  if (params.to) query = query.lte("participation_date", params.to);
-  const { data, error } = await query;
+  const { data, error } = await fetchAllRows((rangeFrom, rangeTo) => {
+    let query = supabase
+      .from("class_participation")
+      .select("id,participation_date,score,level,note,created_at,updated_at,class_id,student_id,students(full_name,student_number),classes(name,grades(name)),profiles!class_participation_teacher_id_fkey(full_name)")
+      .order("participation_date", { ascending: false });
+    if (!params.all) query = query.eq("teacher_id", params.teacherId);
+    if (params.from) query = query.gte("participation_date", params.from);
+    if (params.to) query = query.lte("participation_date", params.to);
+    return query.range(rangeFrom, rangeTo);
+  });
   if (error) throw error;
   return (data ?? []).map((row): ParticipationRecord => ({
     id: row.id,

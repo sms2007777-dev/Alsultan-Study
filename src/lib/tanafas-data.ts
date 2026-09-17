@@ -1,4 +1,5 @@
 import { supabase } from "@/integrations/supabase/client";
+import { fetchAllRows } from "@/lib/fetch-all";
 
 /** برنامج «تنافس» — نواتج التعلم والمؤشرات ونقاط الطلاب */
 
@@ -59,6 +60,8 @@ export const defaultQuotes = [
 
 /** جلب جميع بيانات البرنامج دفعة واحدة */
 export async function getTanafasData() {
+  const achievementsQuery = fetchAllRows((from, to) => supabase.from("tanafas_achievements").select("id,student_id,indicator_id,class_id,points,note,teacher_id,achieved_at,profiles!tanafas_achievements_teacher_id_fkey(full_name)").order("achieved_at", { ascending: false }).range(from, to));
+  const studentsQuery = fetchAllRows((from, to) => supabase.from("students").select("id,full_name,student_number,class_id,classes(name,grade_id,grades(name))").eq("status", "active").range(from, to));
   const [stages, grades, subjects, subdomains, outcomes, indicators, badges, settings, achievements, students] = await Promise.all([
     supabase.from("school_stages").select("id,name,order_index").order("order_index"),
     supabase.from("grades").select("id,name,level_number,stage_id").order("level_number"),
@@ -68,8 +71,8 @@ export async function getTanafasData() {
     supabase.from("tanafas_indicators").select("*").order("order_index"),
     supabase.from("tanafas_badges").select("*").order("order_index"),
     supabase.from("tanafas_settings").select("*").limit(1).maybeSingle(),
-    supabase.from("tanafas_achievements").select("id,student_id,indicator_id,class_id,points,note,teacher_id,achieved_at,profiles!tanafas_achievements_teacher_id_fkey(full_name)").order("achieved_at", { ascending: false }).limit(20000),
-    supabase.from("students").select("id,full_name,student_number,class_id,classes(name,grade_id,grades(name))").eq("status", "active").limit(5000),
+    achievementsQuery,
+    studentsQuery,
   ]);
 
   const first = [stages, grades, subjects, subdomains, outcomes, indicators, badges, achievements, students].find((r) => r.error);
