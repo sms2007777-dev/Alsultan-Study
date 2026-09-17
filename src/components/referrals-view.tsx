@@ -92,4 +92,44 @@ function ReferralDialog({item,userId,role,roles,close}:{item:Referral;userId?:st
   </DialogContent></Dialog>
 }
 function Info({label,value}:{label:string;value:string}){return <div><p className="text-xs text-muted-foreground">{label}</p><p className="font-medium">{value}</p></div>}
+
+type CaseAction=Awaited<ReturnType<typeof getCaseActions>>[number];
+type StaffMember=Awaited<ReturnType<typeof getStaffList>>[number];
+const stageMeta=[
+  {key:"vice_principal" as AppRole,title:"ما قام به وكيل شؤون الطلاب",empty:"لم يسجّل وكيل شؤون الطلاب أي إجراء بعد."},
+  {key:"counselor" as AppRole,title:"ما قام به الموجه الطلابي",empty:"لم تُحوّل الإحالة إلى الموجه الطلابي بعد."},
+];
+
+function ClosureSummary({actions,staff,item}:{actions:CaseAction[];staff:StaffMember[];item:Referral}){
+  const rolesById=new Map(staff.map((s)=>[s.id,s.roles]));
+  const dateOf=(value:string)=>new Intl.DateTimeFormat("ar-SA",{dateStyle:"medium",timeStyle:"short"}).format(new Date(value));
+  const done=(role:AppRole)=>actions.filter((a)=>(rolesById.get(a.actor_id)??[]).includes(role));
+  const closed=item.status==="closed"||item.status==="resolved";
+  return <div className="rounded-xl border bg-muted/30 p-4">
+    <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+      <h3 className="font-bold">سير معالجة الإحالة حتى الإغلاق</h3>
+      <Badge variant={closed?"default":"outline"}>{closed?`اكتملت المعالجة · ${statusLabels[item.status]}`:`قيد المعالجة · ${statusLabels[item.status]}`}</Badge>
+    </div>
+    <div className="grid gap-3 md:grid-cols-2">
+      {stageMeta.map((stage)=>{
+        const list=done(stage.key);
+        return <div key={stage.key} className="rounded-lg border bg-card p-3">
+          <p className="mb-2 text-sm font-bold">{stage.title}</p>
+          {list.length?<ol className="space-y-2">{list.map((a,index)=><li key={a.id} className="rounded-md bg-muted/50 p-2 text-sm">
+            <div className="flex flex-wrap items-center justify-between gap-1">
+              <span className="font-medium">{index+1}. {actionLabel(a.action_type)}</span>
+              <time className="text-[11px] text-muted-foreground">{dateOf(a.created_at)}</time>
+            </div>
+            <p className="text-[11px] text-muted-foreground">{a.profiles?.full_name??"—"}</p>
+            {a.notes&&<p className="mt-1">{a.notes}</p>}
+            {a.guidance_action&&<p><b>الإجراء الإرشادي:</b> {a.guidance_action}</p>}
+            {a.guardian_contact&&<p><b>التواصل مع ولي الأمر:</b> {a.guardian_contact}</p>}
+            {a.treatment_plan&&<p><b>الخطة العلاجية:</b> {a.treatment_plan}</p>}
+          </li>)}</ol>:<p className="text-sm text-muted-foreground">{stage.empty}</p>}
+        </div>;
+      })}
+    </div>
+    {item.final_action&&<p className="mt-3 rounded-lg border bg-card p-3 text-sm"><b>الإجراء النهائي المعتمد:</b> {item.final_action}</p>}
+  </div>;
+}
 function actionLabel(action:string){return ({created:"تسجيل وإرسال الإحالة",acknowledged:"تأكيد الاستلام",returned_for_completion:"إعادة لاستكمال البيانات",resubmitted:"استكمال وإعادة إرسال",escalated_to_counselor:"تصعيد للموجه الطلابي",follow_up:"متابعة الحالة",awaiting_guardian:"التواصل مع ولي الأمر",returned_to_vice_principal:"إعادة لوكيل شؤون الطلاب",resolved:"تسجيل الإجراء النهائي",closed:"اعتماد وإغلاق الحالة"} as Record<string,string>)[action]??action}
