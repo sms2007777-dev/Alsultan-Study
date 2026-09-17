@@ -23,23 +23,37 @@ type Referral = Awaited<ReturnType<typeof getReferralCases>>[number];
 
 export function ReferralsView({ userId, role, roles }: { userId?: string; role?: AppRole; roles?: AppRole[] }) {
   const query=useQuery({queryKey:["referrals"],queryFn:getReferralCases,refetchInterval:30000});
-  const [filter,setFilter]=useState("all"); const [gradeFilter,setGradeFilter]=useState(""); const [studentSearch,setStudentSearch]=useState(""); const [selected,setSelected]=useState<Referral|null>(null);
+  const [filter,setFilter]=useState("all"); const [gradeFilter,setGradeFilter]=useState("all"); const [classFilter,setClassFilter]=useState("all"); const [fromDate,setFromDate]=useState(""); const [toDate,setToDate]=useState(""); const [studentSearch,setStudentSearch]=useState(""); const [selected,setSelected]=useState<Referral|null>(null);
   const gradeOptions=useMemo(()=>{
     const map=new Map<string,string>();
     for(const c of query.data??[]){ const gid=c.students?.classes?.grade_id; const gname=(c.students?.classes as {grades?:{name:string}}|null)?.grades?.name; if(gid&&gname&&!map.has(gid)) map.set(gid,gname); }
     return Array.from(map.entries()).map(([id,name])=>({id,name}));
   },[query.data]);
+  const classOptions=useMemo(()=>{
+    const map=new Map<string,string>();
+    for(const c of query.data??[]){ const cls=c.students?.classes; if(!cls||cls.id===classFilter) continue; if(gradeFilter!=="all"&&cls.grade_id!==gradeFilter) continue; if(!map.has(cls.id)) map.set(cls.id,cls.name); }
+    return Array.from(map.entries()).map(([id,name])=>({id,name}));
+  },[query.data,gradeFilter,classFilter]);
   const rows=useMemo(()=>{
     let all=query.data??[];
     if(filter!=="all") all=filter==="open"?all.filter(c=>!["resolved","closed"].includes(c.status)):all.filter(c=>c.status===filter);
-    if(gradeFilter) all=all.filter(c=>c.students?.classes?.grade_id===gradeFilter);
+    if(gradeFilter!=="all") all=all.filter(c=>c.students?.classes?.grade_id===gradeFilter);
+    if(classFilter!=="all") all=all.filter(c=>c.students?.classes?.id===classFilter);
+    if(fromDate||toDate) all=all.filter(c=>{ const day=c.occurred_at.slice(0,10); if(fromDate&&day<fromDate) return false; if(toDate&&day>toDate) return false; return true; });
     const q=studentSearch.trim();
     if(q) all=all.filter(c=>c.students?.full_name.includes(q)||c.students?.classes?.name.includes(q));
     return all;
-  },[query.data,filter,gradeFilter,studentSearch]);
+  },[query.data,filter,gradeFilter,classFilter,fromDate,toDate,studentSearch]);
   if(query.isLoading)return <Loading/>;
   return <Module title={role==="teacher"?"متابعة إحالاتي":"إدارة الإحالات الطلابية"} subtitle="مسار موثق من المعلم إلى وكيل شؤون الطلاب ثم الموجه الطلابي">
-    <div className="mb-4 grid gap-3 sm:grid-cols-2"><div><Label>الصف</Label><Select value={gradeFilter} onValueChange={setGradeFilter}><SelectTrigger className="mt-2"><SelectValue placeholder="اختر الصف"/></SelectTrigger><SelectContent><SelectItem value="">الكل</SelectItem>{gradeOptions.map((g)=><SelectItem key={g.id} value={g.id}>{g.name}</SelectItem>)}</SelectContent></Select></div><div><Label>البحث بالطالب أو الفصل</Label><SearchField className="mt-2" value={studentSearch} onChange={setStudentSearch} placeholder="اكتب اسم الطالب أو الفصل"/></div></div>
+    <div className="mb-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+      <div><Label>الصف</Label><Select value={gradeFilter} onValueChange={(v)=>{setGradeFilter(v);setClassFilter("all");}}><SelectTrigger className="mt-2"><SelectValue placeholder="اختر الصف"/></SelectTrigger><SelectContent><SelectItem value="all">كل الصفوف</SelectItem>{gradeOptions.map((g)=><SelectItem key={g.id} value={g.id}>{g.name}</SelectItem>)}</SelectContent></Select></div>
+      <div><Label>الفصل</Label><Select value={classFilter} onValueChange={setClassFilter} disabled={gradeFilter==="all"&&!classOptions.length}><SelectTrigger className="mt-2"><SelectValue placeholder="اختر الفصل"/></SelectTrigger><SelectContent><SelectItem value="all">كل الفصول</SelectItem>{classOptions.map((c)=><SelectItem key={c.id} value={c.id}>{c.name}</SelectItem>)}</SelectContent></Select></div>
+      <div><Label>من تاريخ</Label><Input type="date" dir="ltr" className="mt-2" value={fromDate} onChange={(e)=>setFromDate(e.target.value)}/></div>
+      <div><Label>إلى تاريخ</Label><Input type="date" dir="ltr" className="mt-2" value={toDate} onChange={(e)=>setToDate(e.target.value)}/></div>
+      <div className="sm:col-span-2"><Label>البحث بالطالب أو الفصل</Label><SearchField className="mt-2" value={studentSearch} onChange={setStudentSearch} placeholder="اكتب اسم الطالب أو الفصل"/></div>
+      {(gradeFilter!=="all"||classFilter!=="all"||fromDate||toDate)&&<div className="flex items-end"><Button variant="outline" size="sm" onClick={()=>{setGradeFilter("all");setClassFilter("all");setFromDate("");setToDate("");}}><RotateCcw className="size-4"/>مسح التصفية</Button></div>}
+    </div>
     <Tabs value={filter} onValueChange={setFilter} dir="rtl" className="mb-5"><TabsList className="flex h-auto flex-wrap"><TabsTrigger value="all">الكل</TabsTrigger><TabsTrigger value="open">المفتوحة</TabsTrigger><TabsTrigger value="with_vice_principal">لدى الوكيل</TabsTrigger><TabsTrigger value="with_counselor">لدى الموجه</TabsTrigger><TabsTrigger value="returned_for_completion">معادة</TabsTrigger><TabsTrigger value="resolved">معالجة</TabsTrigger><TabsTrigger value="closed">مغلقة</TabsTrigger></TabsList></Tabs>
     <div className="grid gap-3">{rows.map(c=><button type="button" key={c.id} onClick={()=>setSelected(c)} className="grid gap-3 rounded-lg border bg-card p-4 text-right transition hover:border-primary md:grid-cols-[1fr_auto] md:items-center"><div><div className="flex flex-wrap items-center gap-2"><p className="font-bold">{c.title}</p><Badge variant="outline">{typeLabels[c.case_type]??c.case_type}</Badge></div><p className="mt-1 text-sm text-muted-foreground">{c.students?.full_name} · {c.students?.classes?.grades?.name} / {c.students?.classes?.name} · {formatDate(c.occurred_at)}</p><p className="mt-2 line-clamp-2 text-sm">{c.problem_details}</p></div><Badge>{statusLabels[c.status]}</Badge></button>)}{!rows.length&&<Empty title="لا توجد إحالات" subtitle="لا توجد حالات مطابقة للتصفية الحالية."/>}</div>
     {selected&&<ReferralDialog item={selected} {...(userId?{userId}:{})} {...(role?{role}:{})} roles={roles&&roles.length?roles:role?[role]:[]} close={()=>setSelected(null)}/>}
