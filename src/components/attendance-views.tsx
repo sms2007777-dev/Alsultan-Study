@@ -164,6 +164,7 @@ export function AttendanceModule({ userId, role }: { userId?: string | undefined
           onCreate={() => openCreate("absence")} onEdit={openEditAttendance}
           canModify={canModify}
           onAttachment={openAttachment} policy={policy}
+          grades={grades} classes={classes.data ?? []}
         />
       </TabsContent>
 
@@ -221,23 +222,32 @@ function studentText(record: { students: { full_name: string; student_number: st
   };
 }
 
-function AbsenceTab({ records, loading, onCreate, onEdit, canModify, onAttachment, policy }: {
+function AbsenceTab({ records, loading, onCreate, onEdit, canModify, onAttachment, policy, grades, classes }: {
   records: AttendanceRecord[]; loading: boolean; onCreate: () => void;
   onEdit: (r: AttendanceRecord) => void;
   canModify: (recordedBy: string, createdAt?: string | null) => boolean; onAttachment: (path: string) => void;
   policy: ReturnType<typeof useRecordPolicy>;
+  grades: { id: string; name: string }[];
+  classes: Awaited<ReturnType<typeof getClassList>>;
 }) {
   const [search, setSearch] = useState("");
   const [excuse, setExcuse] = useState("all");
   const [type, setType] = useState("all");
   const [date, setDate] = useState("");
+  const [gradeId, setGradeId] = useState("all");
+  const [classId, setClassId] = useState("all");
   const [showCancelled, setShowCancelled] = useState(false);
   const [selected, setSelected] = useState<string[]>([]);
   const canDeleteRow = (r: AttendanceRecord) => policy.isMainAdmin || Boolean(policy.userId && r.recorded_by === policy.userId);
 
+  const classGrade = useMemo(() => new Map(classes.map((c) => [c.id, c.grade_id])), [classes]);
+  const classOptions = useMemo(() => classes.filter((c) => gradeId === "all" || c.grade_id === gradeId), [classes, gradeId]);
+
   const rows = useMemo(() => records.filter((r) => {
     if (r.status === "present") return false;
     if (date && r.attendance_date !== date) return false;
+    if (classId !== "all" && r.class_id !== classId) return false;
+    if (gradeId !== "all" && classGrade.get(r.class_id) !== gradeId) return false;
     const info = studentText(r);
     const text = `${info.name} ${info.number} ${info.className} ${info.grade} ${r.attendance_date}`;
     if (search && !text.includes(search.trim())) return false;
@@ -246,7 +256,7 @@ function AbsenceTab({ records, loading, onCreate, onEdit, canModify, onAttachmen
     if (type !== "all" && (r.absence_type ?? "full_day") !== type) return false;
     if (!showCancelled && r.is_cancelled) return false;
     return true;
-  }), [records, search, excuse, type, date, showCancelled]);
+  }), [records, search, excuse, type, date, showCancelled, gradeId, classId, classGrade]);
 
   const active = rows.filter((r) => !r.is_cancelled);
   const logicalDays = logicalAbsenceDays(active);
