@@ -23,20 +23,27 @@ type Referral = Awaited<ReturnType<typeof getReferralCases>>[number];
 
 export function ReferralsView({ userId, role, roles }: { userId?: string; role?: AppRole; roles?: AppRole[] }) {
   const query=useQuery({queryKey:["referrals"],queryFn:getReferralCases,refetchInterval:30000});
-  const [filter,setFilter]=useState("all"); const [gradeFilter,setGradeFilter]=useState(""); const [studentSearch,setStudentSearch]=useState(""); const [selected,setSelected]=useState<Referral|null>(null);
+  const [filter,setFilter]=useState("all"); const [gradeFilter,setGradeFilter]=useState("all"); const [classFilter,setClassFilter]=useState("all"); const [fromDate,setFromDate]=useState(""); const [toDate,setToDate]=useState(""); const [studentSearch,setStudentSearch]=useState(""); const [selected,setSelected]=useState<Referral|null>(null);
   const gradeOptions=useMemo(()=>{
     const map=new Map<string,string>();
     for(const c of query.data??[]){ const gid=c.students?.classes?.grade_id; const gname=(c.students?.classes as {grades?:{name:string}}|null)?.grades?.name; if(gid&&gname&&!map.has(gid)) map.set(gid,gname); }
     return Array.from(map.entries()).map(([id,name])=>({id,name}));
   },[query.data]);
+  const classOptions=useMemo(()=>{
+    const map=new Map<string,string>();
+    for(const c of query.data??[]){ const cls=c.students?.classes; if(!cls||cls.id===classFilter) continue; if(gradeFilter!=="all"&&cls.grade_id!==gradeFilter) continue; if(!map.has(cls.id)) map.set(cls.id,cls.name); }
+    return Array.from(map.entries()).map(([id,name])=>({id,name}));
+  },[query.data,gradeFilter,classFilter]);
   const rows=useMemo(()=>{
     let all=query.data??[];
     if(filter!=="all") all=filter==="open"?all.filter(c=>!["resolved","closed"].includes(c.status)):all.filter(c=>c.status===filter);
-    if(gradeFilter) all=all.filter(c=>c.students?.classes?.grade_id===gradeFilter);
+    if(gradeFilter!=="all") all=all.filter(c=>c.students?.classes?.grade_id===gradeFilter);
+    if(classFilter!=="all") all=all.filter(c=>c.students?.classes?.id===classFilter);
+    if(fromDate||toDate) all=all.filter(c=>{ const day=c.occurred_at.slice(0,10); if(fromDate&&day<fromDate) return false; if(toDate&&day>toDate) return false; return true; });
     const q=studentSearch.trim();
     if(q) all=all.filter(c=>c.students?.full_name.includes(q)||c.students?.classes?.name.includes(q));
     return all;
-  },[query.data,filter,gradeFilter,studentSearch]);
+  },[query.data,filter,gradeFilter,classFilter,fromDate,toDate,studentSearch]);
   if(query.isLoading)return <Loading/>;
   return <Module title={role==="teacher"?"متابعة إحالاتي":"إدارة الإحالات الطلابية"} subtitle="مسار موثق من المعلم إلى وكيل شؤون الطلاب ثم الموجه الطلابي">
     <div className="mb-4 grid gap-3 sm:grid-cols-2"><div><Label>الصف</Label><Select value={gradeFilter} onValueChange={setGradeFilter}><SelectTrigger className="mt-2"><SelectValue placeholder="اختر الصف"/></SelectTrigger><SelectContent><SelectItem value="">الكل</SelectItem>{gradeOptions.map((g)=><SelectItem key={g.id} value={g.id}>{g.name}</SelectItem>)}</SelectContent></Select></div><div><Label>البحث بالطالب أو الفصل</Label><SearchField className="mt-2" value={studentSearch} onChange={setStudentSearch} placeholder="اكتب اسم الطالب أو الفصل"/></div></div>
