@@ -20,6 +20,7 @@ import { confirmAction } from "@/components/ui/confirm-dialog";
 const statusLabels: Record<CaseStatus, string> = { new:"جديدة", referred:"محالة", with_vice_principal:"لدى وكيل شؤون الطلاب", returned_for_completion:"معادة لاستكمال البيانات", with_counselor:"لدى الموجه الطلابي", in_progress:"قيد المعالجة", follow_up:"متابعة", awaiting_guardian:"بانتظار ولي الأمر", resolved:"معالجة", closed:"مغلقة" };
 const typeLabels: Record<string,string>={absence:"غياب",morning_lateness:"تأخر صباحي",class_lateness:"تأخر عن الحصة",behavior_violation:"مخالفة سلوكية",other:"مخالفة أخرى"};
 type Referral = Awaited<ReturnType<typeof getReferralCases>>[number];
+const isAutoAbsenceCase=(c:Referral)=>c.title.startsWith("إحالة غياب متكرر")||c.referral_reason==="تكرار الغياب";
 
 export function ReferralsView({ userId, role, roles }: { userId?: string; role?: AppRole; roles?: AppRole[] }) {
   const query=useQuery({queryKey:["referrals"],queryFn:getReferralCases,refetchInterval:30000});
