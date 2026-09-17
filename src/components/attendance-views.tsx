@@ -335,7 +335,7 @@ function LatenessTab({ records, loading, onCreate, onEdit, canModify, onAttachme
     if (date && r.late_date !== date) return false;
     const info = studentText(r);
     const text = `${info.name} ${info.number} ${info.className} ${info.grade} ${r.late_date}`;
-    if (search && !text.includes(search.trim())) return false;
+    if (search && !matchesQuery(text, search)) return false;
     if (excuse === "excused" && !r.excused) return false;
     if (excuse === "unexcused" && r.excused) return false;
     if (type !== "all" && (r.late_type ?? "morning") !== type) return false;
