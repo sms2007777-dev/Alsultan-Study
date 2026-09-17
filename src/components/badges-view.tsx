@@ -46,16 +46,16 @@ export function BadgesView({ userId, roles }: { userId?: string | undefined; rol
     return sortGradeNames(Array.from(map.values()), (g) => g.name);
   }, [data?.classes]);
 
-  const classById = useMemo(() => new Map((data?.classes ?? []).map((c) => [c.id, c])), [data?.classes]);
-  const classOptions = useMemo(() => (data?.classes ?? []).filter((c) => !selectedGradeId || c.grade_id === selectedGradeId), [data?.classes, selectedGradeId]);
-  const recClassOptions = useMemo(() => (data?.classes ?? []).filter((c) => recGrade === "all" || c.grade_id === recGrade), [data?.classes, recGrade]);
-
   const [selectedGradeId, setSelectedGradeId] = useState("");
   const [selectedClassId, setSelectedClassId] = useState("");
   const [recGrade, setRecGrade] = useState("all");
   const [recClass, setRecClass] = useState("all");
   const [recSearch, setRecSearch] = useState("");
   const [search, setSearch] = useState("");
+
+  const classById = useMemo(() => new Map((data?.classes ?? []).map((c) => [c.id, c])), [data?.classes]);
+  const classOptions = useMemo(() => (data?.classes ?? []).filter((c) => !selectedGradeId || c.grade_id === selectedGradeId), [data?.classes, selectedGradeId]);
+  const recClassOptions = useMemo(() => (data?.classes ?? []).filter((c) => recGrade === "all" || c.grade_id === recGrade), [data?.classes, recGrade]);
   const [studentId, setStudentId] = useState("");
   const [badgeId, setBadgeId] = useState("");
   const [reason, setReason] = useState("");
