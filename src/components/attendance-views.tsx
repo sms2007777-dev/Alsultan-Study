@@ -492,6 +492,21 @@ function QuickTab({ classes, students, grades, userId, onSaved, attendance, late
       <div className="sm:col-span-2 lg:col-span-4"><Label>ملاحظات (تُطبق على جميع المحددين)</Label><Textarea className="mt-2" value={notes} onChange={(e) => setNotes(e.target.value)} /></div>
     </div>
 
+    <div className="rounded-lg border bg-card p-4">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <p className="text-sm font-bold">سجلات هذا التاريخ ({date}) — من جميع المعلمين</p>
+        <Badge variant="secondary">{dayRows.length} سجل</Badge>
+      </div>
+      {dayRows.length === 0
+        ? <p className="mt-3 text-sm text-muted-foreground">لا توجد سجلات محفوظة في هذا التاريخ.</p>
+        : <div className="mt-3 max-h-64 space-y-2 overflow-y-auto pe-1">
+            {dayRows.map((row) => <div key={row.id} className="flex flex-wrap items-center justify-between gap-2 rounded-md border bg-muted/30 px-3 py-2 text-xs">
+              <span className="font-medium">{row.student} <span className="text-muted-foreground">— {row.className}</span></span>
+              <span className="flex items-center gap-2"><Badge variant="outline">{row.label}</Badge><span className="text-muted-foreground">سجّله: {row.by}</span></span>
+            </div>)}
+          </div>}
+    </div>
+
     {!classId ? <p className="rounded-lg border border-dashed p-8 text-center text-sm text-muted-foreground">اختر الصف والفصل لعرض الطلاب.</p> : <>
       <div className="flex flex-wrap items-center gap-2">
         <Button variant="outline" size="sm" onClick={() => setSelected(classStudents.filter((s) => !existing.has(s.id)).map((s) => s.id))}>تحديد الكل</Button>
@@ -502,17 +517,20 @@ function QuickTab({ classes, students, grades, userId, onSaved, attendance, late
       <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
         {classStudents.map((s) => {
           const recorded = existing.get(s.id);
+          const other = otherKinds.get(s.id);
           return <label key={s.id} className={`flex items-start gap-3 rounded-lg border p-3 text-sm ${recorded ? "cursor-not-allowed border-amber-300 bg-amber-50 dark:bg-amber-950/20" : `cursor-pointer ${selected.includes(s.id) ? "border-primary bg-primary/5" : ""}`}`}>
             <input type="checkbox" className="mt-1 size-4" disabled={!!recorded} checked={selected.includes(s.id)} onChange={() => toggle(s.id)} />
             <span className="min-w-0 flex-1">
               <span className="block truncate font-medium">{s.full_name}</span>
               <span className="block text-xs text-muted-foreground">{s.student_number}</span>
               {recorded && <span className="mt-1 block text-xs text-amber-700 dark:text-amber-400">سجّله: {recorded.by}</span>}
+              {!recorded && other && <span className="mt-1 block text-xs text-muted-foreground">مسجّل مسبقًا: {other.label} — {other.by}</span>}
             </span>
             {recorded && <Badge variant="outline" className="shrink-0 border-amber-400 text-amber-700 dark:text-amber-400">{recorded.label}</Badge>}
           </label>;
         })}
       </div>
+
       <Button className="w-full sm:w-auto" onClick={() => setConfirming(true)} disabled={busy || selected.length === 0}>{busy ? "جارٍ الحفظ..." : `تأكيد ${kind === "absence" ? "الغياب" : "التأخر"} للمحددين (${selected.length})`}</Button>
 
       <Dialog open={confirming} onOpenChange={(open) => { if (!busy) setConfirming(open); }}>
