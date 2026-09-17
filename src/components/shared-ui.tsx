@@ -9,21 +9,21 @@ export function SearchField({ value, onChange, placeholder, disabled, className 
   value: string; onChange: (v: string) => void; placeholder?: string; disabled?: boolean; className?: string;
 }) {
   const [draft, setDraft] = useState(value);
-  useEffect(() => setDraft(value), [value]);
-  const dirty = draft.trim() !== value;
+  useEffect(() => { setDraft((d) => (d.trim() === value ? d : value)); }, [value]);
   const empty = !draft.trim() && !value;
+  const apply = (next: string) => { setDraft(next); onChange(next.trim()); };
   return <div className={className}>
     <div className="relative">
       <Search className="pointer-events-none absolute end-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
       <Input className="pe-9" value={draft} disabled={disabled} placeholder={placeholder}
-        onChange={(e) => setDraft(e.target.value)}
-        onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); if (dirty) onChange(draft.trim()); } }} />
+        onChange={(e) => apply(e.target.value)}
+        onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); apply(draft); } }} />
     </div>
     <div className="mt-2 flex gap-2">
-      <Button type="button" size="sm" className="flex-1" disabled={disabled || !dirty} onClick={() => onChange(draft.trim())}>
+      <Button type="button" size="sm" className="flex-1" disabled={disabled} onClick={() => apply(draft)}>
         <Search className="size-4" /> تطبيق
       </Button>
-      {!empty && <Button type="button" size="sm" variant="ghost" disabled={disabled} onClick={() => { setDraft(""); onChange(""); }}>
+      {!empty && <Button type="button" size="sm" variant="ghost" disabled={disabled} onClick={() => apply("")}>
         <X className="size-4" /> مسح
       </Button>}
     </div>
