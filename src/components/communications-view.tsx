@@ -11,6 +11,8 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { DataTable, Loading, Module, SearchField, formatDate } from "@/components/shared-ui";
 import { getGuardianCommunications } from "@/lib/school-data";
 import { getStudentList, getTeacherList } from "@/lib/people-data";
+import { getTeacherMessages, logTeacherMessages } from "@/lib/teacher-messages";
+import { Input } from "@/components/ui/input";
 
 /** تحويل الرقم إلى الصيغة الدولية المقبولة في واتساب */
 function normalizePhone(raw: string | null | undefined) {
