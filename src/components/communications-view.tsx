@@ -54,17 +54,22 @@ async function copyText(value: string) {
   }
 }
 
-function SendButtons({ phone, body, disabled }: { phone: string; body: string; disabled?: boolean }) {
+function SendButtons({ phone, body, disabled, onSent }: { phone: string; body: string; disabled?: boolean; onSent?: () => void }) {
   const guard = () => {
     if (!phone) { toast.error("لا يوجد رقم جوال مسجّل"); return false; }
     if (!body.trim()) { toast.error("اكتب نص الرسالة أولًا"); return false; }
     return true;
   };
-  return <div className="flex flex-wrap gap-2">
-    <Button size="sm" disabled={disabled} onClick={() => guard() && openWhatsApp(phone, body, "app")}>
+  const send = (mode: "app" | "web") => {
+    if (!guard()) return;
+    openWhatsApp(phone, body, mode);
+    onSent?.();
+  };
+  return <div className="flex w-full flex-wrap gap-2 sm:w-auto">
+    <Button size="sm" className="flex-1 sm:flex-none" disabled={disabled} onClick={() => send("app")}>
       <Smartphone className="size-4" /> تطبيق واتساب
     </Button>
-    <Button size="sm" variant="outline" disabled={disabled} onClick={() => guard() && openWhatsApp(phone, body, "web")}>
+    <Button size="sm" variant="outline" className="flex-1 sm:flex-none" disabled={disabled} onClick={() => send("web")}>
       <Globe className="size-4" /> واتساب ويب
     </Button>
   </div>;
