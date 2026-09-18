@@ -81,7 +81,7 @@ const navigation = [
   { id: "tanafas" as const, label: "تنافس", icon: Trophy },
   { id: "positive" as const, label: "السلوكيات الإيجابية", icon: Sparkles },
   { id: "cases" as const, label: "الحالات والإحالات", icon: FolderKanban },
-  { id: "communications" as const, label: "تواصل أولياء الأمور", icon: MessageCircle },
+  { id: "communications" as const, label: "التواصل", icon: MessageCircle },
   { id: "student-file" as const, label: "ملف الطالب", icon: UserRoundCheck },
   { id: "rules" as const, label: "قواعد السلوك", icon: BookOpenCheck },
   { id: "cancelled" as const, label: "السجلات الملغاة", icon: Undo2 },
