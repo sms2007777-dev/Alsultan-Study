@@ -158,6 +158,7 @@ function GuardiansTab() {
 }
 
 function TeachersTab() {
+  const queryClient = useQueryClient();
   const teachers = useQuery({ queryKey: ["teacher-list"], queryFn: getTeacherList });
   const [search, setSearch] = useState("");
   const [selected, setSelected] = useState<string[]>([]);
@@ -173,28 +174,39 @@ function TeachersTab() {
   const allSelected = list.length > 0 && list.every((t) => selected.includes(t.id));
   const selectedTeachers = (teachers.data?.teachers ?? []).filter((t) => selected.includes(t.id));
 
+  async function logMessages(recipientIds: string[], kind: "individual" | "group") {
+    try {
+      await logTeacherMessages({ recipientIds, body, kind });
+      await queryClient.invalidateQueries({ queryKey: ["teacher-messages"] });
+      toast.success("تم تسجيل الرسالة في سجل المعلمين");
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "تعذر تسجيل الرسالة");
+    }
+  }
+
   function sendGroup(mode: "app" | "web") {
     if (!body.trim()) { toast.error("اكتب نص الرسالة أولًا"); return; }
-    const targets = selectedTeachers.map((t) => ({ name: t.full_name, phone: normalizePhone(t.phone) })).filter((t) => t.phone);
+    const targets = selectedTeachers.map((t) => ({ id: t.id, phone: normalizePhone(t.phone) })).filter((t) => t.phone);
     if (!targets.length) { toast.error("لا توجد أرقام جوال لدى المعلمين المحددين"); return; }
     const first = targets[0]!;
     openWhatsApp(first.phone, body, mode);
+    void logMessages(targets.map((t) => t.id), targets.length > 1 ? "group" : "individual");
     if (targets.length > 1) toast.info(`سيُفتح المعلم الأول، ثم أرسل للبقية من القائمة (${targets.length - 1} متبقٍ)`);
   }
 
   if (teachers.isLoading) return <Loading />;
 
-  return <div className="grid gap-5 lg:grid-cols-[1fr_1.2fr]">
-    <div className="space-y-4 rounded-lg border bg-card p-5">
-      <div><Label>البحث عن معلم</Label><SearchField className="mt-2" value={search} onChange={setSearch} placeholder="اكتب اسم المعلم" /></div>
+  return <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.25fr)] lg:gap-6">
+    <div className="space-y-4 rounded-xl border bg-card p-4 shadow-sm sm:p-5">
+      <div><Label>البحث عن معلم</Label><SearchField className="mt-2" value={search} onChange={setSearch} placeholder="اكتب اسم المعلم (اختياري)" /></div>
       <div className="flex flex-wrap items-center gap-2">
         <Button size="sm" variant="outline" onClick={() => setSelected(allSelected ? [] : list.map((t) => t.id))}>
           <Users className="size-4" /> {allSelected ? "إلغاء تحديد الكل" : "تحديد الكل"}
         </Button>
-        <span className="text-sm text-muted-foreground">المحدد: {selected.length}</span>
+        <span className="rounded-full bg-muted px-3 py-1 text-xs font-semibold">المحدد: {selected.length}</span>
       </div>
-      <div><Label>نص الرسالة</Label><Textarea className="mt-2" rows={5} maxLength={700} value={body} onChange={(e) => setBody(e.target.value)} placeholder="اكتب رسالتك للمعلمين" /></div>
-      <div className="flex flex-wrap gap-2">
+      <div><Label>نص الرسالة</Label><Textarea className="mt-2" rows={5} maxLength={700} value={body} onChange={(e) => setBody(e.target.value)} placeholder="اكتب رسالتك للمعلمين" /><p className="mt-1 text-xs text-muted-foreground">{body.length} / 700</p></div>
+      <div className="grid gap-2 sm:grid-cols-2">
         <Button size="sm" onClick={() => sendGroup("app")}><MessageCircle className="size-4" /> إرسال جماعي (تطبيق)</Button>
         <Button size="sm" variant="outline" onClick={() => sendGroup("web")}><Globe className="size-4" /> إرسال جماعي (ويب)</Button>
         <Button size="sm" variant="outline" onClick={() => copyText(body)}><Copy className="size-4" /> نسخ الرسالة</Button>
@@ -202,19 +214,79 @@ function TeachersTab() {
       </div>
       <WhatsAppHint />
     </div>
-    <div className="space-y-2 rounded-lg border bg-card p-5">
-      <h3 className="mb-2 font-bold">المعلمون ({list.length})</h3>
+    <div className="rounded-xl border bg-card p-4 shadow-sm sm:p-5">
+      <h3 className="mb-3 font-bold">المعلمون ({list.length})</h3>
       {!list.length && <p className="text-sm text-muted-foreground">لا يوجد معلمون مطابقون.</p>}
-      {list.map((t) => {
-        const phone = normalizePhone(t.phone);
-        return <div key={t.id} className="flex flex-wrap items-center justify-between gap-3 rounded-md border p-3">
-          <label className="flex min-w-0 items-center gap-3">
-            <Checkbox checked={selected.includes(t.id)} onCheckedChange={() => toggle(t.id)} />
-            <span className="min-w-0"><span className="block font-semibold">{t.full_name}</span><span className="block text-xs text-muted-foreground">{t.phone || "بدون رقم"}{t.staff_specialty ? ` — ${t.staff_specialty}` : ""}</span></span>
-          </label>
-          <SendButtons phone={phone} body={body} />
-        </div>;
-      })}
+      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-1 xl:grid-cols-2">
+        {list.map((t) => {
+          const phone = normalizePhone(t.phone);
+          const isSelected = selected.includes(t.id);
+          return <div key={t.id} className={`flex h-full flex-col gap-3 rounded-lg border p-3 transition-colors ${isSelected ? "border-primary/60 bg-primary/5" : "bg-background"}`}>
+            <label className="flex min-w-0 items-start gap-3">
+              <Checkbox className="mt-1" checked={isSelected} onCheckedChange={() => toggle(t.id)} />
+              <span className="min-w-0"><span className="block truncate font-semibold">{t.full_name}</span><span className="block truncate text-xs text-muted-foreground">{t.phone || "بدون رقم"}{t.staff_specialty ? ` — ${t.staff_specialty}` : ""}</span></span>
+            </label>
+            <SendButtons phone={phone} body={body} onSent={() => void logMessages([t.id], "individual")} />
+          </div>;
+        })}
+      </div>
+    </div>
+  </div>;
+}
+
+function MessagesReportTab() {
+  const messages = useQuery({ queryKey: ["teacher-messages"], queryFn: getTeacherMessages });
+  const [from, setFrom] = useState("");
+  const [to, setTo] = useState("");
+
+  const rows = useMemo(() => (messages.data ?? []).filter((m) => {
+    const day = (m.sentAt ?? "").slice(0, 10);
+    if (from && day < from) return false;
+    if (to && day > to) return false;
+    return true;
+  }), [messages.data, from, to]);
+
+  const stats = useMemo(() => {
+    const group = rows.filter((r) => r.isGroup).length;
+    const read = rows.filter((r) => r.readAt).length;
+    const days = new Set(rows.map((r) => (r.sentAt ?? "").slice(0, 10)).filter(Boolean));
+    return { total: rows.length, group, individual: rows.length - group, read, days: days.size };
+  }, [rows]);
+
+  if (messages.isLoading) return <Loading />;
+
+  const cards = [
+    { label: "إجمالي الرسائل", value: stats.total },
+    { label: "رسائل فردية", value: stats.individual },
+    { label: "رسائل جماعية", value: stats.group },
+    { label: "تمت قراءتها", value: stats.read },
+    { label: "أيام الإرسال", value: stats.days },
+  ];
+
+  return <div className="space-y-4">
+    <div className="grid gap-3 rounded-xl border bg-card p-4 shadow-sm sm:grid-cols-2 lg:grid-cols-4">
+      <div><Label>من تاريخ</Label><Input className="mt-2" type="date" value={from} onChange={(e) => setFrom(e.target.value)} /></div>
+      <div><Label>إلى تاريخ</Label><Input className="mt-2" type="date" value={to} onChange={(e) => setTo(e.target.value)} /></div>
+      <div className="flex items-end"><Button size="sm" variant="outline" onClick={() => { setFrom(""); setTo(""); }}>مسح التصفية</Button></div>
+    </div>
+    <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
+      {cards.map((c) => <div key={c.label} className="rounded-xl border bg-card p-4 text-center shadow-sm">
+        <p className="text-2xl font-bold">{c.value}</p>
+        <p className="mt-1 text-xs text-muted-foreground">{c.label}</p>
+      </div>)}
+    </div>
+    <div className="rounded-xl border bg-card p-4 shadow-sm sm:p-5">
+      <h3 className="mb-3 font-bold">سجل رسائل المعلمين</h3>
+      <DataTable
+        headers={["المعلم", "النوع", "الرسالة", "وقت الإرسال", "حالة القراءة"]}
+        rows={rows.map((m) => [
+          m.recipientName,
+          m.isGroup ? "جماعية" : "فردية",
+          m.body,
+          formatDate(m.sentAt),
+          m.readAt ? `مقروءة — ${formatDate(m.readAt)}` : "غير مقروءة",
+        ])}
+      />
     </div>
   </div>;
 }
@@ -222,12 +294,14 @@ function TeachersTab() {
 export function CommunicationsView() {
   return <Module title="التواصل" subtitle="التواصل مع أولياء الأمور والمعلمين عبر واتساب">
     <Tabs defaultValue="guardians">
-      <TabsList className="mb-4">
-        <TabsTrigger value="guardians">التواصل مع ولي الأمر</TabsTrigger>
-        <TabsTrigger value="teachers">التواصل مع المعلمين</TabsTrigger>
+      <TabsList className="mb-4 flex w-full flex-wrap gap-1 sm:w-auto">
+        <TabsTrigger className="flex-1 sm:flex-none" value="guardians">ولي الأمر</TabsTrigger>
+        <TabsTrigger className="flex-1 sm:flex-none" value="teachers">المعلمون</TabsTrigger>
+        <TabsTrigger className="flex-1 sm:flex-none" value="report">تقرير الرسائل</TabsTrigger>
       </TabsList>
       <TabsContent value="guardians"><GuardiansTab /></TabsContent>
       <TabsContent value="teachers"><TeachersTab /></TabsContent>
+      <TabsContent value="report"><MessagesReportTab /></TabsContent>
     </Tabs>
   </Module>;
 }
