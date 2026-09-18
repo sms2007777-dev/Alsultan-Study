@@ -63,14 +63,15 @@
   --color-warning: var(--warning);
   --color-info: var(--info);
   --color-overlay: var(--overlay);
-  --font-sans: var(--app-font-family, "Tajawal", ui-sans-serif, system-ui, sans-serif);
+  --font-sans: var(--app-font-family, "Manrope", "Cairo", ui-sans-serif, system-ui, sans-serif);
+  --font-display: "Sora", "Noto Kufi Arabic", "Cairo", ui-sans-serif, system-ui, sans-serif;
 }
 
 :root {
-  --app-font-family: "Tajawal", ui-sans-serif, system-ui, sans-serif;
+  --app-font-family: "Manrope", "Cairo", ui-sans-serif, system-ui, sans-serif;
   --app-font-scale: 1.1;
   font-size: calc(16px * var(--app-font-scale));
-  --radius: 0.75rem;
+  --radius: 0.5rem;
   --background: oklch(0.975 0.008 232);
   --foreground: oklch(0.205 0.032 252);
   --card: oklch(0.997 0.002 220);
@@ -171,7 +172,11 @@
   main, main > *, main .grid > * { min-width: 0; }
 
   ::selection { background: color-mix(in oklab, var(--primary) 22%, transparent); }
-  h1, h2, h3 { text-wrap: balance; }
+  h1, h2, h3 {
+    font-family: var(--font-display);
+    font-weight: 700;
+    text-wrap: balance;
+  }
   button, a, input, textarea, [role="button"] { -webkit-tap-highlight-color: transparent; }
 }
 
@@ -192,6 +197,43 @@
   box-shadow: var(--shadow-card);
 }
 
+@utility app-panel {
+  border: 1px solid color-mix(in oklab, var(--border) 82%, transparent);
+  border-radius: var(--radius-lg);
+  background: var(--card);
+  box-shadow: var(--shadow-card);
+}
+
+@utility app-card-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 13rem), 1fr));
+  gap: 1rem;
+}
+
+@utility app-icon-tile {
+  display: grid;
+  width: 2.75rem;
+  height: 2.75rem;
+  flex-shrink: 0;
+  place-items: center;
+  border: 1px solid color-mix(in oklab, var(--primary) 12%, transparent);
+  border-radius: var(--radius-lg);
+  background: var(--secondary);
+  color: var(--primary);
+}
+
+@utility app-action-card {
+  min-height: 7rem;
+  align-items: flex-start;
+  justify-content: flex-start;
+  gap: .85rem;
+  border-color: color-mix(in oklab, var(--border) 86%, transparent);
+  border-radius: var(--radius-lg);
+  padding: 1rem;
+  text-align: right;
+  white-space: normal;
+}
+
 @utility app-enter {
   animation: rise-in 360ms cubic-bezier(.2,.8,.2,1) both;
 }
@@ -200,6 +242,44 @@ main :where(section.rounded-lg, section.rounded-xl),
 main :where(div.rounded-lg.border.bg-card, div.rounded-xl.border.bg-card) {
   border-color: color-mix(in oklab, var(--border) 76%, transparent);
   box-shadow: var(--shadow-card);
+}
+
+main :where(.rounded-xl, .rounded-2xl) {
+  border-radius: var(--radius-lg);
+}
+
+main :where(.grid) > :where(section.rounded-lg, section.rounded-xl, div.rounded-lg.border, div.rounded-xl.border) {
+  min-width: 0;
+}
+
+main :where(.module-heading + *) {
+  min-width: 0;
+}
+
+main :where(.data-surface) {
+  isolation: isolate;
+}
+
+main :where(.data-surface thead) {
+  background: color-mix(in oklab, var(--muted) 72%, var(--card));
+}
+
+main :where(.data-surface th) {
+  height: 3rem;
+  font-family: var(--font-display);
+  font-weight: 700;
+}
+
+main :where(.data-surface tbody tr) {
+  transition: background-color 160ms ease;
+}
+
+main :where(.data-surface tbody tr:hover) {
+  background: color-mix(in oklab, var(--secondary) 45%, transparent);
+}
+
+main :where(form, [role="dialog"]) :where(.grid) {
+  align-items: start;
 }
 
 main :where(section.rounded-lg, section.rounded-xl) {

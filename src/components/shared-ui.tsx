@@ -31,16 +31,16 @@ export function SearchField({ value, onChange, placeholder, disabled, className 
 }
 
 export function Module({ title, subtitle, actions, children }: { title: string; subtitle: string; actions?: React.ReactNode; children: React.ReactNode }) {
-  return <div className="app-enter"><div className="mb-7 flex flex-col justify-between gap-4 border-b border-border/60 pb-5 sm:flex-row sm:items-end"><div><div className="mb-2 h-1 w-10 rounded-full bg-primary"/><h2 className="text-2xl font-black md:text-3xl">{title}</h2><p className="mt-1.5 text-sm leading-6 text-muted-foreground">{subtitle}</p></div><div className="flex flex-wrap gap-2">{actions}</div></div>{children}</div>;
+  return <div className="app-enter"><div className="module-heading mb-6 grid grid-cols-1 gap-4 border-b border-border/70 pb-5 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-end"><div className="min-w-0"><div className="mb-3 h-1 w-10 rounded-full bg-primary"/><h2 className="text-2xl font-black md:text-3xl">{title}</h2><p className="mt-1.5 max-w-3xl text-sm leading-6 text-muted-foreground">{subtitle}</p></div>{actions && <div className="flex shrink-0 flex-wrap gap-2 sm:justify-end">{actions}</div>}</div>{children}</div>;
 }
 
 export function DataTable({ headers, rows }: { headers: React.ReactNode[]; rows: React.ReactNode[][] }) {
   if (!rows.length) return <Empty title="لا توجد سجلات" subtitle="أضف أول سجل ليظهر هنا." />;
-  return <div className="overflow-hidden rounded-xl border border-border/70 bg-card shadow-[var(--shadow-card)]"><Table><TableHeader><TableRow>{headers.map((h, i) => <TableHead key={i}>{h}</TableHead>)}</TableRow></TableHeader><TableBody>{rows.map((row, i) => <TableRow key={i}>{row.map((cell, j) => <TableCell key={j}>{cell}</TableCell>)}</TableRow>)}</TableBody></Table></div>;
+  return <div className="data-surface overflow-hidden rounded-lg border border-border/70 bg-card shadow-[var(--shadow-card)]"><Table><TableHeader><TableRow>{headers.map((h, i) => <TableHead key={i}>{h}</TableHead>)}</TableRow></TableHeader><TableBody>{rows.map((row, i) => <TableRow key={i}>{row.map((cell, j) => <TableCell key={j}>{cell}</TableCell>)}</TableRow>)}</TableBody></Table></div>;
 }
 
 export function Empty({ title, subtitle }: { title: string; subtitle: string }) {
-  return <div className="rounded-xl border border-dashed border-primary/25 bg-card/60 p-10 text-center shadow-sm"><div className="mx-auto grid size-12 place-items-center rounded-xl bg-secondary"><BookOpenCheck className="text-primary" /></div><h3 className="mt-4 font-bold">{title}</h3><p className="mt-1 text-sm text-muted-foreground">{subtitle}</p></div>;
+  return <div className="rounded-lg border border-dashed border-primary/25 bg-card/60 p-10 text-center shadow-sm"><div className="mx-auto grid size-12 place-items-center rounded-lg bg-secondary"><BookOpenCheck className="text-primary" /></div><h3 className="mt-4 font-bold">{title}</h3><p className="mt-1 text-sm text-muted-foreground">{subtitle}</p></div>;
 }
 
 export function Loading() {
