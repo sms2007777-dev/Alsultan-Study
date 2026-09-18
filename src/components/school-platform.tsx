@@ -45,6 +45,7 @@ import { AlertsView } from "@/components/alerts-view";
 import { NotificationBody } from "@/components/notification-body";
 import { DisciplineView, DisciplineSummaryCard } from "@/components/discipline-view";
 import { LetterheadSettings } from "@/components/letterhead-settings";
+import { CommunicationsView } from "@/components/communications-view";
 
 import { StudentProfileView } from "@/components/student-profile";
 import { ReferralsView } from "@/components/referrals-view";
