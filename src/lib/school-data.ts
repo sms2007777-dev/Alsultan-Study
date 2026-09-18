@@ -78,7 +78,7 @@ export async function getDashboardData() {
       supabase.from("classes").select("id,name,grade_id,grades(name)").order("name"),
       supabase.from("schools").select("*").limit(1).single(),
       supabase.from("profiles").select("id,full_name"),
-      supabase.from("user_roles").select("user_id").in("role", ["main_admin", "principal"]),
+      supabase.rpc("get_leadership_user_ids"),
     ]);
   const firstError = [students, attendance, lateness, violations, positives, cases, classes, school, profiles, adminRoles].find((result) => result.error)?.error;
   if (firstError) throw firstError;
