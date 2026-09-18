@@ -32,7 +32,7 @@ export async function buildOfficialReport(options: OfficialReportOptions) {
   const { jsPDF: JsPdf } = await import("jspdf");
   const autoTable = (await import("jspdf-autotable")).default;
   const letterhead = await loadLetterheadForReports();
-  const orientation = options.orientation ?? "landscape";
+  const orientation = options.orientation ?? (options.headers.length > 6 ? "landscape" : "portrait");
   const doc = new JsPdf({ orientation, unit: "mm", format: "a4" });
   await loadArabicFont(doc);
   const width = doc.internal.pageSize.getWidth();
@@ -73,14 +73,35 @@ export async function buildOfficialReport(options: OfficialReportOptions) {
     }
   };
 
+  const tableHeaders = [...options.headers].reverse();
+  const tableRows = (options.rows.length ? options.rows : [options.headers.map(() => "—")])
+    .map((row) => [...row].reverse());
+  const columnCount = Math.max(tableHeaders.length, 1);
+  const tableFontSize = columnCount > 11 ? 6 : columnCount > 8 ? 7 : columnCount > 5 ? 8 : 9;
+
   autoTable(doc, {
-    head: [options.headers],
-    body: options.rows.length ? options.rows : [options.headers.map(() => "—")],
+    head: [tableHeaders],
+    body: tableRows,
     startY: tableTop,
-    margin: { top: tableTop, right: 12, left: 12, bottom: 18 },
-    styles: { font: "Tajawal", fontSize: 9, halign: "right", cellPadding: 2, overflow: "linebreak", valign: "middle" },
-    headStyles: { font: "Tajawal", fillColor: [30, 64, 124], textColor: 255, halign: "center" },
+    margin: { top: tableTop, right: 10, left: 10, bottom: 18 },
+    tableWidth: "auto",
+    showHead: "everyPage",
+    rowPageBreak: "avoid",
+    pageBreak: "auto",
+    styles: {
+      font: "Tajawal",
+      fontSize: tableFontSize,
+      halign: "right",
+      cellPadding: columnCount > 9 ? 1.25 : 2,
+      overflow: "linebreak",
+      valign: "middle",
+      lineColor: [210, 218, 228],
+      lineWidth: 0.15,
+      minCellHeight: 7,
+    },
+    headStyles: { font: "Tajawal", fontStyle: "bold", fillColor: [30, 64, 124], textColor: 255, halign: "center", valign: "middle" },
     alternateRowStyles: { fillColor: [244, 247, 252] },
+    bodyStyles: { textColor: [28, 36, 48] },
     didDrawPage: () => { drawHeader(); },
   });
 
@@ -88,8 +109,10 @@ export async function buildOfficialReport(options: OfficialReportOptions) {
   (options.summary ?? []).forEach((line) => {
     cursor += 7;
     if (cursor > height - 20) { doc.addPage(); drawHeader(); cursor = tableTop; }
-    doc.setFontSize(10);
-    doc.text(line, right, cursor, { align: "right" });
+    doc.setFontSize(9);
+    const wrapped = doc.splitTextToSize(line, width - 24) as string[];
+    doc.text(wrapped, right, cursor, { align: "right" });
+    cursor += Math.max(0, wrapped.length - 1) * 4;
   });
 
   // Official signature area (vice principal on the right, principal on the left).

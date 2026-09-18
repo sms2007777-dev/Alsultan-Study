@@ -11,6 +11,7 @@ import { getExcuseUrl } from "@/lib/school-data";
 import { toast } from "sonner";
 import { StudentAchievements } from "@/components/student-achievements";
 import { logicalAbsenceDays, logicalAbsenceDeduction, logicalFullDayAbsences, logicalPeriodAbsences } from "@/lib/attendance-analytics";
+import { downloadOfficialReport } from "@/lib/official-pdf";
 
 async function openAttachment(path: string) {
   try { window.open(await getExcuseUrl(path), "_blank", "noopener"); } catch { toast.error("تعذر فتح المرفق"); }
@@ -136,24 +137,20 @@ export function StudentProfileView() {
   }
 
   async function pdf() {
-    const { jsPDF } = await import("jspdf");
-    const autoTable = (await import("jspdf-autotable")).default;
-    const doc = new jsPDF({ orientation: "landscape" });
-    const bytes = new Uint8Array(await (await fetch("/fonts/NotoNaskhArabic-Regular.ttf")).arrayBuffer());
-    let binary = ""; bytes.forEach((b) => (binary += String.fromCharCode(b)));
-    doc.addFileToVFS("ArabicPdf.ttf", btoa(binary));
-    doc.addFont("ArabicPdf.ttf", "Tajawal", "normal");
-    doc.setFont("Tajawal");
-    doc.text(`ملف الطالب: ${studentName} — ${terms[term].label}`, 280, 14, { align: "right" });
-    autoTable(doc, { head: [["البند", "القيمة"]], body: [
+    await downloadOfficialReport({
+      title: `ملف الطالب — ${studentName}`,
+      subtitle: terms[term].label,
+      orientation: "portrait",
+      headers: ["البند", "القيمة"],
+      rows: [
       ["مجموع الغياب", String(view?.absences ?? 0)],
       ["مرات التأخر", String(view?.lateness.length ?? 0)],
       ["دقائق التأخر", String(view?.minutes ?? 0)],
       ["نقاط السلوك الإيجابي", String(view?.points ?? 0)],
       ["عدد المخالفات", String(view?.violations.length ?? 0)],
       ["مجموع درجات الحسم", String(view?.deductions ?? 0)],
-    ], styles: { font: "Tajawal", halign: "right" } });
-    doc.save(`ملف-${studentName}.pdf`);
+      ],
+    });
   }
 
   return <Module title="ملف الطالب" subtitle="ملخص شامل للغياب والتأخر والمخالفات والسلوك الإيجابي مع تقارير فصلية">
