@@ -184,10 +184,16 @@ export function primaryRole(roles: AppRole[]): AppRole | undefined {
 }
 
 async function rolesByUser() {
-  const { data, error } = await supabase.from("user_roles").select("user_id,role");
-  if (error) throw error;
   const map = new Map<string, AppRole[]>();
-  for (const row of data ?? []) map.set(row.user_id, [...(map.get(row.user_id) ?? []), row.role]);
+  // الأدوار عبر دالة آمنة حتى تظهر قوائم العاملين لكل حسابات المدرسة (سياسة user_roles تسمح بقراءة الدور الذاتي فقط)
+  const rpc = await (supabase.rpc as unknown as (fn: string) => Promise<{ data: { user_id: string; role: AppRole }[] | null; error: unknown }>)("get_staff_roles");
+  let rows = rpc.error ? null : rpc.data;
+  if (!rows || !rows.length) {
+    const { data, error } = await supabase.from("user_roles").select("user_id,role");
+    if (error) throw error;
+    rows = data ?? [];
+  }
+  for (const row of rows) map.set(row.user_id, [...(map.get(row.user_id) ?? []), row.role]);
   return map;
 }
 
