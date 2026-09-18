@@ -24,6 +24,7 @@ import {
 } from "@/lib/school-data";
 import { logicalAbsenceDays, logicalAbsenceDeduction, logicalFullDayAbsences, logicalPeriodAbsences } from "@/lib/attendance-analytics";
 import { confirmAction } from "@/components/ui/confirm-dialog";
+import { downloadOfficialReport } from "@/lib/official-pdf";
 
 const periods = [1, 2, 3, 4, 5, 6, 7];
 const periodLabels: Record<number, string> = { 1: "الحصة الأولى", 2: "الحصة الثانية", 3: "الحصة الثالثة", 4: "الحصة الرابعة", 5: "الحصة الخامسة", 6: "الحصة السادسة", 7: "الحصة السابعة" };
@@ -729,18 +730,11 @@ function StatsTab({ attendance, lateness, classes }: { attendance: AttendanceRec
   }
 
   async function exportPdf() {
-    const { jsPDF } = await import("jspdf");
-    const autoTable = (await import("jspdf-autotable")).default;
-    const doc = new jsPDF();
-    const bytes = new Uint8Array(await (await fetch("/fonts/NotoNaskhArabic-Regular.ttf")).arrayBuffer());
-    let binary = ""; bytes.forEach((b) => (binary += String.fromCharCode(b)));
-    doc.addFileToVFS("ArabicPdf.ttf", btoa(binary));
-    doc.addFont("ArabicPdf.ttf", "Tajawal", "normal");
-    doc.setFont("Tajawal");
-    doc.text("تقرير الغياب والتأخر", 195, 14, { align: "right" });
-    autoTable(doc, {
-      head: [["البند", "القيمة"]],
-      body: [
+    await downloadOfficialReport({
+      title: "تقرير الغياب والتأخر",
+      orientation: "portrait",
+      headers: ["البند", "القيمة"],
+      rows: [
         ["أيام الغياب الفعلية", String(absenceDays.length)],
         ["غياب بعذر", String(absenceDays.filter((r) => r.status === "excused").length)],
         ["غياب بدون عذر", String(absenceDays.filter((r) => r.status === "absent").length)],
@@ -753,9 +747,11 @@ function StatsTab({ attendance, lateness, classes }: { attendance: AttendanceRec
         ["إجمالي مدة التأخر", minutesLabel(lates.reduce((s, r) => s + r.minutes_late, 0))],
         ["إجمالي درجات الحسم", String(deductions)],
       ],
-      styles: { font: "Tajawal", halign: "right" },
+      summary: [
+        `الفترة: ${from || "البداية"} إلى ${to || "اليوم"}`,
+        `الفصل: ${classId === "all" ? "كل الفصول" : classes.find((c) => c.id === classId)?.name ?? "—"}`,
+      ],
     });
-    doc.save("تقرير-الغياب-والتأخر.pdf");
   }
 
   return <div className="space-y-5">
