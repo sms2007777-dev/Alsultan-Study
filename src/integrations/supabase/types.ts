@@ -2774,6 +2774,13 @@ export type Database = {
           user_id: string
         }[]
       }
+      get_staff_roles: {
+        Args: never
+        Returns: {
+          role: Database["public"]["Enums"]["app_role"]
+          user_id: string
+        }[]
+      }
       has_role: {
         Args: {
           _role: Database["public"]["Enums"]["app_role"]
