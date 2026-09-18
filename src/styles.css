@@ -402,6 +402,12 @@ main :where(button.rounded-md, button.rounded-lg):hover {
     display: none !important;
   }
 
+  main :where(div):has(> label):has(input),
+  main :where(div):has(> label):has(select),
+  main :where(div):has(> label):has([role="combobox"]) {
+    display: none !important;
+  }
+
   .lg\:ms-72, .lg\:mr-72 {
     margin: 0 !important;
   }
