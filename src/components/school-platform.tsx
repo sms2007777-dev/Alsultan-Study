@@ -226,7 +226,7 @@ export function SchoolPlatform() {
           {section === "tanafas" && (canTanafas
             ? <TanafasView userId={profile?.id} roles={roles} />
             : <Empty title="تنافس غير متاح" subtitle="برنامج تنافس مخصص للمعلمين المسندين للصف الثالث أو السادس." />)}
-          {section === "communications" && <CommunicationsView data={data} />}
+          {section === "communications" && <CommunicationsView />}
           {(section === "reports" || section === "my-reports") && <ReportsHub userId={profile?.id} roles={roles} teacherName={profile?.full_name} />}
 
 
