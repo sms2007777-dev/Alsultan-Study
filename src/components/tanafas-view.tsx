@@ -207,7 +207,7 @@ function RecordTab({ data, computed, userId }: { data: TanafasData; computed: Ta
       map.set(a.student_id, row);
     }
     return map;
-  }, [data.achievements, data.indicators, outcomeId]);
+  }, [data.achievements, data.indicators, outcomeId, indicatorId]);
   const students = useMemo(() => {
     const term = search.trim().toLowerCase();
     return scopedStudents
