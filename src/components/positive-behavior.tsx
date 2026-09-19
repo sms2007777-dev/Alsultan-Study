@@ -13,7 +13,8 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { DataTable, Empty, Loading, Module, SearchField, formatDate } from "@/components/shared-ui";
-import { CancelledBadge, RecordActions, useRecordPolicy } from "@/components/record-actions";
+import { BulkDeleteBar, CancelledBadge, RecordActions, useRecordPolicy } from "@/components/record-actions";
+import { Checkbox } from "@/components/ui/checkbox";
 import { TypesManager } from "@/components/behavior-views";
 import { getExcuseUrl, uploadExcuseFile } from "@/lib/school-data";
 import {

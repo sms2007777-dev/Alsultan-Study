@@ -12,7 +12,8 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { DataTable, Empty, Loading, Module, formatDate } from "@/components/shared-ui";
-import { CancelledBadge, RecordActions, useRecordPolicy } from "@/components/record-actions";
+import { BulkDeleteBar, CancelledBadge, RecordActions, useRecordPolicy } from "@/components/record-actions";
+import { Checkbox } from "@/components/ui/checkbox";
 import { addPositive, addViolation, addViolations, occurrenceLabels, severityLabels, sortGradeNames, violationDegreeLabels, violationSystems, type Severity } from "@/lib/school-data";
 import {
   deleteBehaviorType, setBehaviorTypeActive, deletePositiveRecord, deleteViolationRecord, getBehaviorTypes, getBoardsData,
