@@ -13,7 +13,7 @@ import { getStaffDirectory, getClassList, getSchoolContext, getStudentList } fro
 import { roleLabels } from "@/lib/school-data";
 import { downloadOfficialReport } from "@/lib/official-pdf";
 import type { AttendanceRecord } from "@/lib/school-data";
-import { logicalFullDayAbsences, logicalPeriodAbsences } from "@/lib/attendance-analytics";
+import { logicalAbsenceDays, logicalFullDayAbsences, logicalPeriodAbsences } from "@/lib/attendance-analytics";
 
 const periodLabels: Record<number, string> = { 1: "الحصة الأولى", 2: "الحصة الثانية", 3: "الحصة الثالثة", 4: "الحصة الرابعة", 5: "الحصة الخامسة", 6: "الحصة السادسة", 7: "الحصة السابعة" };
 const isPeriod = (r: AttendanceRecord) => (r.absence_type ?? "full_day") === "period";
@@ -249,6 +249,7 @@ export function NoAbsenceTab({ records, loading }: { records: AttendanceRecord[]
   const [gradeId, setGradeId] = useState("all");
   const [classId, setClassId] = useState("all");
   const [scope, setScope] = useState<"all" | "full" | "period">("all");
+  const [countFilter, setCountFilter] = useState("0");
   const [from, setFrom] = useState("");
   const [to, setTo] = useState("");
   const [search, setSearch] = useState("");
@@ -261,40 +262,47 @@ export function NoAbsenceTab({ records, loading }: { records: AttendanceRecord[]
   }, [classList]);
   const scopedClasses = gradeId === "all" ? classList : classList.filter((c) => c.grade_id === gradeId);
 
-  const absentIds = useMemo(() => {
-    const set = new Set<string>();
-    records.forEach((r) => {
-      if (r.is_cancelled || r.status === "present") return;
-      if (scope === "full" && isPeriod(r)) return;
-      if (scope === "period" && !isPeriod(r)) return;
-      if (from && r.attendance_date < from) return;
-      if (to && r.attendance_date > to) return;
-      set.add(r.student_id);
+  const absenceCounts = useMemo(() => {
+    const filtered = records.filter((r) => {
+      if (r.is_cancelled || r.status === "present") return false;
+      if (scope === "full" && isPeriod(r)) return false;
+      if (scope === "period" && !isPeriod(r)) return false;
+      if (from && r.attendance_date < from) return false;
+      if (to && r.attendance_date > to) return false;
+      return true;
     });
-    return set;
+    const logical = logicalAbsenceDays(filtered);
+    const map = new Map<string, number>();
+    for (const r of logical) map.set(r.student_id, (map.get(r.student_id) ?? 0) + 1);
+    return map;
   }, [records, scope, from, to]);
 
   const rows = useMemo(() => (students.data ?? []).filter((s) => {
     if (s.status && s.status !== "active") return false;
-    if (absentIds.has(s.id)) return false;
+    const count = absenceCounts.get(s.id) ?? 0;
+    if (count > 5) return false;
+    if (countFilter !== "all" && count !== Number(countFilter)) return false;
     if (classId !== "all" && s.class_id !== classId) return false;
     if (gradeId !== "all" && !scopedClasses.some((c) => c.id === s.class_id)) return false;
     const text = `${s.full_name} ${s.student_number ?? ""} ${s.classes?.name ?? ""}`;
     if (search && !text.includes(search.trim())) return false;
     return true;
-  }), [students.data, absentIds, classId, gradeId, scopedClasses, search]);
+  }).sort((a, b) => (absenceCounts.get(a.id) ?? 0) - (absenceCounts.get(b.id) ?? 0)), [students.data, absenceCounts, countFilter, classId, gradeId, scopedClasses, search]);
 
-  const scopeText = scope === "full" ? "بدون غياب يوم كامل" : scope === "period" ? "بدون غياب حصص" : "بدون أي غياب";
-  const headers = ["م", "الطالب", "رقم الطالب", "الصف", "الفصل", "الحالة"];
-  const exportRows = rows.map((s, i) => [i + 1, s.full_name, s.student_number ?? "—", s.classes?.grades?.name ?? "—", s.classes?.name ?? "—", scopeText] as (string | number)[]);
-  const summary = `عدد الطلاب ${scopeText}: ${rows.length} · الفترة: ${from || "البداية"} إلى ${to || "اليوم"}`;
+  const countOf = (id: string) => absenceCounts.get(id) ?? 0;
+  const countText = (n: number) => n === 0 ? "بدون غياب" : n === 1 ? "غياب يوم واحد" : n === 2 ? "غياب يومين" : `غياب ${n} أيام`;
+  const scopeText = scope === "full" ? "اليوم الكامل" : scope === "period" ? "الحصص" : "أي نوع";
+  const filterText = countFilter === "all" ? "من صفر حتى خمسة أيام" : countText(Number(countFilter));
+  const headers = ["م", "الطالب", "رقم الطالب", "الصف", "الفصل", "أيام الغياب", "الحالة"];
+  const exportRows = rows.map((s, i) => [i + 1, s.full_name, s.student_number ?? "—", s.classes?.grades?.name ?? "—", s.classes?.name ?? "—", countOf(s.id), countText(countOf(s.id))] as (string | number)[]);
+  const summary = `عدد الطلاب (${filterText} — غياب ${scopeText}): ${rows.length} · الفترة: ${from || "البداية"} إلى ${to || "اليوم"}`;
 
   async function pdf() {
     await downloadOfficialReport({
-      title: "تقرير الطلاب المنضبطين بدون غياب",
+      title: "تقرير الطلاب حسب أيام الغياب",
       schoolName: context.data?.school?.name ?? null,
       academicYear: context.data?.school?.academic_year_label ?? null,
-      subtitle: `${scopeText} — ${from || "البداية"} إلى ${to || "اليوم"}`,
+      subtitle: `${filterText} — غياب ${scopeText} — ${from || "البداية"} إلى ${to || "اليوم"}`,
       headers, rows: exportRows, summary: [summary],
     });
   }
@@ -305,13 +313,22 @@ export function NoAbsenceTab({ records, loading }: { records: AttendanceRecord[]
     <div className="mb-4 grid gap-3 rounded-lg border bg-card p-4 md:grid-cols-3">
       <div><Label>الصف</Label><Select value={gradeId} onValueChange={(v) => { setGradeId(v); setClassId("all"); }}><SelectTrigger className="mt-2"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="all">كل الصفوف</SelectItem>{grades.map((g) => <SelectItem key={g.id} value={g.id}>{g.name}</SelectItem>)}</SelectContent></Select></div>
       <div><Label>الفصل</Label><Select value={classId} onValueChange={setClassId}><SelectTrigger className="mt-2"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="all">كل الفصول</SelectItem>{scopedClasses.map((c) => <SelectItem key={c.id} value={c.id}>{c.name}</SelectItem>)}</SelectContent></Select></div>
-      <div><Label>نوع الحصر</Label><Select value={scope} onValueChange={(v) => setScope(v as "all" | "full" | "period")}><SelectTrigger className="mt-2"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="all">بدون أي غياب</SelectItem><SelectItem value="full">بدون غياب يوم كامل</SelectItem><SelectItem value="period">بدون غياب حصص</SelectItem></SelectContent></Select></div>
+      <div><Label>أيام الغياب</Label><Select value={countFilter} onValueChange={setCountFilter}><SelectTrigger className="mt-2"><SelectValue /></SelectTrigger><SelectContent>
+        <SelectItem value="0">بدون غياب</SelectItem>
+        <SelectItem value="1">غياب يوم واحد</SelectItem>
+        <SelectItem value="2">غياب يومين</SelectItem>
+        <SelectItem value="3">غياب ٣ أيام</SelectItem>
+        <SelectItem value="4">غياب ٤ أيام</SelectItem>
+        <SelectItem value="5">غياب ٥ أيام</SelectItem>
+        <SelectItem value="all">الكل (من صفر إلى خمسة)</SelectItem>
+      </SelectContent></Select></div>
+      <div><Label>نوع الغياب</Label><Select value={scope} onValueChange={(v) => setScope(v as "all" | "full" | "period")}><SelectTrigger className="mt-2"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="all">أي نوع</SelectItem><SelectItem value="full">يوم كامل فقط</SelectItem><SelectItem value="period">حصص فقط</SelectItem></SelectContent></Select></div>
       <div><Label>من تاريخ</Label><Input className="mt-2" type="date" value={from} onChange={(e) => setFrom(e.target.value)} /></div>
       <div><Label>إلى تاريخ</Label><Input className="mt-2" type="date" value={to} onChange={(e) => setTo(e.target.value)} /></div>
       <div><Label>بحث بالطالب</Label><SearchField className="mt-2" placeholder="الاسم أو رقم الطالب" value={search} onChange={setSearch} /></div>
     </div>
     <div className="mb-4 flex flex-wrap items-center gap-2">
-      <Button onClick={() => exportExcel("الطلاب بدون غياب", headers, exportRows)}><FileSpreadsheet /> Excel</Button>
+      <Button onClick={() => exportExcel("الطلاب حسب أيام الغياب", headers, exportRows)}><FileSpreadsheet /> Excel</Button>
       <Button variant="outline" onClick={pdf}><FileDown /> PDF</Button>
       <Button variant="outline" onClick={() => window.print()}><Printer /> طباعة</Button>
       <span className="mr-auto text-sm font-bold">{summary}</span>
@@ -322,7 +339,8 @@ export function NoAbsenceTab({ records, loading }: { records: AttendanceRecord[]
       s.student_number ?? "—",
       s.classes?.grades?.name ?? "—",
       s.classes?.name ?? "—",
-      <Badge key="b" variant="secondary">{scopeText}</Badge>,
+      countOf(s.id),
+      <Badge key="b" variant={countOf(s.id) === 0 ? "secondary" : countOf(s.id) >= 3 ? "destructive" : "outline"}>{countText(countOf(s.id))}</Badge>,
     ])} />
     {!rows.length && <p className="mt-4 text-sm text-muted-foreground">لا يوجد طلاب مطابقون للحصر المحدد.</p>}
   </div>;
