@@ -13,7 +13,7 @@ import { getStaffDirectory, getClassList, getSchoolContext, getStudentList } fro
 import { roleLabels } from "@/lib/school-data";
 import { downloadOfficialReport } from "@/lib/official-pdf";
 import type { AttendanceRecord } from "@/lib/school-data";
-import { logicalFullDayAbsences, logicalPeriodAbsences } from "@/lib/attendance-analytics";
+import { logicalAbsenceDays, logicalFullDayAbsences, logicalPeriodAbsences } from "@/lib/attendance-analytics";
 
 const periodLabels: Record<number, string> = { 1: "الحصة الأولى", 2: "الحصة الثانية", 3: "الحصة الثالثة", 4: "الحصة الرابعة", 5: "الحصة الخامسة", 6: "الحصة السادسة", 7: "الحصة السابعة" };
 const isPeriod = (r: AttendanceRecord) => (r.absence_type ?? "full_day") === "period";
