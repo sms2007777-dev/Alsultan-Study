@@ -235,9 +235,13 @@ export function PositiveModule({ userId, canManage = false, roles = [] }: { user
                 const clsLabel = student?.classes ? `${student.classes.grades?.name ?? ""} / ${student.classes.name}` : "—";
                 return <div key={r.id} className="rounded-lg border bg-card p-4 shadow-sm max-w-full overflow-hidden">
                   <div className="flex items-start justify-between gap-2">
-                    <div className="min-w-0 flex-1">
-                      <p className="break-words font-bold">{student?.full_name ?? "طالب"}</p>
-                      <p className="text-xs text-muted-foreground break-words">{clsLabel}</p>
+                    <div className="flex min-w-0 flex-1 items-start gap-2">
+                      {deletableIds.length > 0 && <Checkbox className="mt-1" aria-label="تحديد السجل" checked={selected.includes(r.id)}
+                        onCheckedChange={(v) => setSelected((prev) => (v ? [...new Set([...prev, r.id])] : prev.filter((id) => id !== r.id)))} />}
+                      <div className="min-w-0 flex-1">
+                        <p className="break-words font-bold">{student?.full_name ?? "طالب"}</p>
+                        <p className="text-xs text-muted-foreground break-words">{clsLabel}</p>
+                      </div>
                     </div>
                     <Badge className="shrink-0">+{r.points}</Badge>
                   </div>
