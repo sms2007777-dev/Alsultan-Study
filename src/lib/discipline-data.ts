@@ -120,7 +120,7 @@ function rankBy<T extends { disciplineRate: number; absenceDays: number; violati
 const avg = (values: number[]) => (values.length ? values.reduce((s, v) => s + v, 0) / values.length : 0);
 
 export function computeDiscipline(source: DisciplineSource | undefined, filters: DisciplineFilters): DisciplineResult {
-  const empty: DisciplineResult = { schoolDays: 0, classes: [], students: [], totals: { students: 0, absenceDays: 0, disciplineRate: 100, cleanStudents: 0, perfectClasses: 0, topClass: undefined, topStudents: [] } };
+  const empty: DisciplineResult = { schoolDays: 0, classes: [], students: [], totals: { students: 0, absenceDays: 0, violations: 0, attendanceScore: 50, behaviorScore: 50, disciplineRate: 100, cleanStudents: 0, perfectClasses: 0, topClass: undefined, topStudents: [] } };
   if (!source) return empty;
 
   const start = periodStart(filters.period);
