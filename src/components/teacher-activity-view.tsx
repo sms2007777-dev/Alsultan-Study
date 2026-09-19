@@ -85,8 +85,8 @@ export function TeacherActivityPanel({ embedded = false }: { embedded?: boolean 
     summary: [
       `عدد المنسوبين المتفاعلين: ${rows.length}`,
       `إجمالي العمليات: ${totals.total}`,
-      `الحضور والغياب: ${totals.attendance} · التأخر: ${totals.lateness} · الاستئذان: ${totals.permits}`,
-      `التحفيز: ${totals.positives} · المخالفات: ${totals.violations}`,
+      `الحضور والغياب: ${totals.attendance} · التأخر: ${totals.lateness} · الاستئذان: ${totals.permits} · التحفيز: ${totals.positives}`,
+      `المخالفات والإحالات تظهر للمتابعة والتنظيم فقط ولا تدخل في الإجمالي أو الترتيب`,
       top ? `الأعلى تفاعلاً: ${top.name} (${top.total} عملية · ${top.share}%)` : "لا توجد بيانات",
     ],
   };
