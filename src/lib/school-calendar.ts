@@ -55,7 +55,7 @@ export async function deleteWeek(id: string) {
   if (error) throw error;
 }
 
-/** يولّد أسابيع (7 أيام لكل أسبوع) داخل فترة دراسية، مع ترقيم متسلسل على مستوى المدرسة. */
+/** يولّد أسابيع دراسية (الأحد–الخميس، دون الجمعة والسبت) داخل فترة دراسية، مع ترقيم متسلسل على مستوى المدرسة. */
 export async function generateTermWeeks(input: { schoolId: string; term: SchoolTerm; existingWeeks: SchoolWeek[] }) {
   const start = new Date(input.term.starts_on + "T00:00:00");
   const end = new Date(input.term.ends_on + "T00:00:00");
@@ -69,11 +69,13 @@ export async function generateTermWeeks(input: { schoolId: string; term: SchoolT
   let nextNumber = input.existingWeeks.filter((w) => w.term_id !== input.term.id).reduce((max, w) => Math.max(max, w.week_number), 0) + 1;
   const rows: { school_id: string; term_id: string; week_number: number; label: string; starts_on: string; ends_on: string }[] = [];
   const cursor = new Date(start);
+  // محاذاة البداية إلى يوم الأحد
+  while (cursor.getDay() !== 0) cursor.setDate(cursor.getDate() + 1);
   const fmt = (d: Date) => d.toISOString().slice(0, 10);
   while (cursor <= end) {
     const weekStart = new Date(cursor);
     const weekEnd = new Date(cursor);
-    weekEnd.setDate(weekEnd.getDate() + 6);
+    weekEnd.setDate(weekEnd.getDate() + 4); // الخميس
     if (weekEnd > end) weekEnd.setTime(end.getTime());
     rows.push({
       school_id: input.schoolId,
@@ -93,6 +95,11 @@ export async function generateTermWeeks(input: { schoolId: string; term: SchoolT
 
 export function currentCalendarPosition(terms: SchoolTerm[], weeks: SchoolWeek[], today = new Date().toISOString().slice(0, 10)) {
   const term = terms.find((t) => t.starts_on <= today && t.ends_on >= today) ?? null;
-  const week = weeks.find((w) => w.starts_on <= today && w.ends_on >= today) ?? null;
+  // الأسبوع الحالي، وإن كان اليوم في إجازة نهاية الأسبوع (جمعة/سبت) يُعرض الأسبوع القادم
+  const week =
+    weeks.find((w) => w.starts_on <= today && w.ends_on >= today) ??
+    weeks.find((w) => w.starts_on > today) ??
+    weeks[weeks.length - 1] ??
+    null;
   return { term, week };
 }
