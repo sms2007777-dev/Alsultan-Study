@@ -52,8 +52,20 @@ export function SchoolCalendarManager({ schoolId, canManage }: { schoolId: strin
   const [weekEnd, setWeekEnd] = useState("");
   const [weekTerm, setWeekTerm] = useState<string>("none");
   const [busy, setBusy] = useState(false);
+  const startWeek = useQuery({ queryKey: ["discipline-start-week", schoolId], queryFn: () => getDisciplineStartWeek(schoolId) });
 
   async function refresh() { await qc.invalidateQueries({ queryKey: ["school-calendar"] }); }
+
+  async function changeStartWeek(value: string) {
+    setBusy(true);
+    try {
+      await saveDisciplineStartWeek(schoolId, value === "none" ? null : Number(value));
+      notifySuccess(value === "none" ? "تم إلغاء تحديد أسبوع البداية" : `يبدأ احتساب الانضباط من الأسبوع ${value}`);
+      await qc.invalidateQueries({ queryKey: ["discipline-start-week", schoolId] });
+      await qc.invalidateQueries({ queryKey: ["discipline-source"] });
+    } catch { toast.error("تعذر حفظ أسبوع البداية — هذه الصلاحية للقيادة المدرسية فقط"); }
+    finally { setBusy(false); }
+  }
 
   async function addTerm() {
     if (!termName.trim() || !termStart || !termEnd) return;
