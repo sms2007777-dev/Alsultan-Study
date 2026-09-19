@@ -43,9 +43,10 @@ export async function getTeacherActivityData() {
   const violationsQuery = fetchAllRows((from, to) => supabase.from("behavior_violations").select("id,reported_by,occurred_at").eq("is_cancelled", false).range(from, to));
   const casesQuery = fetchAllRows((from, to) => supabase.from("cases").select("id,referred_by,assigned_to,status,created_at").range(from, to));
   const actionsQuery = fetchAllRows((from, to) => supabase.from("case_actions").select("id,actor_id,created_at").range(from, to));
-  const [profiles, roles, attendance, lateness, permits, positives, violations, cases, actions] = await Promise.all([
+  const [profiles, roles, leadership, attendance, lateness, permits, positives, violations, cases, actions] = await Promise.all([
     supabase.from("profiles").select("id,full_name,is_active"),
     supabase.from("user_roles").select("user_id,role"),
+    supabase.rpc("get_leadership_user_ids"),
     attendanceQuery,
     latenessQuery,
     permitsQuery,
