@@ -50,8 +50,21 @@ export function TeacherActivityPanel({ embedded = false }: { embedded?: boolean 
 
   const detail = query.data?.rows.find((r) => r.id === selected) ?? null;
   const top = rows[0];
-  const meRow = meId ? rows.find((r) => r.id === meId) ?? null : null;
-  const meRank = meRow ? rows.findIndex((r) => r.id === meRow.id) + 1 : 0;
+  const meDataRow = meId ? rows.find((r) => r.id === meId) ?? null : null;
+  const meProfileQuery = useQuery({
+    queryKey: ["me-activity-profile", meId],
+    enabled: Boolean(meId) && query.isSuccess && !meDataRow,
+    queryFn: async () => {
+      const { supabase } = await import("@/integrations/supabase/client");
+      const { data } = await supabase.from("profiles").select("full_name").eq("id", meId!).maybeSingle();
+      return data?.full_name ?? "";
+    },
+  });
+  const meRow: TeacherActivityRow | null = meDataRow ?? (meProfileQuery.data ? {
+    id: meId!, name: meProfileQuery.data, role: "", attendance: 0, lateness: 0, permits: 0, positives: 0,
+    positivePoints: 0, violations: 0, cases: 0, casesDone: 0, total: 0, share: 0, lastActivity: null, monthly: [],
+  } : null);
+  const meRank = meDataRow ? rows.findIndex((r) => r.id === meDataRow.id) + 1 : 0;
   const totals = rows.reduce((acc, r) => ({
     total: acc.total + r.total, attendance: acc.attendance + r.attendance, lateness: acc.lateness + r.lateness,
     permits: acc.permits + r.permits, positives: acc.positives + r.positives, violations: acc.violations + r.violations,
