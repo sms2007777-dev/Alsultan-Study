@@ -313,13 +313,22 @@ export function NoAbsenceTab({ records, loading }: { records: AttendanceRecord[]
     <div className="mb-4 grid gap-3 rounded-lg border bg-card p-4 md:grid-cols-3">
       <div><Label>الصف</Label><Select value={gradeId} onValueChange={(v) => { setGradeId(v); setClassId("all"); }}><SelectTrigger className="mt-2"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="all">كل الصفوف</SelectItem>{grades.map((g) => <SelectItem key={g.id} value={g.id}>{g.name}</SelectItem>)}</SelectContent></Select></div>
       <div><Label>الفصل</Label><Select value={classId} onValueChange={setClassId}><SelectTrigger className="mt-2"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="all">كل الفصول</SelectItem>{scopedClasses.map((c) => <SelectItem key={c.id} value={c.id}>{c.name}</SelectItem>)}</SelectContent></Select></div>
-      <div><Label>نوع الحصر</Label><Select value={scope} onValueChange={(v) => setScope(v as "all" | "full" | "period")}><SelectTrigger className="mt-2"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="all">بدون أي غياب</SelectItem><SelectItem value="full">بدون غياب يوم كامل</SelectItem><SelectItem value="period">بدون غياب حصص</SelectItem></SelectContent></Select></div>
+      <div><Label>أيام الغياب</Label><Select value={countFilter} onValueChange={setCountFilter}><SelectTrigger className="mt-2"><SelectValue /></SelectTrigger><SelectContent>
+        <SelectItem value="0">بدون غياب</SelectItem>
+        <SelectItem value="1">غياب يوم واحد</SelectItem>
+        <SelectItem value="2">غياب يومين</SelectItem>
+        <SelectItem value="3">غياب ٣ أيام</SelectItem>
+        <SelectItem value="4">غياب ٤ أيام</SelectItem>
+        <SelectItem value="5">غياب ٥ أيام</SelectItem>
+        <SelectItem value="all">الكل (من صفر إلى خمسة)</SelectItem>
+      </SelectContent></Select></div>
+      <div><Label>نوع الغياب</Label><Select value={scope} onValueChange={(v) => setScope(v as "all" | "full" | "period")}><SelectTrigger className="mt-2"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="all">أي نوع</SelectItem><SelectItem value="full">يوم كامل فقط</SelectItem><SelectItem value="period">حصص فقط</SelectItem></SelectContent></Select></div>
       <div><Label>من تاريخ</Label><Input className="mt-2" type="date" value={from} onChange={(e) => setFrom(e.target.value)} /></div>
       <div><Label>إلى تاريخ</Label><Input className="mt-2" type="date" value={to} onChange={(e) => setTo(e.target.value)} /></div>
       <div><Label>بحث بالطالب</Label><SearchField className="mt-2" placeholder="الاسم أو رقم الطالب" value={search} onChange={setSearch} /></div>
     </div>
     <div className="mb-4 flex flex-wrap items-center gap-2">
-      <Button onClick={() => exportExcel("الطلاب بدون غياب", headers, exportRows)}><FileSpreadsheet /> Excel</Button>
+      <Button onClick={() => exportExcel("الطلاب حسب أيام الغياب", headers, exportRows)}><FileSpreadsheet /> Excel</Button>
       <Button variant="outline" onClick={pdf}><FileDown /> PDF</Button>
       <Button variant="outline" onClick={() => window.print()}><Printer /> طباعة</Button>
       <span className="mr-auto text-sm font-bold">{summary}</span>
@@ -330,7 +339,8 @@ export function NoAbsenceTab({ records, loading }: { records: AttendanceRecord[]
       s.student_number ?? "—",
       s.classes?.grades?.name ?? "—",
       s.classes?.name ?? "—",
-      <Badge key="b" variant="secondary">{scopeText}</Badge>,
+      countOf(s.id),
+      <Badge key="b" variant={countOf(s.id) === 0 ? "secondary" : countOf(s.id) >= 3 ? "destructive" : "outline"}>{countText(countOf(s.id))}</Badge>,
     ])} />
     {!rows.length && <p className="mt-4 text-sm text-muted-foreground">لا يوجد طلاب مطابقون للحصر المحدد.</p>}
   </div>;
