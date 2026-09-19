@@ -420,6 +420,8 @@ function LatenessTab({ records, loading, onCreate, onEdit, onToggleExcuse, canMo
   const [type, setType] = useState("all");
   const [date, setDate] = useState("");
   const [showCancelled, setShowCancelled] = useState(false);
+  const [selected, setSelected] = useState<string[]>([]);
+  const canDeleteRow = (r: LatenessRecord) => policy.isMainAdmin || Boolean(policy.userId && r.recorded_by === policy.userId);
 
   const rows = useMemo(() => records.filter((r) => {
     if (date && r.late_date !== date) return false;
