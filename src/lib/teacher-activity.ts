@@ -43,9 +43,10 @@ export async function getTeacherActivityData() {
   const violationsQuery = fetchAllRows((from, to) => supabase.from("behavior_violations").select("id,reported_by,occurred_at").eq("is_cancelled", false).range(from, to));
   const casesQuery = fetchAllRows((from, to) => supabase.from("cases").select("id,referred_by,assigned_to,status,created_at").range(from, to));
   const actionsQuery = fetchAllRows((from, to) => supabase.from("case_actions").select("id,actor_id,created_at").range(from, to));
-  const [profiles, roles, attendance, lateness, permits, positives, violations, cases, actions] = await Promise.all([
+  const [profiles, roles, leadership, attendance, lateness, permits, positives, violations, cases, actions] = await Promise.all([
     supabase.from("profiles").select("id,full_name,is_active"),
     supabase.from("user_roles").select("user_id,role"),
+    supabase.rpc("get_leadership_user_ids"),
     attendanceQuery,
     latenessQuery,
     permitsQuery,
@@ -57,6 +58,9 @@ export async function getTeacherActivityData() {
   const error = [profiles, roles, attendance, lateness, permits, positives, violations, cases, actions].find((r) => r.error)?.error;
   if (error) throw error;
 
+  const leadershipIds = new Set((leadership.data ?? []).map((r: { user_id: string }) => r.user_id));
+  const excludedRoles = new Set(["main_admin", "principal", "vice_principal"]);
+
   const roleByUser = new Map<string, string>();
   for (const r of roles.data ?? []) if (!roleByUser.has(r.user_id)) roleByUser.set(r.user_id, r.role);
 
@@ -65,6 +69,8 @@ export async function getTeacherActivityData() {
 
   const ensure = (id: string | null) => {
     if (!id) return null;
+    if (leadershipIds.has(id)) return null;
+    if (excludedRoles.has(roleByUser.get(id) ?? "")) return null;
     const profile = (profiles.data ?? []).find((p) => p.id === id);
     if (!profile) return null;
     let row = rows.get(id);
