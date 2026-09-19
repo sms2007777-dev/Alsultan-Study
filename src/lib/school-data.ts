@@ -120,8 +120,8 @@ export async function updateCaseStatus(input: { caseId: string; fromStatus: Case
   if (actionError) throw actionError;
 }
 
-export async function saveSchoolSettings(input: { schoolId: string; name: string; academicYear: string; primaryColor?: string }) {
-  const { error } = await supabase.from("schools").update({ name: input.name.trim(), academic_year_label: input.academicYear.trim(), ...(input.primaryColor ? { primary_color: input.primaryColor } : {}) }).eq("id", input.schoolId);
+export async function saveSchoolSettings(input: { schoolId: string; name: string; academicYear: string; primaryColor?: string; principalName?: string }) {
+  const { error } = await supabase.from("schools").update({ name: input.name.trim(), academic_year_label: input.academicYear.trim(), ...(input.primaryColor ? { primary_color: input.primaryColor } : {}), ...(input.principalName === undefined ? {} : { principal_name: input.principalName.trim() || null }) }).eq("id", input.schoolId);
   if (error) throw error;
 }
 
