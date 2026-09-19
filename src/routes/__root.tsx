@@ -8,6 +8,7 @@ import {
   Scripts,
 } from "@tanstack/react-router";
 import { useEffect, type ReactNode } from "react";
+import { DirectionProvider } from "@radix-ui/react-direction";
 import { Toaster } from "@/components/ui/sonner";
 import { ConfirmHost } from "@/components/ui/confirm-dialog";
 
@@ -113,7 +114,7 @@ function RootShell({ children }: { children: ReactNode }) {
         <HeadContent />
       </head>
       <body>
-        {children}
+        <DirectionProvider dir="rtl">{children}</DirectionProvider>
         <Toaster position="top-center" richColors closeButton dir="rtl" />
         <ConfirmHost />
         <Scripts />
