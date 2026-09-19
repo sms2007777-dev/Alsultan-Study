@@ -69,6 +69,8 @@ export async function getTeacherActivityData() {
 
   const ensure = (id: string | null) => {
     if (!id) return null;
+    if (leadershipIds.has(id)) return null;
+    if (excludedRoles.has(roleByUser.get(id) ?? "")) return null;
     const profile = (profiles.data ?? []).find((p) => p.id === id);
     if (!profile) return null;
     let row = rows.get(id);
