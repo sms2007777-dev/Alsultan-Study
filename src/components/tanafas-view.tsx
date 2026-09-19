@@ -308,16 +308,18 @@ function RecordTab({ data, computed, userId }: { data: TanafasData; computed: Ta
         <div className="sm:col-span-2 lg:col-span-3"><Label>بحث سريع في نواتج التعلم</Label><div className="relative"><Search className="absolute right-3 top-2.5 size-4 text-muted-foreground" /><Input className="pr-9" placeholder="اكتب جزءًا من ناتج التعلم" value={contentSearch} onChange={(e) => setContentSearch(e.target.value)} /></div></div>
       </div>
       {outcomeId && <div className="mt-3 rounded-lg border bg-muted/40 p-3">
-        <p className="mb-2 text-xs font-bold text-muted-foreground">🔢 مؤشرات هذا الناتج ({indicators.length}) — الرصد يشملها جميعًا دفعة واحدة</p>
+        <p className="mb-2 text-xs font-bold text-muted-foreground">🔢 مؤشرات هذا الناتج ({indicators.length}) — اضغط على المؤشر لرصده وحده</p>
         {indicators.length ? <div className="grid gap-2 sm:grid-cols-2">{indicators.map((i, idx) => {
           const done = data.achievements.filter((a) => a.indicator_id === i.id).length;
-          return <div key={i.id} className="rounded-lg border bg-card p-3 text-right leading-relaxed">
+          const active = indicatorId === i.id;
+          return <button type="button" key={i.id} onClick={() => { setIndicatorId(active ? "" : i.id); setManualPoints(active ? 5 : i.points || 5); }}
+            className={`rounded-lg border p-3 text-right leading-relaxed transition ${active ? "border-primary bg-primary/10 ring-2 ring-primary/30" : "bg-card hover:bg-muted"}`}>
             <span className="block text-sm font-bold" style={{ display: "-webkit-box", WebkitLineClamp: 3, WebkitBoxOrient: "vertical", overflow: "hidden" }}>{idx + 1}. {i.title}</span>
-            <span className="mt-1 block text-xs text-muted-foreground">⭐ {i.points} نقطة · تم رصده لـ {done} طالب</span>
-          </div>;
+            <span className="mt-1 block text-xs text-muted-foreground">⭐ {i.points} نقطة · تم رصده لـ {done} طالب{active ? " · ✅ محدد للرصد" : ""}</span>
+          </button>;
         })}</div> : <p className="text-sm text-muted-foreground">لا توجد مؤشرات محفوظة لهذا الناتج — أضفها من إدارة المحتوى.</p>}
       </div>}
-      {outcome && <p className="mt-2 text-xs leading-relaxed text-muted-foreground">الناتج المختار: <span className="font-bold text-foreground">{outcome.title}</span> — يُرصد التقييم من ١ إلى ٥ على جميع مؤشراته ({indicators.length}) دفعة واحدة.</p>}
+      {outcome && <p className="mt-2 text-xs leading-relaxed text-muted-foreground">الناتج المختار: <span className="font-bold text-foreground">{outcome.title}</span> — {activeIndicator ? <>الرصد الآن على المؤشر: <span className="font-bold text-foreground">{activeIndicator.title}</span> بنقاطه المستقلة.</> : <>يُرصد التقييم على جميع مؤشراته ({indicators.length}) دفعة واحدة.</>}</p>}
     </div>
 
     {!outcomeId || !indicators.length ? <Empty title="اختر ناتج التعلم للبدء" subtitle="الصف ← المادة / المجال ← المجال الفرعي ← ناتج التعلم ← رصد الطلاب." /> : <>
