@@ -275,6 +275,14 @@ export async function saveTanafasContentBundle(input: {
     .eq("subdomain_id", subdomainId);
   if (outcomeCount.error) throw outcomeCount.error;
 
+  // المجال الفرعي السابق (عند التعديل) لتنظيفه إن أصبح فارغًا بعد النقل
+  let previousSubdomainId: string | null = null;
+  if (input.outcomeId) {
+    const previous = await supabase.from("tanafas_outcomes").select("subdomain_id").eq("id", input.outcomeId).maybeSingle();
+    if (previous.error) throw previous.error;
+    previousSubdomainId = previous.data?.subdomain_id ?? null;
+  }
+
   const outcomeId = await saveOutcomeWithIndicators({
     ...(input.outcomeId ? { outcomeId: input.outcomeId } : {}),
     subdomainId,
@@ -287,6 +295,12 @@ export async function saveTanafasContentBundle(input: {
     indicators: input.indicators,
     userId: input.userId,
   });
+  if (previousSubdomainId && previousSubdomainId !== subdomainId) {
+    const left = await supabase.from("tanafas_outcomes").select("id", { count: "exact", head: true }).eq("subdomain_id", previousSubdomainId);
+    if (!left.error && (left.count ?? 0) === 0) {
+      await supabase.from("tanafas_subdomains").delete().eq("id", previousSubdomainId);
+    }
+  }
   return { subdomainId, outcomeId };
 }
 
