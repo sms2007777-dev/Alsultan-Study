@@ -62,7 +62,7 @@ export function TeacherActivityPanel({ embedded = false }: { embedded?: boolean 
       ]);
       const roles = (roleRows.data ?? []).map((r) => r.role as string);
       if (roles.some((r) => ["main_admin", "principal", "vice_principal"].includes(r)) || !roles.length) return null;
-      return { name: profile.data?.full_name ?? "", role: staffRoleLabels[roles[0]] ?? "منسوب" };
+      return { name: profile.data?.full_name ?? "", role: staffRoleLabels[roles[0] ?? ""] ?? "منسوب" };
     },
   });
   const meRow: TeacherActivityRow | null = meDataRow ?? (meProfileQuery.data ? {
