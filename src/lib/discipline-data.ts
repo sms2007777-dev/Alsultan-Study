@@ -63,8 +63,12 @@ export type ClassDiscipline = {
   absenceDays: number;
   unexcused: number;
   excused: number;
+  violations: number;
   possibleDays: number;
   absenceRate: number;
+  attendanceRate: number;
+  attendanceScore: number;
+  behaviorScore: number;
   disciplineRate: number;
   cleanStudents: number;
 };
@@ -78,9 +82,12 @@ export type StudentDiscipline = {
   absenceDays: number;
   unexcused: number;
   excused: number;
+  violations: number;
   schoolDays: number;
   presentDays: number;
   attendanceRate: number;
+  attendanceScore: number;
+  behaviorScore: number;
   disciplineRate: number;
 };
 
@@ -91,6 +98,9 @@ export type DisciplineResult = {
   totals: {
     students: number;
     absenceDays: number;
+    violations: number;
+    attendanceScore: number;
+    behaviorScore: number;
     disciplineRate: number;
     cleanStudents: number;
     perfectClasses: number;
@@ -98,6 +108,16 @@ export type DisciplineResult = {
     topStudents: StudentDiscipline[];
   };
 };
+
+/** ترتيب: المؤشر ← صفر غياب ← صفر مخالفات ← أعلى نسبة حضور */
+function rankBy<T extends { disciplineRate: number; absenceDays: number; violations: number; attendanceRate: number }>(a: T, b: T) {
+  return b.disciplineRate - a.disciplineRate
+    || (a.absenceDays === 0 ? 0 : 1) - (b.absenceDays === 0 ? 0 : 1)
+    || (a.violations === 0 ? 0 : 1) - (b.violations === 0 ? 0 : 1)
+    || b.attendanceRate - a.attendanceRate;
+}
+
+const avg = (values: number[]) => (values.length ? values.reduce((s, v) => s + v, 0) / values.length : 0);
 
 export function computeDiscipline(source: DisciplineSource | undefined, filters: DisciplineFilters): DisciplineResult {
   const empty: DisciplineResult = { schoolDays: 0, classes: [], students: [], totals: { students: 0, absenceDays: 0, disciplineRate: 100, cleanStudents: 0, perfectClasses: 0, topClass: undefined, topStudents: [] } };
