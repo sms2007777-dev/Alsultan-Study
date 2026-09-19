@@ -128,6 +128,22 @@ export function SchoolCalendarManager({ schoolId, canManage }: { schoolId: strin
         </div>
       </div>
 
+      <div className="grid gap-3 rounded-lg border bg-primary/5 p-4 sm:grid-cols-2">
+        <div>
+          <Label>بداية احتساب الانضباط المدرسي</Label>
+          <Select value={startWeek.data ? String(startWeek.data) : "none"} onValueChange={changeStartWeek} disabled={!canManage || busy}>
+            <SelectTrigger className="mt-1.5"><SelectValue placeholder="من بداية العام" /></SelectTrigger>
+            <SelectContent>
+              <SelectItem value="none">من بداية العام (بدون تحديد)</SelectItem>
+              {weeks.map((w) => <SelectItem key={w.id} value={String(w.week_number)}>{w.label} — {formatDate(w.starts_on)}</SelectItem>)}
+            </SelectContent>
+          </Select>
+        </div>
+        <p className="self-end text-xs text-muted-foreground">
+          عند اختيار أسبوع، يبدأ احتساب مؤشر الانضباط (الحضور والمخالفات) من تاريخ بداية ذلك الأسبوع، ويُهمل كل ما قبله في لوحة الانضباط وتقاريرها.
+        </p>
+      </div>
+
       {canManage && (
         <div className="grid gap-3 rounded-lg border bg-muted/30 p-4 sm:grid-cols-2 lg:grid-cols-4">
           <div><Label>اسم الفترة</Label><Input className="mt-1.5" placeholder="الفترة الأولى" value={termName} onChange={(e) => setTermName(e.target.value)} /></div>
