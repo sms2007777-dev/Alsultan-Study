@@ -10,7 +10,8 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { DataTable, Empty, Loading, formatDate } from "@/components/shared-ui";
 import { notifySuccess } from "@/lib/action-feedback";
 import {
-  currentCalendarPosition, deleteTerm, deleteWeek, generateTermWeeks, getSchoolCalendar, saveTerm, saveWeek,
+  currentCalendarPosition, deleteTerm, deleteWeek, generateTermWeeks, getDisciplineStartWeek, getSchoolCalendar,
+  saveDisciplineStartWeek, saveTerm, saveWeek,
   type SchoolTerm, type SchoolWeek,
 } from "@/lib/school-calendar";
 
@@ -51,8 +52,20 @@ export function SchoolCalendarManager({ schoolId, canManage }: { schoolId: strin
   const [weekEnd, setWeekEnd] = useState("");
   const [weekTerm, setWeekTerm] = useState<string>("none");
   const [busy, setBusy] = useState(false);
+  const startWeek = useQuery({ queryKey: ["discipline-start-week", schoolId], queryFn: () => getDisciplineStartWeek(schoolId) });
 
   async function refresh() { await qc.invalidateQueries({ queryKey: ["school-calendar"] }); }
+
+  async function changeStartWeek(value: string) {
+    setBusy(true);
+    try {
+      await saveDisciplineStartWeek(schoolId, value === "none" ? null : Number(value));
+      notifySuccess(value === "none" ? "تم إلغاء تحديد أسبوع البداية" : `يبدأ احتساب الانضباط من الأسبوع ${value}`);
+      await qc.invalidateQueries({ queryKey: ["discipline-start-week", schoolId] });
+      await qc.invalidateQueries({ queryKey: ["discipline-source"] });
+    } catch { toast.error("تعذر حفظ أسبوع البداية — هذه الصلاحية للقيادة المدرسية فقط"); }
+    finally { setBusy(false); }
+  }
 
   async function addTerm() {
     if (!termName.trim() || !termStart || !termEnd) return;
@@ -113,6 +126,22 @@ export function SchoolCalendarManager({ schoolId, canManage }: { schoolId: strin
           <h3 className="font-bold">تقويم المدرسة — الفترات والأسابيع</h3>
           <p className="text-xs text-muted-foreground">يظهر الأسبوع والفترة الحالية تلقائيًا في الإحصائيات والجداول.</p>
         </div>
+      </div>
+
+      <div className="grid gap-3 rounded-lg border bg-primary/5 p-4 sm:grid-cols-2">
+        <div>
+          <Label>بداية احتساب الانضباط المدرسي</Label>
+          <Select value={startWeek.data ? String(startWeek.data) : "none"} onValueChange={changeStartWeek} disabled={!canManage || busy}>
+            <SelectTrigger className="mt-1.5"><SelectValue placeholder="من بداية العام" /></SelectTrigger>
+            <SelectContent>
+              <SelectItem value="none">من بداية العام (بدون تحديد)</SelectItem>
+              {weeks.map((w) => <SelectItem key={w.id} value={String(w.week_number)}>{w.label} — {formatDate(w.starts_on)}</SelectItem>)}
+            </SelectContent>
+          </Select>
+        </div>
+        <p className="self-end text-xs text-muted-foreground">
+          عند اختيار أسبوع، يبدأ احتساب مؤشر الانضباط (الحضور والمخالفات) من تاريخ بداية ذلك الأسبوع، ويُهمل كل ما قبله في لوحة الانضباط وتقاريرها.
+        </p>
       </div>
 
       {canManage && (

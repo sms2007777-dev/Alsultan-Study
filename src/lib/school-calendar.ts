@@ -29,6 +29,20 @@ export async function getSchoolCalendar(): Promise<{ terms: SchoolTerm[]; weeks:
   return { terms: terms.data ?? [], weeks: weeks.data ?? [] };
 }
 
+/** أسبوع بداية احتساب الانضباط المدرسي (يختاره المدير من الإعدادات). */
+export async function getDisciplineStartWeek(schoolId?: string): Promise<number | null> {
+  let query = supabase.from("schools").select("discipline_start_week").limit(1);
+  if (schoolId) query = query.eq("id", schoolId);
+  const { data, error } = await query.maybeSingle();
+  if (error) throw error;
+  return (data as { discipline_start_week: number | null } | null)?.discipline_start_week ?? null;
+}
+
+export async function saveDisciplineStartWeek(schoolId: string, weekNumber: number | null) {
+  const { error } = await supabase.from("schools").update({ discipline_start_week: weekNumber }).eq("id", schoolId);
+  if (error) throw error;
+}
+
 export async function saveTerm(input: { id?: string; schoolId: string; name: string; startsOn: string; endsOn: string; orderIndex: number }) {
   const row = { school_id: input.schoolId, name: input.name, starts_on: input.startsOn, ends_on: input.endsOn, order_index: input.orderIndex };
   const { error } = input.id

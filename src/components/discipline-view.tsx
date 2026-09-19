@@ -85,7 +85,7 @@ export function DisciplineView() {
       title: "تقرير مستوى الانضباط المدرسي",
       schoolName: context.data?.school?.name ?? null,
       academicYear: context.data?.school?.academic_year_label ?? null,
-      subtitle: `${periodLabels[period]} — أيام دراسية فعلية: ${result.schoolDays} — المؤشر من 100 = الحضور (50) + السلوك (50)`,
+      subtitle: `${periodLabels[period]} — أيام دراسية فعلية: ${result.schoolDays} — المؤشر من 100 = الحضور (50) + السلوك (50)${result.startWeekLabel ? ` — بداية الاحتساب: ${result.startWeekLabel}` : ""}`,
       headers: ["المركز", "الصف / الفصل", "عدد الطلاب", "أيام الغياب الكامل", "عدد المخالفات", "نسبة الحضور", "مؤشر الحضور /50", "مؤشر السلوك /50", "مؤشر الانضباط /100", "المستوى"],
       rows: result.classes.map((c, i) => [i + 1, `${c.gradeName} / ${c.className}`, c.studentCount, c.absenceDays, c.violations, `${c.attendanceRate}%`, c.attendanceScore, c.behaviorScore, c.disciplineRate, disciplineLevel(c.disciplineRate).label]),
       summary: [
@@ -148,6 +148,7 @@ export function DisciplineView() {
         <Button size="sm" variant={countExcused ? "secondary" : "outline"} onClick={() => toggleExcused(true)}>احتساب الغياب بعذر ضمن المؤشر</Button>
         <Button size="sm" variant={!countExcused ? "secondary" : "outline"} onClick={() => toggleExcused(false)}>استبعاد الغياب بعذر</Button>
         <span className="text-xs text-muted-foreground">أيام الدراسة الفعلية المحتسبة: {result.schoolDays}</span>
+        {result.startWeekLabel && <Badge variant="secondary">بداية الاحتساب: {result.startWeekLabel}</Badge>}
       </div>
     </div>
 
