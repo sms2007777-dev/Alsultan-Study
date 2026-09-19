@@ -10,7 +10,8 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { DataTable, Empty, Loading, formatDate } from "@/components/shared-ui";
 import { notifySuccess } from "@/lib/action-feedback";
 import {
-  currentCalendarPosition, deleteTerm, deleteWeek, generateTermWeeks, getSchoolCalendar, saveTerm, saveWeek,
+  currentCalendarPosition, deleteTerm, deleteWeek, generateTermWeeks, getDisciplineStartWeek, getSchoolCalendar,
+  saveDisciplineStartWeek, saveTerm, saveWeek,
   type SchoolTerm, type SchoolWeek,
 } from "@/lib/school-calendar";
 
