@@ -275,6 +275,14 @@ export async function saveTanafasContentBundle(input: {
     .eq("subdomain_id", subdomainId);
   if (outcomeCount.error) throw outcomeCount.error;
 
+  // المجال الفرعي السابق (عند التعديل) لتنظيفه إن أصبح فارغًا بعد النقل
+  let previousSubdomainId: string | null = null;
+  if (input.outcomeId) {
+    const previous = await supabase.from("tanafas_outcomes").select("subdomain_id").eq("id", input.outcomeId).maybeSingle();
+    if (previous.error) throw previous.error;
+    previousSubdomainId = previous.data?.subdomain_id ?? null;
+  }
+
   const outcomeId = await saveOutcomeWithIndicators({
     ...(input.outcomeId ? { outcomeId: input.outcomeId } : {}),
     subdomainId,
