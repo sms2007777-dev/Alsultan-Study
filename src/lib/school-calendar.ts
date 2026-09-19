@@ -1,0 +1,98 @@
+import { supabase } from "@/integrations/supabase/client";
+
+export type SchoolTerm = {
+  id: string;
+  school_id: string;
+  name: string;
+  starts_on: string;
+  ends_on: string;
+  order_index: number;
+};
+
+export type SchoolWeek = {
+  id: string;
+  school_id: string;
+  term_id: string | null;
+  week_number: number;
+  label: string;
+  starts_on: string;
+  ends_on: string;
+};
+
+export async function getSchoolCalendar(): Promise<{ terms: SchoolTerm[]; weeks: SchoolWeek[] }> {
+  const [terms, weeks] = await Promise.all([
+    supabase.from("school_terms").select("id,school_id,name,starts_on,ends_on,order_index").order("order_index").order("starts_on"),
+    supabase.from("school_weeks").select("id,school_id,term_id,week_number,label,starts_on,ends_on").order("week_number"),
+  ]);
+  if (terms.error) throw terms.error;
+  if (weeks.error) throw weeks.error;
+  return { terms: terms.data ?? [], weeks: weeks.data ?? [] };
+}
+
+export async function saveTerm(input: { id?: string; schoolId: string; name: string; startsOn: string; endsOn: string; orderIndex: number }) {
+  const row = { school_id: input.schoolId, name: input.name, starts_on: input.startsOn, ends_on: input.endsOn, order_index: input.orderIndex };
+  const { error } = input.id
+    ? await supabase.from("school_terms").update(row).eq("id", input.id)
+    : await supabase.from("school_terms").insert(row);
+  if (error) throw error;
+}
+
+export async function deleteTerm(id: string) {
+  const { error } = await supabase.from("school_terms").delete().eq("id", id);
+  if (error) throw error;
+}
+
+export async function saveWeek(input: { id?: string; schoolId: string; termId: string | null; weekNumber: number; label: string; startsOn: string; endsOn: string }) {
+  const row = { school_id: input.schoolId, term_id: input.termId, week_number: input.weekNumber, label: input.label, starts_on: input.startsOn, ends_on: input.endsOn };
+  const { error } = input.id
+    ? await supabase.from("school_weeks").update(row).eq("id", input.id)
+    : await supabase.from("school_weeks").upsert(row, { onConflict: "school_id,week_number" });
+  if (error) throw error;
+}
+
+export async function deleteWeek(id: string) {
+  const { error } = await supabase.from("school_weeks").delete().eq("id", id);
+  if (error) throw error;
+}
+
+/** يولّد أسابيع (7 أيام لكل أسبوع) داخل فترة دراسية، مع ترقيم متسلسل على مستوى المدرسة. */
+export async function generateTermWeeks(input: { schoolId: string; term: SchoolTerm; existingWeeks: SchoolWeek[] }) {
+  const start = new Date(input.term.starts_on + "T00:00:00");
+  const end = new Date(input.term.ends_on + "T00:00:00");
+  if (Number.isNaN(start.getTime()) || Number.isNaN(end.getTime()) || end < start) throw new Error("تأكد من تاريخي الفترة");
+  // حذف الأسابيع السابقة المرتبطة بهذه الفترة لتفادي التكرار
+  const termWeekIds = input.existingWeeks.filter((w) => w.term_id === input.term.id).map((w) => w.id);
+  if (termWeekIds.length) {
+    const { error: delError } = await supabase.from("school_weeks").delete().in("id", termWeekIds);
+    if (delError) throw delError;
+  }
+  let nextNumber = input.existingWeeks.filter((w) => w.term_id !== input.term.id).reduce((max, w) => Math.max(max, w.week_number), 0) + 1;
+  const rows: { school_id: string; term_id: string; week_number: number; label: string; starts_on: string; ends_on: string }[] = [];
+  const cursor = new Date(start);
+  const fmt = (d: Date) => d.toISOString().slice(0, 10);
+  while (cursor <= end) {
+    const weekStart = new Date(cursor);
+    const weekEnd = new Date(cursor);
+    weekEnd.setDate(weekEnd.getDate() + 6);
+    if (weekEnd > end) weekEnd.setTime(end.getTime());
+    rows.push({
+      school_id: input.schoolId,
+      term_id: input.term.id,
+      week_number: nextNumber,
+      label: `الأسبوع ${nextNumber}`,
+      starts_on: fmt(weekStart),
+      ends_on: fmt(weekEnd),
+    });
+    nextNumber += 1;
+    cursor.setDate(cursor.getDate() + 7);
+  }
+  const { error } = await supabase.from("school_weeks").upsert(rows, { onConflict: "school_id,week_number" });
+  if (error) throw error;
+  return rows.length;
+}
+
+export function currentCalendarPosition(terms: SchoolTerm[], weeks: SchoolWeek[], today = new Date().toISOString().slice(0, 10)) {
+  const term = terms.find((t) => t.starts_on <= today && t.ends_on >= today) ?? null;
+  const week = weeks.find((w) => w.starts_on <= today && w.ends_on >= today) ?? null;
+  return { term, week };
+}

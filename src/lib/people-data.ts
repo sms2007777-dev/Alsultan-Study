@@ -718,7 +718,7 @@ export async function acknowledgeCase(input: { caseId: string; actorId: string; 
 }
 
 export async function getMyNotifications(userId: string) {
-  const { data, error } = await supabase.from("notifications").select("id,title,body,created_at,read_at").eq("recipient_id", userId).eq("channel", "in_app").order("created_at", { ascending: false }).limit(50);
+  const { data, error } = await supabase.from("notifications").select("id,title,body,channel,created_at,read_at").eq("recipient_id", userId).in("channel", ["in_app", "whatsapp"]).order("created_at", { ascending: false }).limit(50);
   if (error) throw error;
   return data;
 }
