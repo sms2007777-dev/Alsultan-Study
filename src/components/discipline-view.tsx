@@ -37,14 +37,17 @@ export function DisciplineSummaryCard({ onOpen }: { onOpen?: () => void }) {
         <Badge className={level.tone}>{level.icon} {level.label}</Badge>
       </div>
       <div className="mt-4 grid grid-cols-2 gap-3 text-sm md:grid-cols-3">
+        <Stat label="مؤشر الحضور (من 50)" value={result.totals.attendanceScore} />
+        <Stat label="مؤشر السلوك (من 50)" value={result.totals.behaviorScore} />
         <Stat label="إجمالي الطلاب" value={result.totals.students} />
         <Stat label="أيام الغياب الكامل" value={result.totals.absenceDays} />
+        <Stat label="عدد المخالفات" value={result.totals.violations} />
         <Stat label="طلاب بلا غياب" value={result.totals.cleanStudents} />
-        <Stat label="فصول بانضباط 100%" value={result.totals.perfectClasses} />
-        <Stat label="أكثر فصل انضباطًا" value={result.totals.topClass ? `${result.totals.topClass.gradeName} / ${result.totals.topClass.className}` : "—"} />
-        <Stat label="أكثر الطلاب انضباطًا" value={result.totals.topStudents[0]?.studentName ?? "—"} />
+        <Stat label="🥇 أعلى فصل" value={result.totals.topClass ? `${result.totals.topClass.gradeName} / ${result.totals.topClass.className}` : "—"} />
+        <Stat label="🥇 أعلى طالب" value={result.totals.topStudents[0]?.studentName ?? "—"} />
+        <Stat label="فصول بمؤشر 100" value={result.totals.perfectClasses} />
       </div>
-      <p className="mt-3 text-xs text-muted-foreground">المؤشر يعتمد على غياب اليوم الكامل فقط خلال {periodLabels.month} ({result.schoolDays} يوم دراسي فعلي).</p>
+      <p className="mt-3 text-xs text-muted-foreground">المؤشر من 100 نقطة = الحضور (50) + السلوك (50) خلال {periodLabels.month} ({result.schoolDays} يوم دراسي فعلي).</p>
     </>}
   </div>;
 }
