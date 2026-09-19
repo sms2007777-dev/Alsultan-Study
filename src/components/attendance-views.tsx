@@ -439,7 +439,14 @@ function LatenessTab({ records, loading, onCreate, onEdit, onToggleExcuse, canMo
   const deletableIds = rows.filter(canDeleteRow).map((r) => r.id);
 
   if (loading) return <Loading />;
-...
+
+  return <div>
+    <Toolbar search={search} setSearch={setSearch} onCreate={onCreate} createLabel="تسجيل تأخر" filters={<>
+      <Input type="date" value={date} onChange={(e) => setDate(e.target.value)} title="عرض المتأخرين في تاريخ محدد" aria-label="البحث بالتاريخ" />
+      <Select value={excuse} onValueChange={setExcuse}><SelectTrigger><SelectValue /></SelectTrigger><SelectContent><SelectItem value="all">كل حالات العذر</SelectItem><SelectItem value="excused">بعذر</SelectItem><SelectItem value="unexcused">بدون عذر</SelectItem></SelectContent></Select>
+      <Select value={type} onValueChange={setType}><SelectTrigger><SelectValue /></SelectTrigger><SelectContent><SelectItem value="all">كل الأنواع</SelectItem><SelectItem value="morning">تأخر عن الطابور</SelectItem><SelectItem value="class">تأخر عن حصة</SelectItem></SelectContent></Select>
+      <Button variant={showCancelled ? "secondary" : "outline"} onClick={() => setShowCancelled(!showCancelled)}>{showCancelled ? "إخفاء الملغاة" : "عرض السجلات الملغاة"}</Button>
+    </>} />
     <div className="mb-4 grid gap-3 sm:grid-cols-3">
       <Stat label="عدد السجلات المعتمدة" value={active.length} />
       <Stat label="إجمالي مدة التأخر" value={minutesLabel(active.reduce((s, r) => s + r.minutes_late, 0))} />
