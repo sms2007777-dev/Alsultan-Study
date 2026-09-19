@@ -58,7 +58,7 @@ import { logicalFullDayAbsences, logicalPeriodAbsences } from "@/lib/attendance-
 import officialLogoAsset from "@/assets/sultan-smart-official-logo.png.asset.json";
 import { downloadOfficialReport } from "@/lib/official-pdf";
 
-type Section = "dashboard" | "teacher" | "teacher-activity" | "students" | "teachers" | "staff" | "classes" | "discipline" | "alerts" | "attendance" | "permits" | "participation" | "tanafas" | "positive" | "violations" | "boards" | "motivation" | "badges" | "leaderboard" | "cases" | "communications" | "directorate" | "reports" | "my-reports" | "student-file" | "rules" | "settings" | "audit" | "cancelled";
+type Section = "dashboard" | "teacher" | "teacher-activity" | "students" | "teachers" | "staff" | "classes" | "alerts" | "attendance" | "permits" | "participation" | "tanafas" | "positive" | "violations" | "boards" | "motivation" | "badges" | "leaderboard" | "cases" | "communications" | "directorate" | "reports" | "my-reports" | "student-file" | "rules" | "settings" | "audit" | "cancelled";
 const navigation = [
   { id: "dashboard" as const, label: "نظرة عامة", icon: Activity },
   { id: "alerts" as const, label: "التنبيهات", icon: Bell },
@@ -76,14 +76,13 @@ const navigation = [
   
   { id: "reports" as const, label: "التقارير", icon: FileSpreadsheet },
   { id: "teacher" as const, label: "صفحة المعلم", icon: UserRoundCheck },
-  { id: "discipline" as const, label: "لوحة الانضباط", icon: ShieldCheck },
-  { id: "teacher-activity" as const, label: "فعالية المعلم", icon: Activity },
   { id: "participation" as const, label: "المشاركة الصفية", icon: Hand },
   { id: "tanafas" as const, label: "تنافس", icon: Trophy },
   { id: "positive" as const, label: "السلوكيات الإيجابية", icon: Sparkles },
   { id: "cases" as const, label: "الحالات والإحالات", icon: FolderKanban },
   { id: "communications" as const, label: "التواصل", icon: MessageCircle },
   { id: "student-file" as const, label: "ملف الطالب", icon: UserRoundCheck },
+  { id: "teacher-activity" as const, label: "فعالية المعلم", icon: Activity },
   { id: "rules" as const, label: "قواعد السلوك", icon: BookOpenCheck },
   { id: "cancelled" as const, label: "السجلات الملغاة", icon: Undo2 },
   { id: "audit" as const, label: "سجل التدقيق", icon: ShieldCheck },
@@ -98,7 +97,7 @@ const navGroups: { id: string; label: string; icon: typeof Activity; items: Sect
   { id: "g-records", label: "الملفات والسجلات", icon: FolderKanban, items: ["rules", "cancelled", "audit"] },
 ];
 const groupedIds = new Set<string>(navGroups.flatMap((g) => g.items));
-const topOrder: Section[] = ["dashboard", "alerts", "student-file", "teacher", "teacher-activity", "discipline"];
+const topOrder: Section[] = ["dashboard", "alerts", "teacher"];
 const bottomOrder: Section[] = ["reports", "settings"];
 
 
@@ -207,7 +206,6 @@ export function SchoolPlatform() {
       <main className="mx-auto max-w-[1500px] p-4 pb-10 md:p-8">
         {dashboard.isLoading ? <Loading /> : dashboard.error ? <Empty title="تعذر تحميل البيانات" subtitle="تحقق من الاتصال ثم حاول مجددًا." /> : <>
           {section === "dashboard" && <Dashboard data={data} onAction={setDialog} navigate={openSection} {...(profile?.id ? { userId: profile.id } : {})} {...(role ? { role } : {})} />}
-          {section === "discipline" && <DisciplineView />}
           {section === "alerts" && <AlertsView userId={profile?.id} />}
           {section === "attendance" && <AttendanceModule {...(profile?.id ? { userId: profile.id } : {})} {...(role ? { role } : {})} />}
           {section === "teacher" && <TeacherWorkspace userId={profile?.id} />}
@@ -219,7 +217,7 @@ export function SchoolPlatform() {
           {section === "positive" && <PositiveModule userId={profile?.id} roles={roles} canManage={roles.includes("main_admin") || roles.includes("principal")} />}
           {section === "violations" && <ViolationsView userId={profile?.id} roles={roles} canManage={roles.includes("main_admin") || roles.includes("principal")} />}
           {section === "boards" && <BoardsView canSeeViolations={!roles.includes("student") || roles.length > 1} />}
-          {section === "motivation" && <MotivationBoardView />}
+          {section === "motivation" && <MotivationWithDiscipline />}
           {section === "badges" && <BadgesView userId={profile?.id} roles={roles} />}
           {section === "leaderboard" && <LeaderboardView userId={profile?.id} roles={roles} />}
           {section === "cases" && <ReferralsView {...(profile?.id ? { userId: profile.id } : {})} {...(role ? { role } : {})} roles={roles} />}
@@ -248,6 +246,18 @@ export function SchoolPlatform() {
   </div>;
 }
 
+/** لوحة التحفيز مع لوحة الانضباط كتبويب داخلها */
+function MotivationWithDiscipline() {
+  return <Tabs defaultValue="motivation" className="space-y-4">
+    <TabsList className="flex w-full flex-wrap gap-1">
+      <TabsTrigger value="motivation" className="flex-1">لوحة التحفيز</TabsTrigger>
+      <TabsTrigger value="discipline" className="flex-1">لوحة الانضباط</TabsTrigger>
+    </TabsList>
+    <TabsContent value="motivation"><MotivationBoardView /></TabsContent>
+    <TabsContent value="discipline"><DisciplineView /></TabsContent>
+  </Tabs>;
+}
+
 /** التقارير الشخصية والعامة في مكان واحد */
 function ReportsHub({ userId, roles, teacherName }: { userId?: string | undefined; roles: string[]; teacherName?: string | undefined }) {
   const canSeeGeneral = roles.some((r) => ["main_admin","principal","vice_principal","counselor","administrative_staff","activity_leader"].includes(r));
@@ -262,11 +272,11 @@ function ReportsHub({ userId, roles, teacherName }: { userId?: string | undefine
 function Sidebar({ schoolName, profileName, role, roleCode, roles, canTanafas = true, section, setSection, signOut }: { schoolName?: string | undefined; profileName: string | undefined; role: string; roleCode: string | undefined; roles?: string[]; canTanafas?: boolean; section: Section; setSection: (s: Section) => void; signOut: () => void }) {
   const codes = roles && roles.length ? roles : roleCode ? [roleCode] : [];
   const allowed=(code:string,item:typeof navigation[number])=>{
-    if(code==="student")return ["dashboard","boards","motivation","leaderboard","discipline","tanafas"].includes(item.id);
+    if(code==="student")return ["dashboard","boards","motivation","leaderboard","tanafas"].includes(item.id);
     if(item.id==="teacher")return code==="teacher";
     if(item.id==="rules")return code!=="student";
     if(item.id==="teacher-activity")return ["main_admin","principal","vice_principal","counselor","activity_leader","teacher","administrative_staff"].includes(code);
-    if(code==="teacher")return ["dashboard","teacher","discipline","attendance","participation","positive","violations","boards","motivation","badges","leaderboard","cases","reports","student-file","rules","tanafas"].includes(item.id);
+    if(code==="teacher")return ["dashboard","teacher","attendance","participation","positive","violations","boards","motivation","badges","leaderboard","cases","reports","student-file","rules","tanafas"].includes(item.id);
     if(item.id==="alerts")return code==="main_admin"||code==="principal";
     if(item.id==="participation")return code==="main_admin"||code==="principal";
     if(item.id==="audit"||item.id==="cancelled")return code==="main_admin"||code==="principal";
@@ -353,7 +363,7 @@ function Dashboard({ data, onAction, navigate, userId, role }: { data: Awaited<R
   const classRanking=(data?.classes??[]).map(c=>({id:c.id,name:c.name.includes(c.grades?.name??"￼")?c.name:`${c.grades?.name??""} / ${c.name}`.trim(),points:(data?.positives.filter(p=>data.students.find(s=>s.id===p.student_id)?.class_id===c.id).reduce((sum,p)=>sum+p.points,0)??0),members:(data?.students.filter(s=>s.class_id===c.id).length??0)})).filter(c=>c.members>0).sort((a,b)=>b.points-a.points).slice(0,10);
   return <div className="app-enter space-y-6"><section className="relative overflow-hidden rounded-lg bg-[image:var(--gradient-hero)] p-5 text-primary-foreground shadow-[var(--shadow-card-hover)] md:p-7"><div className="absolute inset-0 opacity-[.07] school-pattern"/><div className="relative grid grid-cols-[minmax(0,1fr)_auto] items-center gap-5"><div className="min-w-0"><div className="mb-3 inline-flex items-center gap-2 rounded-full border border-primary-foreground/20 bg-primary-foreground/10 px-3 py-1 text-xs font-bold backdrop-blur"><span className="size-1.5 rounded-full bg-sidebar-primary"/>متابعة يومية دقيقة لأداء المدرسة</div><h2 className="text-2xl font-black md:text-3xl">صباح الخير، هذه صورة اليوم</h2><p className="mt-2 max-w-2xl text-sm leading-6 opacity-75">مؤشرات المدرسة الأساسية في مساحة موحدة تساعدك على المتابعة واتخاذ القرار.</p></div><div className="relative hidden shrink-0 rounded-lg border border-primary-foreground/15 bg-card/95 p-2 shadow-[var(--shadow-overlay)] sm:block"><img src={officialLogoAsset.url} alt="شعار منصة السلطان الذكية" className="h-20 w-24 object-contain md:h-24 md:w-28"/></div></div></section>
     <CalendarNowBadge />
-    <DisciplineSummaryCard onOpen={()=>navigate("discipline")} />
+    <DisciplineSummaryCard onOpen={()=>navigate("motivation")} />
     <div className="app-card-grid">{metrics.map(([label, value, Icon, note,target]) => <button type="button" onClick={()=>navigate(target)} key={label} className="group flex min-h-36 flex-col rounded-lg border border-border/70 bg-card p-5 text-right shadow-[var(--shadow-card)] transition-all duration-200 hover:-translate-y-0.5 hover:border-primary/25 hover:shadow-[var(--shadow-card-hover)]"><div className="flex w-full items-start justify-between gap-4"><div className="min-w-0"><p className="text-sm font-medium text-muted-foreground">{label}</p><p className="mt-2 text-3xl font-black">{value}</p></div><div className="app-icon-tile transition-transform duration-200 group-hover:scale-105"><Icon className="size-5" /></div></div><p className="mt-auto pt-3 text-xs leading-5 text-muted-foreground">{note}</p></button>)}</div>
     <section className="app-panel p-5"><div className="mb-4"><h3 className="font-black">إجراءات سريعة</h3><p className="mt-1 text-xs text-muted-foreground">الوصول المباشر إلى أكثر العمليات استخدامًا</p></div><div className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-5">{actionKinds.map((a) => <Button key={a.id} variant="outline" className="app-action-card group" onClick={() => onAction(a.id)}><span className="app-icon-tile size-10 transition-transform duration-200 group-hover:scale-105"><a.icon className="size-5" /></span><span className="w-full text-sm">{a.label}</span></Button>)}</div></section>
     <section className="app-panel p-5">
