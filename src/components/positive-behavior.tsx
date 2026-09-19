@@ -13,7 +13,8 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { DataTable, Empty, Loading, Module, SearchField, formatDate } from "@/components/shared-ui";
-import { CancelledBadge, RecordActions, useRecordPolicy } from "@/components/record-actions";
+import { BulkDeleteBar, CancelledBadge, RecordActions, useRecordPolicy } from "@/components/record-actions";
+import { Checkbox } from "@/components/ui/checkbox";
 import { TypesManager } from "@/components/behavior-views";
 import { getExcuseUrl, uploadExcuseFile } from "@/lib/school-data";
 import {
@@ -52,6 +53,7 @@ export function PositiveModule({ userId, canManage = false, roles = [] }: { user
   const [filters, setFilters] = useState({ search: "", classId: "all", category: "all", from: "", to: "" });
   const [editReason, setEditReason] = useState("");
   const [showCancelled, setShowCancelled] = useState(false);
+  const [selected, setSelected] = useState<string[]>([]);
   const policy = useRecordPolicy(roles, userId);
   const activeRecords = useMemo(() => (records.data ?? []).filter((r) => !r.is_cancelled), [records.data]);
 
@@ -88,6 +90,7 @@ export function PositiveModule({ userId, canManage = false, roles = [] }: { user
       return true;
     });
   }, [records.data, filters, showCancelled]);
+  const deletableIds = policy.isAdmin ? rows.map((r) => r.id) : [];
 
   const teacherName = (id: string | null) => (teachers.data?.teachers ?? []).find((t) => t.id === id)?.full_name ?? "—";
 
@@ -192,8 +195,16 @@ export function PositiveModule({ userId, canManage = false, roles = [] }: { user
         {rows.length === 0
           ? <Empty title="لا توجد سجلات" subtitle="ابدأ بتسجيل السلوكيات الإيجابية لطلابك" />
           : <>
+            {deletableIds.length > 0 && <BulkDeleteBar
+              ids={selected.filter((id) => deletableIds.includes(id))} total={deletableIds.length}
+              onToggleAll={(checked) => setSelected(checked ? deletableIds : [])}
+              onClear={() => setSelected([])} noun="سلوك إيجابي"
+              onDelete={deletePositiveRecord}
+              invalidate={[["positive-records"], ["dashboard"], ["boards"], ["student-profile"], ["cancelled-records"]]} />}
             <div className="hidden md:block overflow-x-auto rounded-lg border">
-              <DataTable headers={["التاريخ", "الطالب", "الفصل", "السلوك", "الحصة", "النقاط", "المسجِّل", "مرفق", "الاعتماد", "إجراءات"]} rows={rows.map((r) => [
+              <DataTable headers={[...(deletableIds.length > 0 ? ["تحديد"] : []), "التاريخ", "الطالب", "الفصل", "السلوك", "الحصة", "النقاط", "المسجِّل", "مرفق", "الاعتماد", "إجراءات"]} rows={rows.map((r) => [
+                ...(deletableIds.length > 0 ? [<Checkbox key="s" aria-label="تحديد السجل" checked={selected.includes(r.id)}
+                  onCheckedChange={(v) => setSelected((prev) => (v ? [...new Set([...prev, r.id])] : prev.filter((id) => id !== r.id)))} />] : []),
                 formatDate(r.occurred_on), r.students?.full_name ?? "طالب",
                 r.students?.classes ? `${r.students.classes.grades?.name ?? ""} / ${r.students.classes.name}` : "—",
                 r.category, r.period_number ? `الحصة ${r.period_number}` : "—",
@@ -224,9 +235,13 @@ export function PositiveModule({ userId, canManage = false, roles = [] }: { user
                 const clsLabel = student?.classes ? `${student.classes.grades?.name ?? ""} / ${student.classes.name}` : "—";
                 return <div key={r.id} className="rounded-lg border bg-card p-4 shadow-sm max-w-full overflow-hidden">
                   <div className="flex items-start justify-between gap-2">
-                    <div className="min-w-0 flex-1">
-                      <p className="break-words font-bold">{student?.full_name ?? "طالب"}</p>
-                      <p className="text-xs text-muted-foreground break-words">{clsLabel}</p>
+                    <div className="flex min-w-0 flex-1 items-start gap-2">
+                      {deletableIds.length > 0 && <Checkbox className="mt-1" aria-label="تحديد السجل" checked={selected.includes(r.id)}
+                        onCheckedChange={(v) => setSelected((prev) => (v ? [...new Set([...prev, r.id])] : prev.filter((id) => id !== r.id)))} />}
+                      <div className="min-w-0 flex-1">
+                        <p className="break-words font-bold">{student?.full_name ?? "طالب"}</p>
+                        <p className="text-xs text-muted-foreground break-words">{clsLabel}</p>
+                      </div>
                     </div>
                     <Badge className="shrink-0">+{r.points}</Badge>
                   </div>

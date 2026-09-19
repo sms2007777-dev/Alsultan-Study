@@ -11,7 +11,9 @@ import { Textarea } from "@/components/ui/textarea";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { Checkbox } from "@/components/ui/checkbox";
 import { Loading, Module, SearchField } from "@/components/shared-ui";
+import { BulkDeleteBar } from "@/components/record-actions";
 import { getStudentList, getClassList } from "@/lib/people-data";
 import { listPermits, savePermit, deletePermit, permitKindLabels, permitTypeLabels, type PermitKind, type PermitType } from "@/lib/permits-data";
 
@@ -27,6 +29,7 @@ export function PermitsView({ userId }: { userId?: string | undefined }) {
   const [search, setSearch] = useState("");
   const [filterClass, setFilterClass] = useState("all");
   const [busy, setBusy] = useState(false);
+  const [selected, setSelected] = useState<string[]>([]);
 
   const students = useQuery({ queryKey: ["student-list"], queryFn: getStudentList });
   const classes = useQuery({ queryKey: ["class-list"], queryFn: getClassList });
@@ -129,12 +132,21 @@ export function PermitsView({ userId }: { userId?: string | undefined }) {
         </div>
       </div>
 
+      {rows.length > 0 && <BulkDeleteBar
+        ids={selected.filter((id) => rows.some((r) => r.id === id))} total={rows.length}
+        onToggleAll={(checked) => setSelected(checked ? rows.map((r) => r.id) : [])}
+        onClear={() => setSelected([])} noun="سجل استئذان"
+        onDelete={deletePermit}
+        invalidate={[["permits"]]} />}
+
       <Table>
-        <TableHeader><TableRow><TableHead>الطالب</TableHead><TableHead>الفصل</TableHead><TableHead>التاريخ</TableHead><TableHead>النوع</TableHead><TableHead>التفاصيل</TableHead><TableHead>المسجّل</TableHead><TableHead>إجراءات</TableHead></TableRow></TableHeader>
+        <TableHeader><TableRow><TableHead className="w-10">تحديد</TableHead><TableHead>الطالب</TableHead><TableHead>الفصل</TableHead><TableHead>التاريخ</TableHead><TableHead>النوع</TableHead><TableHead>التفاصيل</TableHead><TableHead>المسجّل</TableHead><TableHead>إجراءات</TableHead></TableRow></TableHeader>
         <TableBody>
-          {rows.length === 0 && <TableRow><TableCell colSpan={7} className="text-center text-muted-foreground">لا توجد سجلات</TableCell></TableRow>}
+          {rows.length === 0 && <TableRow><TableCell colSpan={8} className="text-center text-muted-foreground">لا توجد سجلات</TableCell></TableRow>}
           {rows.map((r) => (
             <TableRow key={r.id}>
+              <TableCell><Checkbox aria-label="تحديد السجل" checked={selected.includes(r.id)}
+                onCheckedChange={(v) => setSelected((prev) => (v ? [...new Set([...prev, r.id])] : prev.filter((id) => id !== r.id)))} /></TableCell>
               <TableCell>{r.students?.full_name ?? "—"}</TableCell>
               <TableCell>{r.students?.classes?.name ?? "—"}</TableCell>
               <TableCell>{r.entry_date}</TableCell>

@@ -420,6 +420,8 @@ function LatenessTab({ records, loading, onCreate, onEdit, onToggleExcuse, canMo
   const [type, setType] = useState("all");
   const [date, setDate] = useState("");
   const [showCancelled, setShowCancelled] = useState(false);
+  const [selected, setSelected] = useState<string[]>([]);
+  const canDeleteRow = (r: LatenessRecord) => policy.isMainAdmin || Boolean(policy.userId && r.recorded_by === policy.userId);
 
   const rows = useMemo(() => records.filter((r) => {
     if (date && r.late_date !== date) return false;
@@ -434,6 +436,7 @@ function LatenessTab({ records, loading, onCreate, onEdit, onToggleExcuse, canMo
   }), [records, search, excuse, type, date, showCancelled]);
 
   const active = rows.filter((r) => !r.is_cancelled);
+  const deletableIds = rows.filter(canDeleteRow).map((r) => r.id);
 
   if (loading) return <Loading />;
 
@@ -449,11 +452,18 @@ function LatenessTab({ records, loading, onCreate, onEdit, onToggleExcuse, canMo
       <Stat label="إجمالي مدة التأخر" value={minutesLabel(active.reduce((s, r) => s + r.minutes_late, 0))} />
       <Stat label="مجموع درجات الحسم" value={active.reduce((s, r) => s + (r.deduction_points ?? 0), 0)} />
     </div>
+    {deletableIds.length > 0 && <BulkDeleteBar entity="lateness" mode={policy.isMainAdmin ? "admin" : "self"}
+      ids={selected.filter((id) => deletableIds.includes(id))} total={deletableIds.length}
+      onToggleAll={(checked) => setSelected(checked ? deletableIds : [])}
+      onClear={() => setSelected([])} noun="سجل تأخر"
+      invalidate={[["lateness-records"], ["dashboard"], ["boards"], ["student-profile"], ["cancelled-records"]]} />}
     <DataTable
-      headers={["الطالب", "الصف/الفصل", "التاريخ", "نوع العذر", "نوع التأخر", "الحصة", "مدة التأخر", "درجة الحسم", "الملاحظات", "الحالة", "آخر تعديل", "الإجراءات"]}
+      headers={[...(deletableIds.length > 0 ? ["تحديد"] : []), "الطالب", "الصف/الفصل", "التاريخ", "نوع العذر", "نوع التأخر", "الحصة", "مدة التأخر", "درجة الحسم", "الملاحظات", "الحالة", "آخر تعديل", "الإجراءات"]}
       rows={rows.map((r) => {
         const info = studentText(r);
         return [
+          ...(deletableIds.length > 0 ? [canDeleteRow(r) ? <Checkbox key="s" aria-label="تحديد السجل" checked={selected.includes(r.id)}
+            onCheckedChange={(v) => setSelected((prev) => (v ? [...new Set([...prev, r.id])] : prev.filter((id) => id !== r.id)))} /> : <span key="s" />] : []),
           <span key="n"><span className="font-medium">{info.name}</span><span className="block text-xs text-muted-foreground">{info.number}</span></span>,
           `${info.grade} / ${info.className}`,
           r.late_date,

@@ -12,7 +12,8 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { DataTable, Empty, Loading, Module, formatDate } from "@/components/shared-ui";
-import { CancelledBadge, RecordActions, useRecordPolicy } from "@/components/record-actions";
+import { BulkDeleteBar, CancelledBadge, RecordActions, useRecordPolicy } from "@/components/record-actions";
+import { Checkbox } from "@/components/ui/checkbox";
 import { addPositive, addViolation, addViolations, occurrenceLabels, severityLabels, sortGradeNames, violationDegreeLabels, violationSystems, type Severity } from "@/lib/school-data";
 import {
   deleteBehaviorType, setBehaviorTypeActive, deletePositiveRecord, deleteViolationRecord, getBehaviorTypes, getBoardsData,
@@ -50,6 +51,7 @@ export function ViolationsView({ userId, canManage = false, roles = [] }: { user
   const [studentSearch, setStudentSearch] = useState("");
   const [fromDate, setFromDate] = useState("");
   const [toDate, setToDate] = useState("");
+  const [selected, setSelected] = useState<string[]>([]);
   const violationTypes = (types.data ?? []).filter((t) => t.kind === "violation" && t.is_active);
   const studentName = (id: string) => students.data?.find((s) => s.id === id)?.full_name ?? "طالب";
 
@@ -74,6 +76,8 @@ export function ViolationsView({ userId, canManage = false, roles = [] }: { user
     return all;
   }, [records.data, students.data, showCancelled, gradeFilter, classFilter, studentSearch, fromDate, toDate]);
   const hasViolationFilters = gradeFilter !== "all" || classFilter !== "all" || studentSearch.trim() !== "" || fromDate !== "" || toDate !== "";
+  const canBulkDelete = policy.isAdmin && canManage;
+  const deletableIds = canBulkDelete ? filteredRecords.map((r) => r.id) : [];
 
   async function saveEdit() {
     if (!userId || !editId) return;
@@ -108,7 +112,15 @@ export function ViolationsView({ userId, canManage = false, roles = [] }: { user
           <div><Label>إلى تاريخ</Label><Input type="date" dir="ltr" className="mt-2" value={toDate} onChange={(e) => setToDate(e.target.value)} /></div>
           {hasViolationFilters && <div className="flex items-end"><Button variant="outline" size="sm" onClick={() => { setGradeFilter("all"); setClassFilter("all"); setStudentSearch(""); setFromDate(""); setToDate(""); }}><Trash2 className="size-4" />مسح التصفية</Button></div>}
         </div>
-        <DataTable headers={["النظام", "الدرجة", "وصف السلوك", "درجة الحسم", "مرة التكرار", "الحصة", "الطالب", "الحالة", "التاريخ", "الاعتماد", "إجراءات"]} rows={filteredRecords.map((r) => [
+        {deletableIds.length > 0 && <BulkDeleteBar
+          ids={selected.filter((id) => deletableIds.includes(id))} total={deletableIds.length}
+          onToggleAll={(checked) => setSelected(checked ? deletableIds : [])}
+          onClear={() => setSelected([])} noun="مخالفة"
+          onDelete={deleteViolationRecord}
+          invalidate={[["violation-records"], ["dashboard"], ["boards"], ["student-profile"], ["cancelled-records"]]} />}
+        <DataTable headers={[...(deletableIds.length > 0 ? ["تحديد"] : []), "النظام", "الدرجة", "وصف السلوك", "درجة الحسم", "مرة التكرار", "الحصة", "الطالب", "الحالة", "التاريخ", "الاعتماد", "إجراءات"]} rows={filteredRecords.map((r) => [
+          ...(deletableIds.length > 0 ? [<Checkbox key="s" aria-label="تحديد السجل" checked={selected.includes(r.id)}
+            onCheckedChange={(v) => setSelected((prev) => (v ? [...new Set([...prev, r.id])] : prev.filter((id) => id !== r.id)))} />] : []),
           r.violation_system ?? "داخل المدرسة",
           violationDegreeLabels[r.violation_degree ?? 1] ?? `الدرجة ${r.violation_degree ?? 1}`, r.category,
           r.deduction_points != null ? `حسم ${r.deduction_points} درجة` : "بدون حسم",
