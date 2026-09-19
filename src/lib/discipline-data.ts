@@ -246,6 +246,8 @@ export function computeDiscipline(source: DisciplineSource | undefined, filters:
   const behaviorScore = round2(avg(studentRows.map((s) => s.behaviorScore)));
   return {
     schoolDays,
+    startWeekLabel: source.startWeekLabel,
+    startWeekDate: source.startWeekDate,
     classes: classRows,
     students: studentRows,
     totals: {
