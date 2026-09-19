@@ -19,24 +19,29 @@ export const round2 = (value: number) => Math.round(value * 100) / 100;
 type StudentRow = { id: string; full_name: string; student_number: string; class_id: string | null; status: string };
 type ClassRow = { id: string; name: string; grades: { name: string | null } | null };
 
+type ViolationRow = { id: string; student_id: string; occurred_at: string; is_cancelled: boolean | null };
+
 export type DisciplineSource = {
   students: StudentRow[];
   classes: ClassRow[];
   attendance: (AttendanceAnalyticsRow & { id: string })[];
+  violations: ViolationRow[];
 };
 
 export async function getDisciplineSource(): Promise<DisciplineSource> {
-  const [students, classes, attendance] = await Promise.all([
+  const [students, classes, attendance, violations] = await Promise.all([
     supabase.from("students").select("id,full_name,student_number,class_id,status").eq("status", "active"),
     supabase.from("classes").select("id,name,grades(name)").order("name"),
     fetchAllRows((from, to) => supabase.from("attendance").select("id,student_id,class_id,attendance_date,status,absence_type,period_number,is_cancelled").eq("is_cancelled", false).range(from, to)),
+    fetchAllRows((from, to) => supabase.from("behavior_violations").select("id,student_id,occurred_at,is_cancelled").eq("is_cancelled", false).range(from, to)),
   ]);
-  const error = [students, classes, attendance].find((r) => r.error)?.error;
+  const error = [students, classes, attendance, violations].find((r) => r.error)?.error;
   if (error) throw error;
   return {
     students: (students.data ?? []) as StudentRow[],
     classes: sortGradeNames((classes.data ?? []) as unknown as ClassRow[], (c) => c.grades?.name),
     attendance: (attendance.data ?? []) as (AttendanceAnalyticsRow & { id: string })[],
+    violations: (violations.data ?? []) as ViolationRow[],
   };
 }
 
