@@ -132,12 +132,21 @@ export function PermitsView({ userId }: { userId?: string | undefined }) {
         </div>
       </div>
 
+      {rows.length > 0 && <BulkDeleteBar
+        ids={selected.filter((id) => rows.some((r) => r.id === id))} total={rows.length}
+        onToggleAll={(checked) => setSelected(checked ? rows.map((r) => r.id) : [])}
+        onClear={() => setSelected([])} noun="سجل استئذان"
+        onDelete={deletePermit}
+        invalidate={[["permits"]]} />}
+
       <Table>
-        <TableHeader><TableRow><TableHead>الطالب</TableHead><TableHead>الفصل</TableHead><TableHead>التاريخ</TableHead><TableHead>النوع</TableHead><TableHead>التفاصيل</TableHead><TableHead>المسجّل</TableHead><TableHead>إجراءات</TableHead></TableRow></TableHeader>
+        <TableHeader><TableRow><TableHead className="w-10">تحديد</TableHead><TableHead>الطالب</TableHead><TableHead>الفصل</TableHead><TableHead>التاريخ</TableHead><TableHead>النوع</TableHead><TableHead>التفاصيل</TableHead><TableHead>المسجّل</TableHead><TableHead>إجراءات</TableHead></TableRow></TableHeader>
         <TableBody>
-          {rows.length === 0 && <TableRow><TableCell colSpan={7} className="text-center text-muted-foreground">لا توجد سجلات</TableCell></TableRow>}
+          {rows.length === 0 && <TableRow><TableCell colSpan={8} className="text-center text-muted-foreground">لا توجد سجلات</TableCell></TableRow>}
           {rows.map((r) => (
             <TableRow key={r.id}>
+              <TableCell><Checkbox aria-label="تحديد السجل" checked={selected.includes(r.id)}
+                onCheckedChange={(v) => setSelected((prev) => (v ? [...new Set([...prev, r.id])] : prev.filter((id) => id !== r.id)))} /></TableCell>
               <TableCell>{r.students?.full_name ?? "—"}</TableCell>
               <TableCell>{r.students?.classes?.name ?? "—"}</TableCell>
               <TableCell>{r.entry_date}</TableCell>
