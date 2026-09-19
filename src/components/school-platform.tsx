@@ -95,10 +95,10 @@ const navGroups: { id: string; label: string; icon: typeof Activity; items: Sect
   { id: "g-users", label: "إدارة المستخدمين", icon: Users, items: ["students", "teachers", "staff", "classes"] },
   { id: "g-discipline", label: "الانضباط المدرسي", icon: ShieldCheck, items: ["attendance", "permits", "violations"] },
   { id: "g-motivation", label: "التحفيز", icon: Trophy, items: ["positive", "boards", "motivation", "badges", "leaderboard"] },
-  { id: "g-records", label: "الملفات والسجلات", icon: FolderKanban, items: ["student-file", "rules", "cancelled", "audit"] },
+  { id: "g-records", label: "الملفات والسجلات", icon: FolderKanban, items: ["rules", "cancelled", "audit"] },
 ];
 const groupedIds = new Set<string>(navGroups.flatMap((g) => g.items));
-const topOrder: Section[] = ["dashboard", "alerts", "teacher", "teacher-activity", "discipline"];
+const topOrder: Section[] = ["dashboard", "alerts", "student-file", "teacher", "teacher-activity", "discipline"];
 const bottomOrder: Section[] = ["reports", "settings"];
 
 
