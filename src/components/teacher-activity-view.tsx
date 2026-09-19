@@ -50,6 +50,8 @@ export function TeacherActivityPanel({ embedded = false }: { embedded?: boolean 
 
   const detail = query.data?.rows.find((r) => r.id === selected) ?? null;
   const top = rows[0];
+  const meRow = meId ? rows.find((r) => r.id === meId) ?? null : null;
+  const meRank = meRow ? rows.findIndex((r) => r.id === meRow.id) + 1 : 0;
   const totals = rows.reduce((acc, r) => ({
     total: acc.total + r.total, attendance: acc.attendance + r.attendance, lateness: acc.lateness + r.lateness,
     permits: acc.permits + r.permits, positives: acc.positives + r.positives, violations: acc.violations + r.violations,
