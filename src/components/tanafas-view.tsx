@@ -336,7 +336,12 @@ function RecordTab({ data, computed, userId }: { data: TanafasData; computed: Ta
             {n} · {scoreLabels[n]}
           </Button>)}
         </div>
-        <p className="text-xs text-muted-foreground">التقييم من ١ (مقبول) إلى ٥ (متميز). الأزرار أعلاه تُطبَّق على الطلاب المحددين، أو على جميع طلاب القائمة عند عدم التحديد.</p>
+        <div className="flex flex-wrap items-end gap-2 rounded-lg border bg-card p-3">
+          <div className="min-w-32"><Label>نقاط يدوية</Label><Input type="number" min={1} value={manualPoints} onChange={(e) => setManualPoints(Number(e.target.value) || 0)} /></div>
+          <Button size="sm" disabled={saving} onClick={() => submit(targets, manualPoints)}><Sparkles className="size-4" /> منح {manualPoints} نقطة{selected.size ? ` (${selected.size})` : " للجميع"}</Button>
+          <p className="w-full text-xs text-muted-foreground">{activeIndicator ? `النقاط تُمنح على المؤشر المحدد وحده (افتراضيًا ${activeIndicator.points || 5} نقاط).` : "النقاط تُمنح على جميع مؤشرات الناتج — اختر مؤشرًا لرصده وحده."}</p>
+        </div>
+        <p className="text-xs text-muted-foreground">التقييم من ١ (مقبول) إلى ٥ (متميز)، أو أدخل النقاط يدويًا. يُطبَّق على الطلاب المحددين، أو على جميع طلاب القائمة عند عدم التحديد.</p>
       </div>
       <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">{students.map((s) => {
         const row = doneRows.get(s.id);
