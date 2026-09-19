@@ -295,6 +295,12 @@ export async function saveTanafasContentBundle(input: {
     indicators: input.indicators,
     userId: input.userId,
   });
+  if (previousSubdomainId && previousSubdomainId !== subdomainId) {
+    const left = await supabase.from("tanafas_outcomes").select("id", { count: "exact", head: true }).eq("subdomain_id", previousSubdomainId);
+    if (!left.error && (left.count ?? 0) === 0) {
+      await supabase.from("tanafas_subdomains").delete().eq("id", previousSubdomainId);
+    }
+  }
   return { subdomainId, outcomeId };
 }
 
