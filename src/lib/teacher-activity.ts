@@ -58,6 +58,9 @@ export async function getTeacherActivityData() {
   const error = [profiles, roles, attendance, lateness, permits, positives, violations, cases, actions].find((r) => r.error)?.error;
   if (error) throw error;
 
+  const leadershipIds = new Set((leadership.data ?? []).map((r: { user_id: string }) => r.user_id));
+  const excludedRoles = new Set(["main_admin", "principal", "vice_principal"]);
+
   const roleByUser = new Map<string, string>();
   for (const r of roles.data ?? []) if (!roleByUser.has(r.user_id)) roleByUser.set(r.user_id, r.role);
 
