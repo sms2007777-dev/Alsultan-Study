@@ -92,7 +92,7 @@ const navigation = [
 
 /** تجميع الأيقونات في مجموعات مرتبة داخل القائمة الجانبية */
 const navGroups: { id: string; label: string; icon: typeof Activity; items: Section[] }[] = [
-  { id: "g-users", label: "إدارة المستخدمين", icon: Users, items: ["students", "teachers", "staff", "classes", "teacher-activity"] },
+  { id: "g-users", label: "إدارة المستخدمين", icon: Users, items: ["students", "teachers", "staff", "classes"] },
   { id: "g-discipline", label: "الانضباط المدرسي", icon: ShieldCheck, items: ["attendance", "permits", "violations"] },
   { id: "g-motivation", label: "التحفيز", icon: Trophy, items: ["positive", "boards", "motivation", "badges", "leaderboard"] },
   { id: "g-records", label: "الملفات والسجلات", icon: FolderKanban, items: ["student-file", "rules", "cancelled", "audit"] },
@@ -265,7 +265,7 @@ function Sidebar({ schoolName, profileName, role, roleCode, roles, canTanafas = 
     if(code==="student")return ["dashboard","boards","motivation","leaderboard","discipline","tanafas"].includes(item.id);
     if(item.id==="teacher")return code==="teacher";
     if(item.id==="rules")return code!=="student";
-    if(item.id==="teacher-activity")return ["main_admin","principal","vice_principal","counselor","activity_leader"].includes(code);
+    if(item.id==="teacher-activity")return ["main_admin","principal","vice_principal","counselor","activity_leader","teacher","administrative_staff"].includes(code);
     if(code==="teacher")return ["dashboard","teacher","discipline","attendance","participation","positive","violations","boards","motivation","badges","leaderboard","cases","reports","student-file","rules","tanafas"].includes(item.id);
     if(item.id==="alerts")return code==="main_admin"||code==="principal";
     if(item.id==="participation")return code==="main_admin"||code==="principal";
