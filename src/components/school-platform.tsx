@@ -98,7 +98,7 @@ const navGroups: { id: string; label: string; icon: typeof Activity; items: Sect
   { id: "g-records", label: "الملفات والسجلات", icon: FolderKanban, items: ["student-file", "rules", "cancelled", "audit"] },
 ];
 const groupedIds = new Set<string>(navGroups.flatMap((g) => g.items));
-const topOrder: Section[] = ["dashboard", "alerts", "discipline"];
+const topOrder: Section[] = ["dashboard", "alerts", "teacher", "teacher-activity", "discipline"];
 const bottomOrder: Section[] = ["reports", "settings"];
 
 
