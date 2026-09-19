@@ -104,6 +104,9 @@ export type StudentDiscipline = {
 
 export type DisciplineResult = {
   schoolDays: number;
+  /** الأسبوع الذي بدأ منه الاحتساب حسب الإعدادات */
+  startWeekLabel: string | null;
+  startWeekDate: string | null;
   classes: ClassDiscipline[];
   students: StudentDiscipline[];
   totals: {
