@@ -113,7 +113,7 @@ function RootShell({ children }: { children: ReactNode }) {
         <HeadContent />
       </head>
       <body>
-        {children}
+        <DirectionProvider dir="rtl">{children}</DirectionProvider>
         <Toaster position="top-center" richColors closeButton dir="rtl" />
         <ConfirmHost />
         <Scripts />
