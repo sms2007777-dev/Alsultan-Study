@@ -11,6 +11,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { DataTable, Empty, Loading, Module } from "@/components/shared-ui";
 import { getTeacherActivityData, monthLabel, type TeacherActivityRow } from "@/lib/teacher-activity";
 import { getSchoolContext } from "@/lib/people-data";
+import { resolveCurrentUserId } from "@/lib/school-data";
 import { downloadOfficialReport, previewOfficialReport, printOfficialReport, type OfficialReportOptions } from "@/lib/official-pdf";
 
 const reportHeaders = ["الترتيب", "المعلم", "الصفة", "الحضور والغياب", "التأخر", "الاستئذان", "التحفيز", "نقاط التحفيز", "المخالفات", "الإحالات", "المهام المكتملة", "إجمالي العمليات", "نسبة التفاعل"];
@@ -22,6 +23,8 @@ function reportRows(rows: TeacherActivityRow[]) {
 export function TeacherActivityPanel({ embedded = false }: { embedded?: boolean }) {
   const query = useQuery({ queryKey: ["teacher-activity"], queryFn: getTeacherActivityData });
   const context = useQuery({ queryKey: ["school-context"], queryFn: getSchoolContext });
+  const meQuery = useQuery({ queryKey: ["current-user-id"], queryFn: () => resolveCurrentUserId() });
+  const meId = meQuery.data ?? null;
   const [search, setSearch] = useState("");
   const [month, setMonth] = useState("all");
   const [selected, setSelected] = useState<string | null>(null);
