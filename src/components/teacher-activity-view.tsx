@@ -9,8 +9,9 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { DataTable, Empty, Loading, Module } from "@/components/shared-ui";
-import { getTeacherActivityData, monthLabel, type TeacherActivityRow } from "@/lib/teacher-activity";
+import { getTeacherActivityData, monthLabel, staffRoleLabels, type TeacherActivityRow } from "@/lib/teacher-activity";
 import { getSchoolContext } from "@/lib/people-data";
+import { resolveCurrentUserId } from "@/lib/school-data";
 import { downloadOfficialReport, previewOfficialReport, printOfficialReport, type OfficialReportOptions } from "@/lib/official-pdf";
 
 const reportHeaders = ["الترتيب", "المعلم", "الصفة", "الحضور والغياب", "التأخر", "الاستئذان", "التحفيز", "نقاط التحفيز", "المخالفات", "الإحالات", "المهام المكتملة", "إجمالي العمليات", "نسبة التفاعل"];
@@ -22,6 +23,8 @@ function reportRows(rows: TeacherActivityRow[]) {
 export function TeacherActivityPanel({ embedded = false }: { embedded?: boolean }) {
   const query = useQuery({ queryKey: ["teacher-activity"], queryFn: getTeacherActivityData });
   const context = useQuery({ queryKey: ["school-context"], queryFn: getSchoolContext });
+  const meQuery = useQuery({ queryKey: ["current-user-id"], queryFn: () => resolveCurrentUserId() });
+  const meId = meQuery.data ?? null;
   const [search, setSearch] = useState("");
   const [month, setMonth] = useState("all");
   const [selected, setSelected] = useState<string | null>(null);
@@ -47,6 +50,26 @@ export function TeacherActivityPanel({ embedded = false }: { embedded?: boolean 
 
   const detail = query.data?.rows.find((r) => r.id === selected) ?? null;
   const top = rows[0];
+  const meDataRow = meId ? rows.find((r) => r.id === meId) ?? null : null;
+  const meProfileQuery = useQuery({
+    queryKey: ["me-activity-profile", meId],
+    enabled: Boolean(meId) && query.isSuccess && !meDataRow,
+    queryFn: async () => {
+      const { supabase } = await import("@/integrations/supabase/client");
+      const [profile, roleRows] = await Promise.all([
+        supabase.from("profiles").select("full_name").eq("id", meId!).maybeSingle(),
+        supabase.from("user_roles").select("role").eq("user_id", meId!),
+      ]);
+      const roles = (roleRows.data ?? []).map((r) => r.role as string);
+      if (roles.some((r) => ["main_admin", "principal", "vice_principal"].includes(r)) || !roles.length) return null;
+      return { name: profile.data?.full_name ?? "", role: staffRoleLabels[roles[0] ?? ""] ?? "منسوب" };
+    },
+  });
+  const meRow: TeacherActivityRow | null = meDataRow ?? (meProfileQuery.data ? {
+    id: meId!, name: meProfileQuery.data.name, role: meProfileQuery.data.role, attendance: 0, lateness: 0, permits: 0, positives: 0,
+    positivePoints: 0, violations: 0, cases: 0, casesDone: 0, total: 0, share: 0, lastActivity: null, monthly: [],
+  } : null);
+  const meRank = meDataRow ? rows.findIndex((r) => r.id === meDataRow.id) + 1 : 0;
   const totals = rows.reduce((acc, r) => ({
     total: acc.total + r.total, attendance: acc.attendance + r.attendance, lateness: acc.lateness + r.lateness,
     permits: acc.permits + r.permits, positives: acc.positives + r.positives, violations: acc.violations + r.violations,
@@ -95,6 +118,24 @@ export function TeacherActivityPanel({ embedded = false }: { embedded?: boolean 
   if (query.isLoading) return <Loading />;
 
   const body = <>
+    {meRow && <div className="mb-5 rounded-xl border-2 border-primary/40 bg-primary/5 p-5 shadow-[var(--shadow-card)]">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <p className="text-sm text-muted-foreground">انعكاس عملياتك في المنصة</p>
+          <h3 className="mt-1 text-lg font-black">{meRow.name}</h3>
+          <p className="mt-0.5 text-xs text-muted-foreground">{[meRow.role, meRank ? `ترتيبك ${meRank} من ${rows.length}` : "لا توجد عمليات مسجلة بعد", `نسبة تفاعلك ${meRow.share}%`, month !== "all" ? monthLabel(month) : ""].filter(Boolean).join(" · ")}</p>
+        </div>
+        <div className="text-center">
+          <p className="text-xs text-muted-foreground">إجمالي عملياتك</p>
+          <p className="text-3xl font-black text-primary">{meRow.total}</p>
+        </div>
+      </div>
+      <div className="mt-4 grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-6">
+        {[["الحضور والغياب", meRow.attendance], ["التأخر", meRow.lateness], ["الاستئذان", meRow.permits], ["التحفيز", meRow.positives], ["المخالفات", meRow.violations], ["الإحالات", meRow.cases]].map(([label, value]) =>
+          <div key={String(label)} className="rounded-lg border border-border/60 bg-card p-3 text-center"><p className="text-[11px] text-muted-foreground">{label}</p><p className="mt-1 text-xl font-black">{value}</p></div>)}
+      </div>
+    </div>}
+
     <div className="mb-5 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
       {[["إجمالي العمليات", totals.total], ["الحضور والغياب", totals.attendance], ["التحفيز", totals.positives], ["المخالفات والاستئذان", totals.violations + totals.permits]].map(([label, value]) =>
         <div key={String(label)} className="rounded-xl border border-border/70 bg-card p-5 shadow-[var(--shadow-card)]"><p className="text-sm text-muted-foreground">{label}</p><p className="mt-2 text-2xl font-black">{value}</p></div>)}
