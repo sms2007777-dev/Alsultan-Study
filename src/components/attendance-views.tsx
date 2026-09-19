@@ -15,6 +15,7 @@ import { DataTable, Loading, Module, SearchField } from "@/components/shared-ui"
 import { BulkDeleteBar, CancelledBadge, RecordActions, useRecordPolicy } from "@/components/record-actions";
 import { Checkbox } from "@/components/ui/checkbox";
 import { PeriodAbsenceTab, DailyAbsenceBoard, NoAbsenceTab } from "@/components/absence-detail-views";
+import { CalendarNowBadge } from "@/components/school-calendar";
 import { getStudentList, getClassList } from "@/lib/people-data";
 import {
   listAttendanceRecords, listLatenessRecords, saveAttendance, saveLateness,
@@ -197,6 +198,8 @@ export function AttendanceModule({ userId, role }: { userId?: string | undefined
   if (students.isLoading || classes.isLoading) return <Loading />;
 
   return <Module title="الغياب والتأخر" subtitle="تسجيل ومتابعة سجلات الغياب والتأخر وربطها بملف الطالب">
+    <CalendarNowBadge />
+    <div className="h-4" />
     <Tabs value={tab} onValueChange={setTab}>
       <div className="-mx-1 mb-5 overflow-x-auto px-1 pb-1">
         <TabsList className="w-max min-w-full justify-start gap-1">

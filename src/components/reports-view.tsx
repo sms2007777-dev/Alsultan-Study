@@ -5,12 +5,13 @@ import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { DataTable, Loading, Module } from "@/components/shared-ui";
-import { getReportsData } from "@/lib/people-data";
+import { getReportsData, readTeacherPoints, defaultTeacherPoints } from "@/lib/people-data";
+import { supabase } from "@/integrations/supabase/client";
 import { downloadOfficialReport } from "@/lib/official-pdf";
 import { logicalAbsenceDays, logicalAbsenceDeduction, logicalFullDayAbsences, logicalPeriodAbsences } from "@/lib/attendance-analytics";
 
-type ReportKind = "attendance" | "absence-detail" | "absence-by-class" | "no-absence" | "lateness" | "positive" | "violations" | "cases" | "student" | "monthly" | "teachers" | "teacher-classes" | "class-violations" | "permits" | "notes";
-const labels: Record<ReportKind,string>={attendance:"تقرير الغياب","absence-detail":"تقرير الغياب المفصل حسب الموعد","absence-by-class":"تقرير الغياب حسب الصف والفصل","no-absence":"تقرير الطلاب بدون غياب",lateness:"تقرير التأخر",positive:"تقرير السلوك الإيجابي",violations:"تقرير المخالفات",cases:"تقرير الإحالات",student:"التقرير الشامل للطالب",monthly:"التقرير الشهري للطالب",teachers:"تقرير تفاعل المعلمين","teacher-classes":"تقرير المعلمين وفصولهم","class-violations":"تقرير مخالفات الفصل",permits:"تقرير الاستئذان",notes:"تقرير الملاحظات"};
+type ReportKind = "attendance" | "absence-detail" | "absence-by-class" | "no-absence" | "lateness" | "positive" | "violations" | "cases" | "student" | "monthly" | "teachers" | "teacher-classes" | "teacher-custom" | "class-violations" | "permits" | "notes";
+const labels: Record<ReportKind,string>={attendance:"تقرير الغياب","absence-detail":"تقرير الغياب المفصل حسب الموعد","absence-by-class":"تقرير الغياب حسب الصف والفصل","no-absence":"تقرير الطلاب بدون غياب",lateness:"تقرير التأخر",positive:"تقرير السلوك الإيجابي",violations:"تقرير المخالفات",cases:"تقرير الإحالات",student:"التقرير الشامل للطالب",monthly:"التقرير الشهري للطالب",teachers:"تقرير تفاعل المعلمين","teacher-custom":"تقرير المعلمين المخصص (الدرجات والغياب والتأخر)","teacher-classes":"تقرير المعلمين وفصولهم","class-violations":"تقرير مخالفات الفصل",permits:"تقرير الاستئذان",notes:"تقرير الملاحظات"};
 const permitTypeText:Record<string,string>={enter_class:"السماح له بدخول الفصل",early_leave:"السماح له بالخروج المبكر من المدرسة",late_entry:"السماح له بالدخول المتأخر للمدرسة",visit_admin:"السماح له بالاستئذان لمراجعة الإدارة",received_by_guardian:"تم استلام الطالب من ولي أمره"};
 const monthLabel=(month:string)=>month?new Intl.DateTimeFormat("ar-SA",{month:"long",year:"numeric"}).format(new Date(`${month}-01T00:00:00`)):"—";
 function termLabel(month:string){const m=Number(month.slice(5,7));if(!m)return "—";if(m>=8&&m<=11)return "الفصل الدراسي الأول";if(m===12||m<=3)return "الفصل الدراسي الثاني";return "الفصل الدراسي الثالث";}
@@ -28,6 +29,12 @@ export function DetailedReportsView(){
   const [from,setFrom]=useState("");
   const [to,setTo]=useState("");
   const [month,setMonth]=useState(()=>new Date().toISOString().slice(0,7));
+  const [gradeId,setGradeId]=useState("all");
+  const [teacherSearch,setTeacherSearch]=useState("");
+  const weightsQuery=useQuery({queryKey:["teacher-point-weights"],queryFn:async()=>{const {data}=await supabase.from("motivation_settings").select("teacher_points").limit(1).maybeSingle();return readTeacherPoints(data?.teacher_points);}});
+  const weights=weightsQuery.data;
+  const grades=useMemo(()=>{const m=new Map<string,string>();for(const c of data?.classes??[]){const g=(c.grades as {name?:string}|null)?.name;if(c.grade_id&&g)m.set(c.grade_id,g);}return [...m.entries()].map(([id,name])=>({id,name}));},[data]);
+  const filteredClasses=useMemo(()=>(data?.classes??[]).filter(c=>gradeId==="all"||c.grade_id===gradeId),[data,gradeId]);
   const monthly=kind==="monthly"||kind==="teachers"||kind==="class-violations";
   const inMonth=(date:string)=>date.slice(0,7)===month;
   const inRange=(date:string)=>monthly?inMonth(date):((!from||date.slice(0,10)>=from)&&(!to||date.slice(0,10)<=to));
@@ -89,6 +96,32 @@ export function DetailedReportsView(){
       const rows=scoped.map((s,index)=>[index+1,s.full_name,s.student_number??"—",gradeOf(s.class_id),className(s.class_id),"بدون غياب"] as (string|number)[]);
       return{headers:["م","الطالب","رقم الطالب","الصف","الفصل","الحالة"],rows,total:`عدد الطلاب بدون غياب: ${rows.length} من ${students.length}`};
     }
+    if(kind==="teacher-custom"){
+      const w=weights??defaultTeacherPoints;
+      const classById=new Map(data.classes.map(c=>[c.id,c]));
+      const classLabel=(cid:string)=>{const c=classById.get(cid);return c?`${((c.grades as {name?:string}|null)?.name)??"—"} / ${c.name}`:"—";};
+      const ids=new Set<string>();
+      data.assignments.forEach(a=>ids.add(a.staff_id));
+      data.attendance.forEach(r=>r.recorded_by&&ids.add(r.recorded_by));
+      data.lateness.forEach(r=>r.recorded_by&&ids.add(r.recorded_by));
+      const rows=[...ids].map(id=>{
+        const mine=data.assignments.filter(a=>a.staff_id===id);
+        const scoped=mine.filter(a=>{const c=classById.get(a.class_id);if(!c)return false;if(classId!=="all"&&a.class_id!==classId)return false;if(gradeId!=="all"&&c.grade_id!==gradeId)return false;return true;});
+        const att=data.attendance.filter(r=>r.recorded_by===id&&inRange(r.attendance_date));
+        const late=data.lateness.filter(r=>r.recorded_by===id&&inRange(r.late_date));
+        const pos=data.positives.filter(r=>r.awarded_by===id&&inRange(r.awarded_at));
+        const viol=data.violations.filter(r=>r.reported_by===id&&inRange(r.occurred_at));
+        const perm=(data.permits??[]).filter(r=>r.recorded_by===id&&inRange(r.entry_date));
+        const refs=data.cases.filter(r=>r.referred_by===id&&inRange(r.occurred_at));
+        const activeDays=new Set([...att.map(r=>r.attendance_date),...late.map(r=>r.late_date),...pos.map(r=>r.awarded_at.slice(0,10)),...viol.map(r=>r.occurred_at.slice(0,10)),...perm.map(r=>r.entry_date),...refs.map(r=>r.occurred_at.slice(0,10))]).size;
+        const total=att.length+late.length+pos.length+viol.length+perm.length+refs.length;
+        const points=att.length*w.attendance+late.length*w.lateness+viol.length*w.violation+pos.length*w.positive+perm.length*w.permit+refs.length*w.referral+activeDays*w.activeDay;
+        const name=data.profiles.find(p=>p.id===id)?.full_name??"—";
+        const classText=[...new Set((gradeId==="all"&&classId==="all"?mine:scoped).map(a=>classLabel(a.class_id)))].join("، ")||"—";
+        return {id,name,points,att:att.length,late:late.length,pos:pos.length,viol:viol.length,refs:refs.length,activeDays,total,classText,matchScope:gradeId==="all"&&classId==="all"?true:scoped.length>0};
+      }).filter(r=>r.matchScope&&r.name.includes(teacherSearch.trim())).sort((a,b)=>b.points-a.points||b.total-a.total);
+      return{headers:["المعلم","الصفوف والفصول المسندة","الدرجات","رصد الغياب","رصد التأخر","سلوك إيجابي","مخالفات","إحالات","أيام المتابعة","إجمالي الإدخالات"],rows:rows.map(r=>[r.name,r.classText,r.points,r.att,r.late,r.pos,r.viol,r.refs,r.activeDays,r.total]),total:`عدد المعلمين: ${rows.length} · إجمالي الدرجات: ${rows.reduce((s2,r)=>s2+r.points,0)} · الغياب: ${rows.reduce((s2,r)=>s2+r.att,0)} · التأخر: ${rows.reduce((s2,r)=>s2+r.late,0)}`};
+    }
     if(kind==="teachers"){
       const items=data.positives.filter(r=>inMonth(r.awarded_at)&&(classId==="all"||students.some(s=>s.id===r.student_id)));
       const map=new Map<string,{records:number;points:number;studentIds:Set<string>}>();
@@ -128,7 +161,7 @@ export function DetailedReportsView(){
       return{headers:["المعلم","المواد المسندة","الفصول المسندة","فصل الريادة","عدد الطلاب","غياب بدون عذر","غياب بعذر","مرات التأخر","مدة التأخر","سجلات السلوك الإيجابي","نقاط السلوك الإيجابي","عدد المخالفات","درجات الحسم"],rows,total:`عدد المعلمين: ${rows.length} · إجمالي الطلاب المسندين: ${rows.reduce((s,r)=>s+Number(r[4]),0)}`};
     }
     const selected=students.filter(s=>studentId==="all"||s.id===studentId);return{headers:["الطالب","الفصل","الغياب بعذر","الغياب بدون عذر","مرات التأخر","مدة التأخر","النقاط الإيجابية","المخالفات","إجمالي الحسم"],rows:selected.map(s=>{const rawAtt=data.attendance.filter(r=>r.student_id===s.id&&r.status!=="present"&&inRange(r.attendance_date));const att=logicalAbsenceDays(rawAtt);const late=data.lateness.filter(r=>r.student_id===s.id&&inRange(r.late_date));const viol=data.violations.filter(r=>r.student_id===s.id&&inRange(r.occurred_at));const deduction=logicalAbsenceDeduction(rawAtt)+late.reduce((sum,r)=>sum+(r.deduction_points??0),0)+viol.reduce((sum,r)=>sum+(r.deduction_points??0),0);return[s.full_name,className(s.class_id),att.filter(r=>r.status==="excused").length,att.filter(r=>r.status==="absent").length,late.length,duration(late.reduce((sum,r)=>sum+r.minutes_late,0)),data.positives.filter(r=>r.student_id===s.id&&inRange(r.awarded_at)).reduce((sum,r)=>sum+r.points,0),viol.length,deduction];}),total:`عدد الطلاب: ${selected.length}`};
-  },[data,kind,studentId,classId,students,from,to,month]);
+  },[data,kind,studentId,classId,students,from,to,month,gradeId,teacherSearch,weights]);
   async function excel(){const XLSX=await import("xlsx");const sheet=XLSX.utils.aoa_to_sheet([report.headers,...report.rows]);const book=XLSX.utils.book_new();XLSX.utils.book_append_sheet(book,sheet,"التقرير");XLSX.writeFile(book,`${labels[kind]}.xlsx`);}
   async function pdf(){
     await downloadOfficialReport({
@@ -144,7 +177,7 @@ export function DetailedReportsView(){
 
   if(query.isLoading)return <Loading/>;
   return <Module title="التقارير التفصيلية" subtitle="تقارير مستقلة للغياب والتأخر والسلوك والمخالفات، حسب الطالب أو الفصل">
-    <div className="mb-5 grid gap-3 rounded-lg border bg-card p-4 md:grid-cols-3"><div><Label>نوع التقرير</Label><Select value={kind} onValueChange={v=>setKind(v as ReportKind)}><SelectTrigger className="mt-2"><SelectValue/></SelectTrigger><SelectContent>{Object.entries(labels).map(([v,l])=><SelectItem key={v} value={v}>{l}</SelectItem>)}</SelectContent></Select></div><div><Label>الفصل</Label><Select value={classId} onValueChange={v=>{setClassId(v);setStudentId("all")}}><SelectTrigger className="mt-2"><SelectValue/></SelectTrigger><SelectContent><SelectItem value="all">كل الفصول</SelectItem>{data?.classes.map(c=><SelectItem key={c.id} value={c.id}>{c.name}</SelectItem>)}</SelectContent></Select></div><div><Label>الطالب</Label><Select value={studentId} onValueChange={setStudentId}><SelectTrigger className="mt-2"><SelectValue/></SelectTrigger><SelectContent><SelectItem value="all">كل الطلاب</SelectItem>{students.map(s=><SelectItem key={s.id} value={s.id}>{s.full_name}</SelectItem>)}</SelectContent></Select></div></div>
+    <div className="mb-5 grid gap-3 rounded-lg border bg-card p-4 md:grid-cols-3"><div><Label>نوع التقرير</Label><Select value={kind} onValueChange={v=>setKind(v as ReportKind)}><SelectTrigger className="mt-2"><SelectValue/></SelectTrigger><SelectContent>{Object.entries(labels).map(([v,l])=><SelectItem key={v} value={v}>{l}</SelectItem>)}</SelectContent></Select></div>{kind==="teacher-custom"&&<div><Label>الصف</Label><Select value={gradeId} onValueChange={v=>{setGradeId(v);setClassId("all")}}><SelectTrigger className="mt-2"><SelectValue/></SelectTrigger><SelectContent><SelectItem value="all">كل الصفوف</SelectItem>{grades.map(g=><SelectItem key={g.id} value={g.id}>{g.name}</SelectItem>)}</SelectContent></Select></div>}<div><Label>الفصل</Label><Select value={classId} onValueChange={v=>{setClassId(v);setStudentId("all")}}><SelectTrigger className="mt-2"><SelectValue/></SelectTrigger><SelectContent><SelectItem value="all">كل الفصول</SelectItem>{filteredClasses.map(c=><SelectItem key={c.id} value={c.id}>{c.name}</SelectItem>)}</SelectContent></Select></div>{kind!=="teacher-custom"&&<div><Label>الطالب</Label><Select value={studentId} onValueChange={setStudentId}><SelectTrigger className="mt-2"><SelectValue/></SelectTrigger><SelectContent><SelectItem value="all">كل الطلاب</SelectItem>{students.map(s=><SelectItem key={s.id} value={s.id}>{s.full_name}</SelectItem>)}</SelectContent></Select></div>}{kind==="teacher-custom"&&<div><Label>بحث باسم المعلم</Label><input className="mt-2 h-9 w-full rounded-md border bg-background px-2" value={teacherSearch} onChange={e=>setTeacherSearch(e.target.value)} placeholder="اسم المعلم"/></div>}</div>
     <div className="mb-4 flex flex-wrap items-center gap-2"><Button onClick={excel}><FileSpreadsheet/> Excel</Button><Button variant="outline" onClick={pdf}><FileDown/> PDF</Button><Button variant="outline" onClick={()=>window.print()}><Printer/> طباعة</Button>{monthly?<><Label>الشهر</Label><input type="month" className="h-9 rounded-md border bg-background px-2" value={month} onChange={e=>setMonth(e.target.value)}/><span className="text-sm text-muted-foreground">{termLabel(month)}</span></>:<><Label>من تاريخ</Label><input type="date" className="h-9 rounded-md border bg-background px-2" value={from} onChange={e=>setFrom(e.target.value)}/><Label>إلى تاريخ</Label><input type="date" className="h-9 rounded-md border bg-background px-2" value={to} onChange={e=>setTo(e.target.value)}/></>}<span className="mr-auto font-bold">{report.total}</span></div>
     <DataTable headers={report.headers} rows={report.rows}/>
   </Module>;
