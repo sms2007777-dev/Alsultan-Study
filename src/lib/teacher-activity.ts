@@ -86,13 +86,14 @@ export async function getTeacherActivityData() {
     return row;
   };
 
-  const bump = (id: string, key: keyof TeacherMonthly, date: string | null | undefined) => {
+  // المخالفات والإحالات تظهر كأرقام للمتابعة والتنظيم فقط ولا تدخل في الإجمالي أو الترتيب
+  const bump = (id: string, key: keyof TeacherMonthly, date: string | null | undefined, countInTotal = true) => {
     const month = monthKey(date);
     if (!month) return;
     const map = months.get(id)!;
     const entry = map.get(month) ?? { month, attendance: 0, lateness: 0, permits: 0, positives: 0, violations: 0, cases: 0, total: 0 };
     if (key !== "month") entry[key] = (entry[key] as number) + 1;
-    entry.total += 1;
+    if (countInTotal) entry.total += 1;
     map.set(month, entry);
     const row = rows.get(id)!;
     const iso = String(date);
