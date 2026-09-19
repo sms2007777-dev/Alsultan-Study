@@ -100,6 +100,24 @@ export function TeacherActivityPanel({ embedded = false }: { embedded?: boolean 
   if (query.isLoading) return <Loading />;
 
   const body = <>
+    {meRow && <div className="mb-5 rounded-xl border-2 border-primary/40 bg-primary/5 p-5 shadow-[var(--shadow-card)]">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <p className="text-sm text-muted-foreground">انعكاس عملياتك في المنصة</p>
+          <h3 className="mt-1 text-lg font-black">{meRow.name}</h3>
+          <p className="mt-0.5 text-xs text-muted-foreground">{meRow.role} · ترتيبك {meRank} من {rows.length} · نسبة تفاعلك {meRow.share}%{month !== "all" ? ` · ${monthLabel(month)}` : ""}</p>
+        </div>
+        <div className="text-center">
+          <p className="text-xs text-muted-foreground">إجمالي عملياتك</p>
+          <p className="text-3xl font-black text-primary">{meRow.total}</p>
+        </div>
+      </div>
+      <div className="mt-4 grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-6">
+        {[["الحضور والغياب", meRow.attendance], ["التأخر", meRow.lateness], ["الاستئذان", meRow.permits], ["التحفيز", meRow.positives], ["المخالفات", meRow.violations], ["الإحالات", meRow.cases]].map(([label, value]) =>
+          <div key={String(label)} className="rounded-lg border border-border/60 bg-card p-3 text-center"><p className="text-[11px] text-muted-foreground">{label}</p><p className="mt-1 text-xl font-black">{value}</p></div>)}
+      </div>
+    </div>}
+
     <div className="mb-5 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
       {[["إجمالي العمليات", totals.total], ["الحضور والغياب", totals.attendance], ["التحفيز", totals.positives], ["المخالفات والاستئذان", totals.violations + totals.permits]].map(([label, value]) =>
         <div key={String(label)} className="rounded-xl border border-border/70 bg-card p-5 shadow-[var(--shadow-card)]"><p className="text-sm text-muted-foreground">{label}</p><p className="mt-2 text-2xl font-black">{value}</p></div>)}
