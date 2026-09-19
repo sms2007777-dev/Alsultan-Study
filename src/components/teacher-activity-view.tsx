@@ -85,8 +85,8 @@ export function TeacherActivityPanel({ embedded = false }: { embedded?: boolean 
     summary: [
       `عدد المنسوبين المتفاعلين: ${rows.length}`,
       `إجمالي العمليات: ${totals.total}`,
-      `الحضور والغياب: ${totals.attendance} · التأخر: ${totals.lateness} · الاستئذان: ${totals.permits}`,
-      `التحفيز: ${totals.positives} · المخالفات: ${totals.violations}`,
+      `الحضور والغياب: ${totals.attendance} · التأخر: ${totals.lateness} · الاستئذان: ${totals.permits} · التحفيز: ${totals.positives}`,
+      `المخالفات والإحالات تظهر للمتابعة والتنظيم فقط ولا تدخل في الإجمالي أو الترتيب`,
       top ? `الأعلى تفاعلاً: ${top.name} (${top.total} عملية · ${top.share}%)` : "لا توجد بيانات",
     ],
   };
@@ -131,13 +131,16 @@ export function TeacherActivityPanel({ embedded = false }: { embedded?: boolean 
         </div>
       </div>
       <div className="mt-4 grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-6">
-        {[["الحضور والغياب", meRow.attendance], ["التأخر", meRow.lateness], ["الاستئذان", meRow.permits], ["التحفيز", meRow.positives], ["المخالفات", meRow.violations], ["الإحالات", meRow.cases]].map(([label, value]) =>
+        {[["الحضور والغياب", meRow.attendance], ["التأخر", meRow.lateness], ["الاستئذان", meRow.permits], ["التحفيز", meRow.positives]].map(([label, value]) =>
           <div key={String(label)} className="rounded-lg border border-border/60 bg-card p-3 text-center"><p className="text-[11px] text-muted-foreground">{label}</p><p className="mt-1 text-xl font-black">{value}</p></div>)}
+        {[["المخالفات", meRow.violations], ["الإحالات", meRow.cases]].map(([label, value]) =>
+          <div key={String(label)} className="rounded-lg border border-dashed border-border/70 bg-muted/40 p-3 text-center"><p className="text-[11px] text-muted-foreground">{label} (للمتابعة)</p><p className="mt-1 text-xl font-black">{value}</p></div>)}
       </div>
+      <p className="mt-3 text-[11px] text-muted-foreground">المخالفات والإحالات تظهر كأرقام للمتابعة والتنظيم فقط ولا تدخل في إجمالي العمليات ولا في الترتيب.</p>
     </div>}
 
     <div className="mb-5 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-      {[["إجمالي العمليات", totals.total], ["الحضور والغياب", totals.attendance], ["التحفيز", totals.positives], ["المخالفات والاستئذان", totals.violations + totals.permits]].map(([label, value]) =>
+      {[["إجمالي العمليات", totals.total], ["الحضور والغياب", totals.attendance], ["التحفيز", totals.positives], ["المخالفات (للمتابعة)", totals.violations]].map(([label, value]) =>
         <div key={String(label)} className="rounded-xl border border-border/70 bg-card p-5 shadow-[var(--shadow-card)]"><p className="text-sm text-muted-foreground">{label}</p><p className="mt-2 text-2xl font-black">{value}</p></div>)}
     </div>
 

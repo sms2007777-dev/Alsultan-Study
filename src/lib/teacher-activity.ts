@@ -86,13 +86,14 @@ export async function getTeacherActivityData() {
     return row;
   };
 
-  const bump = (id: string, key: keyof TeacherMonthly, date: string | null | undefined) => {
+  // المخالفات والإحالات تظهر كأرقام للمتابعة والتنظيم فقط ولا تدخل في الإجمالي أو الترتيب
+  const bump = (id: string, key: keyof TeacherMonthly, date: string | null | undefined, countInTotal = true) => {
     const month = monthKey(date);
     if (!month) return;
     const map = months.get(id)!;
     const entry = map.get(month) ?? { month, attendance: 0, lateness: 0, permits: 0, positives: 0, violations: 0, cases: 0, total: 0 };
     if (key !== "month") entry[key] = (entry[key] as number) + 1;
-    entry.total += 1;
+    if (countInTotal) entry.total += 1;
     map.set(month, entry);
     const row = rows.get(id)!;
     const iso = String(date);
@@ -103,17 +104,17 @@ export async function getTeacherActivityData() {
   for (const r of lateness.data ?? []) { const row = ensure(r.recorded_by); if (row) { row.lateness += 1; bump(row.id, "lateness", r.late_date); } }
   for (const r of permits.data ?? []) { const row = ensure(r.recorded_by); if (row) { row.permits += 1; bump(row.id, "permits", r.entry_date); } }
   for (const r of positives.data ?? []) { const row = ensure(r.awarded_by); if (row) { row.positives += 1; row.positivePoints += r.points ?? 0; bump(row.id, "positives", r.occurred_on); } }
-  for (const r of violations.data ?? []) { const row = ensure(r.reported_by); if (row) { row.violations += 1; bump(row.id, "violations", r.occurred_at); } }
+  for (const r of violations.data ?? []) { const row = ensure(r.reported_by); if (row) { row.violations += 1; bump(row.id, "violations", r.occurred_at, false); } }
   for (const r of cases.data ?? []) {
     const row = ensure(r.referred_by);
-    if (row) { row.cases += 1; bump(row.id, "cases", r.created_at); }
+    if (row) { row.cases += 1; bump(row.id, "cases", r.created_at, false); }
     const owner = ensure(r.assigned_to);
     if (owner && ["resolved", "closed"].includes(r.status)) owner.casesDone += 1;
   }
   for (const r of actions.data ?? []) { const row = ensure(r.actor_id); if (row) row.casesDone += 1; }
 
   const list = [...rows.values()].map((row) => {
-    row.total = row.attendance + row.lateness + row.permits + row.positives + row.violations + row.cases;
+    row.total = row.attendance + row.lateness + row.permits + row.positives;
     row.monthly = [...(months.get(row.id)?.values() ?? [])].sort((a, b) => a.month.localeCompare(b.month));
     return row;
   });
