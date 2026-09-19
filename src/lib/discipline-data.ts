@@ -26,22 +26,33 @@ export type DisciplineSource = {
   classes: ClassRow[];
   attendance: (AttendanceAnalyticsRow & { id: string })[];
   violations: ViolationRow[];
+  /** تاريخ بداية الاحتساب وفق الأسبوع المختار في الإعدادات (إن وُجد) */
+  startWeekDate: string | null;
+  startWeekLabel: string | null;
 };
 
 export async function getDisciplineSource(): Promise<DisciplineSource> {
-  const [students, classes, attendance, violations] = await Promise.all([
+  const [students, classes, attendance, violations, school, weeks] = await Promise.all([
     supabase.from("students").select("id,full_name,student_number,class_id,status").eq("status", "active"),
     supabase.from("classes").select("id,name,grades(name)").order("name"),
     fetchAllRows((from, to) => supabase.from("attendance").select("id,student_id,class_id,attendance_date,status,absence_type,period_number,is_cancelled").eq("is_cancelled", false).range(from, to)),
     fetchAllRows((from, to) => supabase.from("behavior_violations").select("id,student_id,occurred_at,is_cancelled").eq("is_cancelled", false).range(from, to)),
+    supabase.from("schools").select("discipline_start_week").limit(1).maybeSingle(),
+    supabase.from("school_weeks").select("week_number,label,starts_on").order("week_number"),
   ]);
   const error = [students, classes, attendance, violations].find((r) => r.error)?.error;
   if (error) throw error;
+  const startWeekNumber = (school.data as { discipline_start_week: number | null } | null)?.discipline_start_week ?? null;
+  const startWeek = startWeekNumber
+    ? (weeks.data ?? []).find((w) => w.week_number === startWeekNumber) ?? null
+    : null;
   return {
     students: (students.data ?? []) as StudentRow[],
     classes: sortGradeNames((classes.data ?? []) as unknown as ClassRow[], (c) => c.grades?.name),
     attendance: (attendance.data ?? []) as (AttendanceAnalyticsRow & { id: string })[],
     violations: (violations.data ?? []) as ViolationRow[],
+    startWeekDate: startWeek?.starts_on ?? null,
+    startWeekLabel: startWeek?.label ?? null,
   };
 }
 
