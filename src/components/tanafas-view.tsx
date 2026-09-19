@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { FileDown, FileSpreadsheet, Plus, Printer, Search, Settings2, Sparkles, Trash2 } from "lucide-react";
 import { toast } from "sonner";
@@ -713,26 +713,25 @@ function QuickContentBuilder({ data, userId, editing, onCancelEdit, onSaved }: {
   const [indicators, setIndicators] = useState<{ id?: string; title: string }[]>([{ title: "" }]);
   const [points, setPoints] = useState(5);
   const [saving, setSaving] = useState(false);
-  const [loadedId, setLoadedId] = useState<string | null>(null);
+  const formRef = useRef<HTMLElement | null>(null);
 
-  // تحميل السجل المحفوظ عند الضغط على «تعديل»
-  if (editing && editing.id !== loadedId) {
-    setLoadedId(editing.id);
+  // تحميل السجل المحفوظ عند الضغط على «تعديل» ثم الانتقال إلى النموذج
+  useEffect(() => {
+    if (!editing) return;
     setGradeId(editing.gradeId);
     setSubjectId(editing.subjectId);
     setSubdomainName(editing.subdomainName);
     setOutcomeTitle(editing.title);
-    setIndicators(editing.indicators.map((row) => ({ id: row.id, title: row.title })));
+    setIndicators(editing.indicators.length ? editing.indicators.map((row) => ({ id: row.id, title: row.title })) : [{ title: "" }]);
     setPoints(editing.points);
-  }
-  if (!editing && loadedId) setLoadedId(null);
+    formRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+  }, [editing]);
 
   function reset() {
     setSubdomainName("");
     setOutcomeTitle("");
     setIndicators([{ title: "" }]);
     setPoints(5);
-    setLoadedId(null);
   }
 
 
