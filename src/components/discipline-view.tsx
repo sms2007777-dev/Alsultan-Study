@@ -158,10 +158,10 @@ export function DisciplineView() {
 
         <TabsContent value="classes" className="mt-5 space-y-5">
           <div className="grid gap-3 md:grid-cols-3">
-            {result.classes.slice(0, 3).map((c, i) => <Podium key={c.classId} rank={i} title={`${c.gradeName} / ${c.className}`} rate={c.disciplineRate} caption={`${c.studentCount} طالبًا — ${c.absenceDays} يوم غياب`} />)}
+            {result.classes.slice(0, 3).map((c, i) => <Podium key={c.classId} rank={i} title={`${c.gradeName} / ${c.className}`} rate={c.disciplineRate} caption={`${c.studentCount} طالبًا — ${c.absenceDays} يوم غياب — ${c.violations} مخالفة`} detail={`الحضور ${c.attendanceScore}/50 · السلوك ${c.behaviorScore}/50`} />)}
           </div>
           <DataTable
-            headers={["المركز", "الصف والفصل", "عدد الطلاب", "أيام الغياب الكامل", "نسبة الغياب", "نسبة الانضباط", "مستوى الانضباط"]}
+            headers={["المركز", "الصف والفصل", "عدد الطلاب", "أيام الغياب الكامل", "عدد المخالفات", "نسبة الحضور", "مؤشر الحضور /50", "مؤشر السلوك /50", "مؤشر الانضباط /100", "مستوى الانضباط"]}
             rows={result.classes.map((c, i) => {
               const level = disciplineLevel(c.disciplineRate);
               return [
@@ -169,8 +169,11 @@ export function DisciplineView() {
                 `${c.gradeName} / ${c.className}`,
                 c.studentCount,
                 c.absenceDays,
-                `${c.absenceRate}%`,
-                <span key="d" className="font-black">{c.disciplineRate}%</span>,
+                c.violations,
+                `${c.attendanceRate}%`,
+                c.attendanceScore,
+                c.behaviorScore,
+                <span key="d" className="font-black">{c.disciplineRate}</span>,
                 <Badge key="l" className={level.tone}>{level.icon} {level.label}</Badge>,
               ];
             })}
@@ -179,10 +182,10 @@ export function DisciplineView() {
 
         <TabsContent value="students" className="mt-5 space-y-5">
           <div className="grid gap-3 md:grid-cols-3">
-            {result.students.slice(0, 3).map((s, i) => <Podium key={s.studentId} rank={i} title={s.studentName} rate={s.disciplineRate} caption={`${s.gradeName} / ${s.className} — ${s.absenceDays} يوم غياب`} />)}
+            {result.students.slice(0, 3).map((s, i) => <Podium key={s.studentId} rank={i} title={s.studentName} rate={s.disciplineRate} caption={`${s.gradeName} / ${s.className} — ${s.absenceDays} يوم غياب — ${s.violations} مخالفة`} detail={`الحضور ${s.attendanceScore}/50 · السلوك ${s.behaviorScore}/50`} />)}
           </div>
           <DataTable
-            headers={["المركز", "اسم الطالب", "الصف والفصل", "أيام الغياب الكامل", "نسبة الحضور", "نسبة الانضباط", "مستوى الانضباط"]}
+            headers={["المركز", "اسم الطالب", "الصف والفصل", "أيام الغياب الكامل", "عدد المخالفات", "نسبة الحضور", "مؤشر الحضور /50", "مؤشر السلوك /50", "مؤشر الانضباط /100", "مستوى الانضباط"]}
             rows={result.students.map((s, i) => {
               const level = disciplineLevel(s.disciplineRate);
               return [
@@ -190,8 +193,11 @@ export function DisciplineView() {
                 s.studentName,
                 `${s.gradeName} / ${s.className}`,
                 s.absenceDays,
+                s.violations,
                 `${s.attendanceRate}%`,
-                <span key="d" className="font-black">{s.disciplineRate}%</span>,
+                s.attendanceScore,
+                s.behaviorScore,
+                <span key="d" className="font-black">{s.disciplineRate}</span>,
                 <Badge key="l" className={level.tone}>{level.icon} {level.label}</Badge>,
               ];
             })}
@@ -201,12 +207,13 @@ export function DisciplineView() {
   </Module>;
 }
 
-function Podium({ rank, title, rate, caption }: { rank: number; title: string; rate: number; caption: string }) {
+function Podium({ rank, title, rate, caption, detail }: { rank: number; title: string; rate: number; caption: string; detail?: string }) {
   const level = disciplineLevel(rate);
   return <div className={`rounded-xl border p-5 text-center ${rank === 0 ? "border-primary bg-primary/5" : ""}`}>
     <p className="text-3xl">{medals[rank]}</p>
     <p className="mt-2 truncate font-black">{title}</p>
-    <p className="mt-1 text-3xl font-black text-primary">{rate}%</p>
+    <p className="mt-1 text-3xl font-black text-primary">{rate}<span className="text-base text-muted-foreground"> / 100</span></p>
+    {detail && <p className="mt-1 text-xs font-semibold text-muted-foreground">{detail}</p>}
     <p className="mt-1 text-xs text-muted-foreground">{caption}</p>
     <Badge className={`mt-3 ${level.tone}`}>{level.icon ? `${level.icon} ` : ""}{level.label}</Badge>
   </div>;
