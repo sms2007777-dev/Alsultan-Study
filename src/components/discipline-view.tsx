@@ -33,18 +33,21 @@ export function DisciplineSummaryCard({ onOpen }: { onOpen?: () => void }) {
     </div>
     {isLoading ? <p className="mt-3 text-sm text-muted-foreground">جارٍ الحساب…</p> : <>
       <div className="mt-3 flex items-end gap-3">
-        <p className="text-4xl font-black">{result.totals.disciplineRate}%</p>
+        <p className="text-4xl font-black">{result.totals.disciplineRate}<span className="text-lg font-bold text-muted-foreground"> / 100</span></p>
         <Badge className={level.tone}>{level.icon} {level.label}</Badge>
       </div>
       <div className="mt-4 grid grid-cols-2 gap-3 text-sm md:grid-cols-3">
+        <Stat label="مؤشر الحضور (من 50)" value={result.totals.attendanceScore} />
+        <Stat label="مؤشر السلوك (من 50)" value={result.totals.behaviorScore} />
         <Stat label="إجمالي الطلاب" value={result.totals.students} />
         <Stat label="أيام الغياب الكامل" value={result.totals.absenceDays} />
+        <Stat label="عدد المخالفات" value={result.totals.violations} />
         <Stat label="طلاب بلا غياب" value={result.totals.cleanStudents} />
-        <Stat label="فصول بانضباط 100%" value={result.totals.perfectClasses} />
-        <Stat label="أكثر فصل انضباطًا" value={result.totals.topClass ? `${result.totals.topClass.gradeName} / ${result.totals.topClass.className}` : "—"} />
-        <Stat label="أكثر الطلاب انضباطًا" value={result.totals.topStudents[0]?.studentName ?? "—"} />
+        <Stat label="🥇 أعلى فصل" value={result.totals.topClass ? `${result.totals.topClass.gradeName} / ${result.totals.topClass.className}` : "—"} />
+        <Stat label="🥇 أعلى طالب" value={result.totals.topStudents[0]?.studentName ?? "—"} />
+        <Stat label="فصول بمؤشر 100" value={result.totals.perfectClasses} />
       </div>
-      <p className="mt-3 text-xs text-muted-foreground">المؤشر يعتمد على غياب اليوم الكامل فقط خلال {periodLabels.month} ({result.schoolDays} يوم دراسي فعلي).</p>
+      <p className="mt-3 text-xs text-muted-foreground">المؤشر من 100 نقطة = الحضور (50) + السلوك (50) خلال {periodLabels.month} ({result.schoolDays} يوم دراسي فعلي).</p>
     </>}
   </div>;
 }
@@ -82,16 +85,18 @@ export function DisciplineView() {
       title: "تقرير مستوى الانضباط المدرسي",
       schoolName: context.data?.school?.name ?? null,
       academicYear: context.data?.school?.academic_year_label ?? null,
-      subtitle: `${periodLabels[period]} — أيام دراسية فعلية: ${result.schoolDays} — المؤشر يعتمد على غياب اليوم الكامل فقط`,
-      headers: ["المركز", "الصف / الفصل", "عدد الطلاب", "أيام الغياب الكامل", "نسبة الغياب", "نسبة الانضباط", "المستوى"],
-      rows: result.classes.map((c, i) => [i + 1, `${c.gradeName} / ${c.className}`, c.studentCount, c.absenceDays, `${c.absenceRate}%`, `${c.disciplineRate}%`, disciplineLevel(c.disciplineRate).label]),
+      subtitle: `${periodLabels[period]} — أيام دراسية فعلية: ${result.schoolDays} — المؤشر من 100 = الحضور (50) + السلوك (50)`,
+      headers: ["المركز", "الصف / الفصل", "عدد الطلاب", "أيام الغياب الكامل", "عدد المخالفات", "نسبة الحضور", "مؤشر الحضور /50", "مؤشر السلوك /50", "مؤشر الانضباط /100", "المستوى"],
+      rows: result.classes.map((c, i) => [i + 1, `${c.gradeName} / ${c.className}`, c.studentCount, c.absenceDays, c.violations, `${c.attendanceRate}%`, c.attendanceScore, c.behaviorScore, c.disciplineRate, disciplineLevel(c.disciplineRate).label]),
       summary: [
-        `نسبة الانضباط العامة للمدرسة: ${result.totals.disciplineRate}%`,
+        `مؤشر الانضباط العام للمدرسة: ${result.totals.disciplineRate} من 100 (الحضور ${result.totals.attendanceScore}/50 + السلوك ${result.totals.behaviorScore}/50)`,
         `إجمالي الطلاب: ${result.totals.students}`,
         `إجمالي أيام الغياب الكامل: ${result.totals.absenceDays}`,
+        `إجمالي المخالفات: ${result.totals.violations}`,
         `طلاب بلا غياب كامل: ${result.totals.cleanStudents}`,
-        `فصول بانضباط 100%: ${result.totals.perfectClasses}`,
-        `أفضل الطلاب انضباطًا: ${result.totals.topStudents.map((s) => s.studentName).join("، ") || "—"}`,
+        `فصول بمؤشر 100: ${result.totals.perfectClasses}`,
+        `🥇 الفصل الأعلى انضباطًا: ${result.totals.topClass ? `${result.totals.topClass.gradeName} / ${result.totals.topClass.className} (${result.totals.topClass.disciplineRate})` : "—"}`,
+        `🥇 الطلاب الأعلى انضباطًا: ${result.totals.topStudents.map((s) => `${s.studentName} (${s.disciplineRate})`).join("، ") || "—"}`,
       ],
     };
   }
@@ -100,7 +105,7 @@ export function DisciplineView() {
 
   return <Module
     title="🏆 لوحة الانضباط المدرسي"
-    subtitle="قياس عادل للانضباط يعتمد على غياب اليوم الكامل فقط — لا يدخل فيه غياب الحصص أو التأخر أو الاستئذان."
+    subtitle="المؤشر من 100 نقطة = مؤشر الحضور (50) + مؤشر السلوك (50). الحضور يعتمد على غياب اليوم الكامل فقط، والسلوك على المخالفات المسجلة. أي يوم دراسي بلا تسجيل غياب يُحتسب حضورًا تلقائيًا، وتقارَن الفصول بالمتوسطات لا بالأعداد."
     actions={<>
       <Button variant="outline" onClick={() => printOfficialReport(reportOptions())}><Printer className="size-4" /> طباعة</Button>
       <Button onClick={() => downloadOfficialReport(reportOptions())}><FileDown className="size-4" /> تقرير PDF</Button>
@@ -153,10 +158,10 @@ export function DisciplineView() {
 
         <TabsContent value="classes" className="mt-5 space-y-5">
           <div className="grid gap-3 md:grid-cols-3">
-            {result.classes.slice(0, 3).map((c, i) => <Podium key={c.classId} rank={i} title={`${c.gradeName} / ${c.className}`} rate={c.disciplineRate} caption={`${c.studentCount} طالبًا — ${c.absenceDays} يوم غياب`} />)}
+            {result.classes.slice(0, 3).map((c, i) => <Podium key={c.classId} rank={i} title={`${c.gradeName} / ${c.className}`} rate={c.disciplineRate} caption={`${c.studentCount} طالبًا — ${c.absenceDays} يوم غياب — ${c.violations} مخالفة`} detail={`الحضور ${c.attendanceScore}/50 · السلوك ${c.behaviorScore}/50`} />)}
           </div>
           <DataTable
-            headers={["المركز", "الصف والفصل", "عدد الطلاب", "أيام الغياب الكامل", "نسبة الغياب", "نسبة الانضباط", "مستوى الانضباط"]}
+            headers={["المركز", "الصف والفصل", "عدد الطلاب", "أيام الغياب الكامل", "عدد المخالفات", "نسبة الحضور", "مؤشر الحضور /50", "مؤشر السلوك /50", "مؤشر الانضباط /100", "مستوى الانضباط"]}
             rows={result.classes.map((c, i) => {
               const level = disciplineLevel(c.disciplineRate);
               return [
@@ -164,8 +169,11 @@ export function DisciplineView() {
                 `${c.gradeName} / ${c.className}`,
                 c.studentCount,
                 c.absenceDays,
-                `${c.absenceRate}%`,
-                <span key="d" className="font-black">{c.disciplineRate}%</span>,
+                c.violations,
+                `${c.attendanceRate}%`,
+                c.attendanceScore,
+                c.behaviorScore,
+                <span key="d" className="font-black">{c.disciplineRate}</span>,
                 <Badge key="l" className={level.tone}>{level.icon} {level.label}</Badge>,
               ];
             })}
@@ -174,10 +182,10 @@ export function DisciplineView() {
 
         <TabsContent value="students" className="mt-5 space-y-5">
           <div className="grid gap-3 md:grid-cols-3">
-            {result.students.slice(0, 3).map((s, i) => <Podium key={s.studentId} rank={i} title={s.studentName} rate={s.disciplineRate} caption={`${s.gradeName} / ${s.className} — ${s.absenceDays} يوم غياب`} />)}
+            {result.students.slice(0, 3).map((s, i) => <Podium key={s.studentId} rank={i} title={s.studentName} rate={s.disciplineRate} caption={`${s.gradeName} / ${s.className} — ${s.absenceDays} يوم غياب — ${s.violations} مخالفة`} detail={`الحضور ${s.attendanceScore}/50 · السلوك ${s.behaviorScore}/50`} />)}
           </div>
           <DataTable
-            headers={["المركز", "اسم الطالب", "الصف والفصل", "أيام الغياب الكامل", "نسبة الحضور", "نسبة الانضباط", "مستوى الانضباط"]}
+            headers={["المركز", "اسم الطالب", "الصف والفصل", "أيام الغياب الكامل", "عدد المخالفات", "نسبة الحضور", "مؤشر الحضور /50", "مؤشر السلوك /50", "مؤشر الانضباط /100", "مستوى الانضباط"]}
             rows={result.students.map((s, i) => {
               const level = disciplineLevel(s.disciplineRate);
               return [
@@ -185,8 +193,11 @@ export function DisciplineView() {
                 s.studentName,
                 `${s.gradeName} / ${s.className}`,
                 s.absenceDays,
+                s.violations,
                 `${s.attendanceRate}%`,
-                <span key="d" className="font-black">{s.disciplineRate}%</span>,
+                s.attendanceScore,
+                s.behaviorScore,
+                <span key="d" className="font-black">{s.disciplineRate}</span>,
                 <Badge key="l" className={level.tone}>{level.icon} {level.label}</Badge>,
               ];
             })}
@@ -196,12 +207,13 @@ export function DisciplineView() {
   </Module>;
 }
 
-function Podium({ rank, title, rate, caption }: { rank: number; title: string; rate: number; caption: string }) {
+function Podium({ rank, title, rate, caption, detail }: { rank: number; title: string; rate: number; caption: string; detail?: string }) {
   const level = disciplineLevel(rate);
   return <div className={`rounded-xl border p-5 text-center ${rank === 0 ? "border-primary bg-primary/5" : ""}`}>
     <p className="text-3xl">{medals[rank]}</p>
     <p className="mt-2 truncate font-black">{title}</p>
-    <p className="mt-1 text-3xl font-black text-primary">{rate}%</p>
+    <p className="mt-1 text-3xl font-black text-primary">{rate}<span className="text-base text-muted-foreground"> / 100</span></p>
+    {detail && <p className="mt-1 text-xs font-semibold text-muted-foreground">{detail}</p>}
     <p className="mt-1 text-xs text-muted-foreground">{caption}</p>
     <Badge className={`mt-3 ${level.tone}`}>{level.icon ? `${level.icon} ` : ""}{level.label}</Badge>
   </div>;
