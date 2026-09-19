@@ -1674,6 +1674,7 @@ export type Database = {
           name: string
           phone: string | null
           primary_color: string
+          principal_name: string | null
           timezone: string
           updated_at: string
         }
@@ -1686,6 +1687,7 @@ export type Database = {
           name?: string
           phone?: string | null
           primary_color?: string
+          principal_name?: string | null
           timezone?: string
           updated_at?: string
         }
@@ -1698,6 +1700,7 @@ export type Database = {
           name?: string
           phone?: string | null
           primary_color?: string
+          principal_name?: string | null
           timezone?: string
           updated_at?: string
         }
