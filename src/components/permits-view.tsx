@@ -29,6 +29,7 @@ export function PermitsView({ userId }: { userId?: string | undefined }) {
   const [search, setSearch] = useState("");
   const [filterClass, setFilterClass] = useState("all");
   const [busy, setBusy] = useState(false);
+  const [selected, setSelected] = useState<string[]>([]);
 
   const students = useQuery({ queryKey: ["student-list"], queryFn: getStudentList });
   const classes = useQuery({ queryKey: ["class-list"], queryFn: getClassList });
