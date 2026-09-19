@@ -197,7 +197,7 @@ function RecordTab({ data, computed, userId }: { data: TanafasData; computed: Ta
 
   /** رصد الناتج كوحدة واحدة: تجميع كل مؤشرات الناتج لكل طالب */
   const doneRows = useMemo(() => {
-    const ids = new Set(data.indicators.filter((i) => i.outcome_id === outcomeId).map((i) => i.id));
+    const ids = new Set(indicatorId ? [indicatorId] : data.indicators.filter((i) => i.outcome_id === outcomeId).map((i) => i.id));
     const map = new Map<string, { ids: string[]; points: number }>();
     for (const a of data.achievements) {
       if (!ids.has(a.indicator_id)) continue;
