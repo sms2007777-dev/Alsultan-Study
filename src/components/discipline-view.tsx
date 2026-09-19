@@ -105,7 +105,7 @@ export function DisciplineView() {
 
   return <Module
     title="🏆 لوحة الانضباط المدرسي"
-    subtitle="قياس عادل للانضباط يعتمد على غياب اليوم الكامل فقط — لا يدخل فيه غياب الحصص أو التأخر أو الاستئذان."
+    subtitle="المؤشر من 100 نقطة = مؤشر الحضور (50) + مؤشر السلوك (50). الحضور يعتمد على غياب اليوم الكامل فقط، والسلوك على المخالفات المسجلة. أي يوم دراسي بلا تسجيل غياب يُحتسب حضورًا تلقائيًا، وتقارَن الفصول بالمتوسطات لا بالأعداد."
     actions={<>
       <Button variant="outline" onClick={() => printOfficialReport(reportOptions())}><Printer className="size-4" /> طباعة</Button>
       <Button onClick={() => downloadOfficialReport(reportOptions())}><FileDown className="size-4" /> تقرير PDF</Button>
