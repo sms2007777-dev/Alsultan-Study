@@ -134,11 +134,13 @@ function rankBy<T extends { disciplineRate: number; absenceDays: number; violati
 const avg = (values: number[]) => (values.length ? values.reduce((s, v) => s + v, 0) / values.length : 0);
 
 export function computeDiscipline(source: DisciplineSource | undefined, filters: DisciplineFilters): DisciplineResult {
-  const empty: DisciplineResult = { schoolDays: 0, classes: [], students: [], totals: { students: 0, absenceDays: 0, violations: 0, attendanceScore: 50, behaviorScore: 50, disciplineRate: 100, cleanStudents: 0, perfectClasses: 0, topClass: undefined, topStudents: [] } };
+  const empty: DisciplineResult = { schoolDays: 0, startWeekLabel: null, startWeekDate: null, classes: [], students: [], totals: { students: 0, absenceDays: 0, violations: 0, attendanceScore: 50, behaviorScore: 50, disciplineRate: 100, cleanStudents: 0, perfectClasses: 0, topClass: undefined, topStudents: [] } };
   if (!source) return empty;
 
   const start = periodStart(filters.period);
-  const startKey = start ? new Date(start.getTime() - start.getTimezoneOffset() * 60000).toISOString().slice(0, 10) : null;
+  const periodKey = start ? new Date(start.getTime() - start.getTimezoneOffset() * 60000).toISOString().slice(0, 10) : null;
+  // بداية الاحتساب = الأسبوع المختار في الإعدادات، وإن كانت الفترة المختارة أحدث فتُعتمد الأحدث
+  const startKey = [periodKey, source.startWeekDate].filter(Boolean).sort().pop() ?? null;
   const inRange = (date: string) => !startKey || date >= startKey;
 
   const classInfo = new Map(source.classes.map((c) => [c.id, { name: c.name, grade: c.grades?.name ?? "—" }]));
