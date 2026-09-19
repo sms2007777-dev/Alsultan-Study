@@ -9,7 +9,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { DataTable, Empty, Loading, Module } from "@/components/shared-ui";
-import { getTeacherActivityData, monthLabel, type TeacherActivityRow } from "@/lib/teacher-activity";
+import { getTeacherActivityData, monthLabel, staffRoleLabels, type TeacherActivityRow } from "@/lib/teacher-activity";
 import { getSchoolContext } from "@/lib/people-data";
 import { resolveCurrentUserId } from "@/lib/school-data";
 import { downloadOfficialReport, previewOfficialReport, printOfficialReport, type OfficialReportOptions } from "@/lib/official-pdf";
