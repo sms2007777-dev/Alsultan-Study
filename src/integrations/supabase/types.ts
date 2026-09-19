@@ -1761,6 +1761,7 @@ export type Database = {
           academic_year_label: string
           address: string | null
           created_at: string
+          discipline_start_week: number | null
           id: string
           logo_path: string | null
           name: string
@@ -1774,6 +1775,7 @@ export type Database = {
           academic_year_label?: string
           address?: string | null
           created_at?: string
+          discipline_start_week?: number | null
           id?: string
           logo_path?: string | null
           name?: string
@@ -1787,6 +1789,7 @@ export type Database = {
           academic_year_label?: string
           address?: string | null
           created_at?: string
+          discipline_start_week?: number | null
           id?: string
           logo_path?: string | null
           name?: string
