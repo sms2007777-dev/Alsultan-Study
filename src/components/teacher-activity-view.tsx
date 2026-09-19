@@ -118,7 +118,7 @@ export function TeacherActivityPanel({ embedded = false }: { embedded?: boolean 
         <div>
           <p className="text-sm text-muted-foreground">انعكاس عملياتك في المنصة</p>
           <h3 className="mt-1 text-lg font-black">{meRow.name}</h3>
-          <p className="mt-0.5 text-xs text-muted-foreground">{meRow.role} · ترتيبك {meRank} من {rows.length} · نسبة تفاعلك {meRow.share}%{month !== "all" ? ` · ${monthLabel(month)}` : ""}</p>
+          <p className="mt-0.5 text-xs text-muted-foreground">{[meRow.role, meRank ? `ترتيبك ${meRank} من ${rows.length}` : "لا توجد عمليات مسجلة بعد", `نسبة تفاعلك ${meRow.share}%`, month !== "all" ? monthLabel(month) : ""].filter(Boolean).join(" · ")}</p>
         </div>
         <div className="text-center">
           <p className="text-xs text-muted-foreground">إجمالي عملياتك</p>
