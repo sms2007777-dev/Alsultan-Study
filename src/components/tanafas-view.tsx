@@ -187,7 +187,9 @@ function RecordTab({ data, computed, userId }: { data: TanafasData; computed: Ta
     .filter((i) => i.is_active && i.outcome_id === outcomeId)
     .sort((a, b) => a.order_index - b.order_index);
   const outcome = data.outcomes.find((o) => o.id === outcomeId);
-  const indicatorIds = indicators.map((i) => i.id);
+  const activeIndicator = indicators.find((i) => i.id === indicatorId) ?? null;
+  /** الرصد إما على مؤشر واحد محدد أو على كل مؤشرات الناتج */
+  const indicatorIds = activeIndicator ? [activeIndicator.id] : indicators.map((i) => i.id);
   const inGrade = data.students.filter((s) => s.class_id && s.grade_id === gradeId);
   const scopedStudents = gradeId && inGrade.length ? inGrade : data.students.filter((s) => s.class_id);
   const classes = [...new Map(scopedStudents.map((s) => [s.class_id ?? "", [s.grade_name, s.class_name].filter(Boolean).join(" / ")])).entries()]
