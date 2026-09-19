@@ -222,16 +222,21 @@ function RecordTab({ data, computed, userId }: { data: TanafasData; computed: Ta
     if (!userId) return;
     if (!outcome || !indicatorIds.length) { toast.error("اختر ناتج التعلم أولًا"); return; }
     if (!ids.length) { toast.error("حدد طالبًا واحدًا على الأقل"); return; }
-    if (ids.length > 1 && !(await confirmAction({ title: "رصد التقييم", description: `سيتم منح ${score} نقاط (${scoreLabels[score]}) لعدد ${ids.length} طالب على ناتج التعلم بجميع مؤشراته (${indicatorIds.length}).`, confirmLabel: "رصد الإنجاز", cancelLabel: "إلغاء" }))) return;
+    if (!Number.isFinite(score) || score <= 0) { toast.error("أدخل عدد نقاط صحيحًا أكبر من صفر"); return; }
+    const scopeLabel = activeIndicator ? `المؤشر: ${activeIndicator.title}` : `ناتج التعلم بجميع مؤشراته (${indicatorIds.length})`;
+    if (ids.length > 1 && !(await confirmAction({ title: "رصد التقييم", description: `سيتم منح ${score} نقطة${scoreLabels[score] ? ` (${scoreLabels[score]})` : ""} لعدد ${ids.length} طالب على ${scopeLabel}.`, confirmLabel: "رصد الإنجاز", cancelLabel: "إلغاء" }))) return;
     setSaving(true);
+    const students = ids.map((id) => ({ id, classId: data.students.find((s) => s.id === id)?.class_id ?? null }));
     const result = await runAction(
       {
-        key: `tanafas:${outcomeId}:${score}:${ids.join(",").slice(0, 60)}`,
+        key: `tanafas:${outcomeId}:${indicatorId}:${score}:${ids.join(",").slice(0, 60)}`,
         success: "تم رصد التقييم بنجاح",
         error: "تعذر رصد الإنجاز",
-        summary: [{ label: "ناتج التعلم", value: outcome.title }, { label: "عدد المؤشرات", value: indicatorIds.length }, { label: "عدد الطلاب", value: ids.length }, { label: "التقييم", value: `${score} — ${scoreLabels[score]}` }],
+        summary: [{ label: "ناتج التعلم", value: outcome.title }, { label: "نطاق الرصد", value: activeIndicator ? activeIndicator.title : `كل المؤشرات (${indicatorIds.length})` }, { label: "عدد الطلاب", value: ids.length }, { label: "النقاط", value: `${score}${scoreLabels[score] ? ` — ${scoreLabels[score]}` : ""}` }],
       },
-      () => awardOutcome({ indicatorIds, points: score, teacherId: userId, students: ids.map((id) => ({ id, classId: data.students.find((s) => s.id === id)?.class_id ?? null })) }),
+      () => activeIndicator
+        ? awardIndicator({ indicatorId: activeIndicator.id, points: score, teacherId: userId, overwrite: true, students })
+        : awardOutcome({ indicatorIds, points: score, teacherId: userId, students }),
     );
     setSaving(false);
     if (result.ok) { setSelected(new Set()); qc.invalidateQueries({ queryKey: ["tanafas"] }); }
