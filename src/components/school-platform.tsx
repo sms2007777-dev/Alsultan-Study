@@ -246,6 +246,18 @@ export function SchoolPlatform() {
   </div>;
 }
 
+/** لوحة التحفيز مع لوحة الانضباط كتبويب داخلها */
+function MotivationWithDiscipline() {
+  return <Tabs defaultValue="motivation" className="space-y-4">
+    <TabsList className="flex w-full flex-wrap gap-1">
+      <TabsTrigger value="motivation" className="flex-1">لوحة التحفيز</TabsTrigger>
+      <TabsTrigger value="discipline" className="flex-1">لوحة الانضباط</TabsTrigger>
+    </TabsList>
+    <TabsContent value="motivation"><MotivationBoardView /></TabsContent>
+    <TabsContent value="discipline"><DisciplineView /></TabsContent>
+  </Tabs>;
+}
+
 /** التقارير الشخصية والعامة في مكان واحد */
 function ReportsHub({ userId, roles, teacherName }: { userId?: string | undefined; roles: string[]; teacherName?: string | undefined }) {
   const canSeeGeneral = roles.some((r) => ["main_admin","principal","vice_principal","counselor","administrative_staff","activity_leader"].includes(r));
