@@ -249,6 +249,7 @@ export function NoAbsenceTab({ records, loading }: { records: AttendanceRecord[]
   const [gradeId, setGradeId] = useState("all");
   const [classId, setClassId] = useState("all");
   const [scope, setScope] = useState<"all" | "full" | "period">("all");
+  const [countFilter, setCountFilter] = useState("0");
   const [from, setFrom] = useState("");
   const [to, setTo] = useState("");
   const [search, setSearch] = useState("");
@@ -261,40 +262,47 @@ export function NoAbsenceTab({ records, loading }: { records: AttendanceRecord[]
   }, [classList]);
   const scopedClasses = gradeId === "all" ? classList : classList.filter((c) => c.grade_id === gradeId);
 
-  const absentIds = useMemo(() => {
-    const set = new Set<string>();
-    records.forEach((r) => {
-      if (r.is_cancelled || r.status === "present") return;
-      if (scope === "full" && isPeriod(r)) return;
-      if (scope === "period" && !isPeriod(r)) return;
-      if (from && r.attendance_date < from) return;
-      if (to && r.attendance_date > to) return;
-      set.add(r.student_id);
+  const absenceCounts = useMemo(() => {
+    const filtered = records.filter((r) => {
+      if (r.is_cancelled || r.status === "present") return false;
+      if (scope === "full" && isPeriod(r)) return false;
+      if (scope === "period" && !isPeriod(r)) return false;
+      if (from && r.attendance_date < from) return false;
+      if (to && r.attendance_date > to) return false;
+      return true;
     });
-    return set;
+    const logical = logicalAbsenceDays(filtered);
+    const map = new Map<string, number>();
+    for (const r of logical) map.set(r.student_id, (map.get(r.student_id) ?? 0) + 1);
+    return map;
   }, [records, scope, from, to]);
 
   const rows = useMemo(() => (students.data ?? []).filter((s) => {
     if (s.status && s.status !== "active") return false;
-    if (absentIds.has(s.id)) return false;
+    const count = absenceCounts.get(s.id) ?? 0;
+    if (count > 5) return false;
+    if (countFilter !== "all" && count !== Number(countFilter)) return false;
     if (classId !== "all" && s.class_id !== classId) return false;
     if (gradeId !== "all" && !scopedClasses.some((c) => c.id === s.class_id)) return false;
     const text = `${s.full_name} ${s.student_number ?? ""} ${s.classes?.name ?? ""}`;
     if (search && !text.includes(search.trim())) return false;
     return true;
-  }), [students.data, absentIds, classId, gradeId, scopedClasses, search]);
+  }).sort((a, b) => (absenceCounts.get(a.id) ?? 0) - (absenceCounts.get(b.id) ?? 0)), [students.data, absenceCounts, countFilter, classId, gradeId, scopedClasses, search]);
 
-  const scopeText = scope === "full" ? "بدون غياب يوم كامل" : scope === "period" ? "بدون غياب حصص" : "بدون أي غياب";
-  const headers = ["م", "الطالب", "رقم الطالب", "الصف", "الفصل", "الحالة"];
-  const exportRows = rows.map((s, i) => [i + 1, s.full_name, s.student_number ?? "—", s.classes?.grades?.name ?? "—", s.classes?.name ?? "—", scopeText] as (string | number)[]);
-  const summary = `عدد الطلاب ${scopeText}: ${rows.length} · الفترة: ${from || "البداية"} إلى ${to || "اليوم"}`;
+  const countOf = (id: string) => absenceCounts.get(id) ?? 0;
+  const countText = (n: number) => n === 0 ? "بدون غياب" : n === 1 ? "غياب يوم واحد" : n === 2 ? "غياب يومين" : `غياب ${n} أيام`;
+  const scopeText = scope === "full" ? "اليوم الكامل" : scope === "period" ? "الحصص" : "أي نوع";
+  const filterText = countFilter === "all" ? "من صفر حتى خمسة أيام" : countText(Number(countFilter));
+  const headers = ["م", "الطالب", "رقم الطالب", "الصف", "الفصل", "أيام الغياب", "الحالة"];
+  const exportRows = rows.map((s, i) => [i + 1, s.full_name, s.student_number ?? "—", s.classes?.grades?.name ?? "—", s.classes?.name ?? "—", countOf(s.id), countText(countOf(s.id))] as (string | number)[]);
+  const summary = `عدد الطلاب (${filterText} — غياب ${scopeText}): ${rows.length} · الفترة: ${from || "البداية"} إلى ${to || "اليوم"}`;
 
   async function pdf() {
     await downloadOfficialReport({
-      title: "تقرير الطلاب المنضبطين بدون غياب",
+      title: "تقرير الطلاب حسب أيام الغياب",
       schoolName: context.data?.school?.name ?? null,
       academicYear: context.data?.school?.academic_year_label ?? null,
-      subtitle: `${scopeText} — ${from || "البداية"} إلى ${to || "اليوم"}`,
+      subtitle: `${filterText} — غياب ${scopeText} — ${from || "البداية"} إلى ${to || "اليوم"}`,
       headers, rows: exportRows, summary: [summary],
     });
   }
