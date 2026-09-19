@@ -112,7 +112,15 @@ export function ViolationsView({ userId, canManage = false, roles = [] }: { user
           <div><Label>إلى تاريخ</Label><Input type="date" dir="ltr" className="mt-2" value={toDate} onChange={(e) => setToDate(e.target.value)} /></div>
           {hasViolationFilters && <div className="flex items-end"><Button variant="outline" size="sm" onClick={() => { setGradeFilter("all"); setClassFilter("all"); setStudentSearch(""); setFromDate(""); setToDate(""); }}><Trash2 className="size-4" />مسح التصفية</Button></div>}
         </div>
-        <DataTable headers={["النظام", "الدرجة", "وصف السلوك", "درجة الحسم", "مرة التكرار", "الحصة", "الطالب", "الحالة", "التاريخ", "الاعتماد", "إجراءات"]} rows={filteredRecords.map((r) => [
+        {deletableIds.length > 0 && <BulkDeleteBar
+          ids={selected.filter((id) => deletableIds.includes(id))} total={deletableIds.length}
+          onToggleAll={(checked) => setSelected(checked ? deletableIds : [])}
+          onClear={() => setSelected([])} noun="مخالفة"
+          onDelete={deleteViolationRecord}
+          invalidate={[["violation-records"], ["dashboard"], ["boards"], ["student-profile"], ["cancelled-records"]]} />}
+        <DataTable headers={[...(deletableIds.length > 0 ? ["تحديد"] : []), "النظام", "الدرجة", "وصف السلوك", "درجة الحسم", "مرة التكرار", "الحصة", "الطالب", "الحالة", "التاريخ", "الاعتماد", "إجراءات"]} rows={filteredRecords.map((r) => [
+          ...(deletableIds.length > 0 ? [<Checkbox key="s" aria-label="تحديد السجل" checked={selected.includes(r.id)}
+            onCheckedChange={(v) => setSelected((prev) => (v ? [...new Set([...prev, r.id])] : prev.filter((id) => id !== r.id)))} />] : []),
           r.violation_system ?? "داخل المدرسة",
           violationDegreeLabels[r.violation_degree ?? 1] ?? `الدرجة ${r.violation_degree ?? 1}`, r.category,
           r.deduction_points != null ? `حسم ${r.deduction_points} درجة` : "بدون حسم",

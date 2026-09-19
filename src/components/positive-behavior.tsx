@@ -195,8 +195,16 @@ export function PositiveModule({ userId, canManage = false, roles = [] }: { user
         {rows.length === 0
           ? <Empty title="لا توجد سجلات" subtitle="ابدأ بتسجيل السلوكيات الإيجابية لطلابك" />
           : <>
+            {deletableIds.length > 0 && <BulkDeleteBar
+              ids={selected.filter((id) => deletableIds.includes(id))} total={deletableIds.length}
+              onToggleAll={(checked) => setSelected(checked ? deletableIds : [])}
+              onClear={() => setSelected([])} noun="سلوك إيجابي"
+              onDelete={deletePositiveRecord}
+              invalidate={[["positive-records"], ["dashboard"], ["boards"], ["student-profile"], ["cancelled-records"]]} />}
             <div className="hidden md:block overflow-x-auto rounded-lg border">
-              <DataTable headers={["التاريخ", "الطالب", "الفصل", "السلوك", "الحصة", "النقاط", "المسجِّل", "مرفق", "الاعتماد", "إجراءات"]} rows={rows.map((r) => [
+              <DataTable headers={[...(deletableIds.length > 0 ? ["تحديد"] : []), "التاريخ", "الطالب", "الفصل", "السلوك", "الحصة", "النقاط", "المسجِّل", "مرفق", "الاعتماد", "إجراءات"]} rows={rows.map((r) => [
+                ...(deletableIds.length > 0 ? [<Checkbox key="s" aria-label="تحديد السجل" checked={selected.includes(r.id)}
+                  onCheckedChange={(v) => setSelected((prev) => (v ? [...new Set([...prev, r.id])] : prev.filter((id) => id !== r.id)))} />] : []),
                 formatDate(r.occurred_on), r.students?.full_name ?? "طالب",
                 r.students?.classes ? `${r.students.classes.grades?.name ?? ""} / ${r.students.classes.name}` : "—",
                 r.category, r.period_number ? `الحصة ${r.period_number}` : "—",
