@@ -96,9 +96,11 @@ export function RecordActions({ entity, id, isCancelled, canCancel, canRestore, 
   </>;
 }
 
-export function BulkDeleteBar({ entity, ids, total, onToggleAll, onClear, invalidate, noun = "سجل", mode = "admin" }: {
-  entity: RecordEntity; ids: string[]; total: number;
+export function BulkDeleteBar({ entity, ids, total, onToggleAll, onClear, invalidate, noun = "سجل", mode = "admin", onDelete }: {
+  entity?: RecordEntity; ids: string[]; total: number;
   onToggleAll: (checked: boolean) => void; onClear: () => void; invalidate: string[][]; noun?: string; mode?: "admin" | "self";
+  /** دالة حذف مخصصة لكل سجل (تتجاوز حذف المدير/الذات الافتراضي) */
+  onDelete?: (id: string) => Promise<void>;
 }) {
   const qc = useQueryClient();
   const [busy, setBusy] = useState(false);
@@ -107,7 +109,9 @@ export function BulkDeleteBar({ entity, ids, total, onToggleAll, onClear, invali
   async function removeSelected() {
     if (!ids.length) return;
     let why: string | null = null;
-    if (mode === "self") {
+    if (onDelete) {
+      if (!(await confirmAction({ destructive: true, title: `سيتم حذف ${ids.length} ${noun} نهائيًا ولا يمكن التراجع. متابعة؟` }))) return;
+    } else if (mode === "self") {
       if (!(await confirmAction({ destructive: true, title: `سيتم حذف ${ids.length} ${noun} سجّلتها ولا يمكن التراجع. متابعة؟` }))) return;
     } else {
       why = window.prompt(`سيتم حذف ${ids.length} ${noun} نهائيًا ولا يمكن التراجع. اكتب سبب الحذف:`);
@@ -116,7 +120,12 @@ export function BulkDeleteBar({ entity, ids, total, onToggleAll, onClear, invali
     setBusy(true);
     let done = 0;
     try {
-      for (const id of ids) { if (mode === "self") await deleteOwnRecord(entity as "attendance" | "lateness", id); else await adminDeleteRecord(entity, id, why ?? undefined); done += 1; }
+      for (const id of ids) {
+        if (onDelete) await onDelete(id);
+        else if (mode === "self") await deleteOwnRecord(entity as "attendance" | "lateness", id);
+        else await adminDeleteRecord(entity as RecordEntity, id, why ?? undefined);
+        done += 1;
+      }
       notifySuccess("تم الحذف بنجاح", [{ label: "عدد السجلات المحذوفة", value: done }]);
       onClear();
     } catch (error) {
