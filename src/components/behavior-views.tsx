@@ -51,6 +51,7 @@ export function ViolationsView({ userId, canManage = false, roles = [] }: { user
   const [studentSearch, setStudentSearch] = useState("");
   const [fromDate, setFromDate] = useState("");
   const [toDate, setToDate] = useState("");
+  const [selected, setSelected] = useState<string[]>([]);
   const violationTypes = (types.data ?? []).filter((t) => t.kind === "violation" && t.is_active);
   const studentName = (id: string) => students.data?.find((s) => s.id === id)?.full_name ?? "طالب";
 
@@ -75,6 +76,8 @@ export function ViolationsView({ userId, canManage = false, roles = [] }: { user
     return all;
   }, [records.data, students.data, showCancelled, gradeFilter, classFilter, studentSearch, fromDate, toDate]);
   const hasViolationFilters = gradeFilter !== "all" || classFilter !== "all" || studentSearch.trim() !== "" || fromDate !== "" || toDate !== "";
+  const canBulkDelete = policy.isAdmin && canManage;
+  const deletableIds = canBulkDelete ? filteredRecords.map((r) => r.id) : [];
 
   async function saveEdit() {
     if (!userId || !editId) return;

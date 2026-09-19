@@ -53,6 +53,7 @@ export function PositiveModule({ userId, canManage = false, roles = [] }: { user
   const [filters, setFilters] = useState({ search: "", classId: "all", category: "all", from: "", to: "" });
   const [editReason, setEditReason] = useState("");
   const [showCancelled, setShowCancelled] = useState(false);
+  const [selected, setSelected] = useState<string[]>([]);
   const policy = useRecordPolicy(roles, userId);
   const activeRecords = useMemo(() => (records.data ?? []).filter((r) => !r.is_cancelled), [records.data]);
 
@@ -89,6 +90,7 @@ export function PositiveModule({ userId, canManage = false, roles = [] }: { user
       return true;
     });
   }, [records.data, filters, showCancelled]);
+  const deletableIds = policy.isAdmin ? rows.map((r) => r.id) : [];
 
   const teacherName = (id: string | null) => (teachers.data?.teachers ?? []).find((t) => t.id === id)?.full_name ?? "—";
 
