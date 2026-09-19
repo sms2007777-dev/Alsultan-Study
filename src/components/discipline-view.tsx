@@ -33,7 +33,7 @@ export function DisciplineSummaryCard({ onOpen }: { onOpen?: () => void }) {
     </div>
     {isLoading ? <p className="mt-3 text-sm text-muted-foreground">جارٍ الحساب…</p> : <>
       <div className="mt-3 flex items-end gap-3">
-        <p className="text-4xl font-black">{result.totals.disciplineRate}%</p>
+        <p className="text-4xl font-black">{result.totals.disciplineRate}<span className="text-lg font-bold text-muted-foreground"> / 100</span></p>
         <Badge className={level.tone}>{level.icon} {level.label}</Badge>
       </div>
       <div className="mt-4 grid grid-cols-2 gap-3 text-sm md:grid-cols-3">
