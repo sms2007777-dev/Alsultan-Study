@@ -56,12 +56,17 @@ export function TeacherActivityPanel({ embedded = false }: { embedded?: boolean 
     enabled: Boolean(meId) && query.isSuccess && !meDataRow,
     queryFn: async () => {
       const { supabase } = await import("@/integrations/supabase/client");
-      const { data } = await supabase.from("profiles").select("full_name").eq("id", meId!).maybeSingle();
-      return data?.full_name ?? "";
+      const [profile, roleRows] = await Promise.all([
+        supabase.from("profiles").select("full_name").eq("id", meId!).maybeSingle(),
+        supabase.from("user_roles").select("role").eq("user_id", meId!),
+      ]);
+      const roles = (roleRows.data ?? []).map((r) => r.role as string);
+      if (roles.some((r) => ["main_admin", "principal", "vice_principal"].includes(r)) || !roles.length) return null;
+      return { name: profile.data?.full_name ?? "", role: staffRoleLabels[roles[0]] ?? "منسوب" };
     },
   });
   const meRow: TeacherActivityRow | null = meDataRow ?? (meProfileQuery.data ? {
-    id: meId!, name: meProfileQuery.data, role: "", attendance: 0, lateness: 0, permits: 0, positives: 0,
+    id: meId!, name: meProfileQuery.data.name, role: meProfileQuery.data.role, attendance: 0, lateness: 0, permits: 0, positives: 0,
     positivePoints: 0, violations: 0, cases: 0, casesDone: 0, total: 0, share: 0, lastActivity: null, monthly: [],
   } : null);
   const meRank = meDataRow ? rows.findIndex((r) => r.id === meDataRow.id) + 1 : 0;
