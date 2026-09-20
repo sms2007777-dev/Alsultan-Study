@@ -254,7 +254,7 @@ function ViolationComposer({ userId, students, types, onSaved }: {
         studentId: p.studentId, category: p.category, description: p.notes || p.category, severity: p.severity,
         userId, behaviorTypeId: p.behaviorTypeId, degree: p.degree, guideCategory: p.guideCategory,
         deduction: p.deduction, system: p.system, occurrence: p.occurrence, periodNumber: p.periodNumber,
-        occurredAt: new Date(`${p.occurredAt}T08:00:00`).toISOString(), sentToVice,
+        occurredAt: new Date(`${p.occurredAt}T08:00:00`).toISOString(), sentToVice: sendToVice,
       })));
       notifySuccess(sendToVice ? "تم تسجيل المخالفة وإرسالها لوكيل شؤون الطلاب" : "تم حفظ المخالفة لديك دون إرسالها للوكيل",
         [{ label: "عدد المخالفات", value: list.length }, { label: "التاريخ", value: list[0]?.occurredAt }]);
