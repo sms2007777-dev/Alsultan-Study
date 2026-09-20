@@ -186,12 +186,15 @@ export function DailyAbsenceBoard({ records, loading }: { records: AttendanceRec
   const summary = `التاريخ: ${date} · غياب يوم كامل: ${board.reduce((s, c) => s + c.fullDay.length, 0)} · غياب حصص: ${board.reduce((s, c) => s + c.periodsMissed.length, 0)}`;
 
   async function pdf() {
+    // Each absent student's name on its own line inside the cell to avoid
+    // overlapping text when the long joined string wraps in the PDF.
+    const pdfRows = board.map((c) => [c.grade, c.name, c.fullDay.length, c.names.length ? c.names.join("\n") : "—", c.periodsMissed.length, c.periodsText, c.recorders] as (string | number)[]);
     await downloadOfficialReport({
       title: "غياب اليوم الكامل حسب الصف والفصل",
       schoolName: context.data?.school?.name ?? null,
       academicYear: context.data?.school?.academic_year_label ?? null,
       subtitle: date,
-      headers, rows: exportRows, summary: [summary],
+      headers, rows: pdfRows, summary: [summary],
     });
   }
 
