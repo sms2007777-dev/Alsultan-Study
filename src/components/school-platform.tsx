@@ -419,7 +419,7 @@ function Dashboard({ data, onAction, navigate, userId, role }: { data: Awaited<R
           <Badge variant="outline">{c.points} نقطة</Badge></button>)}{!classRanking.length&&<p className="text-sm text-muted-foreground">لا توجد فصول نشطة.</p>}</div>
       </section>
     </div>
-    {role!=="teacher"&&<section className="rounded-lg border bg-card p-5"><h3 className="font-bold">الطلاب الأكثر تكرارًا للحالات</h3><div className="mt-4 space-y-2">{repeatedStudents.map(s=><button type="button" key={s.id} onClick={()=>navigate("student-file")} className="flex w-full items-center justify-between rounded-md bg-muted p-3 text-right"><span>{s.name}</span><Badge variant="outline">{s.count} حالة</Badge></button>)}{!repeatedStudents.length&&<p className="text-sm text-muted-foreground">لا توجد حالات مسجلة.</p>}</div></section>}
+    {role!=="teacher"&&<section className="rounded-lg border bg-card p-5"><h3 className="font-bold">الطلاب الأكثر تكرارًا للحالات</h3><div className="mt-4 space-y-2">{repeatedStudents.map(s=><button type="button" key={s.id} onClick={()=>studentFile.openStudent(s.id)} className="flex w-full items-center justify-between rounded-md bg-muted p-3 text-right"><span>{s.name}</span><Badge variant="outline">{s.count} حالة</Badge></button>)}{!repeatedStudents.length&&<p className="text-sm text-muted-foreground">لا توجد حالات مسجلة.</p>}</div></section>}
     <StudentFileDialog studentId={studentFile.studentId} onClose={studentFile.closeStudent} />
   </div>;
 }
