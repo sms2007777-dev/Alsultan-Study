@@ -565,6 +565,9 @@ export function StaffView() {
   const staff = useQuery({ queryKey: ["staff-list"], queryFn: getStaffList });
   const create = useServerFn(createTeacher);
   const remove = useServerFn(deleteTeacher);
+  const update = useServerFn(updateTeacher);
+  const [editFor,setEditFor]=useState<{id:string;fullName:string;nationalId:string;phone:string;email:string}|null>(null);
+  const [editBusy,setEditBusy]=useState(false);
   const [open,setOpen]=useState(false);
   const [busy,setBusy]=useState(false);
   const [credentials,setCredentials]=useState<{email:string;password:string}|null>(null);
@@ -574,8 +577,34 @@ export function StaffView() {
   const specialtyLabels: Record<string,string>={student_affairs:"شؤون الطلاب",educational_affairs:"الشؤون التعليمية",school_affairs:"الشؤون المدرسية",student_guidance:"التوجيه الطلابي",activity:"نشاط الطلاب"};
   async function save(){const cleaned={...form,fullName:form.fullName.trim(),email:form.email.trim(),nationalId:toWesternDigits(form.nationalId).replace(/\D/g,""),phone:toWesternDigits(form.phone).replace(/\D/g,"")};if(!cleaned.fullName){toast.error("أدخل اسم الموجه أو الوكيل");return;}if(!cleaned.email.includes("@")){toast.error("أدخل بريدًا إلكترونيًا صحيحًا");return;}if(!/^\d{10}$/.test(cleaned.nationalId)){toast.error("رقم الهوية يجب أن يكون 10 أرقام");return;}if(!/^05\d{8}$/.test(cleaned.phone)){toast.error("رقم الجوال يجب أن يبدأ بـ 05 ويتكون من 10 أرقام");return;}setBusy(true);try{const result=await create({data:{...cleaned}});if(!result.ok){toast.error(result.error);return;}setCredentials({email:result.email,password:result.temporaryPassword});setOpen(false);qc.invalidateQueries({queryKey:["staff-list"]});notifySuccess("تم إنشاء الحساب");}catch{toast.error("تعذر إنشاء الحساب");}finally{setBusy(false)}}
   async function drop(id:string){try{await remove({data:{teacherId:id}});qc.invalidateQueries({queryKey:["staff-list"]});notifySuccess("تم حذف الحساب");}catch{toast.error("تعذر حذف الحساب")}}
+  async function saveEdit(){
+    if(!editFor) return;
+    const cleaned={fullName:editFor.fullName.trim(),email:editFor.email.trim(),nationalId:toWesternDigits(editFor.nationalId).replace(/\D/g,""),phone:toWesternDigits(editFor.phone).replace(/\D/g,"")};
+    if(cleaned.fullName.length<2||!/^\d{10}$/.test(cleaned.nationalId)||!/^05\d{8}$/.test(cleaned.phone)||!cleaned.email.includes("@")){
+      toast.error("تأكد من الاسم ورقم الهوية (10 أرقام) والجوال (05xxxxxxxx) والبريد الإلكتروني");return;
+    }
+    setEditBusy(true);
+    try{
+      const result=await update({data:{teacherId:editFor.id,...cleaned}});
+      if(!result.ok){toast.error(result.error);return;}
+      notifySuccess("تم تحديث بيانات الحساب");
+      setEditFor(null);
+      qc.invalidateQueries({queryKey:["staff-list"]});
+      qc.invalidateQueries({queryKey:["teacher-list"]});
+    }catch{toast.error("تعذر تحديث بيانات الحساب");}finally{setEditBusy(false);}
+  }
   return <Module title="الوكلاء والموجهون والإداريون" subtitle="إدارة حسابات الوكلاء والموجهين الطلابيين والإداريين ورائدي النشاط" actions={<Button onClick={()=>setOpen(true)}><Plus/> إضافة حساب</Button>}>
-    <DataTable headers={["الاسم","الدور","التخصص","البريد","الجوال","إجراءات"]} rows={(staff.data??[]).map(item=>[item.full_name,item.roles.map(r=>roleLabels[r]??r).join("، "),specialtyLabels[item.staff_specialty??""]??"—",item.email,item.phone??"—",<div key="d" className="flex gap-1"><Button size="sm" variant="outline" onClick={()=>setRolesFor({id:item.id,name:item.full_name,roles:item.roles,specialty:item.staff_specialty})}>التكليفات</Button><Button size="sm" variant="outline" onClick={()=>setPasswordFor({id:item.id,name:item.full_name})}>كلمة المرور</Button><Button size="icon" variant="ghost" aria-label="حذف" onClick={()=>drop(item.id)}><Trash2 className="size-4 text-destructive"/></Button></div>])}/>
+    <DataTable headers={["الاسم","الدور","التخصص","البريد","الجوال","إجراءات"]} rows={(staff.data??[]).map(item=>[item.full_name,item.roles.map(r=>roleLabels[r]??r).join("، "),specialtyLabels[item.staff_specialty??""]??"—",item.email,item.phone??"—",<div key="d" className="flex gap-1"><Button size="sm" variant="outline" onClick={()=>setRolesFor({id:item.id,name:item.full_name,roles:item.roles,specialty:item.staff_specialty})}>التكليفات</Button><Button size="sm" variant="outline" onClick={()=>setPasswordFor({id:item.id,name:item.full_name})}>كلمة المرور</Button><Button size="icon" variant="ghost" aria-label="تعديل" onClick={()=>setEditFor({id:item.id,fullName:item.full_name,nationalId:item.national_id??"",phone:item.phone??"",email:item.email??""})}><Pencil className="size-4"/></Button><Button size="icon" variant="ghost" aria-label="حذف" onClick={()=>drop(item.id)}><Trash2 className="size-4 text-destructive"/></Button></div>])}/>
+    {editFor && <Dialog open onOpenChange={v=>!v&&setEditFor(null)}><DialogContent dir="rtl"><DialogHeader><DialogTitle>تعديل بيانات الحساب: {editFor.fullName}</DialogTitle></DialogHeader>
+      <div className="space-y-4">
+        <div><Label>الاسم</Label><Input className="mt-2" value={editFor.fullName} onChange={e=>setEditFor({...editFor,fullName:e.target.value})}/></div>
+        <div><Label>رقم الهوية</Label><Input className="mt-2" inputMode="numeric" value={editFor.nationalId} onChange={e=>setEditFor({...editFor,nationalId:e.target.value})}/></div>
+        <div><Label>رقم الجوال</Label><Input className="mt-2" inputMode="tel" placeholder="05xxxxxxxx" value={editFor.phone} onChange={e=>setEditFor({...editFor,phone:e.target.value})}/></div>
+        <div><Label>البريد الإلكتروني</Label><Input className="mt-2" type="email" value={editFor.email} onChange={e=>setEditFor({...editFor,email:e.target.value})}/></div>
+        <p className="text-xs text-muted-foreground">عند تغيير البريد الإلكتروني يدخل صاحب الحساب بالبريد الجديد مع كلمة المرور نفسها. لتغيير الدور استخدم زر «التكليفات».</p>
+        <Button className="w-full" onClick={saveEdit} disabled={editBusy}>{editBusy?"جارٍ الحفظ...":"حفظ التعديلات"}</Button>
+      </div>
+    </DialogContent></Dialog>}
     {passwordFor && <PasswordDialog target={passwordFor} close={()=>setPasswordFor(null)} />}
     {rolesFor && <RolesDialog target={rolesFor} close={()=>setRolesFor(null)} onChanged={()=>qc.invalidateQueries({queryKey:["staff-list"]})} />}
     <Dialog open={open} onOpenChange={setOpen}><DialogContent dir="rtl"><DialogHeader><DialogTitle>إضافة حساب</DialogTitle></DialogHeader><div className="space-y-3"><div><Label>الدور</Label><Select value={form.role} onValueChange={v=>setForm({...form,role:v as typeof form.role,specialty:v==="counselor"?"student_guidance":v==="activity_leader"?"activity":"student_affairs"})}><SelectTrigger className="mt-2"><SelectValue/></SelectTrigger><SelectContent><SelectItem value="vice_principal">وكيل مدرسة</SelectItem><SelectItem value="counselor">موجه طلابي</SelectItem><SelectItem value="activity_leader">رائد نشاط</SelectItem><SelectItem value="administrative_staff">إداري</SelectItem></SelectContent></Select></div><div><Label>التخصص</Label><Select value={form.specialty} onValueChange={v=>setForm({...form,specialty:v as typeof form.specialty})}><SelectTrigger className="mt-2"><SelectValue/></SelectTrigger><SelectContent>{(form.role==="counselor"?["student_guidance"]:form.role==="activity_leader"?["activity"]:["student_affairs","educational_affairs","school_affairs"]).map(v=><SelectItem key={v} value={v}>{specialtyLabels[v]}</SelectItem>)}</SelectContent></Select></div><div><Label>الاسم</Label><Input value={form.fullName} onChange={e=>setForm({...form,fullName:e.target.value})}/></div><div><Label>رقم الهوية</Label><Input value={form.nationalId} onChange={e=>setForm({...form,nationalId:e.target.value})}/></div><div><Label>الجوال</Label><Input value={form.phone} onChange={e=>setForm({...form,phone:e.target.value})}/></div><div><Label>البريد الإلكتروني</Label><Input type="email" value={form.email} onChange={e=>setForm({...form,email:e.target.value})}/></div><Button className="w-full" disabled={busy} onClick={save}>إنشاء الحساب</Button></div></DialogContent></Dialog>
