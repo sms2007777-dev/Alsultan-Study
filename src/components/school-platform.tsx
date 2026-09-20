@@ -29,7 +29,7 @@ import { getCurrentProfile, getDashboardData, getStudentsForClass, getGuardianCo
 import { updateMyAccount, changeMyPassword } from "@/lib/admin.functions";
 import { getBadgeData } from "@/lib/badges-data";
 import { StudentsView, TeachersView, ClassesView, StaffView } from "@/components/people-views";
-import { ViolationsView, BoardsView, BehaviorRulesView } from "@/components/behavior-views";
+import { ViolationsView, BoardsView, BehaviorRulesView, ViceInboxView } from "@/components/behavior-views";
 import { CancelledRecordsView } from "@/components/cancelled-records";
 import { PositiveModule } from "@/components/positive-behavior";
 import { TeacherWorkspace } from "@/components/teacher-workspace";
@@ -76,6 +76,7 @@ const navigation = [
   
   { id: "reports" as const, label: "التقارير", icon: FileSpreadsheet },
   { id: "teacher" as const, label: "صفحة المعلم", icon: UserRoundCheck },
+  { id: "vice-inbox" as const, label: "وكيل شؤون الطلاب", icon: Inbox },
   { id: "participation" as const, label: "المشاركة الصفية", icon: Hand },
   { id: "tanafas" as const, label: "تنافس", icon: Trophy },
   { id: "positive" as const, label: "السلوكيات الإيجابية", icon: Sparkles },
@@ -97,7 +98,7 @@ const navGroups: { id: string; label: string; icon: typeof Activity; items: Sect
   { id: "g-records", label: "الملفات والسجلات", icon: FolderKanban, items: ["rules", "cancelled", "audit"] },
 ];
 const groupedIds = new Set<string>(navGroups.flatMap((g) => g.items));
-const topOrder: Section[] = ["dashboard", "alerts", "teacher"];
+const topOrder: Section[] = ["dashboard", "alerts", "teacher", "vice-inbox"];
 const bottomOrder: Section[] = ["reports", "settings"];
 
 
@@ -216,6 +217,7 @@ export function SchoolPlatform() {
           {section === "teacher-activity" && <TeacherActivityView />}
           {section === "positive" && <PositiveModule userId={profile?.id} roles={roles} canManage={roles.includes("main_admin") || roles.includes("principal")} />}
           {section === "violations" && <ViolationsView userId={profile?.id} roles={roles} canManage={roles.includes("main_admin") || roles.includes("principal")} />}
+          {section === "vice-inbox" && <ViceInboxView userId={profile?.id} />}
           {section === "boards" && <BoardsView canSeeViolations={!roles.includes("student") || roles.length > 1} />}
           {section === "motivation" && <MotivationWithDiscipline />}
           {section === "badges" && <BadgesView userId={profile?.id} roles={roles} />}
