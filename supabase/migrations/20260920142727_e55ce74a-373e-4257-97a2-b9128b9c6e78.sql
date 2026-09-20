@@ -1,0 +1,1 @@
+ALTER TABLE public.behavior_violations ADD COLUMN IF NOT EXISTS sent_to_vice boolean NOT NULL DEFAULT true;

@@ -485,6 +485,7 @@ export type Database = {
           period_number: number | null
           reported_by: string
           resolution: string | null
+          sent_to_vice: boolean
           severity: Database["public"]["Enums"]["severity_level"]
           status: string
           student_id: string
@@ -513,6 +514,7 @@ export type Database = {
           period_number?: number | null
           reported_by: string
           resolution?: string | null
+          sent_to_vice?: boolean
           severity: Database["public"]["Enums"]["severity_level"]
           status?: string
           student_id: string
@@ -541,6 +543,7 @@ export type Database = {
           period_number?: number | null
           reported_by?: string
           resolution?: string | null
+          sent_to_vice?: boolean
           severity?: Database["public"]["Enums"]["severity_level"]
           status?: string
           student_id?: string
