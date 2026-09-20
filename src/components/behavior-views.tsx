@@ -230,20 +230,10 @@ function ViolationComposer({ userId, students, types, onSaved }: {
     };
   }
 
-  function add() {
-    if (!studentId) { toast.error("اختر الطالب"); return; }
-    if (!category) { toast.error("اختر وصف السلوك"); return; }
-    const entry = buildCurrent();
-    if (!entry) return;
-    setPending([...pending, entry]);
-    setCategory(""); setDeduction(null); setNotes("");
-    notifySuccess("تمت إضافة المخالفة إلى القائمة");
-  }
-
   async function save(sendToVice: boolean) {
     if (!userId) return;
     const current = buildCurrent();
-    const list = current ? [...pending, current] : pending;
+    const list = current ? [current] : [];
     if (!list.length) {
       toast.error(!studentId ? "اختر الطالب" : "اختر وصف السلوك");
       return;
@@ -258,7 +248,7 @@ function ViolationComposer({ userId, students, types, onSaved }: {
       })));
       notifySuccess(sendToVice ? "تم تسجيل المخالفة وإرسالها لوكيل شؤون الطلاب" : "تم حفظ المخالفة لديك دون إرسالها للوكيل",
         [{ label: "عدد المخالفات", value: list.length }, { label: "التاريخ", value: list[0]?.occurredAt }]);
-      setPending([]); onSaved();
+      onSaved();
     } catch (error) { notifyError("تعذر حفظ المخالفة", error instanceof Error ? error.message : undefined, () => { void save(sendToVice); }); } finally { setBusy(false); }
   }
 
@@ -275,20 +265,6 @@ function ViolationComposer({ userId, students, types, onSaved }: {
     <div><Label>رقم الحصة (اختياري)</Label><Select value={periodNumber == null ? "none" : String(periodNumber)} onValueChange={(v) => setPeriodNumber(v === "none" ? null : Number(v))}><SelectTrigger className="mt-2"><SelectValue placeholder="اختر الحصة" /></SelectTrigger><SelectContent><SelectItem value="none">بدون تحديد</SelectItem>{[1,2,3,4,5,6,7,8].map((p) => <SelectItem key={p} value={String(p)}>الحصة {p}</SelectItem>)}</SelectContent></Select></div>
     <div><Label>التاريخ</Label><Input className="mt-2" type="date" value={date} onChange={(e) => setDate(e.target.value)} /></div>
     <div><Label>ملاحظات (اختياري)</Label><Textarea className="mt-2" value={notes} onChange={(e) => setNotes(e.target.value)} /></div>
-    <Button variant="outline" className="w-full" onClick={add}><Plus className="size-4" /> إضافة المخالفة</Button>
-
-    {pending.length > 0 && <div className="space-y-2 rounded-lg border p-3">
-      <p className="text-sm font-bold">المخالفات المضافة ({pending.length})</p>
-      {pending.map((p) => <div key={p.key} className="flex items-start justify-between gap-2 rounded-md bg-muted/40 p-2 text-xs">
-        <div className="space-y-1">
-          <p className="font-bold">{p.studentName} — {p.category}</p>
-          <p className="text-muted-foreground">{p.system} · {violationDegreeLabels[p.degree]} · {occurrenceLabels[p.occurrence]} · {p.periodNumber ? `الحصة ${p.periodNumber}` : "بدون حصة"} · {p.deduction != null ? `حسم ${p.deduction}` : "بدون حسم"} · {p.occurredAt}</p>
-        </div>
-        <Button size="icon" variant="ghost" aria-label="إزالة" onClick={() => setPending(pending.filter((x) => x.key !== p.key))}><Trash2 className="size-4 text-destructive" /></Button>
-      </div>)}
-    </div>}
-
-
     <div className="grid gap-2 sm:grid-cols-2">
       <Button variant="outline" className="w-full" onClick={() => save(false)} disabled={busy}>{busy ? "جارٍ الحفظ..." : "حفظ لدى المعلم فقط"}</Button>
       <Button className="w-full" onClick={() => save(true)} disabled={busy}>{busy ? "جارٍ الإرسال..." : "إضافة وإرسال للوكيل"}</Button>
