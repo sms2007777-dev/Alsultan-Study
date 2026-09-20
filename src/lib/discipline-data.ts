@@ -191,13 +191,29 @@ export function computeDiscipline(source: DisciplineSource | undefined, filters:
     violationsByStudent.set(v.student_id, (violationsByStudent.get(v.student_id) ?? 0) + 1);
   }
 
+  // التأخر: سجل واحد لكل طالب في اليوم، غير ملغى، ضمن الفترة، ويُستبعد التأخر بعذر عند استبعاد الأعذار
+  const lateByStudent = new Map<string, number>();
+  const seenLate = new Set<string>();
+  for (const l of source.lateness) {
+    if (l.is_cancelled) continue;
+    const day = (l.late_date ?? "").slice(0, 10);
+    if (!inRange(day) || !studentIds.has(l.student_id)) continue;
+    if (!filters.countExcused && l.excused) continue;
+    const key = `${l.student_id}|${day}`;
+    if (seenLate.has(key)) continue;
+    seenLate.add(key);
+    lateByStudent.set(l.student_id, (lateByStudent.get(l.student_id) ?? 0) + 1);
+  }
+
   const studentRows: StudentDiscipline[] = students.map((s) => {
     const info = s.class_id ? classInfo.get(s.class_id) : undefined;
     const stat = byStudent.get(s.id) ?? { total: 0, excused: 0, unexcused: 0 };
     const violations = violationsByStudent.get(s.id) ?? 0;
+    const lateCount = lateByStudent.get(s.id) ?? 0;
     const presentDays = Math.max(0, schoolDays - stat.total);
-    // مؤشر الحضور من 50
-    const attendanceScore = schoolDays > 0 ? round2(Math.max(0, (presentDays / schoolDays) * 50)) : 50;
+    // مؤشر الحضور من 50: أيام الغياب الكامل + وزن التأخر (كل ٣ مرات تأخر = يوم)
+    const lostDays = Math.min(schoolDays, stat.total + lateCount * LATE_DAY_WEIGHT);
+    const attendanceScore = schoolDays > 0 ? round2(Math.max(0, (1 - lostDays / schoolDays) * 50)) : 50;
     // مؤشر السلوك من 50
     const behaviorScore = schoolDays > 0 ? round2(Math.max(0, (1 - violations / schoolDays) * 50)) : 50;
     return {
