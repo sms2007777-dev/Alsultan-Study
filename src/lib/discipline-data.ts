@@ -83,6 +83,7 @@ export type ClassDiscipline = {
   unexcused: number;
   excused: number;
   violations: number;
+  lateCount: number;
   possibleDays: number;
   absenceRate: number;
   attendanceRate: number;
