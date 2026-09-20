@@ -79,7 +79,7 @@ function StarsPage() {
   const classes = useMemo(() => query.data?.classes ?? [], [query.data]);
 
   const copyLink = async () => {
-    const url = window.location.href.split(/[?#]/)[0];
+    const url = window.location.href.split(/[?#]/)[0] ?? window.location.href;
     try {
       await navigator.clipboard.writeText(url);
     } catch {
