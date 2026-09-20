@@ -244,29 +244,47 @@ export function StudentsView() {
 
 
   if (students.isLoading || classes.isLoading) return <Loading />;
-  return <Module title="الطلاب" subtitle="إضافة وتعديل بيانات الطلاب يدويًا أو عبر ملف Excel" actions={<>
+  return <Module title="الطلاب" subtitle="إضافة وتعديل بيانات الطلاب يدويًا أو عبر ملف Excel أو CSV" actions={<>
     <Button onClick={openNew}><Plus /> إضافة طالب</Button>
     <Button variant="outline" onClick={() => downloadTemplate("نموذج-الطلاب.xlsx", ["رقم الطالب", "اسم الطالب", "رقم الصف", "رقم الفصل", "رقم الجوال"], { "رقم الطالب": "10001", "اسم الطالب": "أحمد محمد", "رقم الصف": "130", "رقم الفصل": "1", "رقم الجوال": "0500000000" })}><Download /> قالب Excel</Button>
+    <Button variant="outline" onClick={downloadCsvTemplate}><Download /> قالب CSV</Button>
     <Button variant="outline" onClick={exportStudents}><Download /> تصدير الطلاب</Button>
   </>}>
     <div className="rounded-lg border border-dashed p-8 text-center">
       <Upload className="mx-auto text-muted-foreground" />
-      <h3 className="mt-3 font-bold">استيراد الطلاب من Excel</h3>
+      <h3 className="mt-3 font-bold">استيراد الطلاب من Excel أو CSV</h3>
       <p className="mt-1 text-sm text-muted-foreground">الأعمدة: رقم الطالب، اسم الطالب، رقم الصف، رقم الفصل، رقم الجوال.</p>
       <p className="mt-1 text-xs text-muted-foreground">رقم الصف: 130 الأول · 230 الثاني · 330 الثالث · 430 الرابع · 530 الخامس · 630 السادس — رقم الفصل: 1 أ · 2 ب · 3 ج · 4 د</p>
-      <Input type="file" accept=".xlsx,.xls" className="mx-auto mt-4 max-w-sm" onChange={onFile} />
+      <p className="mt-1 text-xs text-muted-foreground">يمكنك أيضًا اختيار الفصل لكل طالب من القائمة بعد رفع الملف.</p>
+      <Input type="file" accept=".xlsx,.xls,.csv,text/csv" className="mx-auto mt-4 max-w-sm" onChange={onFile} />
     </div>
     {preview.length > 0 && <div className="mt-5">
-      <p className="mb-2 text-sm text-muted-foreground">يمكنك تعديل أي بيانات هنا قبل الحفظ، أو حذف أي سطر.</p>
-      <DataTable headers={["رقم الطالب", "اسم الطالب", "رقم الصف", "رقم الفصل", "الجوال", "الحالة", "إجراءات"]} rows={preview.map((r, index) => [
+      <p className="mb-2 text-sm text-muted-foreground">يمكنك تعديل أي بيانات هنا قبل الحفظ، أو اختيار الفصل لكل طالب، أو حذف أي سطر.</p>
+      <div className="mb-3 flex flex-wrap items-center gap-2">
+        <span className="text-sm font-medium">تعيين فصل واحد لجميع الأسطر:</span>
+        <Select value="" onValueChange={setAllRowsClass}>
+          <SelectTrigger className="w-56"><SelectValue placeholder="اختر الفصل" /></SelectTrigger>
+          <SelectContent>
+            {classList.map((c) => <SelectItem key={c.id} value={c.id}>{c.grades?.name} / {c.name.split("/").pop()?.trim()}</SelectItem>)}
+          </SelectContent>
+        </Select>
+      </div>
+      <DataTable headers={["رقم الطالب", "اسم الطالب", "الفصل", "رقم الصف", "رقم الفصل", "الجوال", "الحالة", "إجراءات"]} rows={preview.map((r, index) => [
         <Input key="n" className="min-w-28" value={r.number} onChange={(e) => updateRaw(index, { number: e.target.value })} />,
         <Input key="m" className="min-w-40" value={r.name} onChange={(e) => updateRaw(index, { name: e.target.value })} />,
+        <Select key="c" value={rowClassId(r)} onValueChange={(v) => setRowClass(index, v)}>
+          <SelectTrigger className="min-w-44"><SelectValue placeholder="اختر الفصل" /></SelectTrigger>
+          <SelectContent>
+            {classList.map((c) => <SelectItem key={c.id} value={c.id}>{c.grades?.name} / {c.name.split("/").pop()?.trim()}</SelectItem>)}
+          </SelectContent>
+        </Select>,
         <Input key="g" className="min-w-24" value={r.gradeCode} onChange={(e) => updateRaw(index, { gradeCode: e.target.value })} />,
         <Input key="s" className="min-w-20" value={r.sectionCode} onChange={(e) => updateRaw(index, { sectionCode: e.target.value })} />,
         <Input key="p" className="min-w-32" inputMode="tel" value={r.phone} onChange={(e) => updateRaw(index, { phone: e.target.value })} />,
         r.error ? <Badge key="st" variant="destructive">{r.error}</Badge> : r.existing ? <Badge key="st" variant="secondary">تحديث بيانات · {r.gradeName} / {r.letter}</Badge> : <Badge key="st">{r.gradeName} / {r.letter}</Badge>,
         <Button key="d" size="icon" variant="ghost" aria-label="حذف السطر" onClick={() => removeRaw(index)}><Trash2 className="size-4 text-destructive" /></Button>,
       ])} />
+
       <div className="mt-4 flex flex-wrap gap-2">
         <Button onClick={saveImport} disabled={importing || preview.some((r) => Boolean(r.error))}>
           {importing ? "جارٍ الحفظ..." : `تأكيد الاستيراد وحفظ ${preview.length} طالب`}
