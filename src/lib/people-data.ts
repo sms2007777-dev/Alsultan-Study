@@ -645,6 +645,44 @@ export async function performCaseAction(input: { caseId: string; actionType: str
     ...(input.treatmentPlan?.trim() ? { _treatment_plan: input.treatmentPlan.trim() } : {}),
   });
   if (error) throw error;
+  await notifyReferrerOfCaseAction(input.caseId, caseActionText(input.actionType), input.notes);
+}
+
+const caseActionTexts: Record<string, string> = {
+  acknowledged: "تم استلام الإحالة وبدء المتابعة",
+  returned_for_completion: "تمت إعادة الإحالة لاستكمال البيانات",
+  escalated_to_counselor: "تم تصعيد الإحالة إلى الموجه الطلابي",
+  follow_up: "تمت متابعة الإحالة واتخاذ الإجراء اللازم",
+  awaiting_guardian: "تم التواصل مع ولي الأمر بشأن الإحالة",
+  returned_to_vice_principal: "تمت إعادة الإحالة إلى وكيل شؤون الطلاب",
+  resolved: "تمت معالجة الإحالة واتخاذ الإجراء اللازم",
+  closed: "تم اعتماد إغلاق الإحالة بعد اكتمال الإجراء",
+};
+function caseActionText(actionType: string) {
+  return caseActionTexts[actionType] ?? "تمت متابعة الإحالة واتخاذ الإجراء اللازم";
+}
+
+export async function notifyReferrerOfCaseAction(caseId: string, summary: string, notes?: string) {
+  try {
+    const actorId = await resolveCurrentUserId();
+    const { data: row } = await supabase.from("cases").select("referred_by,student_id,title").eq("id", caseId).single();
+    if (!row?.referred_by || row.referred_by === actorId) return;
+    let actorName = "";
+    if (actorId) {
+      const { data: actor } = await supabase.from("profiles").select("full_name").eq("id", actorId).maybeSingle();
+      actorName = actor?.full_name ?? "";
+    }
+    const detail = notes?.trim() ? ` — ${notes.trim()}` : "";
+    await notifyUser({
+      recipientId: row.referred_by,
+      studentId: row.student_id,
+      ...(actorId ? { senderId: actorId } : {}),
+      title: "تحديث على إحالتك",
+      body: `${summary}${actorName ? ` بواسطة ${actorName}` : ""} — الإحالة: ${row.title}${detail}`,
+    });
+  } catch {
+    /* لا يمنع فشل الإشعار حفظ الإجراء */
+  }
 }
 
 export async function getCaseAttachments(caseId: string) {
