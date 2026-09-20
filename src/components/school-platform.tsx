@@ -53,7 +53,7 @@ import { ReferralsView } from "@/components/referrals-view";
 import { AttendanceModule } from "@/components/attendance-views";
 import { PermitsView } from "@/components/permits-view";
 import { applyPrimaryColor, colorPresets, fontOptions, fontScales, useAppearance } from "@/lib/appearance";
-import { primaryRole, getStaffList, routeCase, acknowledgeCase, getMyNotifications, markNotificationRead, getBehaviorTypes, getMyTanafasAccess } from "@/lib/people-data";
+import { primaryRole, getStaffList, routeCase, acknowledgeCase, getMyNotifications, markNotificationRead, markAllNotificationsRead, getBehaviorTypes, getMyTanafasAccess } from "@/lib/people-data";
 import { logicalFullDayAbsences, logicalPeriodAbsences } from "@/lib/attendance-analytics";
 import officialLogoAsset from "@/assets/sultan-smart-official-logo.png.asset.json";
 import { downloadOfficialReport } from "@/lib/official-pdf";
@@ -565,7 +565,7 @@ function NotificationsBell({ userId }: { userId: string | undefined }) {
     if (fresh) { seenRef.current.add(fresh.id); setAutoMsg(fresh); }
   }, [notifications.data]);
   return <>
-    <Button variant="ghost" size="icon" aria-label="الإشعارات" className="relative" onClick={() => setOpen(true)}>
+    <Button variant="ghost" size="icon" aria-label="الإشعارات" className="relative" onClick={openNotifications}>
       <Bell />{unread > 0 && <span className="absolute -top-0.5 -right-0.5 grid size-4 place-items-center rounded-full bg-primary text-[10px] text-primary-foreground">{unread}</span>}
     </Button>
     <Dialog open={open} onOpenChange={setOpen}><DialogContent dir="rtl"><DialogHeader><DialogTitle>الإشعارات</DialogTitle></DialogHeader>
