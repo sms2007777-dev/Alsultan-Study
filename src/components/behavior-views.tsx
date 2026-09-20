@@ -131,7 +131,7 @@ export function ViolationsView({ userId, canManage = false, roles = [] }: { user
           r.occurrence ? occurrenceLabels[r.occurrence] : "—",
           r.period_number ? `الحصة ${r.period_number}` : "—",
           studentName(r.student_id),
-          r.status === "open" ? "مفتوحة" : "تمت المعالجة", formatDate(r.occurred_at),
+          r.status === "open" ? "مفتوحة" : r.status === "referred" ? "محوّلة للموجه الطلابي" : "تمت المعالجة", formatDate(r.occurred_at),
           r.is_cancelled ? <CancelledBadge key="c" reason={r.cancel_reason} /> : <Badge key="c" variant="secondary">معتمد</Badge>,
           <div key="a" className="flex gap-1">
             {!r.is_cancelled && policy.canEdit(r.reported_by, r.created_at) && <Button size="icon" variant="ghost" aria-label="تعديل" title="تعديل" onClick={() => { setEditId(r.id); setEditReason(""); setEditForm({ category: r.category, description: r.description, severity: r.severity, status: r.status, degree: r.violation_degree ?? 1, deduction: r.deduction_points, system: r.violation_system ?? violationSystems[0], occurrence: r.occurrence ?? 1, periodNumber: r.period_number ?? null }); setOpen(true); }}><Pencil className="size-4" /></Button>}
