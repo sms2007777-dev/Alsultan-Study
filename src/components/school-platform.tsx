@@ -7,7 +7,7 @@ import {
   UserX,
 
   Activity, AlertTriangle, ArrowRight, Award, Bell, BookOpenCheck, CheckCircle2, ChevronLeft, ClipboardCheck,
-  Clock3, FileDown, FileSpreadsheet, FolderKanban, GraduationCap, Menu, MessageCircle,
+  Clock3, FileDown, FileSpreadsheet, FolderKanban, GraduationCap, Inbox, Menu, MessageCircle,
   Moon, Plus, Settings, ShieldCheck, Sparkles, Sun, Upload, UserRoundCheck, Users, Download, ImagePlus, Trash2,
   Undo2, Trophy, Medal, Hand,
 } from "lucide-react";
@@ -29,7 +29,7 @@ import { getCurrentProfile, getDashboardData, getStudentsForClass, getGuardianCo
 import { updateMyAccount, changeMyPassword } from "@/lib/admin.functions";
 import { getBadgeData } from "@/lib/badges-data";
 import { StudentsView, TeachersView, ClassesView, StaffView } from "@/components/people-views";
-import { ViolationsView, BoardsView, BehaviorRulesView } from "@/components/behavior-views";
+import { ViolationsView, BoardsView, BehaviorRulesView, ViceInboxView, ViolationCountsBoard } from "@/components/behavior-views";
 import { CancelledRecordsView } from "@/components/cancelled-records";
 import { PositiveModule } from "@/components/positive-behavior";
 import { TeacherWorkspace } from "@/components/teacher-workspace";
@@ -58,7 +58,7 @@ import { logicalFullDayAbsences, logicalPeriodAbsences } from "@/lib/attendance-
 import officialLogoAsset from "@/assets/sultan-smart-official-logo.png.asset.json";
 import { downloadOfficialReport } from "@/lib/official-pdf";
 
-type Section = "dashboard" | "teacher" | "teacher-activity" | "students" | "teachers" | "staff" | "classes" | "alerts" | "attendance" | "permits" | "participation" | "tanafas" | "positive" | "violations" | "boards" | "motivation" | "badges" | "leaderboard" | "cases" | "communications" | "directorate" | "reports" | "my-reports" | "student-file" | "rules" | "settings" | "audit" | "cancelled";
+type Section = "dashboard" | "teacher" | "teacher-activity" | "vice-inbox" | "students" | "teachers" | "staff" | "classes" | "alerts" | "attendance" | "permits" | "participation" | "tanafas" | "positive" | "violations" | "boards" | "motivation" | "badges" | "leaderboard" | "cases" | "communications" | "directorate" | "reports" | "my-reports" | "student-file" | "rules" | "settings" | "audit" | "cancelled";
 const navigation = [
   { id: "dashboard" as const, label: "نظرة عامة", icon: Activity },
   { id: "alerts" as const, label: "التنبيهات", icon: Bell },
@@ -76,6 +76,7 @@ const navigation = [
   
   { id: "reports" as const, label: "التقارير", icon: FileSpreadsheet },
   { id: "teacher" as const, label: "صفحة المعلم", icon: UserRoundCheck },
+  { id: "vice-inbox" as const, label: "وكيل شؤون الطلاب", icon: Inbox },
   { id: "participation" as const, label: "المشاركة الصفية", icon: Hand },
   { id: "tanafas" as const, label: "تنافس", icon: Trophy },
   { id: "positive" as const, label: "السلوكيات الإيجابية", icon: Sparkles },
@@ -97,7 +98,7 @@ const navGroups: { id: string; label: string; icon: typeof Activity; items: Sect
   { id: "g-records", label: "الملفات والسجلات", icon: FolderKanban, items: ["rules", "cancelled", "audit"] },
 ];
 const groupedIds = new Set<string>(navGroups.flatMap((g) => g.items));
-const topOrder: Section[] = ["dashboard", "alerts", "teacher"];
+const topOrder: Section[] = ["dashboard", "alerts", "teacher", "vice-inbox"];
 const bottomOrder: Section[] = ["reports", "settings"];
 
 
@@ -216,6 +217,7 @@ export function SchoolPlatform() {
           {section === "teacher-activity" && <TeacherActivityView />}
           {section === "positive" && <PositiveModule userId={profile?.id} roles={roles} canManage={roles.includes("main_admin") || roles.includes("principal")} />}
           {section === "violations" && <ViolationsView userId={profile?.id} roles={roles} canManage={roles.includes("main_admin") || roles.includes("principal")} />}
+          {section === "vice-inbox" && <ViceInboxView userId={profile?.id} />}
           {section === "boards" && <BoardsView canSeeViolations={!roles.includes("student") || roles.length > 1} />}
           {section === "motivation" && <MotivationWithDiscipline />}
           {section === "badges" && <BadgesView userId={profile?.id} roles={roles} />}
@@ -246,15 +248,17 @@ export function SchoolPlatform() {
   </div>;
 }
 
-/** لوحة التحفيز مع لوحة الانضباط كتبويب داخلها */
+/** لوحة التحفيز مع لوحة الانضباط والمخالفات كتبويبات داخلها */
 function MotivationWithDiscipline() {
   return <Tabs defaultValue="motivation" className="space-y-4">
     <TabsList className="flex w-full flex-wrap gap-1">
       <TabsTrigger value="motivation" className="flex-1">لوحة التحفيز</TabsTrigger>
       <TabsTrigger value="discipline" className="flex-1">لوحة الانضباط</TabsTrigger>
+      <TabsTrigger value="violations" className="flex-1">المخالفات</TabsTrigger>
     </TabsList>
     <TabsContent value="motivation"><MotivationBoardView /></TabsContent>
     <TabsContent value="discipline"><DisciplineView /></TabsContent>
+    <TabsContent value="violations"><ViolationCountsBoard /></TabsContent>
   </Tabs>;
 }
 
@@ -274,6 +278,7 @@ function Sidebar({ schoolName, profileName, role, roleCode, roles, canTanafas = 
   const allowed=(code:string,item:typeof navigation[number])=>{
     if(code==="student")return ["dashboard","boards","motivation","leaderboard","tanafas"].includes(item.id);
     if(item.id==="teacher")return code==="teacher";
+    if(item.id==="vice-inbox")return ["vice_principal","main_admin","principal"].includes(code);
     if(item.id==="rules")return code!=="student";
     if(item.id==="teacher-activity")return ["main_admin","principal","vice_principal","counselor","activity_leader","teacher","administrative_staff"].includes(code);
     if(code==="teacher")return ["dashboard","teacher","attendance","participation","positive","violations","boards","motivation","badges","leaderboard","cases","reports","student-file","rules","tanafas"].includes(item.id);

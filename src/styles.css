@@ -69,7 +69,7 @@
 
 :root {
   --app-font-family: "Manrope", "Cairo", ui-sans-serif, system-ui, sans-serif;
-  --app-font-scale: 1.1;
+  --app-font-scale: 1;
   font-size: calc(16px * var(--app-font-scale));
   --radius: 0.5rem;
   --background: oklch(0.975 0.008 232);
@@ -291,9 +291,10 @@ main :where(.data-table thead) {
 }
 
 main :where(.data-table th) {
-  height: 3rem;
+  height: 2.4rem;
   font-family: var(--font-display);
   font-weight: 700;
+  font-size: .8rem;
   color: var(--muted-foreground);
   white-space: nowrap;
   border-bottom: 1px solid color-mix(in oklab, var(--border) 88%, transparent);
@@ -309,12 +310,12 @@ main :where(.data-table td) {
 }
 
 main :where(.data-table th:first-child, .data-table td:first-child) {
-  padding-inline-start: 1.25rem;
+  padding-inline-start: .85rem;
   font-weight: 650;
 }
 
 main :where(.data-table th:last-child, .data-table td:last-child) {
-  padding-inline-end: 1.25rem;
+  padding-inline-end: .85rem;
 }
 
 main :where(.data-table tbody tr) {
@@ -375,6 +376,38 @@ main :where(button.rounded-md, button.rounded-lg):hover {
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { scroll-behavior: auto !important; animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
 }
+
+/* ===== عرض مضغوط: تكثيف البيانات لتظهر أكبر مساحة ممكنة في الصفحة ===== */
+@media screen {
+  main :where(.data-table td) {
+    padding-top: .35rem;
+    padding-bottom: .35rem;
+    font-size: .84rem;
+    line-height: 1.3rem;
+  }
+
+  main :where(.data-table th) {
+    padding-top: .3rem;
+    padding-bottom: .3rem;
+  }
+
+  main :where(.space-y-8 > * + *) { margin-top: 1.25rem; }
+  main :where(.space-y-6 > * + *) { margin-top: .9rem; }
+  main :where(.space-y-4 > * + *) { margin-top: .65rem; }
+
+  main :where(.gap-6) { gap: .85rem; }
+  main :where(.gap-4) { gap: .6rem; }
+
+  main :where(section.rounded-lg, section.rounded-xl),
+  main :where(div.rounded-lg.border.bg-card, div.rounded-xl.border.bg-card) {
+    padding: .85rem;
+  }
+
+  main :where(.module-heading) {
+    margin-bottom: .5rem;
+  }
+}
+
 
 @media print {
   @page { size: A4 landscape; margin: 10mm; }

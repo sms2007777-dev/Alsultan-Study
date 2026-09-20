@@ -16,7 +16,7 @@ export const fontScales = [
 ] as const;
 
 const STORAGE_KEY = "sultan-appearance";
-const DEFAULTS = { family: "Tajawal", scale: 1.1 };
+const DEFAULTS = { family: "Tajawal", scale: 1 };
 
 export const colorPresets = [
   { value: "#1D4ED8", label: "أزرق" },
@@ -51,7 +51,10 @@ export function useAppearance() {
       const stored = localStorage.getItem(STORAGE_KEY);
       if (stored) {
         const parsed = JSON.parse(stored) as Partial<Appearance>;
-        const next = { family: parsed.family ?? DEFAULTS.family, scale: Number(parsed.scale) || DEFAULTS.scale };
+        let scale = Number(parsed.scale) || DEFAULTS.scale;
+        // الانتقال من الوضع المتوسط القديم إلى العرض المضغوط الافتراضي
+        if (scale === 1.1) scale = DEFAULTS.scale;
+        const next = { family: parsed.family ?? DEFAULTS.family, scale };
         setAppearance(next);
         apply(next);
         return;
