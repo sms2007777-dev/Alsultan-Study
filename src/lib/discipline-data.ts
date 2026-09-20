@@ -256,6 +256,7 @@ export function computeDiscipline(source: DisciplineSource | undefined, filters:
       excused,
       unexcused: absenceDays - excused,
       violations,
+      lateCount: mine.reduce((sum, s) => sum + s.lateCount, 0),
       possibleDays,
       absenceRate,
       attendanceRate: round2(Math.max(0, 100 - absenceRate)),
