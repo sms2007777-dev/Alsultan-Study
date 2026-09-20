@@ -896,11 +896,13 @@ export function canEditRecord(input: { ownerId: string | null; createdAt: string
 export async function adminReplyCase(caseId: string, notes: string) {
   const { error } = await supabase.rpc("admin_reply_case", { _case_id: caseId, _notes: notes });
   if (error) throw error;
+  await notifyReferrerOfCaseAction(caseId, "تم الرد على الإحالة ومتابعتها", notes);
 }
 
 export async function adminTransferCase(caseId: string, assigneeId: string, notes?: string) {
   const { error } = await supabase.rpc("admin_transfer_case", { _case_id: caseId, _assignee_id: assigneeId, ...(notes?.trim() ? { _notes: notes.trim() } : {}) });
   if (error) throw error;
+  await notifyReferrerOfCaseAction(caseId, "تم تحويل الإحالة للجهة المختصة لمتابعتها", notes);
 }
 
 export async function adminDeleteCase(caseId: string, reason?: string) {
