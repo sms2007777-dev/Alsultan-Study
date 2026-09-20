@@ -69,7 +69,7 @@ export function SchoolStarsBoard() {
   const term = search.trim();
   const filtered = term ? stats.rows.filter((r) => r.name.includes(term) || r.className.includes(term)) : stats.rows;
 
-  return <Module title="نجوم المدرسة" subtitle="ترتيب الطلاب بمجموع نقاط السلوك الإيجابي ونقاط الشارات">
+  return <Module title="نجوم المدرسة" subtitle="ترتيب الطلاب بمجموع نقاط السلوك الإيجابي ونقاط الشارات" actions={<CopyPublicStarsLink />}>
     <div className="space-y-6">
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         {([["إجمالي النقاط", stats.totalPoints, Sparkles], ["عدد النجوم", stats.stars, Star], ["الشارات الممنوحة", stats.totalBadges, Award], ["الطلاب المسجلون", query.data?.students.length ?? 0, Users]] as const).map(([label, value, Icon]) => (
