@@ -29,7 +29,7 @@ import { getCurrentProfile, getDashboardData, getStudentsForClass, getGuardianCo
 import { updateMyAccount, changeMyPassword } from "@/lib/admin.functions";
 import { getBadgeData } from "@/lib/badges-data";
 import { StudentsView, TeachersView, ClassesView, StaffView } from "@/components/people-views";
-import { ViolationsView, BoardsView, BehaviorRulesView, ViceInboxView } from "@/components/behavior-views";
+import { ViolationsView, BoardsView, BehaviorRulesView, ViceInboxView, ViolationCountsBoard } from "@/components/behavior-views";
 import { CancelledRecordsView } from "@/components/cancelled-records";
 import { PositiveModule } from "@/components/positive-behavior";
 import { TeacherWorkspace } from "@/components/teacher-workspace";
@@ -248,15 +248,17 @@ export function SchoolPlatform() {
   </div>;
 }
 
-/** لوحة التحفيز مع لوحة الانضباط كتبويب داخلها */
+/** لوحة التحفيز مع لوحة الانضباط والمخالفات كتبويبات داخلها */
 function MotivationWithDiscipline() {
   return <Tabs defaultValue="motivation" className="space-y-4">
     <TabsList className="flex w-full flex-wrap gap-1">
       <TabsTrigger value="motivation" className="flex-1">لوحة التحفيز</TabsTrigger>
       <TabsTrigger value="discipline" className="flex-1">لوحة الانضباط</TabsTrigger>
+      <TabsTrigger value="violations" className="flex-1">المخالفات</TabsTrigger>
     </TabsList>
     <TabsContent value="motivation"><MotivationBoardView /></TabsContent>
     <TabsContent value="discipline"><DisciplineView /></TabsContent>
+    <TabsContent value="violations"><ViolationCountsBoard /></TabsContent>
   </Tabs>;
 }
 
