@@ -68,7 +68,7 @@ export function DetailedReportsView(){
       const scopedClasses=data.classes.filter(c=>classId==="all"||c.id===classId);
       const classOf=(sid:string)=>data.students.find(s=>s.id===sid)?.class_id??null;
       const rows=scopedClasses.map(c=>{
-        const mine=data.violations.filter(r=>!r.is_cancelled&&classOf(r.student_id)===c.id);
+        const mine=data.violations.filter(r=>classOf(r.student_id)===c.id);
         const daily=mine.filter(r=>r.occurred_at.slice(0,10)===todayStr);
         const weekly=mine.filter(r=>r.occurred_at.slice(0,10)>=weekStartStr);
         const monthlyItems=mine.filter(r=>r.occurred_at.slice(0,7)===monthStr);
