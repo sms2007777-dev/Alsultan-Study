@@ -1,7 +1,7 @@
 import { useMemo, useState } from "react";
 import { createFileRoute } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
-import { Award, Check, Copy, Medal, RefreshCw, Sparkles, Star, Trophy, Users } from "lucide-react";
+import { Award, Check, Copy, Medal, RefreshCw, ShieldCheck, Sparkles, Star, Trophy, Users } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 
 /**
@@ -88,6 +88,7 @@ function StarsPage() {
   const top3 = useMemo(() => (query.data?.students ?? []).slice(0, 3), [query.data]);
   const rest = useMemo(() => (query.data?.students ?? []).slice(3), [query.data]);
   const classes = useMemo(() => query.data?.classes ?? [], [query.data]);
+  const discipline = useMemo(() => query.data?.discipline ?? [], [query.data]);
 
   const copyLink = async () => {
     const url = window.location.href.split(/[?#]/)[0] ?? window.location.href;
@@ -125,7 +126,7 @@ function StarsPage() {
           </div>
           <h1 className="text-3xl font-black sm:text-4xl">نجوم السلوك الإيجابي</h1>
           <p className="mx-auto mt-3 max-w-xl text-sm leading-7 text-emerald-50 sm:text-base">
-            لوحة الشرف لطلابنا وفصولنا المتألقة — تُحدَّث تلقائيًا من سجلات المدرسة لحظة بلحظة.
+            لوحة الشرف لطلابنا وفصولنا المتألقة — النقاط تجمع السلوك الإيجابي والشارات، وتُحدَّث تلقائيًا من سجلات المدرسة لحظة بلحظة.
           </p>
           <div className="mt-6 flex flex-wrap items-center justify-center gap-3">
             <button
