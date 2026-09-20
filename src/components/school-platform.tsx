@@ -585,7 +585,7 @@ function NotificationsBell({ userId }: { userId: string | undefined }) {
       <DialogContent dir="rtl">
         <DialogHeader><DialogTitle className="flex items-center gap-2"><MessageCircle className="text-primary" /> {autoMsg?.title}</DialogTitle></DialogHeader>
         {autoMsg && <>
-          <div className="whitespace-pre-wrap rounded-lg border bg-muted/40 p-4 text-sm leading-7">{autoMsg.body}</div>
+          <div className="min-w-0 break-words whitespace-pre-wrap rounded-lg border bg-muted/40 p-4 text-sm leading-7">{autoMsg.body}</div>
           <p className="text-xs text-muted-foreground">وقت الإرسال: {formatDate(autoMsg.created_at)}</p>
           <Button onClick={() => { void read(autoMsg.id); setAutoMsg(null); }}><CheckCircle2 /> تمت القراءة</Button>
         </>}
