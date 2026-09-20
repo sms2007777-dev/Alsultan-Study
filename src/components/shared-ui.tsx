@@ -4,6 +4,11 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 
+/** يعرض الاسم المختصر لوصف المخالفة إن وُجد، وإلا الاسم الرسمي الكامل */
+export function behaviorTypeLabel(t: { name: string; short_name?: string | null }): string {
+  return ((t as { short_name?: string | null }).short_name) || t.name;
+}
+
 /** خانة بحث موحّدة: الكتابة لا تُطبّق فورًا — زر «تطبيق» يثبّت البحث وزر «مسح» يلغيه. */
 export function SearchField({ value, onChange, placeholder, disabled, className }: {
   value: string; onChange: (v: string) => void; placeholder?: string; disabled?: boolean; className?: string;
