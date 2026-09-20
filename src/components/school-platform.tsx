@@ -256,10 +256,12 @@ function MotivationWithDiscipline() {
       <TabsTrigger value="motivation" className="flex-1">لوحة التحفيز</TabsTrigger>
       <TabsTrigger value="discipline" className="flex-1">لوحة الانضباط</TabsTrigger>
       <TabsTrigger value="violations" className="flex-1">المخالفات</TabsTrigger>
+      <TabsTrigger value="stars" className="flex-1">نجوم المدرسة</TabsTrigger>
     </TabsList>
     <TabsContent value="motivation"><MotivationBoardView /></TabsContent>
     <TabsContent value="discipline"><DisciplineView /></TabsContent>
     <TabsContent value="violations"><ViolationCountsBoard /></TabsContent>
+    <TabsContent value="stars"><SchoolStarsBoard /></TabsContent>
   </Tabs>;
 }
 
