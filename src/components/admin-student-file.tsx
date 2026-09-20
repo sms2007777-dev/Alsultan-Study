@@ -123,15 +123,13 @@ async function getAdminLiveFeed(): Promise<FeedItem[]> {
       .eq("is_cancelled", false)
       .order("occurred_at", { ascending: false })
       .limit(12),
-    fetchAllRows((from, to) =>
-      supabase
-        .from("attendance")
-        .select("id,attendance_date,status,absence_type,period_number,recorded_at,students!inner(full_name,classes(name))")
-        .eq("is_cancelled", false)
-        .neq("status", "present")
-        .order("recorded_at", { ascending: false })
-        .range(from, to),
-      30),
+    supabase
+      .from("attendance")
+      .select("id,attendance_date,status,absence_type,period_number,recorded_at,students!inner(full_name,classes(name))")
+      .eq("is_cancelled", false)
+      .neq("status", "present")
+      .order("recorded_at", { ascending: false })
+      .limit(12),
   ]);
   const error = violations.error ?? absences.error;
   if (error) throw error;
