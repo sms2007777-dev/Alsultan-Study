@@ -50,6 +50,7 @@ import { LetterheadSettings } from "@/components/letterhead-settings";
 import { CommunicationsView } from "@/components/communications-view";
 
 import { StudentProfileView } from "@/components/student-profile";
+import { AdminLiveTicker, StudentFileDialog, useStudentFileDialog } from "@/components/admin-student-file";
 import { ReferralsView } from "@/components/referrals-view";
 import { AttendanceModule } from "@/components/attendance-views";
 import { PermitsView } from "@/components/permits-view";
@@ -332,6 +333,7 @@ function Sidebar({ schoolName, profileName, role, roleCode, roles, canTanafas = 
 
 function Dashboard({ data, onAction, navigate, userId, role }: { data: Awaited<ReturnType<typeof getDashboardData>> | undefined; onAction: (v: typeof actionKinds[number]["id"]) => void; navigate:(v:Section)=>void;userId?:string;role?:string }) {
   const today=new Date().toISOString().slice(0,10);
+  const studentFile = useStudentFileDialog();
   const absences=(data?.attendance??[]).filter(a=>a.status!=="present");
   const fullDayToday=logicalFullDayAbsences(absences.filter(a=>a.attendance_date===today));
   const periodToday=logicalPeriodAbsences(absences.filter(a=>a.attendance_date===today));
@@ -371,6 +373,7 @@ function Dashboard({ data, onAction, navigate, userId, role }: { data: Awaited<R
   const classRanking=(data?.classes??[]).map(c=>({id:c.id,name:c.name.includes(c.grades?.name??"￼")?c.name:`${c.grades?.name??""} / ${c.name}`.trim(),points:(data?.positives.filter(p=>data.students.find(s=>s.id===p.student_id)?.class_id===c.id).reduce((sum,p)=>sum+p.points,0)??0),members:(data?.students.filter(s=>s.class_id===c.id).length??0)})).filter(c=>c.members>0).sort((a,b)=>b.points-a.points).slice(0,10);
   return <div className="app-enter space-y-6"><section className="relative overflow-hidden rounded-lg bg-[image:var(--gradient-hero)] p-5 text-primary-foreground shadow-[var(--shadow-card-hover)] md:p-7"><div className="absolute inset-0 opacity-[.07] school-pattern"/><div className="relative grid grid-cols-[minmax(0,1fr)_auto] items-center gap-5"><div className="min-w-0"><div className="mb-3 inline-flex items-center gap-2 rounded-full border border-primary-foreground/20 bg-primary-foreground/10 px-3 py-1 text-xs font-bold backdrop-blur"><span className="size-1.5 rounded-full bg-sidebar-primary"/>متابعة يومية دقيقة لأداء المدرسة</div><h2 className="text-2xl font-black md:text-3xl">صباح الخير، هذه صورة اليوم</h2><p className="mt-2 max-w-2xl text-sm leading-6 opacity-75">مؤشرات المدرسة الأساسية في مساحة موحدة تساعدك على المتابعة واتخاذ القرار.</p></div><div className="relative hidden shrink-0 rounded-lg border border-primary-foreground/15 bg-card/95 p-2 shadow-[var(--shadow-overlay)] sm:block"><img src={officialLogoAsset.url} alt="شعار منصة السلطان الذكية" className="h-20 w-24 object-contain md:h-24 md:w-28"/></div></div></section>
     <CalendarNowBadge />
+    {role!=="teacher"&&<AdminLiveTicker />}
     <DisciplineSummaryCard onOpen={()=>navigate("motivation")} />
     <div className="app-card-grid">{metrics.map(([label, value, Icon, note,target]) => <button type="button" onClick={()=>navigate(target)} key={label} className="group flex min-h-36 flex-col rounded-lg border border-border/70 bg-card p-5 text-right shadow-[var(--shadow-card)] transition-all duration-200 hover:-translate-y-0.5 hover:border-primary/25 hover:shadow-[var(--shadow-card-hover)]"><div className="flex w-full items-start justify-between gap-4"><div className="min-w-0"><p className="text-sm font-medium text-muted-foreground">{label}</p><p className="mt-2 text-3xl font-black">{value}</p></div><div className="app-icon-tile transition-transform duration-200 group-hover:scale-105"><Icon className="size-5" /></div></div><p className="mt-auto pt-3 text-xs leading-5 text-muted-foreground">{note}</p></button>)}</div>
     <section className="app-panel p-5"><div className="mb-4"><h3 className="font-black">إجراءات سريعة</h3><p className="mt-1 text-xs text-muted-foreground">الوصول المباشر إلى أكثر العمليات استخدامًا</p></div><div className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-5">{actionKinds.map((a) => <Button key={a.id} variant="outline" className="app-action-card group" onClick={() => onAction(a.id)}><span className="app-icon-tile size-10 transition-transform duration-200 group-hover:scale-105"><a.icon className="size-5" /></span><span className="w-full text-sm">{a.label}</span></Button>)}</div></section>
@@ -389,7 +392,7 @@ function Dashboard({ data, onAction, navigate, userId, role }: { data: Awaited<R
     <div className="grid gap-5 lg:grid-cols-3">
       {([{title:"الطلاب الأكثر غيابًا (يوم كامل)",rows:topAbsent.map(s=>({...s,badge:`${s.count} يوم`})),target:"attendance" as Section,empty:"لا توجد حالات غياب يوم كامل."},{title:"الطلاب الأكثر غيابًا عن الحصص",rows:topPeriodAbsent.map(s=>({...s,badge:`${s.count} حصة`})),target:"attendance" as Section,empty:"لا توجد حالات غياب عن الحصص."},{title:"الطلاب الأكثر تأخرًا",rows:topLate.map(s=>({...s,badge:`${s.count} تأخر · ${s.minutes} دقيقة`})),target:"attendance" as Section,empty:"لا توجد حالات تأخر مسجلة."},{title:"الطلاب الأكثر مخالفات",rows:topViolators.map(s=>({...s,badge:`${s.count} مخالفة`})),target:"violations" as Section,empty:"لا توجد مخالفات مسجلة."}]).map(card=><section key={card.title} className="rounded-lg border bg-card p-5">
         <h3 className="font-bold">{card.title}</h3><p className="mt-1 text-xs text-muted-foreground">أعلى ١٠ طلاب</p>
-        <div className="mt-4 space-y-2">{card.rows.map((s,i)=><button type="button" key={s.id} onClick={()=>navigate(card.target)} className="flex w-full items-center gap-3 rounded-md bg-muted p-3 text-right transition hover:border-primary">
+        <div className="mt-4 space-y-2">{card.rows.map((s,i)=><button type="button" key={s.id} onClick={()=>studentFile.openStudent(s.id)} className="flex w-full items-center gap-3 rounded-md bg-muted p-3 text-right transition hover:border-primary">
           <span className="grid size-7 shrink-0 place-items-center rounded-md bg-background text-xs font-bold">{i+1}</span>
           <span className="min-w-0 flex-1"><span className="block text-[.78rem] leading-snug font-medium">{s.name}</span><span className="block text-[.7rem] text-muted-foreground">{s.cls}</span></span>
           <Badge variant="outline">{s.badge}</Badge></button>)}
