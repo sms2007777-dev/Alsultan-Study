@@ -377,6 +377,38 @@ main :where(button.rounded-md, button.rounded-lg):hover {
   *, *::before, *::after { scroll-behavior: auto !important; animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
 }
 
+/* ===== عرض مضغوط: تكثيف البيانات لتظهر أكبر مساحة ممكنة في الصفحة ===== */
+@media screen {
+  main :where(.data-table td) {
+    padding-top: .35rem;
+    padding-bottom: .35rem;
+    font-size: .84rem;
+    line-height: 1.3rem;
+  }
+
+  main :where(.data-table th) {
+    padding-top: .3rem;
+    padding-bottom: .3rem;
+  }
+
+  main :where(.space-y-8 > * + *) { margin-top: 1.25rem; }
+  main :where(.space-y-6 > * + *) { margin-top: .9rem; }
+  main :where(.space-y-4 > * + *) { margin-top: .65rem; }
+
+  main :where(.gap-6) { gap: .85rem; }
+  main :where(.gap-4) { gap: .6rem; }
+
+  main :where(section.rounded-lg, section.rounded-xl),
+  main :where(div.rounded-lg.border.bg-card, div.rounded-xl.border.bg-card) {
+    padding: .85rem;
+  }
+
+  main :where(.module-heading) {
+    margin-bottom: .5rem;
+  }
+}
+
+
 @media print {
   @page { size: A4 landscape; margin: 10mm; }
 
