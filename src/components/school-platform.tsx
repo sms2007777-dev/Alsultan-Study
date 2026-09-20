@@ -583,7 +583,7 @@ function NotificationsBell({ userId }: { userId: string | undefined }) {
     </DialogContent></Dialog>
     <Dialog open={Boolean(autoMsg)} onOpenChange={(v) => { if (!v && autoMsg) { void read(autoMsg.id); setAutoMsg(null); } }}>
       <DialogContent dir="rtl">
-        <DialogHeader><DialogTitle className="flex items-center gap-2"><MessageCircle className="text-primary" /> {autoMsg?.title}</DialogTitle></DialogHeader>
+        <DialogHeader><DialogTitle className="flex min-w-0 items-start gap-2 break-words"><MessageCircle className="mt-0.5 size-5 shrink-0 text-primary" /> <span className="min-w-0">{autoMsg?.title}</span></DialogTitle></DialogHeader>
         {autoMsg && <>
           <div className="min-w-0 break-words whitespace-pre-wrap rounded-lg border bg-muted/40 p-4 text-sm leading-7">{autoMsg.body}</div>
           <p className="text-xs text-muted-foreground">وقت الإرسال: {formatDate(autoMsg.created_at)}</p>
