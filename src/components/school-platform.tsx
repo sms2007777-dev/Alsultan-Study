@@ -388,7 +388,7 @@ function Dashboard({ data, onAction, navigate, userId, role }: { data: Awaited<R
         <h3 className="font-bold">{card.title}</h3><p className="mt-1 text-xs text-muted-foreground">أعلى ١٠ طلاب</p>
         <div className="mt-4 space-y-2">{card.rows.map((s,i)=><button type="button" key={s.id} onClick={()=>navigate(card.target)} className="flex w-full items-center gap-3 rounded-md bg-muted p-3 text-right transition hover:border-primary">
           <span className="grid size-7 shrink-0 place-items-center rounded-md bg-background text-xs font-bold">{i+1}</span>
-          <span className="min-w-0 flex-1"><span className="block truncate font-medium">{s.name}</span><span className="block text-xs text-muted-foreground">{s.cls}</span></span>
+          <span className="min-w-0 flex-1"><span className="block text-[.78rem] leading-snug font-medium">{s.name}</span><span className="block text-[.7rem] text-muted-foreground">{s.cls}</span></span>
           <Badge variant="outline">{s.badge}</Badge></button>)}
           {!card.rows.length&&<p className="text-sm text-muted-foreground">{card.empty}</p>}</div>
       </section>)}
@@ -397,19 +397,19 @@ function Dashboard({ data, onAction, navigate, userId, role }: { data: Awaited<R
       <section className="rounded-lg border bg-card p-5"><h3 className="font-bold">المتصدرون بالنقاط</h3><p className="mt-1 text-xs text-muted-foreground">أول ٥ طلاب في نقاط السلوك الإيجابي</p>
         <div className="mt-4 space-y-2">{pointLeaders.map((s,i)=><button type="button" key={s.id} onClick={()=>navigate("leaderboard")} className="flex w-full items-center gap-3 rounded-md bg-muted p-3 text-right transition hover:border-primary">
           <span className="grid size-7 shrink-0 place-items-center rounded-md bg-background text-xs font-bold">{i+1}</span>
-          <span className="min-w-0 flex-1"><span className="block truncate font-medium">{s.name}</span><span className="block text-xs text-muted-foreground">{s.cls}</span></span>
+          <span className="min-w-0 flex-1"><span className="block text-[.78rem] leading-snug font-medium">{s.name}</span><span className="block text-[.7rem] text-muted-foreground">{s.cls}</span></span>
           <Badge>+{s.points}</Badge></button>)}{!pointLeaders.length&&<p className="text-sm text-muted-foreground">لا توجد نقاط مسجلة بعد.</p>}</div>
       </section>
       <section className="rounded-lg border bg-card p-5"><h3 className="font-bold">المتصدرون بالشارات</h3><p className="mt-1 text-xs text-muted-foreground">أول ٥ طلاب في الشارات الممنوحة</p>
         <div className="mt-4 space-y-2">{badgeLeaders.map((s,i)=><button type="button" key={s.id} onClick={()=>navigate("badges")} className="flex w-full items-center gap-3 rounded-md bg-muted p-3 text-right transition hover:border-primary">
           <span className="grid size-7 shrink-0 place-items-center rounded-md bg-background text-xs font-bold">{i+1}</span>
-          <span className="min-w-0 flex-1"><span className="block truncate font-medium">{s.name}</span><span className="block text-xs text-muted-foreground">{s.cls}</span></span>
+          <span className="min-w-0 flex-1"><span className="block text-[.78rem] leading-snug font-medium">{s.name}</span><span className="block text-[.7rem] text-muted-foreground">{s.cls}</span></span>
           <Badge>{s.count} شارة · {s.points} نقطة</Badge></button>)}{!badgeLeaders.length&&<p className="text-sm text-muted-foreground">لا توجد شارات ممنوحة بعد.</p>}</div>
       </section>
       <section className="rounded-lg border bg-card p-5"><h3 className="font-bold">ترتيب الفصول</h3><p className="mt-1 text-xs text-muted-foreground">حسب مجموع نقاط السلوك الإيجابي</p>
         <div className="mt-4 space-y-2">{classRanking.map((c,i)=><button type="button" key={c.id} onClick={()=>navigate("motivation")} className="flex w-full items-center gap-3 rounded-md bg-muted p-3 text-right transition hover:border-primary">
           <span className="grid size-7 shrink-0 place-items-center rounded-md bg-background text-xs font-bold">{i+1}</span>
-          <span className="min-w-0 flex-1 truncate font-medium">{c.name}</span>
+          <span className="min-w-0 flex-1 break-words text-[.78rem] leading-snug font-medium">{c.name}</span>
           <Badge variant="outline">{c.points} نقطة</Badge></button>)}{!classRanking.length&&<p className="text-sm text-muted-foreground">لا توجد فصول نشطة.</p>}</div>
       </section>
     </div>
@@ -464,7 +464,7 @@ function ActionDialog({ kind, setKind, students, classes, userId, onSaved }: { k
     {kind==="violation"&&<>
       <div><Label>درجة المخالفة</Label><Select value={String(violationDegree)} onValueChange={(v)=>{const d=Number(v); setViolationDegree(d); setCategory(""); }}><SelectTrigger className="mt-2"><SelectValue/></SelectTrigger><SelectContent>{[1,2,3,4,5].map((d)=><SelectItem key={d} value={String(d)}>الدرجة {d}</SelectItem>)}</SelectContent></Select></div>
       <div><Label>المخالفة</Label><Select value={category} onValueChange={(v)=>{const t=violationTypes.find((x)=>x.name===v); setCategory(v); setSeverity((t?.severity as Severity)??"medium"); setDeduction(t?.deduction_points??null);}}><SelectTrigger className="mt-2"><SelectValue placeholder="اختر المخالفة"/></SelectTrigger><SelectContent>{filteredViolationTypes.map((t)=><SelectItem key={t.id} value={t.name}>{t.name}</SelectItem>)}</SelectContent></Select></div>
-      <div className="grid grid-cols-2 gap-3 rounded-md border p-3"><div className="flex items-center gap-2"><input id="qd-deduction" type="checkbox" className="size-4" checked={deduction!=null} onChange={(e)=>setDeduction(e.target.checked?1:null)}/><Label htmlFor="qd-deduction">عليها حسم</Label></div>{deduction!=null&&<Input type="number" min={1} max={100} value={deduction} onChange={(e)=>setDeduction(Number(e.target.value))}/>}</div>
+      <div><Label>درجة الحسم (ثابتة)</Label><Input type="number" min={0} max={100} value={deduction ?? 0} readOnly disabled className="mt-2"/><p className="mt-1 text-xs text-muted-foreground">تُحدَّد تلقائيًا حسب المخالفة، وتُعدَّل بعد الإدخال من قبل المدير أو وكيل شؤون الطلاب فقط.</p></div>
       <div><Label>درجة الخطورة</Label><Select value={severity} onValueChange={(v)=>setSeverity(v as Severity)}><SelectTrigger className="mt-2"><SelectValue/></SelectTrigger><SelectContent>{Object.entries(severityLabels).map(([v,l])=><SelectItem key={v} value={v}>{l}</SelectItem>)}</SelectContent></Select></div>
     </>}
     {kind==="case"&&<><div><Label>نوع الحالة</Label><Select value={caseType} onValueChange={setCaseType}><SelectTrigger className="mt-2"><SelectValue/></SelectTrigger><SelectContent><SelectItem value="absence">غياب</SelectItem><SelectItem value="morning_lateness">تأخر صباحي</SelectItem><SelectItem value="class_lateness">تأخر عن الحصة</SelectItem><SelectItem value="behavior_violation">مخالفة سلوكية</SelectItem><SelectItem value="other">مخالفة أخرى</SelectItem></SelectContent></Select></div><div><Label>تاريخ ووقت الواقعة</Label><Input className="mt-2" type="datetime-local" value={occurredAt} onChange={e=>setOccurredAt(e.target.value)}/></div><div><Label>سبب الإحالة</Label><Input value={category} onChange={(e)=>setCategory(e.target.value)} className="mt-2"/></div><div><Label>المستوى</Label><Select value={severity} onValueChange={(v)=>setSeverity(v as Severity)}><SelectTrigger className="mt-2"><SelectValue/></SelectTrigger><SelectContent>{Object.entries(severityLabels).map(([v,l])=><SelectItem key={v} value={v}>{l}</SelectItem>)}</SelectContent></Select></div></>}
