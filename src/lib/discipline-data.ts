@@ -21,11 +21,17 @@ type ClassRow = { id: string; name: string; grades: { name: string | null } | nu
 
 type ViolationRow = { id: string; student_id: string; occurred_at: string; is_cancelled: boolean | null };
 
+type LatenessRow = { id: string; student_id: string; late_date: string; excused: boolean | null; is_cancelled: boolean | null };
+
+/** كل ٣ مرات تأخر تعادل يوم غياب واحد في مؤشر الحضور */
+export const LATE_DAY_WEIGHT = 1 / 3;
+
 export type DisciplineSource = {
   students: StudentRow[];
   classes: ClassRow[];
   attendance: (AttendanceAnalyticsRow & { id: string })[];
   violations: ViolationRow[];
+  lateness: LatenessRow[];
   /** تاريخ بداية الاحتساب وفق الأسبوع المختار في الإعدادات (إن وُجد) */
   startWeekDate: string | null;
   startWeekLabel: string | null;
