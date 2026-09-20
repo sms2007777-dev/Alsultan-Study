@@ -43,6 +43,7 @@ export async function getDisciplineSource(): Promise<DisciplineSource> {
     supabase.from("classes").select("id,name,grades(name)").order("name"),
     fetchAllRows((from, to) => supabase.from("attendance").select("id,student_id,class_id,attendance_date,status,absence_type,period_number,is_cancelled").eq("is_cancelled", false).range(from, to)),
     fetchAllRows((from, to) => supabase.from("behavior_violations").select("id,student_id,occurred_at,is_cancelled").eq("is_cancelled", false).range(from, to)),
+    fetchAllRows((from, to) => supabase.from("lateness").select("id,student_id,late_date,excused,is_cancelled").eq("is_cancelled", false).range(from, to)),
     supabase.from("schools").select("discipline_start_week").limit(1).maybeSingle(),
     supabase.from("school_weeks").select("week_number,label,starts_on").order("week_number"),
   ]);
