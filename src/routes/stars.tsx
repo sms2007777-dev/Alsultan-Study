@@ -202,6 +202,7 @@ function StarsPage() {
                         {s.points}
                       </p>
                       <p className="text-[.65rem] text-muted-foreground sm:text-xs">نقطة</p>
+                      <p className="mt-1 text-[.65rem] text-muted-foreground sm:text-[.7rem]">سلوك {s.behavior_points} · شارات {s.badge_points}</p>
                       <span className={`mt-2 inline-block rounded-full px-3 py-1 text-[.65rem] font-bold sm:text-xs ${first ? "bg-amber-100 text-amber-800" : "bg-secondary text-secondary-foreground"}`}>
                         المركز {s.rank}
                       </span>
@@ -259,6 +260,31 @@ function StarsPage() {
                   <span className="shrink-0 rounded-full bg-emerald-100 px-3 py-1.5 text-sm font-black text-emerald-700">
                     {c.points}
                   </span>
+                </div>
+              ))}
+            </div>
+          </section>
+        )}
+        {/* نجوم الانضباط: بلا غياب وبلا مخالفات */}
+        {discipline.length > 0 && (
+          <section aria-label="نجوم الانضباط">
+            <h2 className="mb-1 flex items-center gap-2 text-lg font-black sm:text-xl">
+              <ShieldCheck className="size-5 text-sky-600" /> نجوم الانضباط
+            </h2>
+            <p className="mb-4 text-xs text-muted-foreground sm:text-sm">
+              طلاب لم يُسجَّل عليهم أي غياب أو مخالفة — انضباط كامل يستحق الفخر.
+            </p>
+            <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
+              {discipline.map((d, i) => (
+                <div key={`${d.first_name}-${d.class_name ?? ""}-${i}`} className="flex items-center gap-3 rounded-xl border border-sky-100 bg-white p-3 shadow-sm transition hover:-translate-y-0.5 hover:shadow-md">
+                  <span className="grid size-9 shrink-0 place-items-center rounded-full bg-sky-100 text-sky-700">
+                    <ShieldCheck className="size-4.5" />
+                  </span>
+                  <div className="min-w-0 flex-1">
+                    <p className="break-words text-sm font-bold leading-snug">{studentDisplayName(d)}</p>
+                    <p className="break-words text-[.7rem] text-muted-foreground">{classLabel(d.grade_name, d.class_name)}</p>
+                  </div>
+                  <span className="shrink-0 rounded-full bg-sky-50 px-2.5 py-1 text-[.65rem] font-bold text-sky-700">بدون غياب · بدون مخالفات</span>
                 </div>
               ))}
             </div>
