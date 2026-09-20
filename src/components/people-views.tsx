@@ -112,6 +112,27 @@ export function StudentsView() {
   }
   function removeRaw(index: number) { setRawRows((current) => current.filter((_, i) => i !== index)); }
 
+  /** يحوّل الفصل المختار إلى رقم الصف ورقم الفصل */
+  function codesOfClass(classId: string) {
+    const target = classList.find((c) => c.id === classId);
+    if (!target) return null;
+    return { gradeCode: gradeCodeOf(target.grades?.name ?? ""), sectionCode: sectionCodeOf(target.name) };
+  }
+  function setRowClass(index: number, classId: string) {
+    const codes = codesOfClass(classId);
+    if (codes) updateRaw(index, codes);
+  }
+  function setAllRowsClass(classId: string) {
+    const codes = codesOfClass(classId);
+    if (!codes) return;
+    setRawRows((current) => current.map((row) => ({ ...row, ...codes })));
+  }
+  /** معرّف الفصل المطابق لسطر المعاينة (إن وُجد ضمن الفصول الحالية) */
+  function rowClassId(row: ImportRow) {
+    return classList.find((c) => c.grade_id === row.gradeId && c.name.split("/").pop()?.trim() === row.letter)?.id ?? "";
+  }
+
+
   function openNew() { setEditId(null); setForm(emptyStudent); setOpen(true); }
   function openEdit(student: typeof rows[number]) {
     setEditId(student.id);
