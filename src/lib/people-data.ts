@@ -771,6 +771,11 @@ export async function markNotificationRead(id: string) {
   if (error) throw error;
 }
 
+export async function markAllNotificationsRead(recipientId: string) {
+  const { error } = await supabase.from("notifications").update({ read_at: new Date().toISOString() }).eq("recipient_id", recipientId).in("channel", ["in_app", "whatsapp"]).is("read_at", null);
+  if (error) throw error;
+}
+
 // ============ التعديل والتراجع وسجل العمليات ============
 
 export type RecordEntity = "attendance" | "lateness" | "positive_behaviors" | "behavior_violations";
