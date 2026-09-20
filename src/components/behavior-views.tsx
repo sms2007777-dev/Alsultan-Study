@@ -292,6 +292,36 @@ function ViolationComposer({ userId, students, types, onSaved }: {
   </div>;
 }
 
+/** تبويب المخالفات داخل لوحة التحفيز: عدد المخالفات لكل فصل ولكل طالب */
+export function ViolationCountsBoard() {
+  const students = useStudents();
+  const records = useQuery({ queryKey: ["violation-records"], queryFn: getViolationRecords });
+  if (records.isLoading || students.isLoading) return <Loading />;
+  const all = (records.data ?? []).filter((r) => !r.is_cancelled);
+  const info = new Map((students.data ?? []).map((s) => [s.id, s]));
+  const classMap = new Map<string, { grade: string; name: string; count: number; students: Set<string> }>();
+  const studentMap = new Map<string, number>();
+  for (const r of all) {
+    studentMap.set(r.student_id, (studentMap.get(r.student_id) ?? 0) + 1);
+    const cls = info.get(r.student_id)?.classes;
+    const key = cls ? `${cls.grade_id}|${cls.name}` : "بدون فصل";
+    const entry = classMap.get(key) ?? { grade: (cls?.grades as { name?: string } | null | undefined)?.name ?? "—", name: cls?.name ?? "بدون فصل", count: 0, students: new Set<string>() };
+    entry.count += 1; entry.students.add(r.student_id); classMap.set(key, entry);
+  }
+  const classRows = [...classMap.values()].sort((a, b) => b.count - a.count || a.grade.localeCompare(b.grade, "ar")).map((c) => [c.grade, c.name, c.count, c.students.size]);
+  const studentRows = [...studentMap.entries()].sort((a, b) => b[1] - a[1]).map(([id, count], i) => { const s = info.get(id); return [i + 1, s?.full_name ?? "طالب", (s?.classes as { name?: string } | null | undefined)?.name ?? "—", count]; });
+  return <div className="space-y-8">
+    <section>
+      <h3 className="mb-3 font-bold">المخالفات حسب الفصل ({classRows.length})</h3>
+      {classRows.length === 0 ? <Empty title="لا توجد مخالفات مسجلة" subtitle="ستظهر أعداد المخالفات هنا فور تسجيلها." /> : <DataTable headers={["الصف", "الفصل", "عدد المخالفات", "عدد الطلاب المخالفين"]} rows={classRows} />}
+    </section>
+    <section>
+      <h3 className="mb-3 font-bold">المخالفات حسب الطالب ({studentRows.length})</h3>
+      {studentRows.length === 0 ? <Empty title="لا توجد مخالفات مسجلة" subtitle="ستظهر أعداد الطلاب هنا فور تسجيل المخالفات." /> : <DataTable headers={["الترتيب", "الطالب", "الفصل", "عدد المخالفات"]} rows={studentRows} />}
+    </section>
+  </div>;
+}
+
 /** صفحة وكيل شؤون الطلاب الرئيسية: ملخص المخالفات الواردة + الرد والتحويل */
 export function ViceInboxView({ userId }: { userId: string | undefined }) {
   const qc = useQueryClient();
