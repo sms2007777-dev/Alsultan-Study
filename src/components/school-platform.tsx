@@ -30,6 +30,7 @@ import { updateMyAccount, changeMyPassword } from "@/lib/admin.functions";
 import { getBadgeData } from "@/lib/badges-data";
 import { StudentsView, TeachersView, ClassesView, StaffView } from "@/components/people-views";
 import { ViolationsView, BoardsView, BehaviorRulesView, ViceInboxView, ViolationCountsBoard } from "@/components/behavior-views";
+import { SchoolStarsBoard } from "@/components/school-stars";
 import { CancelledRecordsView } from "@/components/cancelled-records";
 import { PositiveModule } from "@/components/positive-behavior";
 import { TeacherWorkspace } from "@/components/teacher-workspace";
