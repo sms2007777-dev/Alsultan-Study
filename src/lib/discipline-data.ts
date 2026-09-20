@@ -58,6 +58,7 @@ export async function getDisciplineSource(): Promise<DisciplineSource> {
     classes: sortGradeNames((classes.data ?? []) as unknown as ClassRow[], (c) => c.grades?.name),
     attendance: (attendance.data ?? []) as (AttendanceAnalyticsRow & { id: string })[],
     violations: (violations.data ?? []) as ViolationRow[],
+    lateness: (lateness.data ?? []) as LatenessRow[],
     startWeekDate: startWeek?.starts_on ?? null,
     startWeekLabel: startWeek?.label ?? null,
   };
