@@ -1,7 +1,7 @@
 import { supabase } from "@/integrations/supabase/client";
 import { fetchAllRows } from "@/lib/fetch-all";
 import type { Database } from "@/integrations/supabase/types";
-import { gradeOrderOf, sortGradeNames } from "@/lib/school-data";
+import { gradeOrderOf, sortGradeNames, notifyLeadership } from "@/lib/school-data";
 
 export type Severity = Database["public"]["Enums"]["severity_level"];
 type AppRole = Database["public"]["Enums"]["app_role"];
