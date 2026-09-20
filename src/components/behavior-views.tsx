@@ -287,6 +287,93 @@ function ViolationComposer({ userId, students, types, onSaved }: {
       </div>)}
     </div>}
 
+/** صندوق وارد وكيل شؤون الطلاب: الرد على المخالفة ثم تحويلها للموجه الطلابي أو إغلاقها بدون تحويل */
+type ViolationRow = Awaited<ReturnType<typeof getViolationRecords>>[number];
+
+function ViolationInbox({ records, studentName, userId, onSaved }: { records: ViolationRow[]; studentName: (id: string) => string; userId: string | undefined; onSaved: () => void }) {
+  const staff = useQuery({ queryKey: ["staff-directory"], queryFn: getStaffDirectory });
+  const counselors = (staff.data ?? []).filter((s) => s.roles.includes("counselor"));
+  const [current, setCurrent] = useState<ViolationRow | null>(null);
+  const [reply, setReply] = useState("");
+  const [target, setTarget] = useState("none");
+  const [busy, setBusy] = useState(false);
+
+  const pending = records.filter((r) => r.status === "open" || !r.status);
+  const handled = records.filter((r) => r.status && r.status !== "open");
+
+  async function save() {
+    if (!current || !userId) return;
+    if (!reply.trim()) { toast.error("اكتب الرد أو الإجراء المتخذ"); return; }
+    if (target === "counselor" && !counselors.length) { toast.error("لا يوجد موجه طلابي مسجل"); return; }
+    if (target === "counselor" || target === "none") {
+      setBusy(true);
+      try {
+        await respondToViolation({ violationId: current.id, actorId: userId, reply: reply.trim(), counselorId: target === "counselor" ? null : null });
+        notifySuccess("تم حفظ الرد");
+        setCurrent(null); setReply(""); setTarget("none"); onSaved();
+      } catch (e) { notifyError("تعذر حفظ الرد", e instanceof Error ? e.message : undefined); }
+      finally { setBusy(false); }
+      return;
+    }
+    setBusy(true);
+    try {
+      await respondToViolation({ violationId: current.id, actorId: userId, reply: reply.trim(), counselorId: target });
+      notifySuccess("تم الرد وتحويل المخالفة للموجه الطلابي");
+      setCurrent(null); setReply(""); setTarget("none"); onSaved();
+    } catch (e) { notifyError("تعذر تحويل المخالفة", e instanceof Error ? e.message : undefined); }
+    finally { setBusy(false); }
+  }
+
+  return <div className="space-y-6">
+    <section>
+      <h3 className="mb-3 font-bold">بانتظار الرد ({pending.length})</h3>
+      {pending.length === 0
+        ? <Empty title="لا توجد مخالفات بانتظار الرد" subtitle="جميع المخالفات المسجلة تمت معالجتها." />
+        : <DataTable headers={["الطالب", "المخالفة", "الدرجة", "التاريخ", "إجراء الوكيل"]} rows={pending.map((r) => [
+          studentName(r.student_id), r.category,
+          violationDegreeLabels[r.violation_degree ?? 1] ?? `الدرجة ${r.violation_degree ?? 1}`,
+          formatDate(r.occurred_at),
+          <Button key="a" size="sm" onClick={() => { setCurrent(r); setReply(""); setTarget("none"); }}>الرد على المخالفة</Button>,
+        ])} />}
+    </section>
+    <section>
+      <h3 className="mb-3 font-bold">تمت معالجتها ({handled.length})</h3>
+      {handled.length === 0
+        ? <Empty title="لا توجد مخالفات معالجة بعد" subtitle="ستظهر هنا المخالفات بعد رد وكيل شؤون الطلاب." />
+        : <DataTable headers={["الطالب", "المخالفة", "الحالة", "رد الوكيل", "التاريخ"]} rows={handled.map((r) => [
+          studentName(r.student_id), r.category,
+          <Badge key="s" variant={r.status === "referred" ? "default" : "secondary"}>{r.status === "referred" ? "محوّلة للموجه الطلابي" : "تمت المعالجة"}</Badge>,
+          r.resolution ?? "—", formatDate(r.occurred_at),
+        ])} />}
+    </section>
+
+    <Dialog open={!!current} onOpenChange={(v) => { if (!v) setCurrent(null); }}>
+      <DialogContent dir="rtl" className="max-h-[90vh] overflow-y-auto">
+        <DialogHeader><DialogTitle>الرد على المخالفة</DialogTitle></DialogHeader>
+        {current && <div className="space-y-4">
+          <div className="rounded-lg border bg-muted/40 p-3 text-sm">
+            <p className="font-bold">{studentName(current.student_id)}</p>
+            <p className="mt-1 text-muted-foreground">{current.category} · {violationDegreeLabels[current.violation_degree ?? 1] ?? ""} · {formatDate(current.occurred_at)}</p>
+            {current.description && <p className="mt-2">{current.description}</p>}
+          </div>
+          <div><Label>رد الوكيل / الإجراء المتخذ</Label><Textarea className="mt-2" value={reply} onChange={(e) => setReply(e.target.value)} placeholder="اكتب الإجراء الذي تم اتخاذه" /></div>
+          <div><Label>التحويل</Label>
+            <Select value={target} onValueChange={setTarget}>
+              <SelectTrigger className="mt-2"><SelectValue /></SelectTrigger>
+              <SelectContent>
+                <SelectItem value="none">بدون تحويل (إغلاق لدى الوكيل)</SelectItem>
+                {counselors.map((c) => <SelectItem key={c.id} value={c.id}>تحويل إلى الموجه: {c.full_name}</SelectItem>)}
+              </SelectContent>
+            </Select>
+          </div>
+          <Button className="w-full" onClick={save} disabled={busy}>{busy ? "جارٍ الحفظ..." : target === "none" ? "حفظ الرد بدون تحويل" : "حفظ وتحويل للموجه الطلابي"}</Button>
+        </div>}
+      </DialogContent>
+    </Dialog>
+  </div>;
+}
+
+
     <Button className="w-full" onClick={save} disabled={busy}>{busy ? "جارٍ الحفظ..." : "حفظ"}</Button>
   </div>;
 }
