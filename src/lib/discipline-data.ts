@@ -103,6 +103,7 @@ export type StudentDiscipline = {
   unexcused: number;
   excused: number;
   violations: number;
+  lateCount: number;
   schoolDays: number;
   presentDays: number;
   attendanceRate: number;
