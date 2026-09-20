@@ -1,0 +1,28 @@
+ALTER TABLE public.behavior_types ADD COLUMN IF NOT EXISTS short_name text;
+
+UPDATE public.behavior_types SET short_name = 'التأخر أو العبث في الاصطفاف' WHERE name = 'التأخر عن الاصطفاف الصباحي في حال كان الطالب متواجد داخل المدرسة أو العبث أثناءه';
+UPDATE public.behavior_types SET short_name = 'التأخر عن الحصص' WHERE name = 'التأخر في الدخول عن الحصص';
+UPDATE public.behavior_types SET short_name = 'تكرار الخروج من البوابة' WHERE name = 'تكرار خروج ودخول الطلبة من البوابة قبل وقت الحضور والانصراف';
+UPDATE public.behavior_types SET short_name = 'تناول الطعام أثناء الدرس' WHERE name = 'تناول الأطعمة أو المشروبات أثناء الدرس بدون استئذان';
+UPDATE public.behavior_types SET short_name = 'عدم حضور الاصطفاف' WHERE name = 'عدم حضور الاصطفاف الصباحي في حال كان الطالب متواجد داخل المدرسة';
+UPDATE public.behavior_types SET short_name = 'إثارة الفوضى' WHERE name = 'إثارة الفوضى داخل الفصل أو المدرسة أو في وسائل النقل المدرسي';
+UPDATE public.behavior_types SET short_name = 'الإضرار بممتلكات الطلبة' WHERE name = 'إلحاق الضرر المتعمد بممتلكات الطلبة';
+UPDATE public.behavior_types SET short_name = 'إشارات مخلة بالأدب' WHERE name = 'الإشارة بحركات مخلة بالأدب تجاه الطلبة';
+UPDATE public.behavior_types SET short_name = 'ألفاظ نابية أو تهديد' WHERE name = 'التلفظ بكلمات نابية على الطلبة أو تهديدهم أو السخرية منهم';
+UPDATE public.behavior_types SET short_name = 'الخروج دون استئذان' WHERE name = 'الدخول أو الخروج من الفصل دون استئذان';
+UPDATE public.behavior_types SET short_name = 'الشجار أو المضاربة' WHERE name = 'الشجار أو الاشتراك في مضاربة جماعية';
+UPDATE public.behavior_types SET short_name = 'العبث بتجهيزات المدرسة' WHERE name = 'العبث بتجهيزات المدرسة أو مبانيها كأجهزة الحاسوب أدوات المدرسة ومعدات الأمن والسلامة المدرسية ، الكهرباء والمعامل ، حافلة المدرسة والكتابة على الجدار وغيره';
+UPDATE public.behavior_types SET short_name = 'الهروب من الحصة' WHERE name = 'عدم حضور الحصة الدراسية أو الهروب منها';
+UPDATE public.behavior_types SET short_name = 'إحضار مواد أو ألعاب خطرة' WHERE name = 'إحضار أو استخدام المواد أو الألعاب الخطرة إلى المدرسة مثل الألعاب النارية أو البخاخات الغازية الملونة أو المواد الكيميائية';
+UPDATE public.behavior_types SET short_name = 'الإضرار بتجهيزات المدرسة' WHERE name = 'إلحاق الضرر المتعمد بتجهيزات المدرسة أو مبانيها ( كأجهزة الحاسوب ، أدوات ومعدات الأمن والسلامة المدرسية ، الكهرباء ، المعامل ، الحافلة المدرسية';
+UPDATE public.behavior_types SET short_name = 'التصوير أو التسجيل' WHERE name = 'التصوير أو التسجيل الصوتي للطلبة';
+UPDATE public.behavior_types SET short_name = 'التعرض بالضرب' WHERE name = 'التعرض لأحد الطلبة بالضرب';
+UPDATE public.behavior_types SET short_name = 'تزوير توقيع ولي الأمر' WHERE name = 'التوقيع عن ولي الأمر من غير علمه على المكاتبات المتبادلة بين المدرسة وولي الأمر';
+UPDATE public.behavior_types SET short_name = 'السرقة' WHERE name = 'سرقة شيء من ممتلكات الطلبة أو المدرسة';
+UPDATE public.behavior_types SET short_name = 'الإساءة للشعائر الدينية' WHERE name = 'الإساءة أو الاستهزاء بشيء من شعائر الإسلام';
+UPDATE public.behavior_types SET short_name = 'التدخين' WHERE name = 'التدخين بأنواعه داخل المدرسة';
+UPDATE public.behavior_types SET short_name = 'التنمر' WHERE name = 'التنمر بجميع أنواعه وأشكاله';
+UPDATE public.behavior_types SET short_name = 'الترويج للشذوذ' WHERE name = 'المظاهر أو الصور أو الشعارات التي تدل على الشذوذ الجنسي أو الترويج لها';
+UPDATE public.behavior_types SET short_name = 'حيازة مواد إعلامية ممنوعة' WHERE name = 'حيازة أو عرض المواد الإعلامية الممنوعة المقروءة أو المسموعة أو المرئية';
+UPDATE public.behavior_types SET short_name = 'حيازة آلة حادة' WHERE name = 'حيازة اَلة حادة مثل السكاكين';
+UPDATE public.behavior_types SET short_name = 'حيازة سجائر' WHERE name = 'حيازة السجائر بأنواعها';
