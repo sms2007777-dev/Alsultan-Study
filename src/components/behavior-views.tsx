@@ -98,6 +98,9 @@ export function ViolationsView({ userId, canManage = false, roles = [] }: { user
     catch { toast.error("تعذر الحذف"); }
   }
 
+  const canRespond = roles.some((r) => ["vice_principal", "main_admin", "principal"].includes(r));
+  const pendingCount = (records.data ?? []).filter((r) => !r.is_cancelled && (r.status === "open" || !r.status)).length;
+
   if (records.isLoading) return <Loading />;
   return <Module title="المخالفات" subtitle="تسجيل المخالفات حسب النظام والدرجة وسلوك الدليل ومرة التكرار" actions={<Button onClick={() => { setEditId(null); setOpen(true); }}><Plus /> تسجيل مخالفة</Button>}>
     <Tabs defaultValue={canRespond ? "inbox" : "records"} dir="rtl">
