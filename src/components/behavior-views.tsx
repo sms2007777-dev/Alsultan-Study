@@ -105,7 +105,7 @@ export function ViolationsView({ userId, canManage = false, roles = [] }: { user
   return <Module title="المخالفات" subtitle="تسجيل المخالفات حسب النظام والدرجة وسلوك الدليل ومرة التكرار" actions={<Button onClick={() => { setEditId(null); setOpen(true); }}><Plus /> تسجيل مخالفة</Button>}>
     <Tabs defaultValue={canRespond ? "inbox" : "records"} dir="rtl">
       <TabsList className="flex h-auto flex-wrap">{canRespond && <TabsTrigger value="inbox">الواردة للوكيل{pendingCount ? ` (${pendingCount})` : ""}</TabsTrigger>}<TabsTrigger value="records">السجلات</TabsTrigger><TabsTrigger value="types">أنواع المخالفات</TabsTrigger></TabsList>
-      {canRespond && <TabsContent value="inbox"><ViolationInbox records={(records.data ?? []).filter((r) => !r.is_cancelled)} studentName={studentName} userId={userId} onSaved={invalidate} /></TabsContent>}
+      {canRespond && <TabsContent value="inbox"><ViolationInbox records={(records.data ?? []).filter((r) => !r.is_cancelled && (r as { sent_to_vice?: boolean | null }).sent_to_vice !== false)} studentName={studentName} userId={userId} onSaved={invalidate} /></TabsContent>}
       <TabsContent value="records">
         <div className="mb-3 flex justify-end"><Button variant={showCancelled ? "secondary" : "outline"} size="sm" onClick={() => setShowCancelled(!showCancelled)}>{showCancelled ? "إخفاء الملغاة" : "عرض السجلات الملغاة"}</Button></div>
         <div className="mb-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
@@ -240,7 +240,7 @@ function ViolationComposer({ userId, students, types, onSaved }: {
     notifySuccess("تمت إضافة المخالفة إلى القائمة");
   }
 
-  async function save() {
+  async function save(sendToVice: boolean) {
     if (!userId) return;
     const current = buildCurrent();
     const list = current ? [...pending, current] : pending;
@@ -254,11 +254,12 @@ function ViolationComposer({ userId, students, types, onSaved }: {
         studentId: p.studentId, category: p.category, description: p.notes || p.category, severity: p.severity,
         userId, behaviorTypeId: p.behaviorTypeId, degree: p.degree, guideCategory: p.guideCategory,
         deduction: p.deduction, system: p.system, occurrence: p.occurrence, periodNumber: p.periodNumber,
-        occurredAt: new Date(`${p.occurredAt}T08:00:00`).toISOString(),
+        occurredAt: new Date(`${p.occurredAt}T08:00:00`).toISOString(), sentToVice: sendToVice,
       })));
-      notifySuccess("تم تسجيل المخالفة بنجاح", [{ label: "عدد المخالفات", value: list.length }, { label: "التاريخ", value: list[0]?.occurredAt }]);
+      notifySuccess(sendToVice ? "تم تسجيل المخالفة وإرسالها لوكيل شؤون الطلاب" : "تم حفظ المخالفة لديك دون إرسالها للوكيل",
+        [{ label: "عدد المخالفات", value: list.length }, { label: "التاريخ", value: list[0]?.occurredAt }]);
       setPending([]); onSaved();
-    } catch (error) { notifyError("تعذر حفظ المخالفة", error instanceof Error ? error.message : undefined, () => { void save(); }); } finally { setBusy(false); }
+    } catch (error) { notifyError("تعذر حفظ المخالفة", error instanceof Error ? error.message : undefined, () => { void save(sendToVice); }); } finally { setBusy(false); }
   }
 
   return <div className="space-y-4">
@@ -288,7 +289,11 @@ function ViolationComposer({ userId, students, types, onSaved }: {
     </div>}
 
 
-    <Button className="w-full" onClick={save} disabled={busy}>{busy ? "جارٍ الحفظ..." : "حفظ"}</Button>
+    <div className="grid gap-2 sm:grid-cols-2">
+      <Button variant="outline" className="w-full" onClick={() => save(false)} disabled={busy}>{busy ? "جارٍ الحفظ..." : "حفظ لدى المعلم فقط"}</Button>
+      <Button className="w-full" onClick={() => save(true)} disabled={busy}>{busy ? "جارٍ الإرسال..." : "إضافة وإرسال للوكيل"}</Button>
+    </div>
+    <p className="text-xs text-muted-foreground">«حفظ لدى المعلم فقط» يحفظ المخالفة في سجلاتك دون أن تظهر لوكيل شؤون الطلاب، و«إضافة وإرسال للوكيل» تُظهرها في صندوق وارد الوكيل مباشرة.</p>
   </div>;
 }
 
@@ -332,7 +337,7 @@ export function ViceInboxView({ userId }: { userId: string | undefined }) {
     qc.invalidateQueries({ queryKey: ["violation-records"] }); qc.invalidateQueries({ queryKey: ["dashboard"] }); qc.invalidateQueries({ queryKey: ["boards"] });
   }
   if (records.isLoading) return <Loading />;
-  const all = (records.data ?? []).filter((r) => !r.is_cancelled);
+  const all = (records.data ?? []).filter((r) => !r.is_cancelled && (r as { sent_to_vice?: boolean | null }).sent_to_vice !== false);
   const pendingN = all.filter((r) => r.status === "open" || !r.status).length;
   const referredN = all.filter((r) => r.status === "referred").length;
   const resolvedN = all.filter((r) => r.status === "resolved").length;
