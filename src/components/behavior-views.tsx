@@ -105,7 +105,7 @@ export function ViolationsView({ userId, canManage = false, roles = [] }: { user
   return <Module title="المخالفات" subtitle="تسجيل المخالفات حسب النظام والدرجة وسلوك الدليل ومرة التكرار" actions={<Button onClick={() => { setEditId(null); setOpen(true); }}><Plus /> تسجيل مخالفة</Button>}>
     <Tabs defaultValue={canRespond ? "inbox" : "records"} dir="rtl">
       <TabsList className="flex h-auto flex-wrap">{canRespond && <TabsTrigger value="inbox">الواردة للوكيل{pendingCount ? ` (${pendingCount})` : ""}</TabsTrigger>}<TabsTrigger value="records">السجلات</TabsTrigger><TabsTrigger value="types">أنواع المخالفات</TabsTrigger></TabsList>
-      {canRespond && <TabsContent value="inbox"><ViolationInbox records={(records.data ?? []).filter((r) => !r.is_cancelled)} studentName={studentName} userId={userId} onSaved={invalidate} /></TabsContent>}
+      {canRespond && <TabsContent value="inbox"><ViolationInbox records={(records.data ?? []).filter((r) => !r.is_cancelled && (r as { sent_to_vice?: boolean | null }).sent_to_vice !== false)} studentName={studentName} userId={userId} onSaved={invalidate} /></TabsContent>}
       <TabsContent value="records">
         <div className="mb-3 flex justify-end"><Button variant={showCancelled ? "secondary" : "outline"} size="sm" onClick={() => setShowCancelled(!showCancelled)}>{showCancelled ? "إخفاء الملغاة" : "عرض السجلات الملغاة"}</Button></div>
         <div className="mb-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
