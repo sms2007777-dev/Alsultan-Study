@@ -577,6 +577,22 @@ export function StaffView() {
   const specialtyLabels: Record<string,string>={student_affairs:"شؤون الطلاب",educational_affairs:"الشؤون التعليمية",school_affairs:"الشؤون المدرسية",student_guidance:"التوجيه الطلابي",activity:"نشاط الطلاب"};
   async function save(){const cleaned={...form,fullName:form.fullName.trim(),email:form.email.trim(),nationalId:toWesternDigits(form.nationalId).replace(/\D/g,""),phone:toWesternDigits(form.phone).replace(/\D/g,"")};if(!cleaned.fullName){toast.error("أدخل اسم الموجه أو الوكيل");return;}if(!cleaned.email.includes("@")){toast.error("أدخل بريدًا إلكترونيًا صحيحًا");return;}if(!/^\d{10}$/.test(cleaned.nationalId)){toast.error("رقم الهوية يجب أن يكون 10 أرقام");return;}if(!/^05\d{8}$/.test(cleaned.phone)){toast.error("رقم الجوال يجب أن يبدأ بـ 05 ويتكون من 10 أرقام");return;}setBusy(true);try{const result=await create({data:{...cleaned}});if(!result.ok){toast.error(result.error);return;}setCredentials({email:result.email,password:result.temporaryPassword});setOpen(false);qc.invalidateQueries({queryKey:["staff-list"]});notifySuccess("تم إنشاء الحساب");}catch{toast.error("تعذر إنشاء الحساب");}finally{setBusy(false)}}
   async function drop(id:string){try{await remove({data:{teacherId:id}});qc.invalidateQueries({queryKey:["staff-list"]});notifySuccess("تم حذف الحساب");}catch{toast.error("تعذر حذف الحساب")}}
+  async function saveEdit(){
+    if(!editFor) return;
+    const cleaned={fullName:editFor.fullName.trim(),email:editFor.email.trim(),nationalId:toWesternDigits(editFor.nationalId).replace(/\D/g,""),phone:toWesternDigits(editFor.phone).replace(/\D/g,"")};
+    if(cleaned.fullName.length<2||!/^\d{10}$/.test(cleaned.nationalId)||!/^05\d{8}$/.test(cleaned.phone)||!cleaned.email.includes("@")){
+      toast.error("تأكد من الاسم ورقم الهوية (10 أرقام) والجوال (05xxxxxxxx) والبريد الإلكتروني");return;
+    }
+    setEditBusy(true);
+    try{
+      const result=await update({data:{teacherId:editFor.id,...cleaned}});
+      if(!result.ok){toast.error(result.error);return;}
+      notifySuccess("تم تحديث بيانات الحساب");
+      setEditFor(null);
+      qc.invalidateQueries({queryKey:["staff-list"]});
+      qc.invalidateQueries({queryKey:["teacher-list"]});
+    }catch{toast.error("تعذر تحديث بيانات الحساب");}finally{setEditBusy(false);}
+  }
   return <Module title="الوكلاء والموجهون والإداريون" subtitle="إدارة حسابات الوكلاء والموجهين الطلابيين والإداريين ورائدي النشاط" actions={<Button onClick={()=>setOpen(true)}><Plus/> إضافة حساب</Button>}>
     <DataTable headers={["الاسم","الدور","التخصص","البريد","الجوال","إجراءات"]} rows={(staff.data??[]).map(item=>[item.full_name,item.roles.map(r=>roleLabels[r]??r).join("، "),specialtyLabels[item.staff_specialty??""]??"—",item.email,item.phone??"—",<div key="d" className="flex gap-1"><Button size="sm" variant="outline" onClick={()=>setRolesFor({id:item.id,name:item.full_name,roles:item.roles,specialty:item.staff_specialty})}>التكليفات</Button><Button size="sm" variant="outline" onClick={()=>setPasswordFor({id:item.id,name:item.full_name})}>كلمة المرور</Button><Button size="icon" variant="ghost" aria-label="حذف" onClick={()=>drop(item.id)}><Trash2 className="size-4 text-destructive"/></Button></div>])}/>
     {passwordFor && <PasswordDialog target={passwordFor} close={()=>setPasswordFor(null)} />}
