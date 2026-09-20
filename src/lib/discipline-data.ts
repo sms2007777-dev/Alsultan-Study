@@ -226,6 +226,7 @@ export function computeDiscipline(source: DisciplineSource | undefined, filters:
       unexcused: stat.unexcused,
       excused: stat.excused,
       violations,
+      lateCount,
       schoolDays,
       presentDays,
       attendanceRate: schoolDays > 0 ? round2((presentDays / schoolDays) * 100) : 100,
