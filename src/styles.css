@@ -291,9 +291,10 @@ main :where(.data-table thead) {
 }
 
 main :where(.data-table th) {
-  height: 3rem;
+  height: 2.4rem;
   font-family: var(--font-display);
   font-weight: 700;
+  font-size: .8rem;
   color: var(--muted-foreground);
   white-space: nowrap;
   border-bottom: 1px solid color-mix(in oklab, var(--border) 88%, transparent);
@@ -309,12 +310,12 @@ main :where(.data-table td) {
 }
 
 main :where(.data-table th:first-child, .data-table td:first-child) {
-  padding-inline-start: 1.25rem;
+  padding-inline-start: .85rem;
   font-weight: 650;
 }
 
 main :where(.data-table th:last-child, .data-table td:last-child) {
-  padding-inline-end: 1.25rem;
+  padding-inline-end: .85rem;
 }
 
 main :where(.data-table tbody tr) {
