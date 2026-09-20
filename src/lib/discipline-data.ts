@@ -123,6 +123,7 @@ export type DisciplineResult = {
     students: number;
     absenceDays: number;
     violations: number;
+    lateCount: number;
     attendanceScore: number;
     behaviorScore: number;
     disciplineRate: number;
