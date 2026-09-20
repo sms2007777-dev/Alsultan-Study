@@ -1,0 +1,2 @@
+ALTER TABLE public.profiles DROP CONSTRAINT IF EXISTS profiles_staff_specialty_check;
+ALTER TABLE public.profiles ADD CONSTRAINT profiles_staff_specialty_check CHECK (staff_specialty IS NULL OR staff_specialty = ANY (ARRAY['student_affairs'::text,'educational_affairs'::text,'school_affairs'::text,'student_guidance'::text,'activity'::text]));
