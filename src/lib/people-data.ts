@@ -512,7 +512,7 @@ export async function getMotivationBoard() {
 
 
 export async function getViolationRecords() {
-  const { data, error } = await fetchAllRows((from, to) => supabase.from("behavior_violations").select("id,student_id,category,description,severity,status,resolution,assigned_to,occurred_at,violation_degree,guide_category,violation_system,occurrence,period_number,behavior_type_id,deduction_points,reported_by,updated_by,updated_at,created_at,is_cancelled,cancel_reason,cancelled_at,cancelled_by,edit_reason,students(full_name,student_number,class_id,classes(name,grades(name)))").order("occurred_at", { ascending: false }).range(from, to));
+  const { data, error } = await fetchAllRows((from, to) => supabase.from("behavior_violations").select("id,student_id,category,description,severity,status,resolution,assigned_to,occurred_at,sent_to_vice,violation_degree,guide_category,violation_system,occurrence,period_number,behavior_type_id,deduction_points,reported_by,updated_by,updated_at,created_at,is_cancelled,cancel_reason,cancelled_at,cancelled_by,edit_reason,students(full_name,student_number,class_id,classes(name,grades(name)))").order("occurred_at", { ascending: false }).range(from, to));
   if (error) throw error;
   return data;
 }
