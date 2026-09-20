@@ -549,6 +549,15 @@ function NotificationsBell({ userId }: { userId: string | undefined }) {
   const list = (notifications.data ?? []) as Notice[];
   const unread = list.filter((n) => !n.read_at).length;
   async function read(id: string) { await markNotificationRead(id); qc.invalidateQueries({ queryKey: ["my-notifications", userId] }); }
+  async function openNotifications() {
+    setOpen(true);
+    if (userId && unread > 0) {
+      try {
+        await markAllNotificationsRead(userId);
+        qc.invalidateQueries({ queryKey: ["my-notifications", userId] });
+      } catch {}
+    }
+  }
   useEffect(() => {
     const unreadMsgs = list.filter((n) => !n.read_at && n.channel === "whatsapp");
     if (seenRef.current === null) { seenRef.current = new Set(unreadMsgs.map((n) => n.id)); return; }
