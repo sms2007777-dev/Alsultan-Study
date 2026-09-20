@@ -309,25 +309,16 @@ function ViolationInbox({ records, studentName, userId, onSaved }: { records: Vi
   async function save() {
     if (!current || !userId) return;
     if (!reply.trim()) { toast.error("اكتب الرد أو الإجراء المتخذ"); return; }
-    if (target === "counselor" && !counselors.length) { toast.error("لا يوجد موجه طلابي مسجل"); return; }
-    if (target === "counselor" || target === "none") {
-      setBusy(true);
-      try {
-        await respondToViolation({ violationId: current.id, actorId: userId, reply: reply.trim(), counselorId: target === "counselor" ? null : null });
-        notifySuccess("تم حفظ الرد");
-        setCurrent(null); setReply(""); setTarget("none"); onSaved();
-      } catch (e) { notifyError("تعذر حفظ الرد", e instanceof Error ? e.message : undefined); }
-      finally { setBusy(false); }
-      return;
-    }
+    const toCounselor = target !== "none";
     setBusy(true);
     try {
-      await respondToViolation({ violationId: current.id, actorId: userId, reply: reply.trim(), counselorId: target });
-      notifySuccess("تم الرد وتحويل المخالفة للموجه الطلابي");
+      await respondToViolation({ violationId: current.id, actorId: userId, reply: reply.trim(), counselorId: toCounselor ? target : null });
+      notifySuccess(toCounselor ? "تم الرد وتحويل المخالفة للموجه الطلابي" : "تم حفظ الرد بدون تحويل");
       setCurrent(null); setReply(""); setTarget("none"); onSaved();
-    } catch (e) { notifyError("تعذر تحويل المخالفة", e instanceof Error ? e.message : undefined); }
+    } catch (e) { notifyError(toCounselor ? "تعذر تحويل المخالفة" : "تعذر حفظ الرد", e instanceof Error ? e.message : undefined); }
     finally { setBusy(false); }
   }
+
 
   return <div className="space-y-6">
     <section>
