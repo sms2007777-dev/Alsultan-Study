@@ -521,7 +521,7 @@ export async function getViolationRecords() {
 export async function respondToViolation(input: { violationId: string; actorId: string; reply: string; counselorId?: string | null }) {
   const { data: violation, error: readError } = await supabase
     .from("behavior_violations")
-    .select("id,student_id,category,description,severity,occurred_at")
+    .select("id,student_id,category,description,severity,occurred_at,reported_by")
     .eq("id", input.violationId).single();
   if (readError) throw readError;
 
@@ -565,6 +565,22 @@ export async function respondToViolation(input: { violationId: string; actorId: 
     studentId: violation.student_id,
     senderId: input.actorId,
   });
+
+  // إشعار المعلم صاحب المخالفة بأنه تمت متابعتها واتخاذ اللازم
+  try {
+    const reporterId = (violation as { reported_by?: string | null }).reported_by;
+    if (reporterId && reporterId !== input.actorId) {
+      const { data: actor } = await supabase.from("profiles").select("full_name").eq("id", input.actorId).single();
+      const actorName = actor?.full_name ?? "وكيل شؤون الطلاب";
+      await notifyUser({
+        recipientId: reporterId,
+        studentId: violation.student_id,
+        senderId: input.actorId,
+        title: input.counselorId ? "تمت متابعة مخالفتك وتحويلها إلى الموجه الطلابي" : "تمت متابعة مخالفتك واتخاذ اللازم",
+        body: `الطالب: ${student?.full_name ?? "طالب"} — المخالفة: ${violation.category} — من: ${actorName} — الإجراء: ${input.reply}`,
+      });
+    }
+  } catch { /* لا يمنع حفظ الرد */ }
 }
 
 
