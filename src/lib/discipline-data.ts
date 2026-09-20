@@ -21,22 +21,29 @@ type ClassRow = { id: string; name: string; grades: { name: string | null } | nu
 
 type ViolationRow = { id: string; student_id: string; occurred_at: string; is_cancelled: boolean | null };
 
+type LatenessRow = { id: string; student_id: string; late_date: string; excused: boolean | null; is_cancelled: boolean | null };
+
+/** كل ٣ مرات تأخر تعادل يوم غياب واحد في مؤشر الحضور */
+export const LATE_DAY_WEIGHT = 1 / 3;
+
 export type DisciplineSource = {
   students: StudentRow[];
   classes: ClassRow[];
   attendance: (AttendanceAnalyticsRow & { id: string })[];
   violations: ViolationRow[];
+  lateness: LatenessRow[];
   /** تاريخ بداية الاحتساب وفق الأسبوع المختار في الإعدادات (إن وُجد) */
   startWeekDate: string | null;
   startWeekLabel: string | null;
 };
 
 export async function getDisciplineSource(): Promise<DisciplineSource> {
-  const [students, classes, attendance, violations, school, weeks] = await Promise.all([
+  const [students, classes, attendance, violations, lateness, school, weeks] = await Promise.all([
     supabase.from("students").select("id,full_name,student_number,class_id,status").eq("status", "active"),
     supabase.from("classes").select("id,name,grades(name)").order("name"),
     fetchAllRows((from, to) => supabase.from("attendance").select("id,student_id,class_id,attendance_date,status,absence_type,period_number,is_cancelled").eq("is_cancelled", false).range(from, to)),
     fetchAllRows((from, to) => supabase.from("behavior_violations").select("id,student_id,occurred_at,is_cancelled").eq("is_cancelled", false).range(from, to)),
+    fetchAllRows((from, to) => supabase.from("lateness").select("id,student_id,late_date,excused,is_cancelled").eq("is_cancelled", false).range(from, to)),
     supabase.from("schools").select("discipline_start_week").limit(1).maybeSingle(),
     supabase.from("school_weeks").select("week_number,label,starts_on").order("week_number"),
   ]);
@@ -51,6 +58,7 @@ export async function getDisciplineSource(): Promise<DisciplineSource> {
     classes: sortGradeNames((classes.data ?? []) as unknown as ClassRow[], (c) => c.grades?.name),
     attendance: (attendance.data ?? []) as (AttendanceAnalyticsRow & { id: string })[],
     violations: (violations.data ?? []) as ViolationRow[],
+    lateness: (lateness.data ?? []) as LatenessRow[],
     startWeekDate: startWeek?.starts_on ?? null,
     startWeekLabel: startWeek?.label ?? null,
   };
@@ -75,6 +83,7 @@ export type ClassDiscipline = {
   unexcused: number;
   excused: number;
   violations: number;
+  lateCount: number;
   possibleDays: number;
   absenceRate: number;
   attendanceRate: number;
@@ -94,6 +103,7 @@ export type StudentDiscipline = {
   unexcused: number;
   excused: number;
   violations: number;
+  lateCount: number;
   schoolDays: number;
   presentDays: number;
   attendanceRate: number;
@@ -113,6 +123,7 @@ export type DisciplineResult = {
     students: number;
     absenceDays: number;
     violations: number;
+    lateCount: number;
     attendanceScore: number;
     behaviorScore: number;
     disciplineRate: number;
@@ -134,7 +145,7 @@ function rankBy<T extends { disciplineRate: number; absenceDays: number; violati
 const avg = (values: number[]) => (values.length ? values.reduce((s, v) => s + v, 0) / values.length : 0);
 
 export function computeDiscipline(source: DisciplineSource | undefined, filters: DisciplineFilters): DisciplineResult {
-  const empty: DisciplineResult = { schoolDays: 0, startWeekLabel: null, startWeekDate: null, classes: [], students: [], totals: { students: 0, absenceDays: 0, violations: 0, attendanceScore: 50, behaviorScore: 50, disciplineRate: 100, cleanStudents: 0, perfectClasses: 0, topClass: undefined, topStudents: [] } };
+  const empty: DisciplineResult = { schoolDays: 0, startWeekLabel: null, startWeekDate: null, classes: [], students: [], totals: { students: 0, absenceDays: 0, violations: 0, lateCount: 0, attendanceScore: 50, behaviorScore: 50, disciplineRate: 100, cleanStudents: 0, perfectClasses: 0, topClass: undefined, topStudents: [] } };
   if (!source) return empty;
 
   const start = periodStart(filters.period);
@@ -181,13 +192,29 @@ export function computeDiscipline(source: DisciplineSource | undefined, filters:
     violationsByStudent.set(v.student_id, (violationsByStudent.get(v.student_id) ?? 0) + 1);
   }
 
+  // التأخر: سجل واحد لكل طالب في اليوم، غير ملغى، ضمن الفترة، ويُستبعد التأخر بعذر عند استبعاد الأعذار
+  const lateByStudent = new Map<string, number>();
+  const seenLate = new Set<string>();
+  for (const l of source.lateness) {
+    if (l.is_cancelled) continue;
+    const day = (l.late_date ?? "").slice(0, 10);
+    if (!inRange(day) || !studentIds.has(l.student_id)) continue;
+    if (!filters.countExcused && l.excused) continue;
+    const key = `${l.student_id}|${day}`;
+    if (seenLate.has(key)) continue;
+    seenLate.add(key);
+    lateByStudent.set(l.student_id, (lateByStudent.get(l.student_id) ?? 0) + 1);
+  }
+
   const studentRows: StudentDiscipline[] = students.map((s) => {
     const info = s.class_id ? classInfo.get(s.class_id) : undefined;
     const stat = byStudent.get(s.id) ?? { total: 0, excused: 0, unexcused: 0 };
     const violations = violationsByStudent.get(s.id) ?? 0;
+    const lateCount = lateByStudent.get(s.id) ?? 0;
     const presentDays = Math.max(0, schoolDays - stat.total);
-    // مؤشر الحضور من 50
-    const attendanceScore = schoolDays > 0 ? round2(Math.max(0, (presentDays / schoolDays) * 50)) : 50;
+    // مؤشر الحضور من 50: أيام الغياب الكامل + وزن التأخر (كل ٣ مرات تأخر = يوم)
+    const lostDays = Math.min(schoolDays, stat.total + lateCount * LATE_DAY_WEIGHT);
+    const attendanceScore = schoolDays > 0 ? round2(Math.max(0, (1 - lostDays / schoolDays) * 50)) : 50;
     // مؤشر السلوك من 50
     const behaviorScore = schoolDays > 0 ? round2(Math.max(0, (1 - violations / schoolDays) * 50)) : 50;
     return {
@@ -200,6 +227,7 @@ export function computeDiscipline(source: DisciplineSource | undefined, filters:
       unexcused: stat.unexcused,
       excused: stat.excused,
       violations,
+      lateCount,
       schoolDays,
       presentDays,
       attendanceRate: schoolDays > 0 ? round2((presentDays / schoolDays) * 100) : 100,
@@ -229,6 +257,7 @@ export function computeDiscipline(source: DisciplineSource | undefined, filters:
       excused,
       unexcused: absenceDays - excused,
       violations,
+      lateCount: mine.reduce((sum, s) => sum + s.lateCount, 0),
       possibleDays,
       absenceRate,
       attendanceRate: round2(Math.max(0, 100 - absenceRate)),
@@ -254,6 +283,7 @@ export function computeDiscipline(source: DisciplineSource | undefined, filters:
       students: studentRows.length,
       absenceDays: totalAbsence,
       violations: totalViolations,
+      lateCount: studentRows.reduce((sum, s) => sum + s.lateCount, 0),
       attendanceScore: studentRows.length ? attendanceScore : 50,
       behaviorScore: studentRows.length ? behaviorScore : 50,
       disciplineRate: studentRows.length ? round2(attendanceScore + behaviorScore) : 100,
