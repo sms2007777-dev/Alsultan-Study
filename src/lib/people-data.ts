@@ -512,10 +512,53 @@ export async function getMotivationBoard() {
 
 
 export async function getViolationRecords() {
-  const { data, error } = await fetchAllRows((from, to) => supabase.from("behavior_violations").select("id,student_id,category,description,severity,status,occurred_at,violation_degree,guide_category,violation_system,occurrence,period_number,behavior_type_id,deduction_points,reported_by,updated_by,updated_at,created_at,is_cancelled,cancel_reason,cancelled_at,cancelled_by,edit_reason,students(full_name,student_number,class_id,classes(name,grades(name)))").order("occurred_at", { ascending: false }).range(from, to));
+  const { data, error } = await fetchAllRows((from, to) => supabase.from("behavior_violations").select("id,student_id,category,description,severity,status,resolution,assigned_to,occurred_at,violation_degree,guide_category,violation_system,occurrence,period_number,behavior_type_id,deduction_points,reported_by,updated_by,updated_at,created_at,is_cancelled,cancel_reason,cancelled_at,cancelled_by,edit_reason,students(full_name,student_number,class_id,classes(name,grades(name)))").order("occurred_at", { ascending: false }).range(from, to));
   if (error) throw error;
   return data;
 }
+
+/** رد وكيل شؤون الطلاب على مخالفة، مع خيار تحويلها للموجه الطلابي أو إغلاقها بدون تحويل */
+export async function respondToViolation(input: { violationId: string; actorId: string; reply: string; counselorId?: string | null }) {
+  const { data: violation, error: readError } = await supabase
+    .from("behavior_violations")
+    .select("id,student_id,category,description,severity,occurred_at")
+    .eq("id", input.violationId).single();
+  if (readError) throw readError;
+
+  if (input.counselorId) {
+    const { data: created, error: caseError } = await supabase.from("cases").insert({
+      student_id: violation.student_id,
+      title: `مخالفة سلوكية: ${violation.category}`,
+      description: violation.description,
+      problem_details: violation.description,
+      referral_reason: violation.category,
+      referrer_action: input.reply,
+      priority: violation.severity,
+      referred_by: input.actorId,
+      case_type: "behavior_violation",
+      occurred_at: violation.occurred_at,
+    }).select("id").single();
+    if (caseError) throw caseError;
+    const { error: routeError } = await supabase.from("cases").update({
+      assigned_to: input.counselorId, routed_by: input.actorId, routed_at: new Date().toISOString(), status: "with_counselor",
+    }).eq("id", created.id);
+    if (routeError) throw routeError;
+    await supabase.from("case_actions").insert({
+      case_id: created.id, actor_id: input.actorId, action_type: "escalated_to_counselor",
+      to_status: "with_counselor", notes: input.reply,
+    });
+  }
+
+  const { error } = await supabase.from("behavior_violations").update({
+    resolution: input.reply,
+    status: input.counselorId ? "referred" : "resolved",
+    assigned_to: input.counselorId ?? input.actorId,
+    updated_by: input.actorId,
+    updated_at: new Date().toISOString(),
+  }).eq("id", input.violationId);
+  if (error) throw error;
+}
+
 
 export async function updateViolationRecord(id: string, input: { category: string; description: string; severity: Severity; status: string; degree?: number | null; deduction?: number | null; occurredAt?: string; userId?: string; editReason?: string | null; system?: string | null; occurrence?: number | null; periodNumber?: number | null }) {
   const { error } = await supabase.from("behavior_violations").update({
