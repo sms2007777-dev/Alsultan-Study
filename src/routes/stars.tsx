@@ -14,6 +14,8 @@ type StarStudent = {
   second_name: string | null;
   grade_name: string | null;
   class_name: string | null;
+  behavior_points: number;
+  badge_points: number;
   points: number;
   rank: number;
 };
@@ -25,9 +27,17 @@ type StarClass = {
   rank: number;
 };
 
+type DisciplineStar = {
+  first_name: string;
+  second_name: string | null;
+  grade_name: string | null;
+  class_name: string | null;
+};
+
 type StarsPayload = {
   students: StarStudent[];
   classes: StarClass[];
+  discipline: DisciplineStar[];
   generated_at: string;
 };
 
@@ -38,6 +48,7 @@ async function fetchStars(): Promise<StarsPayload> {
   return {
     students: payload?.students ?? [],
     classes: payload?.classes ?? [],
+    discipline: payload?.discipline ?? [],
     generated_at: payload?.generated_at ?? new Date().toISOString(),
   };
 }
