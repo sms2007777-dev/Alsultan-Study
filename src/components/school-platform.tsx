@@ -276,6 +276,7 @@ function Sidebar({ schoolName, profileName, role, roleCode, roles, canTanafas = 
   const allowed=(code:string,item:typeof navigation[number])=>{
     if(code==="student")return ["dashboard","boards","motivation","leaderboard","tanafas"].includes(item.id);
     if(item.id==="teacher")return code==="teacher";
+    if(item.id==="vice-inbox")return ["vice_principal","main_admin","principal"].includes(code);
     if(item.id==="rules")return code!=="student";
     if(item.id==="teacher-activity")return ["main_admin","principal","vice_principal","counselor","activity_leader","teacher","administrative_staff"].includes(code);
     if(code==="teacher")return ["dashboard","teacher","attendance","participation","positive","violations","boards","motivation","badges","leaderboard","cases","reports","student-file","rules","tanafas"].includes(item.id);
