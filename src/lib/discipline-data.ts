@@ -282,6 +282,7 @@ export function computeDiscipline(source: DisciplineSource | undefined, filters:
       students: studentRows.length,
       absenceDays: totalAbsence,
       violations: totalViolations,
+      lateCount: studentRows.reduce((sum, s) => sum + s.lateCount, 0),
       attendanceScore: studentRows.length ? attendanceScore : 50,
       behaviorScore: studentRows.length ? behaviorScore : 50,
       disciplineRate: studentRows.length ? round2(attendanceScore + behaviorScore) : 100,
