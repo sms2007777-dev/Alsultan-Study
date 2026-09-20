@@ -420,6 +420,7 @@ export type Database = {
           points: number
           school_id: string
           severity: Database["public"]["Enums"]["severity_level"]
+          short_name: string | null
           updated_at: string
           violation_degree: number | null
           violation_system: string
@@ -435,6 +436,7 @@ export type Database = {
           points?: number
           school_id: string
           severity?: Database["public"]["Enums"]["severity_level"]
+          short_name?: string | null
           updated_at?: string
           violation_degree?: number | null
           violation_system?: string
@@ -450,6 +452,7 @@ export type Database = {
           points?: number
           school_id?: string
           severity?: Database["public"]["Enums"]["severity_level"]
+          short_name?: string | null
           updated_at?: string
           violation_degree?: number | null
           violation_system?: string
