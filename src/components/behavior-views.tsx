@@ -292,6 +292,38 @@ function ViolationComposer({ userId, students, types, onSaved }: {
   </div>;
 }
 
+/** صفحة وكيل شؤون الطلاب الرئيسية: ملخص المخالفات الواردة + الرد والتحويل */
+export function ViceInboxView({ userId }: { userId: string | undefined }) {
+  const qc = useQueryClient();
+  const students = useStudents();
+  const records = useQuery({ queryKey: ["violation-records"], queryFn: getViolationRecords });
+  const studentName = (id: string) => students.data?.find((s) => s.id === id)?.full_name ?? "طالب";
+  function invalidate() {
+    qc.invalidateQueries({ queryKey: ["violation-records"] }); qc.invalidateQueries({ queryKey: ["dashboard"] }); qc.invalidateQueries({ queryKey: ["boards"] });
+  }
+  if (records.isLoading) return <Loading />;
+  const all = (records.data ?? []).filter((r) => !r.is_cancelled);
+  const pendingN = all.filter((r) => r.status === "open" || !r.status).length;
+  const referredN = all.filter((r) => r.status === "referred").length;
+  const resolvedN = all.filter((r) => r.status === "resolved").length;
+  const stats: [string, number, string][] = [
+    ["بانتظار الرد", pendingN, "مخالفات مسجلة من المعلمين لم يُرد عليها"],
+    ["محوّلة للموجه الطلابي", referredN, "تم تحويلها لاستكمال المعالجة"],
+    ["مغلقة لدى الوكيل", resolvedN, "تم الرد عليها بدون تحويل"],
+    ["إجمالي المخالفات", all.length, "كل المخالفات غير الملغاة"],
+  ];
+  return <Module title="صفحة وكيل شؤون الطلاب" subtitle="المخالفات المدخلة من المعلمين — الرد عليها ثم تحويلها للموجه الطلابي أو إغلاقها">
+    <div className="mb-6 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+      {stats.map(([label, value, hint]) => <div key={label} className="rounded-xl border bg-card p-4 shadow-sm">
+        <p className="text-xs font-semibold text-muted-foreground">{label}</p>
+        <p className="mt-1 text-3xl font-black tabular-nums">{value}</p>
+        <p className="mt-1 text-[11px] text-muted-foreground">{hint}</p>
+      </div>)}
+    </div>
+    <ViolationInbox records={all} studentName={studentName} userId={userId} onSaved={invalidate} />
+  </Module>;
+}
+
 /** صندوق وارد وكيل شؤون الطلاب: الرد على المخالفة ثم تحويلها للموجه الطلابي أو إغلاقها بدون تحويل */
 type ViolationRow = Awaited<ReturnType<typeof getViolationRecords>>[number];
 
