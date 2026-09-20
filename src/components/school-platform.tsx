@@ -7,7 +7,7 @@ import {
   UserX,
 
   Activity, AlertTriangle, ArrowRight, Award, Bell, BookOpenCheck, CheckCircle2, ChevronLeft, ClipboardCheck,
-  Clock3, FileDown, FileSpreadsheet, FolderKanban, GraduationCap, Menu, MessageCircle,
+  Clock3, FileDown, FileSpreadsheet, FolderKanban, GraduationCap, Inbox, Menu, MessageCircle,
   Moon, Plus, Settings, ShieldCheck, Sparkles, Sun, Upload, UserRoundCheck, Users, Download, ImagePlus, Trash2,
   Undo2, Trophy, Medal, Hand,
 } from "lucide-react";
@@ -58,7 +58,7 @@ import { logicalFullDayAbsences, logicalPeriodAbsences } from "@/lib/attendance-
 import officialLogoAsset from "@/assets/sultan-smart-official-logo.png.asset.json";
 import { downloadOfficialReport } from "@/lib/official-pdf";
 
-type Section = "dashboard" | "teacher" | "teacher-activity" | "students" | "teachers" | "staff" | "classes" | "alerts" | "attendance" | "permits" | "participation" | "tanafas" | "positive" | "violations" | "boards" | "motivation" | "badges" | "leaderboard" | "cases" | "communications" | "directorate" | "reports" | "my-reports" | "student-file" | "rules" | "settings" | "audit" | "cancelled";
+type Section = "dashboard" | "teacher" | "teacher-activity" | "vice-inbox" | "students" | "teachers" | "staff" | "classes" | "alerts" | "attendance" | "permits" | "participation" | "tanafas" | "positive" | "violations" | "boards" | "motivation" | "badges" | "leaderboard" | "cases" | "communications" | "directorate" | "reports" | "my-reports" | "student-file" | "rules" | "settings" | "audit" | "cancelled";
 const navigation = [
   { id: "dashboard" as const, label: "نظرة عامة", icon: Activity },
   { id: "alerts" as const, label: "التنبيهات", icon: Bell },
