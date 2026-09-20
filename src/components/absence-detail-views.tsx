@@ -186,9 +186,21 @@ export function DailyAbsenceBoard({ records, loading }: { records: AttendanceRec
   const summary = `التاريخ: ${date} · غياب يوم كامل: ${board.reduce((s, c) => s + c.fullDay.length, 0)} · غياب حصص: ${board.reduce((s, c) => s + c.periodsMissed.length, 0)}`;
 
   async function pdf() {
-    // Each absent student's name on its own line inside the cell to avoid
-    // overlapping text when the long joined string wraps in the PDF.
-    const pdfRows = board.map((c) => [c.grade, c.name, c.fullDay.length, c.names.length ? c.names.join("\n") : "—", c.periodsMissed.length, c.periodsText, c.recorders] as (string | number)[]);
+    const pdfRows = board.flatMap((c) => {
+      const sortedNames = [...c.names].sort((a, b) => a.localeCompare(b, "ar"));
+      if (!sortedNames.length) {
+        return [[c.grade, c.name, 0, "—", c.periodsMissed.length, c.periodsText, c.recorders] as (string | number)[]];
+      }
+      return sortedNames.map((studentName, index) => [
+        c.grade,
+        c.name,
+        1,
+        studentName,
+        index === 0 ? c.periodsMissed.length : "—",
+        index === 0 ? c.periodsText : "—",
+        index === 0 ? c.recorders : "—",
+      ] as (string | number)[]);
+    });
     await downloadOfficialReport({
       title: "غياب اليوم الكامل حسب الصف والفصل",
       schoolName: context.data?.school?.name ?? null,
