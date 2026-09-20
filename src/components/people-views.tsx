@@ -242,6 +242,19 @@ export function StudentsView() {
     })), ["رقم الطالب", "اسم الطالب", "رقم الصف", "رقم الفصل", "رقم الجوال"], importInstructions);
   }
 
+  /** ينزّل نموذج CSV بترميز عربي سليم */
+  function downloadCsvTemplate() {
+    const headers = ["رقم الطالب", "اسم الطالب", "رقم الصف", "رقم الفصل", "رقم الجوال"];
+    const csv = `\uFEFF${headers.join(",")}\n10001,أحمد محمد,130,1,0500000000\n`;
+    const url = URL.createObjectURL(new Blob([csv], { type: "text/csv;charset=utf-8;" }));
+    const link = document.createElement("a");
+    link.href = url; link.download = "نموذج-الطلاب.csv";
+    link.click();
+    URL.revokeObjectURL(url);
+  }
+
+
+
 
   if (students.isLoading || classes.isLoading) return <Loading />;
   return <Module title="الطلاب" subtitle="إضافة وتعديل بيانات الطلاب يدويًا أو عبر ملف Excel أو CSV" actions={<>
