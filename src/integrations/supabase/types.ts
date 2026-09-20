@@ -2935,6 +2935,7 @@ export type Database = {
           isSetofReturn: false
         }
       }
+      public_positive_stars: { Args: never; Returns: Json }
       refresh_absence_referrals: {
         Args: { _actor: string; _student_id: string }
         Returns: undefined

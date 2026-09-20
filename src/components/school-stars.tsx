@@ -1,10 +1,35 @@
 import { useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { Award, Sparkles, Star, Users } from "lucide-react";
+import { Award, Check, Copy, Sparkles, Star, Users } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
 import { Progress } from "@/components/ui/progress";
 import { DataTable, Empty, Loading, Module, SearchField } from "@/components/shared-ui";
 import { getBadgeData } from "@/lib/badges-data";
+
+/** زر نسخ رابط شاشة العرض العامة /stars لمشاركتها مع أولياء الأمور */
+function CopyPublicStarsLink() {
+  const [copied, setCopied] = useState(false);
+  const copy = async () => {
+    const url = `${window.location.origin}/stars`;
+    try {
+      await navigator.clipboard.writeText(url);
+    } catch {
+      const ta = document.createElement("textarea");
+      ta.value = url;
+      document.body.appendChild(ta);
+      ta.select();
+      document.execCommand("copy");
+      ta.remove();
+    }
+    setCopied(true);
+    setTimeout(() => setCopied(false), 2500);
+  };
+  return <Button type="button" variant="outline" size="sm" onClick={copy}>
+    {copied ? <Check className="size-4" /> : <Copy className="size-4" />}
+    {copied ? "تم نسخ الرابط!" : "نسخ رابط المشاركة العامة"}
+  </Button>;
+}
 
 /** نجوم المدرسة: ترتيب الطلاب بمجموع نقاط السلوك الإيجابي + نقاط الشارات */
 export function SchoolStarsBoard() {
@@ -44,7 +69,7 @@ export function SchoolStarsBoard() {
   const term = search.trim();
   const filtered = term ? stats.rows.filter((r) => r.name.includes(term) || r.className.includes(term)) : stats.rows;
 
-  return <Module title="نجوم المدرسة" subtitle="ترتيب الطلاب بمجموع نقاط السلوك الإيجابي ونقاط الشارات">
+  return <Module title="نجوم المدرسة" subtitle="ترتيب الطلاب بمجموع نقاط السلوك الإيجابي ونقاط الشارات" actions={<CopyPublicStarsLink />}>
     <div className="space-y-6">
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         {([["إجمالي النقاط", stats.totalPoints, Sparkles], ["عدد النجوم", stats.stars, Star], ["الشارات الممنوحة", stats.totalBadges, Award], ["الطلاب المسجلون", query.data?.students.length ?? 0, Users]] as const).map(([label, value, Icon]) => (
