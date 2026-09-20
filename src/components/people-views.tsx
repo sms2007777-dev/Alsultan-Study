@@ -565,6 +565,9 @@ export function StaffView() {
   const staff = useQuery({ queryKey: ["staff-list"], queryFn: getStaffList });
   const create = useServerFn(createTeacher);
   const remove = useServerFn(deleteTeacher);
+  const update = useServerFn(updateTeacher);
+  const [editFor,setEditFor]=useState<{id:string;fullName:string;nationalId:string;phone:string;email:string}|null>(null);
+  const [editBusy,setEditBusy]=useState(false);
   const [open,setOpen]=useState(false);
   const [busy,setBusy]=useState(false);
   const [credentials,setCredentials]=useState<{email:string;password:string}|null>(null);
