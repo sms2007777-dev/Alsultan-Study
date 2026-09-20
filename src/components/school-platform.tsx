@@ -409,7 +409,7 @@ function Dashboard({ data, onAction, navigate, userId, role }: { data: Awaited<R
       <section className="rounded-lg border bg-card p-5"><h3 className="font-bold">ترتيب الفصول</h3><p className="mt-1 text-xs text-muted-foreground">حسب مجموع نقاط السلوك الإيجابي</p>
         <div className="mt-4 space-y-2">{classRanking.map((c,i)=><button type="button" key={c.id} onClick={()=>navigate("motivation")} className="flex w-full items-center gap-3 rounded-md bg-muted p-3 text-right transition hover:border-primary">
           <span className="grid size-7 shrink-0 place-items-center rounded-md bg-background text-xs font-bold">{i+1}</span>
-          <span className="min-w-0 flex-1 truncate font-medium">{c.name}</span>
+          <span className="min-w-0 flex-1 break-words text-[.78rem] leading-snug font-medium">{c.name}</span>
           <Badge variant="outline">{c.points} نقطة</Badge></button>)}{!classRanking.length&&<p className="text-sm text-muted-foreground">لا توجد فصول نشطة.</p>}</div>
       </section>
     </div>
