@@ -220,8 +220,8 @@ function StarsPage() {
                 </h2>
                 <div className="overflow-hidden rounded-2xl border bg-white shadow-sm">
                   <ul className="divide-y divide-border/60">
-                    {rest.map((s) => (
-                      <li key={`${s.rank}-${s.first_name}-${s.class_name ?? ""}`} className="flex items-center gap-3 px-4 py-3 transition hover:bg-emerald-50/50 sm:px-5">
+                    {rest.map((s, i) => (
+                      <li key={`${s.rank}-${s.first_name}-${s.class_name ?? ""}-${i}`} className="flex items-center gap-3 px-4 py-3 transition hover:bg-emerald-50/50 sm:px-5">
                         <span className={`grid size-9 shrink-0 place-items-center rounded-full text-sm font-black ${s.rank <= 10 ? "bg-emerald-100 text-emerald-700" : "bg-secondary text-secondary-foreground"}`}>
                           {s.rank}
                         </span>
