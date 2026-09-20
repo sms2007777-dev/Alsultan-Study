@@ -1,0 +1,87 @@
+import { useMemo, useState } from "react";
+import { useQuery } from "@tanstack/react-query";
+import { Award, Sparkles, Star, Users } from "lucide-react";
+import { Badge } from "@/components/ui/badge";
+import { Progress } from "@/components/ui/progress";
+import { DataTable, Empty, Loading, Module, SearchField } from "@/components/shared-ui";
+import { getBadgeData } from "@/lib/badges-data";
+
+/** نجوم المدرسة: ترتيب الطلاب بمجموع نقاط السلوك الإيجابي + نقاط الشارات */
+export function SchoolStarsBoard() {
+  const query = useQuery({ queryKey: ["school-stars"], queryFn: getBadgeData, refetchInterval: 60000 });
+  const [search, setSearch] = useState("");
+
+  const stats = useMemo(() => {
+    const data = query.data;
+    if (!data) return null;
+    const className = (id: string | null) => {
+      const c = data.classes.find((x) => x.id === id);
+      if (!c) return "—";
+      const grade = c.grades?.name ?? "";
+      return c.name.includes(grade) ? c.name : `${grade} / ${c.name}`.trim();
+    };
+    const rows = data.students.map((s) => {
+      const behavior = data.positives.filter((p) => p.student_id === s.id).reduce((sum, p) => sum + (p.points ?? 0), 0);
+      const awards = data.awards.filter((a) => a.student_id === s.id && a.status !== "revoked");
+      const badgePoints = awards.reduce((sum, a) => sum + (a.points_granted ?? 0), 0);
+      return {
+        id: s.id, name: s.full_name, className: className(s.class_id),
+        behavior, badgePoints, badges: awards.length, total: behavior + badgePoints,
+      };
+    }).filter((r) => r.total > 0).sort((a, b) => b.total - a.total || b.badges - a.badges);
+    return {
+      rows,
+      totalPoints: rows.reduce((sum, r) => sum + r.total, 0),
+      totalBadges: rows.reduce((sum, r) => sum + r.badges, 0),
+      stars: rows.length,
+      max: rows[0]?.total ?? 1,
+    };
+  }, [query.data]);
+
+  if (query.isLoading) return <Loading />;
+  if (!stats) return <Empty title="لا توجد بيانات" subtitle="سجّل السلوكيات الإيجابية أو امنح الشارات لتظهر نجوم المدرسة." />;
+
+  const term = search.trim();
+  const filtered = term ? stats.rows.filter((r) => r.name.includes(term) || r.className.includes(term)) : stats.rows;
+
+  return <Module title="نجوم المدرسة" subtitle="ترتيب الطلاب بمجموع نقاط السلوك الإيجابي ونقاط الشارات">
+    <div className="space-y-6">
+      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+        {([["إجمالي النقاط", stats.totalPoints, Sparkles], ["عدد النجوم", stats.stars, Star], ["الشارات الممنوحة", stats.totalBadges, Award], ["الطلاب المسجلون", query.data?.students.length ?? 0, Users]] as const).map(([label, value, Icon]) => (
+          <div key={label} className="rounded-lg border bg-card p-5">
+            <div className="flex items-start justify-between">
+              <div><p className="text-sm text-muted-foreground">{label}</p><p className="mt-2 text-3xl font-black">{value}</p></div>
+              <div className="rounded-md bg-secondary p-3 text-primary"><Icon className="size-5" /></div>
+            </div>
+          </div>
+        ))}
+      </div>
+
+      {stats.rows.length > 0 && <div className="grid gap-4 md:grid-cols-3">
+        {stats.rows.slice(0, 3).map((s, i) => <div key={s.id} className="rounded-xl border bg-card p-6 text-center">
+          <div className="mx-auto grid size-14 place-items-center rounded-full bg-primary/10 text-2xl">{["🥇", "🥈", "🥉"][i]}</div>
+          <p className="mt-3 text-lg font-black break-words leading-snug">{s.name}</p>
+          <p className="text-xs text-muted-foreground break-words">{s.className}</p>
+          <p className="mt-2 text-3xl font-black text-primary">{s.total}</p>
+          <p className="text-xs text-muted-foreground">سلوك {s.behavior} · شارات {s.badgePoints}</p>
+        </div>)}
+      </div>}
+
+      <SearchField className="max-w-sm" value={search} onChange={setSearch} placeholder="ابحث باسم الطالب أو الفصل" />
+
+      <DataTable
+        headers={["#", "الطالب", "الفصل", "نقاط السلوك الإيجابي", "نقاط الشارات", "عدد الشارات", "المجموع", "التقدم"]}
+        rows={filtered.map((s, i) => [
+          i + 1,
+          <span key="n" className="break-words text-[.85rem] font-semibold leading-snug">{s.name}</span>,
+          <span key="c" className="break-words text-[.8rem] leading-snug">{s.className}</span>,
+          s.behavior,
+          s.badgePoints,
+          <Badge key="b" variant="secondary">{s.badges}</Badge>,
+          <span key="t" className="font-black text-primary">{s.total}</span>,
+          <Progress key="p" value={Math.round((s.total / stats.max) * 100)} className="h-2 min-w-24" />,
+        ])}
+      />
+    </div>
+  </Module>;
+}
