@@ -325,16 +325,57 @@ function violationRow(input: ViolationInput) {
   };
 }
 
+/** يرسل إشعارًا فوريًا لجميع القيادة (المدير والوكلاء) */
+export async function notifyLeadership(input: { title: string; body: string; studentId?: string | null; senderId?: string | null }) {
+  try {
+    const { data } = await (supabase.rpc as unknown as (fn: string) => Promise<{ data: { user_id: string }[] | null }>)("get_leadership_user_ids");
+    const ids = [...new Set((data ?? []).map((r) => r.user_id))].filter((id) => id && id !== input.senderId);
+    if (!ids.length) return;
+    await supabase.from("notifications").insert(ids.map((id) => ({
+      recipient_id: id, student_id: input.studentId ?? null, channel: "in_app" as const,
+      title: input.title, body: input.body, status: "sent" as const,
+      sent_by: input.senderId ?? null, sent_at: new Date().toISOString(),
+    })));
+  } catch { /* الإشعار لا يمنع حفظ السجل */ }
+}
+
+/** أسماء الطلاب حسب المعرّف لاستخدامها في نص الإشعار */
+async function studentNames(ids: string[]) {
+  const unique = [...new Set(ids)];
+  if (!unique.length) return new Map<string, string>();
+  const { data } = await supabase.from("students").select("id,full_name").in("id", unique);
+  return new Map((data ?? []).map((s) => [s.id, s.full_name]));
+}
+
 export async function addViolation(input: ViolationInput) {
   const { error } = await supabase.from("behavior_violations").insert(violationRow(input));
   if (error) throw error;
+  await notifyViolationsAdded([input]);
 }
 
 export async function addViolations(items: ViolationInput[]) {
   if (!items.length) return;
   const { error } = await supabase.from("behavior_violations").insert(items.map(violationRow));
   if (error) throw error;
+  await notifyViolationsAdded(items);
 }
+
+/** إشعار القيادة عند تسجيل مخالفة جديدة */
+async function notifyViolationsAdded(items: ViolationInput[]) {
+  const names = await studentNames(items.map((i) => i.studentId));
+  const first = items[0];
+  if (!first) return;
+  const body = items.length === 1
+    ? `الطالب: ${names.get(first.studentId) ?? "طالب"} — المخالفة: ${first.category}${first.description ? ` — ${first.description}` : ""}`
+    : `تم تسجيل ${items.length} مخالفات: ${items.map((i) => `${names.get(i.studentId) ?? "طالب"} (${i.category})`).join("، ")}`;
+  await notifyLeadership({
+    title: "مخالفة جديدة مسجّلة",
+    body,
+    studentId: items.length === 1 ? first.studentId : null,
+    senderId: first.userId,
+  });
+}
+
 
 export async function addPositive(input: { studentId: string; category: string; description: string; points: number; userId: string }) {
   const { error } = await supabase.from("positive_behaviors").insert({ student_id: input.studentId, category: input.category, description: input.description, points: input.points, awarded_by: input.userId });

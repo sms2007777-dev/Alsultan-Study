@@ -68,12 +68,17 @@ export async function exportSheet(fileName: string, rows: Record<string, string>
   XLSX.writeFile(book, fileName);
 }
 
+/** يقرأ ملف Excel أو CSV ويعيد صفوفه */
 export async function readSheet(file: File) {
   const XLSX = await import("xlsx");
-  const book = XLSX.read(await file.arrayBuffer());
+  const isCsv = /\.csv$/i.test(file.name) || file.type === "text/csv";
+  const book = isCsv
+    ? XLSX.read((await file.text()).replace(/^\uFEFF/, ""), { type: "string", raw: false })
+    : XLSX.read(await file.arrayBuffer());
   const first = book.SheetNames[0];
   if (!first) return [] as Record<string, unknown>[];
   const sheet = book.Sheets[first];
   if (!sheet) return [] as Record<string, unknown>[];
-  return XLSX.utils.sheet_to_json<Record<string, unknown>>(sheet);
+  return XLSX.utils.sheet_to_json<Record<string, unknown>>(sheet, { defval: "" });
 }
+

@@ -1,7 +1,7 @@
 import { supabase } from "@/integrations/supabase/client";
 import { fetchAllRows } from "@/lib/fetch-all";
 import type { Database } from "@/integrations/supabase/types";
-import { gradeOrderOf, sortGradeNames } from "@/lib/school-data";
+import { gradeOrderOf, sortGradeNames, notifyLeadership } from "@/lib/school-data";
 
 export type Severity = Database["public"]["Enums"]["severity_level"];
 type AppRole = Database["public"]["Enums"]["app_role"];
@@ -557,7 +557,16 @@ export async function respondToViolation(input: { violationId: string; actorId: 
     updated_at: new Date().toISOString(),
   }).eq("id", input.violationId);
   if (error) throw error;
+
+  const { data: student } = await supabase.from("students").select("full_name").eq("id", violation.student_id).single();
+  await notifyLeadership({
+    title: input.counselorId ? "تحويل مخالفة إلى الموجه الطلابي" : "رد وكيل شؤون الطلاب على مخالفة",
+    body: `الطالب: ${student?.full_name ?? "طالب"} — المخالفة: ${violation.category} — الإجراء: ${input.reply}`,
+    studentId: violation.student_id,
+    senderId: input.actorId,
+  });
 }
+
 
 
 export async function updateViolationRecord(id: string, input: { category: string; description: string; severity: Severity; status: string; degree?: number | null; deduction?: number | null; occurredAt?: string; userId?: string; editReason?: string | null; system?: string | null; occurrence?: number | null; periodNumber?: number | null }) {
