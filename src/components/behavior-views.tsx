@@ -287,6 +287,11 @@ function ViolationComposer({ userId, students, types, onSaved }: {
       </div>)}
     </div>}
 
+
+    <Button className="w-full" onClick={save} disabled={busy}>{busy ? "جارٍ الحفظ..." : "حفظ"}</Button>
+  </div>;
+}
+
 /** صندوق وارد وكيل شؤون الطلاب: الرد على المخالفة ثم تحويلها للموجه الطلابي أو إغلاقها بدون تحويل */
 type ViolationRow = Awaited<ReturnType<typeof getViolationRecords>>[number];
 
@@ -370,11 +375,6 @@ function ViolationInbox({ records, studentName, userId, onSaved }: { records: Vi
         </div>}
       </DialogContent>
     </Dialog>
-  </div>;
-}
-
-
-    <Button className="w-full" onClick={save} disabled={busy}>{busy ? "جارٍ الحفظ..." : "حفظ"}</Button>
   </div>;
 }
 
