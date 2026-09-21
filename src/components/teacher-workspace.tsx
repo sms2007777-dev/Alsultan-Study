@@ -91,7 +91,7 @@ function RecordDialog({ entry, classId, userId, types, close, onSaved }: {
     <div className="space-y-4">
       {entry.kind === "positive" && <>
         <div><Label>نوع السلوك</Label><Select value={category} onValueChange={(v) => { setCategory(v); setPoints(positiveTypes.find((t) => t.name === v)?.points ?? points); }}><SelectTrigger className="mt-2"><SelectValue placeholder="اختر السلوك" /></SelectTrigger><SelectContent>{positiveTypes.map((t) => <SelectItem key={t.id} value={t.name}>{t.name} (+{t.points})</SelectItem>)}</SelectContent></Select></div>
-        <div><Label>النقاط</Label><Input className="mt-2" type="number" min={1} max={100} value={points} onChange={(e) => setPoints(Number(e.target.value))} /></div>
+        <div><Label>النقاط (الحد الأقصى 5)</Label><Input className="mt-2" type="number" min={1} max={5} value={points} onChange={(e) => setPoints(Math.min(5, Math.max(1, Number(e.target.value) || 1)))} /></div>
       </>}
       {entry.kind === "violation" && <>
         <div><Label>نوع المخالفة</Label><Select value={category} onValueChange={(v) => { setCategory(v); setManualViolation(""); setSeverity(violationTypes.find((t) => t.name === v)?.severity ?? severity); }}><SelectTrigger className="mt-2"><SelectValue placeholder="اختر المخالفة" /></SelectTrigger><SelectContent>{violationTypes.map((t) => <SelectItem key={t.id} value={t.name}>{behaviorTypeLabel(t)}</SelectItem>)}</SelectContent></Select></div>

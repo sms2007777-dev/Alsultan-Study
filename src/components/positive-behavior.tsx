@@ -111,7 +111,7 @@ export function PositiveModule({ userId, canManage = false, roles = [] }: { user
     if (!userId) return;
     if (!editId && !form.studentId) { toast.error("اختر الطالب"); return; }
     if (!form.category.trim()) { toast.error("اختر نوع السلوك الإيجابي"); return; }
-    if (form.points < 1 || form.points > 100) { toast.error("النقاط يجب أن تكون بين 1 و100"); return; }
+    if (form.points < 1 || form.points > 5) { toast.error("أعلى نقطة في السلوك الإيجابي هي 5 نقاط"); return; }
     setSaving(true);
     try {
       if (editId) {
@@ -337,7 +337,7 @@ export function PositiveModule({ userId, canManage = false, roles = [] }: { user
                   </SelectContent>
                 </Select>}
           </div>
-          <div><Label>النقاط</Label><Input className="mt-2" type="number" min={1} max={100} value={form.points} onChange={(e) => setForm({ ...form, points: Number(e.target.value) })} /></div>
+          <div><Label>النقاط (الحد الأقصى 5)</Label><Input className="mt-2" type="number" min={1} max={5} value={form.points} onChange={(e) => setForm({ ...form, points: Math.min(5, Math.max(1, Number(e.target.value) || 1)) })} /></div>
           <div><Label>وصف الموقف</Label><Textarea className="mt-2" value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} /></div>
           {canWriteEncouragement && <div><Label>رسالة تشجيعية (اختيارية — يكتبها المعلم أو الوكيل أو الموجه الطلابي)</Label><Textarea className="mt-2" placeholder="اكتب رسالة تشجيعية للطالب إن رغبت" value={form.encouragement} onChange={(e) => setForm({ ...form, encouragement: e.target.value })} /></div>}
           {editId && <div><Label>سبب التعديل (اختياري)</Label><Textarea className="mt-2" value={editReason} onChange={(e) => setEditReason(e.target.value)} placeholder="مثال: تصحيح عدد النقاط" /></div>}
