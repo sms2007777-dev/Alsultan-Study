@@ -11,7 +11,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Empty, Loading, Module, behaviorTypeLabel } from "@/components/shared-ui";
 import { addCase, addPositive, addViolation, severityLabels, type Severity } from "@/lib/school-data";
-import { getBehaviorTypes, getMyAssignedClasses, getStudentList } from "@/lib/people-data";
+import { getBehaviorTypes, getClassStudentPoints, getMyAssignedClasses, getStudentList } from "@/lib/people-data";
 
 type Kind = "positive" | "violation" | "referral";
 
@@ -21,6 +21,8 @@ export function TeacherWorkspace({ userId }: { userId: string | undefined }) {
   const students = useQuery({ queryKey: ["student-list"], queryFn: getStudentList });
   const types = useQuery({ queryKey: ["behavior-types"], queryFn: getBehaviorTypes });
   const [classId, setClassId] = useState("");
+  // نقاط طلاب الفصل: الإيجابية والسالبة، وتشمل المخالفات المغلقة، مع تحديث تلقائي
+  const pointsQuery = useQuery({ queryKey: ["class-student-points", classId], queryFn: () => getClassStudentPoints(classId), enabled: Boolean(classId), refetchInterval: 60_000, refetchOnWindowFocus: true });
   const [dialog, setDialog] = useState<{ kind: Kind; studentId: string; name: string } | null>(null);
 
   const myClasses = assigned.data ?? [];
@@ -41,6 +43,13 @@ export function TeacherWorkspace({ userId }: { userId: string | undefined }) {
         <div className="border-b bg-muted/40 px-4 py-3">
           <p className="break-words text-base font-bold text-card-foreground">{s.full_name}</p>
           <p className="mt-1 text-xs text-muted-foreground">رقم الطالب: {s.student_number ?? s.national_id ?? "غير مسجل"}</p>
+          {(() => { const pt = pointsQuery.data?.get(s.id); if (!pt) return null; return (
+            <div className="mt-2 flex flex-wrap items-center gap-1.5 text-[.72rem]">
+              <span className="rounded-full bg-primary/10 px-2 py-0.5 font-bold text-primary">النقاط الحالية: {pt.net}</span>
+              <span className="rounded-full bg-emerald-500/10 px-2 py-0.5 text-emerald-700 dark:text-emerald-400">إيجابية +{pt.positive + pt.badge}</span>
+              <span className="rounded-full bg-destructive/10 px-2 py-0.5 text-destructive">سالبة −{pt.deduction}</span>
+              {pt.closed > 0 && <span className="rounded-full bg-muted px-2 py-0.5 text-muted-foreground">منها مخالفات مغلقة −{pt.closed}</span>}
+            </div>); })()}
         </div>
         <div className="grid gap-2 p-3 sm:grid-cols-3 md:grid-cols-1 lg:grid-cols-3">
           <Button className="w-full justify-start sm:justify-center md:justify-start lg:justify-center" size="sm" variant="outline" onClick={() => setDialog({ kind: "positive", studentId: s.id, name: s.full_name })}><Sparkles className="size-4 shrink-0 text-primary" /> السلوك الإيجابي</Button>
@@ -53,7 +62,7 @@ export function TeacherWorkspace({ userId }: { userId: string | undefined }) {
       entry={dialog} classId={classId} userId={userId}
       types={types.data ?? []}
       close={() => setDialog(null)}
-      onSaved={() => { qc.invalidateQueries({ queryKey: ["dashboard"] }); qc.invalidateQueries({ queryKey: ["boards"] }); qc.invalidateQueries({ queryKey: ["positive-records"] }); qc.invalidateQueries({ queryKey: ["violation-records"] }); setDialog(null); }}
+      onSaved={() => { qc.invalidateQueries({ queryKey: ["dashboard"] }); qc.invalidateQueries({ queryKey: ["boards"] }); qc.invalidateQueries({ queryKey: ["positive-records"] }); qc.invalidateQueries({ queryKey: ["violation-records"] }); qc.invalidateQueries({ queryKey: ["class-student-points"] }); setDialog(null); }}
     />}
   </Module>;
 }

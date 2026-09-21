@@ -50,7 +50,7 @@ import { LetterheadSettings } from "@/components/letterhead-settings";
 import { CommunicationsView } from "@/components/communications-view";
 
 import { StudentProfileView } from "@/components/student-profile";
-import { AdminLiveTicker, StudentFileDialog, useStudentFileDialog } from "@/components/admin-student-file";
+import { AdminLiveTicker, AdminLiveTable, StudentFileDialog, useStudentFileDialog } from "@/components/admin-student-file";
 import { ReferralsView } from "@/components/referrals-view";
 import { AttendanceModule } from "@/components/attendance-views";
 import { PermitsView } from "@/components/permits-view";
@@ -120,7 +120,8 @@ export function SchoolPlatform() {
   const { step } = useAppearance();
   const [dialog, setDialog] = useState<"attendance" | "late" | "violation" | "positive" | "case" | null>(null);
   const profileQuery = useQuery({ queryKey: ["profile"], queryFn: getCurrentProfile });
-  const dashboard = useQuery({ queryKey: ["dashboard"], queryFn: getDashboardData });
+  // تحديث تلقائي لكل سجلات نقاط الانضباط (مخالفات، غيابات، تأخر، سلوك إيجابي) في لوحة القيادة
+  const dashboard = useQuery({ queryKey: ["dashboard"], queryFn: getDashboardData, refetchInterval: 60_000, refetchOnWindowFocus: true });
   const students = useQuery({ queryKey: ["students"], queryFn: () => getStudentsForClass() });
 
   useEffect(() => { document.documentElement.classList.toggle("dark", dark); }, [dark]);
@@ -361,7 +362,7 @@ function Dashboard({ data, onAction, navigate, userId, role }: { data: Awaited<R
   const monthPrefix=today.slice(0,7);
   const monthOps=(id:string)=>(data?.attendance.filter(r=>r.recorded_by===id&&String(r.attendance_date).startsWith(monthPrefix)).length??0)+(data?.lateness.filter(r=>r.recorded_by===id&&String(r.late_date).startsWith(monthPrefix)).length??0)+(data?.positives.filter(r=>r.awarded_by===id&&String(r.awarded_at??"").startsWith(monthPrefix)).length??0);
   const repeatedStudents=(data?.students??[]).map(student=>({id:student.id,name:student.full_name,count:(data?.cases.filter(c=>c.student_id===student.id).length??0)})).filter(s=>s.count>0).sort((a,b)=>b.count-a.count).slice(0,5);
-  const badgeBoard=useQuery({queryKey:["dashboard-badges"],queryFn:getBadgeData});
+  const badgeBoard=useQuery({queryKey:["dashboard-badges"],queryFn:getBadgeData,refetchInterval:60_000,refetchOnWindowFocus:true});
   const studentMeta=(id:string)=>{const s=data?.students.find(x=>x.id===id);return{name:s?.full_name??"طالب",cls:className(data,s?.class_id??null)};};
   const topAbsent=(data?.students??[]).map(s=>({id:s.id,name:s.full_name,cls:className(data,s.class_id),count:logicalFullDayAbsences(absences.filter(a=>a.student_id===s.id)).length})).filter(s=>s.count>0).sort((a,b)=>b.count-a.count).slice(0,10);
   const topPeriodAbsent=(data?.students??[]).map(s=>({id:s.id,name:s.full_name,cls:className(data,s.class_id),count:logicalPeriodAbsences(absences.filter(a=>a.student_id===s.id)).length})).filter(s=>s.count>0).sort((a,b)=>b.count-a.count).slice(0,10);
@@ -374,6 +375,7 @@ function Dashboard({ data, onAction, navigate, userId, role }: { data: Awaited<R
   return <div className="app-enter space-y-6"><section className="relative overflow-hidden rounded-lg bg-[image:var(--gradient-hero)] p-5 text-primary-foreground shadow-[var(--shadow-card-hover)] md:p-7"><div className="absolute inset-0 opacity-[.07] school-pattern"/><div className="relative grid grid-cols-[minmax(0,1fr)_auto] items-center gap-5"><div className="min-w-0"><div className="mb-3 inline-flex items-center gap-2 rounded-full border border-primary-foreground/20 bg-primary-foreground/10 px-3 py-1 text-xs font-bold backdrop-blur"><span className="size-1.5 rounded-full bg-sidebar-primary"/>متابعة يومية دقيقة لأداء المدرسة</div><h2 className="text-2xl font-black md:text-3xl">صباح الخير، هذه صورة اليوم</h2><p className="mt-2 max-w-2xl text-sm leading-6 opacity-75">مؤشرات المدرسة الأساسية في مساحة موحدة تساعدك على المتابعة واتخاذ القرار.</p></div><div className="relative hidden shrink-0 rounded-lg border border-primary-foreground/15 bg-card/95 p-2 shadow-[var(--shadow-overlay)] sm:block"><img src={officialLogoAsset.url} alt="شعار منصة السلطان الذكية" className="h-20 w-24 object-contain md:h-24 md:w-28"/></div></div></section>
     <CalendarNowBadge />
     {role!=="teacher"&&<AdminLiveTicker />}
+    {role!=="teacher"&&<AdminLiveTable onOpenStudent={studentFile.openStudent} />}
     <DisciplineSummaryCard onOpen={()=>navigate("motivation")} />
     <div className="app-card-grid">{metrics.map(([label, value, Icon, note,target]) => <button type="button" onClick={()=>navigate(target)} key={label} className="group flex min-h-36 flex-col rounded-lg border border-border/70 bg-card p-5 text-right shadow-[var(--shadow-card)] transition-all duration-200 hover:-translate-y-0.5 hover:border-primary/25 hover:shadow-[var(--shadow-card-hover)]"><div className="flex w-full items-start justify-between gap-4"><div className="min-w-0"><p className="text-sm font-medium text-muted-foreground">{label}</p><p className="mt-2 text-3xl font-black">{value}</p></div><div className="app-icon-tile transition-transform duration-200 group-hover:scale-105"><Icon className="size-5" /></div></div><p className="mt-auto pt-3 text-xs leading-5 text-muted-foreground">{note}</p></button>)}</div>
     <section className="app-panel p-5"><div className="mb-4"><h3 className="font-black">إجراءات سريعة</h3><p className="mt-1 text-xs text-muted-foreground">الوصول المباشر إلى أكثر العمليات استخدامًا</p></div><div className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-5">{actionKinds.map((a) => <Button key={a.id} variant="outline" className="app-action-card group" onClick={() => onAction(a.id)}><span className="app-icon-tile size-10 transition-transform duration-200 group-hover:scale-105"><a.icon className="size-5" /></span><span className="w-full text-sm">{a.label}</span></Button>)}</div></section>

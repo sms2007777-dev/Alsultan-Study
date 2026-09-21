@@ -935,3 +935,27 @@ export async function deleteOwnRecord(entity: "attendance" | "lateness", id: str
   const { error } = await supabase.rpc("delete_own_attendance_record", { _entity: entity, _id: id });
   if (error) throw error;
 }
+
+/** نقاط كل طالب في فصل: الإيجابية (السلوك الإيجابي + الشارات) والسالبة (حسم المخالفات غير الملغاة، بما فيها المغلقة) */
+export async function getClassStudentPoints(classId: string) {
+  const [students, positives, badges, violations] = await Promise.all([
+    supabase.from("students").select("id").eq("class_id", classId).eq("status", "active"),
+    supabase.from("positive_behaviors").select("student_id,points").eq("is_cancelled", false),
+    supabase.from("student_badges").select("student_id,points_granted,status"),
+    supabase.from("behavior_violations").select("student_id,deduction_points,status").eq("is_cancelled", false),
+  ]);
+  const error = [students, positives, badges, violations].find((r) => r.error)?.error;
+  if (error) throw error;
+  const ids = new Set((students.data ?? []).map((s) => s.id));
+  const map = new Map<string, { positive: number; badge: number; deduction: number; closed: number; net: number }>();
+  for (const id of ids) map.set(id, { positive: 0, badge: 0, deduction: 0, closed: 0, net: 0 });
+  for (const p of positives.data ?? []) { const row = map.get(p.student_id); if (row) row.positive += p.points ?? 0; }
+  for (const b of badges.data ?? []) { if (b.status === "revoked") continue; const row = map.get(b.student_id); if (row) row.badge += b.points_granted ?? 0; }
+  for (const v of violations.data ?? []) {
+    const row = map.get(v.student_id); if (!row) continue;
+    row.deduction += v.deduction_points ?? 0;
+    if (v.status === "closed" || v.status === "resolved") row.closed += v.deduction_points ?? 0;
+  }
+  for (const row of map.values()) row.net = row.positive + row.badge - row.deduction;
+  return map;
+}
