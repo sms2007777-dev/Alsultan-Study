@@ -16,7 +16,7 @@ import { DataTable, Loading, Module, SearchField, formatDate } from "@/component
 import { getMyAssignedClasses } from "@/lib/people-data";
 import { sortGradeNames } from "@/lib/school-data";
 import {
-  awardBadge, deleteAutoRule, getBadgeData, revokeBadge, saveAutoRule, saveBadge, setBadgeActive,
+  awardBadge, deleteAutoRule, getBadgeData, revokeBadge, saveAutoRule, saveBadge, setBadgeActive, updateStudentBadge,
   type BadgeRow, type StudentBadgeRow,
 } from "@/lib/badges-data";
 
