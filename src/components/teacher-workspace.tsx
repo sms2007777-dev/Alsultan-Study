@@ -152,14 +152,16 @@ function RecordDialog({ entry, classId, userId, types, close, onSaved }: {
       <div><Label>ملاحظات</Label><Textarea className="mt-2" value={notes} onChange={(e) => setNotes(e.target.value)} /></div>
       {entry.kind === "violation"
         ? <>
+          {hasSameDayAction && <div className="rounded-xl border border-destructive/40 bg-destructive/5 p-3 text-xs text-destructive">سُجِّل إجراء لهذا الطالب اليوم — لا يُقبل أكثر من إجراء واحد في اليوم الواحد.</div>}
           {requiredActions > 0 && <div className={`rounded-xl border p-3 text-xs ${canSendToVice ? "border-primary/40 bg-primary/5" : "border-amber-500/40 bg-amber-500/5"}`}>
             هذه الدرجة تتطلب {requiredActions} إجراءات من المعلم قبل التحويل لوكيل شؤون الطلاب، وهذا <b>الإجراء رقم {actionNumber}</b>.
             {canSendToVice ? " يمكنك الآن التحويل." : " احفظه لديك أولًا."}
           </div>}
           <div className="grid gap-2 sm:grid-cols-2">
-            <Button variant="outline" className="w-full" onClick={() => save(false)} disabled={busy}>{busy ? "جارٍ الحفظ..." : "حفظ لدى المعلم فقط"}</Button>
-            <Button className="w-full" onClick={() => save(true)} disabled={busy || !canSendToVice}>{busy ? "جارٍ الإرسال..." : canSendToVice ? "إضافة وإرسال للوكيل" : `أكمل الإجراءات (${actionNumber}/${requiredActions})`}</Button>
+            <Button variant="outline" className="w-full" onClick={() => save(false)} disabled={busy || hasSameDayAction}>{busy ? "جارٍ الحفظ..." : "حفظ لدى المعلم فقط"}</Button>
+            <Button className="w-full" onClick={() => save(true)} disabled={busy || !canSendToVice || hasSameDayAction}>{busy ? "جارٍ الإرسال..." : canSendToVice ? "إضافة وإرسال للوكيل" : `أكمل الإجراءات (${actionNumber}/${requiredActions})`}</Button>
           </div>
+
         </>
         : <Button className="w-full" onClick={() => save()} disabled={busy}>{busy ? "جارٍ الحفظ..." : "حفظ"}</Button>}
     </div>
