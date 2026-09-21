@@ -101,7 +101,7 @@ export function SchoolStarsBoard() {
       <SearchField className="max-w-sm" value={search} onChange={setSearch} placeholder="ابحث باسم الطالب أو الفصل" />
 
       <DataTable
-        headers={["#", "الطالب", "الفصل", "نقاط السلوك الإيجابي", "نقاط الشارات", "عدد الشارات", "المجموع", "التقدم"]}
+        headers={["#", "الطالب", "الفصل", "نقاط السلوك الإيجابي", "نقاط الشارات", "عدد الشارات", "المحسوم", "المجموع", "التقدم"]}
         rows={filtered.map((s, i) => [
           i + 1,
           <span key="n" className="break-words text-[.85rem] font-semibold leading-snug">{s.name}</span>,
