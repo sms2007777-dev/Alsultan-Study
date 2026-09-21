@@ -209,6 +209,12 @@ function ViolationComposer({ userId, students, types, onSaved }: {
     [priorRecords.data, studentId, degree, userId]);
   const actionNumber = priorCount + 1;
   const canSendToVice = requiredActions === 0 || actionNumber >= requiredActions;
+  // لا يُقبل أكثر من إجراء واحد لنفس الطالب في اليوم الواحد من المعلم نفسه
+  const hasSameDayAction = useMemo(() => (priorRecords.data ?? []).some((r) =>
+    r.student_id === studentId && !r.is_cancelled && r.reported_by === userId &&
+    new Date(r.occurred_at).toISOString().slice(0, 10) === date),
+    [priorRecords.data, studentId, userId, date]);
+
 
   const gradeOptions = useMemo(() => {
     const map = new Map<string, string>();
