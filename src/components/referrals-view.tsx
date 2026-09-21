@@ -68,9 +68,30 @@ function ReferralDialog({item,userId,role,roles,close}:{item:Referral;userId?:st
   const counselors=(staff.data??[]).filter(s=>s.roles.includes("counselor"));
   const activeRoles=roles&&roles.length?roles:role?[role]:[];
   const isAdmin=activeRoles.includes("main_admin")||activeRoles.includes("principal");
-  const optionsFor=(r:AppRole)=>r==="teacher"?(item.status==="returned_for_completion"?[{v:"resubmitted",l:"استكمال البيانات وإعادة الإرسال"}]:[]):r==="vice_principal"?(item.status==="with_vice_principal"?[{v:"acknowledged",l:"تأكيد الاستلام"},{v:"returned_for_completion",l:"إعادة للمعلم"}]:["in_progress","follow_up","awaiting_guardian"].includes(item.status)?[{v:"returned_for_completion",l:"إعادة للمعلم"},{v:"escalated_to_counselor",l:"تصعيد للموجه"},{v:"follow_up",l:"متابعة"},{v:"awaiting_guardian",l:"بانتظار ولي الأمر"},{v:"resolved",l:"تسجيل المعالجة"}]:[]):r==="counselor"?[{v:"follow_up",l:"متابعة"},{v:"awaiting_guardian",l:"بانتظار ولي الأمر"},{v:"returned_to_vice_principal",l:"إعادة للوكيل"},{v:"resolved",l:"تسجيل المعالجة"}]:(r==="main_admin"||r==="principal")&&item.status==="resolved"?[{v:"closed",l:"اعتماد الإغلاق"}]:[];
+  const closedCase=item.status==="closed";
+  const optionsFor=(r:AppRole)=>{
+    if(closedCase) return [] as {v:string;l:string}[];
+    if(r==="teacher") return item.status==="returned_for_completion"?[{v:"resubmitted",l:"استكمال البيانات وإعادة الإرسال"}]:[];
+    if(r==="vice_principal"||r==="main_admin"||r==="principal") return [
+      ...(item.status==="with_vice_principal"?[{v:"acknowledged",l:"تأكيد الاستلام"}]:[]),
+      {v:"returned_for_completion",l:"إعادة للمعلم"},
+      {v:"escalated_to_counselor",l:"تصعيد للموجه"},
+      {v:"follow_up",l:"متابعة"},
+      {v:"awaiting_guardian",l:"بانتظار ولي الأمر"},
+      {v:"resolved",l:"تسجيل المعالجة"},
+      {v:"closed",l:"إغلاق الحالة"},
+    ];
+    if(r==="counselor") return [
+      {v:"follow_up",l:"متابعة"},
+      {v:"awaiting_guardian",l:"بانتظار ولي الأمر"},
+      {v:"returned_to_vice_principal",l:"إعادة للوكيل"},
+      {v:"resolved",l:"تسجيل المعالجة"},
+    ];
+    return [] as {v:string;l:string}[];
+  };
   const options=activeRoles.flatMap(optionsFor).filter((o,index,list)=>list.findIndex(x=>x.v===o.v)===index);
-  async function save(){if(!action){toast.error("اختر الإجراء");return}if(action==="escalated_to_counselor"&&!assignee){toast.error("اختر الموجه الطلابي");return}setBusy(true);try{await performCaseAction({caseId:item.id,actionType:action,notes,assigneeId:assignee,guidanceAction:guidance,guardianContact:guardian,treatmentPlan:plan});notifySuccess("تم حفظ الإجراء وإرسال التنبيه");await Promise.all([qc.invalidateQueries({queryKey:["referrals"]}),qc.invalidateQueries({queryKey:["dashboard"]}),qc.invalidateQueries({queryKey:["case-actions",item.id]})]);close()}catch(e){toast.error(e instanceof Error?e.message:"تعذر حفظ الإجراء")}finally{setBusy(false)}}
+  const notesPlaceholder=action==="resolved"?"الإجراء النهائي (مطلوب)":action==="returned_for_completion"?"سبب الإعادة للمعلم (مطلوب)":action==="closed"?"ملاحظة الإغلاق (تُستخدم كإجراء نهائي إن لم يُسجَّل)":action==="awaiting_guardian"?"تفاصيل التواصل مع ولي الأمر (مطلوب)":"الملاحظات وسبب الإجراء";
+  async function save(){if(!action){toast.error("اختر الإجراء");return}if(action==="escalated_to_counselor"&&!assignee){toast.error("اختر الموجه الطلابي");return}if(action==="resolved"&&!notes.trim()){toast.error("اكتب الإجراء النهائي قبل الحفظ");return}if(action==="returned_for_completion"&&!notes.trim()){toast.error("اكتب سبب الإعادة للمعلم");return}if(action==="awaiting_guardian"&&!notes.trim()&&!guardian.trim()){toast.error("اكتب تفاصيل التواصل مع ولي الأمر");return}if(action==="closed"&&!notes.trim()&&!item.final_action){toast.error("سجّل الإجراء النهائي قبل الإغلاق");return}setBusy(true);try{await performCaseAction({caseId:item.id,actionType:action,notes,assigneeId:assignee,guidanceAction:guidance,guardianContact:guardian,treatmentPlan:plan});notifySuccess("تم حفظ الإجراء وإرسال التنبيه");await Promise.all([qc.invalidateQueries({queryKey:["referrals"]}),qc.invalidateQueries({queryKey:["dashboard"]}),qc.invalidateQueries({queryKey:["case-actions",item.id]})]);close()}catch(e){toast.error(e instanceof Error?e.message:"تعذر حفظ الإجراء")}finally{setBusy(false)}}
   async function run(fn:()=>Promise<void>,ok:string,fail:string,shouldClose:boolean){setBusy(true);try{await fn();notifySuccess(ok);await Promise.all([qc.invalidateQueries({queryKey:["referrals"]}),qc.invalidateQueries({queryKey:["dashboard"]}),qc.invalidateQueries({queryKey:["case-actions",item.id]})]);if(shouldClose)close()}catch(e){toast.error(e instanceof Error?e.message:fail)}finally{setBusy(false)}}
   async function doReply(){if(!reply.trim()){toast.error("اكتب نص الرد");return}await run(()=>adminReplyCase(item.id,reply),"تم إرسال الرد","تعذر إرسال الرد",false);setReply("")}
   async function doTransfer(){if(!transferTo){toast.error("اختر الموظف المحوّل إليه");return}await run(()=>adminTransferCase(item.id,transferTo,notes),"تم تحويل الإحالة","تعذر تحويل الإحالة",true)}
