@@ -517,8 +517,8 @@ export async function getViolationRecords() {
   return data;
 }
 
-/** رد وكيل شؤون الطلاب على مخالفة، مع خيار تحويلها للموجه الطلابي أو إغلاقها بدون تحويل */
-export async function respondToViolation(input: { violationId: string; actorId: string; reply: string; counselorId?: string | null }) {
+/** رد وكيل شؤون الطلاب على مخالفة، مع خيار تحويلها للموجه الطلابي أو إغلاقها مباشرة بعد الرد */
+export async function respondToViolation(input: { violationId: string; actorId: string; reply: string; counselorId?: string | null; close?: boolean }) {
   const { data: violation, error: readError } = await supabase
     .from("behavior_violations")
     .select("id,student_id,category,description,severity,occurred_at,reported_by")
@@ -551,7 +551,7 @@ export async function respondToViolation(input: { violationId: string; actorId: 
 
   const { error } = await supabase.from("behavior_violations").update({
     resolution: input.reply,
-    status: input.counselorId ? "referred" : "resolved",
+    status: input.counselorId ? "referred" : input.close ? "closed" : "resolved",
     assigned_to: input.counselorId ?? input.actorId,
     updated_by: input.actorId,
     updated_at: new Date().toISOString(),
@@ -560,7 +560,7 @@ export async function respondToViolation(input: { violationId: string; actorId: 
 
   const { data: student } = await supabase.from("students").select("full_name").eq("id", violation.student_id).single();
   await notifyLeadership({
-    title: input.counselorId ? "تحويل مخالفة إلى الموجه الطلابي" : "رد وكيل شؤون الطلاب على مخالفة",
+    title: input.counselorId ? "تحويل مخالفة إلى الموجه الطلابي" : input.close ? "إغلاق مخالفة بعد الرد من الوكيل" : "رد وكيل شؤون الطلاب على مخالفة",
     body: `الطالب: ${student?.full_name ?? "طالب"} — المخالفة: ${violation.category} — الإجراء: ${input.reply}`,
     studentId: violation.student_id,
     senderId: input.actorId,
@@ -576,7 +576,7 @@ export async function respondToViolation(input: { violationId: string; actorId: 
         recipientId: reporterId,
         studentId: violation.student_id,
         senderId: input.actorId,
-        title: input.counselorId ? "تمت متابعة مخالفتك وتحويلها إلى الموجه الطلابي" : "تمت متابعة مخالفتك واتخاذ اللازم",
+        title: input.counselorId ? "تمت متابعة مخالفتك وتحويلها إلى الموجه الطلابي" : input.close ? "تمت متابعة مخالفتك وإغلاقها" : "تمت متابعة مخالفتك واتخاذ اللازم",
         body: `الطالب: ${student?.full_name ?? "طالب"} — المخالفة: ${violation.category} — من: ${actorName} — الإجراء: ${input.reply}`,
       });
     }

@@ -352,11 +352,12 @@ function ViolationInbox({ records, studentName, userId, onSaved }: { records: Vi
   async function save() {
     if (!current || !userId) return;
     if (!reply.trim()) { toast.error("اكتب الرد أو الإجراء المتخذ"); return; }
-    const toCounselor = target !== "none";
+    const toCounselor = target !== "none" && target !== "close";
+    const closeNow = target === "close";
     setBusy(true);
     try {
-      await respondToViolation({ violationId: current.id, actorId: userId, reply: reply.trim(), counselorId: toCounselor ? target : null });
-      notifySuccess(toCounselor ? "تم الرد وتحويل المخالفة للموجه الطلابي" : "تم حفظ الرد بدون تحويل");
+      await respondToViolation({ violationId: current.id, actorId: userId, reply: reply.trim(), counselorId: toCounselor ? target : null, close: closeNow });
+      notifySuccess(toCounselor ? "تم الرد وتحويل المخالفة للموجه الطلابي" : closeNow ? "تم الرد وإغلاق المخالفة مباشرة" : "تم حفظ الرد بدون تحويل");
       setCurrent(null); setReply(""); setTarget("none"); onSaved();
     } catch (e) { notifyError(toCounselor ? "تعذر تحويل المخالفة" : "تعذر حفظ الرد", e instanceof Error ? e.message : undefined); }
     finally { setBusy(false); }
@@ -381,7 +382,7 @@ function ViolationInbox({ records, studentName, userId, onSaved }: { records: Vi
         ? <Empty title="لا توجد مخالفات معالجة بعد" subtitle="ستظهر هنا المخالفات بعد رد وكيل شؤون الطلاب." />
         : <DataTable headers={["الطالب", "المخالفة", "الحالة", "رد الوكيل", "التاريخ"]} rows={handled.map((r) => [
           studentName(r.student_id), r.category,
-          <Badge key="s" variant={r.status === "referred" ? "default" : "secondary"}>{r.status === "referred" ? "محوّلة للموجه الطلابي" : "تمت المعالجة"}</Badge>,
+          <Badge key="s" variant={r.status === "referred" ? "default" : "secondary"}>{r.status === "referred" ? "محوّلة للموجه الطلابي" : r.status === "closed" ? "مغلقة بعد الرد" : "تمت المعالجة"}</Badge>,
           r.resolution ?? "—", formatDate(r.occurred_at),
         ])} />}
     </section>
@@ -400,12 +401,13 @@ function ViolationInbox({ records, studentName, userId, onSaved }: { records: Vi
             <Select value={target} onValueChange={setTarget}>
               <SelectTrigger className="mt-2"><SelectValue /></SelectTrigger>
               <SelectContent>
-                <SelectItem value="none">بدون تحويل (إغلاق لدى الوكيل)</SelectItem>
+                <SelectItem value="close">بدون تحويل — رد وإغلاق مباشرة</SelectItem>
+                <SelectItem value="none">بدون تحويل (تسجيل معالجة لدى الوكيل)</SelectItem>
                 {counselors.map((c) => <SelectItem key={c.id} value={c.id}>تحويل إلى الموجه: {c.full_name}</SelectItem>)}
               </SelectContent>
             </Select>
           </div>
-          <Button className="w-full" onClick={save} disabled={busy}>{busy ? "جارٍ الحفظ..." : target === "none" ? "حفظ الرد بدون تحويل" : "حفظ وتحويل للموجه الطلابي"}</Button>
+          <Button className="w-full" onClick={save} disabled={busy}>{busy ? "جارٍ الحفظ..." : target === "close" ? "حفظ الرد وإغلاق المخالفة" : target === "none" ? "حفظ الرد بدون تحويل" : "حفظ وتحويل للموجه الطلابي"}</Button>
         </div>}
       </DialogContent>
     </Dialog>
