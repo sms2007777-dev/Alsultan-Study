@@ -185,6 +185,7 @@ function ViolationComposer({ userId, students, types, onSaved }: {
   const [system, setSystem] = useState<string>(violationSystems[0]);
   const [degree, setDegree] = useState(1);
   const [category, setCategory] = useState("");
+  const [manualCategory, setManualCategory] = useState("");
   const [deduction, setDeduction] = useState<number | null>(null);
   const [occurrence, setOccurrence] = useState(1);
   const [periodNumber, setPeriodNumber] = useState<number | null>(null);
@@ -221,11 +222,12 @@ function ViolationComposer({ userId, students, types, onSaved }: {
   }, [students, gradeId, classId, nameSearch]);
 
   function buildCurrent(): PendingViolation | null {
-    if (!studentId || !category) return null;
-    const t = options.find((x) => x.name === category);
+    const finalCategory = degree === 1 && manualCategory.trim() ? manualCategory.trim() : category;
+    if (!studentId || !finalCategory) return null;
+    const t = manualCategory.trim() ? undefined : options.find((x) => x.name === category);
     return {
       key: `${Date.now()}-${pending.length}`, studentId, studentName: students.find((s) => s.id === studentId)?.full_name ?? "طالب",
-      system, degree, category, behaviorTypeId: t?.id, guideCategory: t?.guide_category ?? null,
+      system, degree, category: finalCategory, behaviorTypeId: t?.id, guideCategory: t?.guide_category ?? null,
       severity: (t?.severity ?? "medium") as Severity, deduction, occurrence, periodNumber, occurredAt: date, notes,
     };
   }
@@ -257,9 +259,10 @@ function ViolationComposer({ userId, students, types, onSaved }: {
     <div><Label>الفصل</Label><Select value={classId} onValueChange={(v) => { setClassId(v); setStudentId(""); }}><SelectTrigger className="mt-2"><SelectValue placeholder={gradeId ? "اختر الفصل" : "اختر الصف أولًا"} /></SelectTrigger><SelectContent><SelectItem value="">الكل</SelectItem>{classOptions.map((c) => <SelectItem key={c.id} value={c.id}>{c.name}</SelectItem>)}</SelectContent></Select></div>
     <div><Label>البحث بالاسم أو الرقم</Label><Input className="mt-2" value={nameSearch} onChange={(e) => setNameSearch(e.target.value)} placeholder="اكتب اسم الطالب أو رقمه" /></div>
     <div><Label>الطالب</Label><Select value={studentId} onValueChange={setStudentId}><SelectTrigger className="mt-2"><SelectValue placeholder={gradeId || classId || nameSearch ? "اختر الطالب" : "اختر الصف أو الفصل أو اكتب اسمًا"} /></SelectTrigger><SelectContent>{filteredStudents.map((s) => <SelectItem key={s.id} value={s.id}>{s.full_name} — {s.student_number}{s.classes?.name ? ` (${s.classes.name})` : ""}</SelectItem>)}{!filteredStudents.length && <div className="p-3 text-center text-sm text-muted-foreground">لا يوجد طلاب مطابقون</div>}</SelectContent></Select></div>
-    <div><Label>النظام</Label><Select value={system} onValueChange={(v) => { setSystem(v); setCategory(""); setDeduction(null); }}><SelectTrigger className="mt-2"><SelectValue /></SelectTrigger><SelectContent>{violationSystems.map((s) => <SelectItem key={s} value={s}>{s}</SelectItem>)}</SelectContent></Select></div>
-    <div><Label>الدرجة</Label><Select value={String(degree)} onValueChange={(v) => { setDegree(Number(v)); setCategory(""); setDeduction(null); }}><SelectTrigger className="mt-2"><SelectValue /></SelectTrigger><SelectContent>{[1,2,3,4,5,6,7].map((d) => <SelectItem key={d} value={String(d)}>{violationDegreeLabels[d]}</SelectItem>)}</SelectContent></Select></div>
+    <div><Label>النظام</Label><Select value={system} onValueChange={(v) => { setSystem(v); setCategory(""); setManualCategory(""); setDeduction(null); }}><SelectTrigger className="mt-2"><SelectValue /></SelectTrigger><SelectContent>{violationSystems.map((s) => <SelectItem key={s} value={s}>{s}</SelectItem>)}</SelectContent></Select></div>
+    <div><Label>الدرجة</Label><Select value={String(degree)} onValueChange={(v) => { setDegree(Number(v)); setCategory(""); setManualCategory(""); setDeduction(null); }}><SelectTrigger className="mt-2"><SelectValue /></SelectTrigger><SelectContent>{[1,2,3,4,5,6,7].map((d) => <SelectItem key={d} value={String(d)}>{violationDegreeLabels[d]}</SelectItem>)}</SelectContent></Select></div>
     <div><Label>وصف السلوك</Label><Select value={category} onValueChange={(v) => { setCategory(v); setDeduction(options.find((t) => t.name === v)?.deduction_points ?? null); }}><SelectTrigger className="mt-2"><SelectValue placeholder={options.length ? "اختر وصف السلوك" : "لا توجد بنود لهذه الدرجة"} /></SelectTrigger><SelectContent>{options.map((t) => <SelectItem key={t.id} value={t.name}>{behaviorTypeLabel(t)}</SelectItem>)}</SelectContent></Select></div>
+    {degree === 1 && <div><Label>أو اكتب وصف السلوك يدويًا</Label><Input className="mt-2" value={manualCategory} onChange={(e) => { setManualCategory(e.target.value); if (e.target.value.trim()) setDeduction(null); }} placeholder="اكتب وصف السلوك للدرجة الأولى" /></div>}
     <div><Label>درجة الحسم (ثابتة)</Label><Input className="mt-2" type="number" min={0} max={100} value={deduction ?? 0} readOnly disabled /><p className="mt-1 text-xs text-muted-foreground">تُحدَّد تلقائيًا حسب وصف السلوك ولا يمكن تغييرها عند الإدخال، وتُعدَّل بعد الإدخال من قبل المدير أو وكيل شؤون الطلاب فقط.</p></div>
     <div><Label>مرة التكرار</Label><Select value={String(occurrence)} onValueChange={(v) => setOccurrence(Number(v))}><SelectTrigger className="mt-2"><SelectValue /></SelectTrigger><SelectContent>{[1,2,3,4].map((o) => <SelectItem key={o} value={String(o)}>{occurrenceLabels[o]}</SelectItem>)}</SelectContent></Select></div>
     <div><Label>رقم الحصة (اختياري)</Label><Select value={periodNumber == null ? "none" : String(periodNumber)} onValueChange={(v) => setPeriodNumber(v === "none" ? null : Number(v))}><SelectTrigger className="mt-2"><SelectValue placeholder="اختر الحصة" /></SelectTrigger><SelectContent><SelectItem value="none">بدون تحديد</SelectItem>{[1,2,3,4,5,6,7,8].map((p) => <SelectItem key={p} value={String(p)}>الحصة {p}</SelectItem>)}</SelectContent></Select></div>
