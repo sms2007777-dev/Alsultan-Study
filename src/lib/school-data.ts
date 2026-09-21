@@ -380,7 +380,8 @@ async function notifyViolationsAdded(items: ViolationInput[]) {
 
 
 export async function addPositive(input: { studentId: string; category: string; description: string; points: number; userId: string }) {
-  const { error } = await supabase.from("positive_behaviors").insert({ student_id: input.studentId, category: input.category, description: input.description, points: input.points, awarded_by: input.userId });
+  const points = Math.min(5, Math.max(1, Math.round(input.points)));
+  const { error } = await supabase.from("positive_behaviors").insert({ student_id: input.studentId, category: input.category, description: input.description, points, awarded_by: input.userId });
   if (error) throw error;
 }
 

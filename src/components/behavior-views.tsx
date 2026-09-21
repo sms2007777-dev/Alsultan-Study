@@ -468,7 +468,7 @@ export function TypesManager({ kind, schoolId, canManage = true }: { kind: "posi
       {kind === "positive"
         ? <>
             <div><Label>السلوك الإيجابي</Label><Input className="mt-2" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} /></div>
-            <div><Label>النقاط</Label><Input className="mt-2" type="number" min={1} max={100} value={form.points} onChange={(e) => setForm({ ...form, points: Number(e.target.value) })} /></div>
+            <div><Label>النقاط (الحد الأقصى 5)</Label><Input className="mt-2" type="number" min={1} max={5} value={form.points} onChange={(e) => setForm({ ...form, points: Math.min(5, Math.max(1, Number(e.target.value) || 1)) })} /></div>
           </>
         : <>
             <div><Label>النظام</Label><Select value={form.system} onValueChange={(v) => setForm({ ...form, system: v })}><SelectTrigger className="mt-2"><SelectValue /></SelectTrigger><SelectContent>{violationSystems.map((s) => <SelectItem key={s} value={s}>{s}</SelectItem>)}</SelectContent></Select></div>
