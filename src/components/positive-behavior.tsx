@@ -70,6 +70,17 @@ export function PositiveModule({ userId, canManage = false, roles = [] }: { user
     return [...map.values()];
   }, [allStudents, form.gradeId]);
   const studentsOfClass = allStudents.filter((s) => (form.classId ? s.class_id === form.classId : true) && s.status === "active");
+  const quickClasses = useMemo(() => {
+    const map = new Map<string, { id: string; name: string }>();
+    for (const s of allStudents) {
+      const cls = s.classes;
+      if (!cls || !s.class_id) continue;
+      if (quick.gradeId && cls.grade_id !== quick.gradeId) continue;
+      map.set(s.class_id, { id: s.class_id, name: cls.name });
+    }
+    return [...map.values()];
+  }, [allStudents, quick.gradeId]);
+  const quickStudents = allStudents.filter((s) => (quick.classId ? s.class_id === quick.classId : true) && s.status === "active");
 
   const classOptions = useMemo(() => {
     const map = new Map<string, string>();
