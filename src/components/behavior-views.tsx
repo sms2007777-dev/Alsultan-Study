@@ -42,6 +42,7 @@ export function ViolationsView({ userId, canManage = false, roles = [] }: { user
   const [open, setOpen] = useState(false);
   const [editId, setEditId] = useState<string | null>(null);
   const [editForm, setEditForm] = useState<{ category: string; description: string; severity: Severity; status: string; degree: number; deduction: number | null; system: string; occurrence: number; periodNumber: number | null }>({ category: "", description: "", severity: "medium", status: "open", degree: 1, deduction: null, system: violationSystems[0], occurrence: 1, periodNumber: null });
+  const [editManual, setEditManual] = useState("");
 
   const policy = useRecordPolicy(roles, userId);
   const [editReason, setEditReason] = useState("");
@@ -81,12 +82,13 @@ export function ViolationsView({ userId, canManage = false, roles = [] }: { user
 
   async function saveEdit() {
     if (!userId || !editId) return;
-    if (!editForm.category.trim()) { toast.error("اختر وصف السلوك"); return; }
+    const finalCategory = editManual.trim() || editForm.category.trim();
+    if (!finalCategory) { toast.error("اختر وصف السلوك أو اكتبه يدويًا"); return; }
     
     if (!(await confirmAction({ destructive: true, title: "هل أنت متأكد من تعديل هذا السجل؟ سيتم تحديث البيانات والإحصائيات المرتبطة به." }))) return;
     try {
-      await updateViolationRecord(editId, { category: editForm.category, description: editForm.description, severity: editForm.severity, status: editForm.status, degree: editForm.degree, deduction: editForm.deduction, system: editForm.system, occurrence: editForm.occurrence, periodNumber: editForm.periodNumber, userId, editReason });
-      notifySuccess("تم تعديل السجل بنجاح"); setOpen(false); setEditId(null); setEditReason("");
+      await updateViolationRecord(editId, { category: finalCategory, description: editForm.description, severity: editForm.severity, status: editForm.status, degree: editForm.degree, deduction: editForm.deduction, system: editForm.system, occurrence: editForm.occurrence, periodNumber: editForm.periodNumber, userId, editReason });
+      notifySuccess("تم تعديل السجل بنجاح"); setOpen(false); setEditId(null); setEditReason(""); setEditManual("");
       invalidate();
     } catch { toast.error("تعذر الحفظ"); }
   }
@@ -134,7 +136,7 @@ export function ViolationsView({ userId, canManage = false, roles = [] }: { user
           r.status === "open" ? "مفتوحة" : r.status === "referred" ? "محوّلة للموجه الطلابي" : "تمت المعالجة", formatDate(r.occurred_at),
           r.is_cancelled ? <CancelledBadge key="c" reason={r.cancel_reason} /> : <Badge key="c" variant="secondary">معتمد</Badge>,
           <div key="a" className="flex gap-1">
-            {!r.is_cancelled && policy.canEdit(r.reported_by, r.created_at) && <Button size="icon" variant="ghost" aria-label="تعديل" title="تعديل" onClick={() => { setEditId(r.id); setEditReason(""); setEditForm({ category: r.category, description: r.description, severity: r.severity, status: r.status, degree: r.violation_degree ?? 1, deduction: r.deduction_points, system: r.violation_system ?? violationSystems[0], occurrence: r.occurrence ?? 1, periodNumber: r.period_number ?? null }); setOpen(true); }}><Pencil className="size-4" /></Button>}
+            {!r.is_cancelled && policy.canEdit(r.reported_by, r.created_at) && <Button size="icon" variant="ghost" aria-label="تعديل" title="تعديل" onClick={() => { setEditId(r.id); setEditReason(""); setEditManual(""); setEditForm({ category: r.category, description: r.description, severity: r.severity, status: r.status, degree: r.violation_degree ?? 1, deduction: r.deduction_points, system: r.violation_system ?? violationSystems[0], occurrence: r.occurrence ?? 1, periodNumber: r.period_number ?? null }); setOpen(true); }}><Pencil className="size-4" /></Button>}
             <RecordActions entity="behavior_violations" id={r.id} isCancelled={r.is_cancelled}
               canCancel={policy.canCancel(r.reported_by, r.created_at)} canRestore={policy.isAdmin} canDelete={policy.isMainAdmin}
               invalidate={[["violation-records"], ["dashboard"], ["boards"], ["student-profile"], ["cancelled-records"]]} />
@@ -152,7 +154,8 @@ export function ViolationsView({ userId, canManage = false, roles = [] }: { user
           ? <div className="space-y-4">
               <div><Label>النظام</Label><Select value={editForm.system} onValueChange={(v) => setEditForm({ ...editForm, system: v })}><SelectTrigger className="mt-2"><SelectValue /></SelectTrigger><SelectContent>{violationSystems.map((s) => <SelectItem key={s} value={s}>{s}</SelectItem>)}</SelectContent></Select></div>
               <div><Label>الدرجة</Label><Select value={String(editForm.degree)} onValueChange={(v) => setEditForm({ ...editForm, degree: Number(v) })}><SelectTrigger className="mt-2"><SelectValue /></SelectTrigger><SelectContent>{[1,2,3,4,5,6,7].map((d) => <SelectItem key={d} value={String(d)}>{violationDegreeLabels[d]}</SelectItem>)}</SelectContent></Select></div>
-              <div><Label>وصف السلوك</Label><Select value={editForm.category} onValueChange={(v) => { const t = violationTypes.find((x) => x.name === v); setEditForm({ ...editForm, category: v, severity: t?.severity ?? editForm.severity, deduction: t?.deduction_points ?? editForm.deduction }); }}><SelectTrigger className="mt-2"><SelectValue placeholder="اختر وصف السلوك" /></SelectTrigger><SelectContent>{violationTypes.filter((t) => (t.violation_degree ?? 1) === editForm.degree && (t.violation_system ?? "داخل المدرسة") === editForm.system).map((t) => <SelectItem key={t.id} value={t.name}>{behaviorTypeLabel(t)}</SelectItem>)}</SelectContent></Select></div>
+              <div><Label>وصف السلوك</Label><Select value={editManual.trim() ? "" : editForm.category} onValueChange={(v) => { const t = violationTypes.find((x) => x.name === v); setEditManual(""); setEditForm({ ...editForm, category: v, severity: t?.severity ?? editForm.severity, deduction: t?.deduction_points ?? editForm.deduction }); }}><SelectTrigger className="mt-2"><SelectValue placeholder="اختر وصف السلوك" /></SelectTrigger><SelectContent>{violationTypes.filter((t) => (t.violation_degree ?? 1) === editForm.degree && (t.violation_system ?? "داخل المدرسة") === editForm.system).map((t) => <SelectItem key={t.id} value={t.name}>{behaviorTypeLabel(t)}</SelectItem>)}</SelectContent></Select></div>
+              <div><Label>أو اكتب وصف السلوك يدويًا</Label><Input className="mt-2" value={editManual} onChange={(e) => setEditManual(e.target.value)} placeholder="إذا لم يكن السلوك المناسب موجودًا في القائمة" />{editManual.trim() ? <p className="mt-1 text-xs text-muted-foreground">سيُعتمد الوصف اليدوي: «{editManual.trim()}»</p> : null}</div>
               <div><Label>درجة الحسم</Label>{canRespond ? <Input className="mt-2" type="number" min={0} max={100} value={editForm.deduction ?? 0} onChange={(e) => setEditForm({ ...editForm, deduction: Number(e.target.value) || null })} /> : <Input className="mt-2" type="number" min={0} max={100} value={editForm.deduction ?? 0} readOnly disabled />}{!canRespond && <p className="mt-1 text-xs text-muted-foreground">درجة الحسم ثابتة بعد الإدخال — تُعدَّل من صلاحية المدير أو وكيل شؤون الطلاب فقط.</p>}</div>
               <div><Label>مرة التكرار</Label><Select value={String(editForm.occurrence)} onValueChange={(v) => setEditForm({ ...editForm, occurrence: Number(v) })}><SelectTrigger className="mt-2"><SelectValue /></SelectTrigger><SelectContent>{[1,2,3,4].map((o) => <SelectItem key={o} value={String(o)}>{occurrenceLabels[o]}</SelectItem>)}</SelectContent></Select></div>
               <div><Label>رقم الحصة (اختياري)</Label><Select value={editForm.periodNumber == null ? "none" : String(editForm.periodNumber)} onValueChange={(v) => setEditForm({ ...editForm, periodNumber: v === "none" ? null : Number(v) })}><SelectTrigger className="mt-2"><SelectValue placeholder="اختر الحصة" /></SelectTrigger><SelectContent><SelectItem value="none">بدون تحديد</SelectItem>{[1,2,3,4,5,6,7,8].map((p) => <SelectItem key={p} value={String(p)}>الحصة {p}</SelectItem>)}</SelectContent></Select></div>
