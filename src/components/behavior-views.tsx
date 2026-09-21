@@ -54,7 +54,9 @@ export function ViolationsView({ userId, canManage = false, roles = [] }: { user
   const [toDate, setToDate] = useState("");
   const [selected, setSelected] = useState<string[]>([]);
   const violationTypes = (types.data ?? []).filter((t) => t.kind === "violation" && t.is_active);
+  const staff = useQuery({ queryKey: ["staff-directory"], queryFn: getStaffDirectory });
   const studentName = (id: string) => students.data?.find((s) => s.id === id)?.full_name ?? "طالب";
+  const staffName = (id: string | null | undefined) => staff.data?.find((s) => s.id === id)?.full_name ?? "—";
 
   const gradeOptions = useMemo(() => {
     const map = new Map<string, string>();
@@ -124,7 +126,7 @@ export function ViolationsView({ userId, canManage = false, roles = [] }: { user
           onClear={() => setSelected([])} noun="مخالفة"
           onDelete={deleteViolationRecord}
           invalidate={[["violation-records"], ["dashboard"], ["boards"], ["student-profile"], ["cancelled-records"]]} />}
-        <DataTable headers={[...(deletableIds.length > 0 ? ["تحديد"] : []), "النظام", "الدرجة", "وصف السلوك", "درجة الحسم", "مرة التكرار", "الحصة", "الطالب", "الحالة", "التاريخ", "الاعتماد", "إجراءات"]} rows={filteredRecords.map((r) => [
+        <DataTable headers={[...(deletableIds.length > 0 ? ["تحديد"] : []), "النظام", "الدرجة", "وصف السلوك", "درجة الحسم", "مرة التكرار", "الحصة", "الطالب", "المعلم المدخل", "الحالة", "التاريخ", "الاعتماد", "إجراءات"]} rows={filteredRecords.map((r) => [
           ...(deletableIds.length > 0 ? [<Checkbox key="s" aria-label="تحديد السجل" checked={selected.includes(r.id)}
             onCheckedChange={(v) => setSelected((prev) => (v ? [...new Set([...prev, r.id])] : prev.filter((id) => id !== r.id)))} />] : []),
           r.violation_system ?? "داخل المدرسة",
@@ -132,7 +134,7 @@ export function ViolationsView({ userId, canManage = false, roles = [] }: { user
           r.deduction_points != null ? `حسم ${r.deduction_points} درجة` : "بدون حسم",
           r.occurrence ? occurrenceLabels[r.occurrence] : "—",
           r.period_number ? `الحصة ${r.period_number}` : "—",
-          studentName(r.student_id),
+          studentName(r.student_id), staffName(r.reported_by),
           r.status === "open" ? "مفتوحة" : r.status === "referred" ? "محوّلة للموجه الطلابي" : "تمت المعالجة", formatDate(r.occurred_at),
           r.is_cancelled ? <CancelledBadge key="c" reason={r.cancel_reason} /> : <Badge key="c" variant="secondary">معتمد</Badge>,
           <div key="a" className="flex gap-1">
@@ -365,6 +367,7 @@ type ViolationRow = Awaited<ReturnType<typeof getViolationRecords>>[number];
 function ViolationInbox({ records, studentName, userId, onSaved }: { records: ViolationRow[]; studentName: (id: string) => string; userId: string | undefined; onSaved: () => void }) {
   const staff = useQuery({ queryKey: ["staff-directory"], queryFn: getStaffDirectory });
   const counselors = (staff.data ?? []).filter((s) => s.roles.includes("counselor"));
+  const staffName = (id: string | null | undefined) => staff.data?.find((s) => s.id === id)?.full_name ?? "—";
   const [current, setCurrent] = useState<ViolationRow | null>(null);
   const [reply, setReply] = useState("");
   const [target, setTarget] = useState("none");
@@ -405,9 +408,10 @@ function ViolationInbox({ records, studentName, userId, onSaved }: { records: Vi
       <h3 className="mb-3 font-bold">بانتظار الرد ({pending.length})</h3>
       {pending.length === 0
         ? <Empty title="لا توجد مخالفات بانتظار الرد" subtitle="جميع المخالفات المسجلة تمت معالجتها." />
-        : <DataTable headers={["الطالب", "المخالفة", "الدرجة", "التاريخ", "إجراء الوكيل"]} rows={pending.map((r) => [
+        : <DataTable headers={["الطالب", "المخالفة", "الدرجة", "المعلم المدخل", "التاريخ", "إجراء الوكيل"]} rows={pending.map((r) => [
           studentName(r.student_id), r.category,
           violationDegreeLabels[r.violation_degree ?? 1] ?? `الدرجة ${r.violation_degree ?? 1}`,
+          staffName(r.reported_by),
           formatDate(r.occurred_at),
           <Button key="a" size="sm" onClick={() => { setCurrent(r); setReply(""); setTarget("none"); }}>الرد على المخالفة</Button>,
         ])} />}
@@ -421,7 +425,7 @@ function ViolationInbox({ records, studentName, userId, onSaved }: { records: Vi
             <p className="font-bold">{studentName(r.student_id)}</p>
             <Badge variant={r.status === "referred" ? "default" : "secondary"}>{r.status === "referred" ? "محوّلة للموجه الطلابي" : "تمت المعالجة"}</Badge>
           </div>
-          <p className="mt-1 text-sm text-muted-foreground">{r.category} · {formatDate(r.occurred_at)}</p>
+          <p className="mt-1 text-sm text-muted-foreground">{r.category} · المعلم المدخل: {staffName(r.reported_by)} · {formatDate(r.occurred_at)}</p>
           <p className="mt-2 text-sm"><b>رد الوكيل:</b> {r.resolution ?? "—"}</p>
           <div className="mt-3 flex flex-wrap gap-2">
             <Button size="sm" disabled={busy} onClick={() => closeNow(r)}>إغلاق المخالفة</Button>
@@ -438,7 +442,7 @@ function ViolationInbox({ records, studentName, userId, onSaved }: { records: Vi
             <p className="font-bold">{studentName(r.student_id)}</p>
             <Badge variant="secondary">تم الإغلاق</Badge>
           </div>
-          <p className="mt-1 text-sm text-muted-foreground">{r.category} · {formatDate(r.occurred_at)}</p>
+          <p className="mt-1 text-sm text-muted-foreground">{r.category} · المعلم المدخل: {staffName(r.reported_by)} · {formatDate(r.occurred_at)}</p>
           <p className="mt-2 text-sm"><b>رد الوكيل:</b> {r.resolution ?? "—"}</p>
         </div>)}</div>}
     </section>
