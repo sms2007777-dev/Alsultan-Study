@@ -209,6 +209,12 @@ function ViolationComposer({ userId, students, types, onSaved }: {
     [priorRecords.data, studentId, degree, userId]);
   const actionNumber = priorCount + 1;
   const canSendToVice = requiredActions === 0 || actionNumber >= requiredActions;
+  // لا يُقبل أكثر من إجراء واحد لنفس الطالب في اليوم الواحد من المعلم نفسه
+  const hasSameDayAction = useMemo(() => (priorRecords.data ?? []).some((r) =>
+    r.student_id === studentId && !r.is_cancelled && r.reported_by === userId &&
+    new Date(r.occurred_at).toISOString().slice(0, 10) === date),
+    [priorRecords.data, studentId, userId, date]);
+
 
   const gradeOptions = useMemo(() => {
     const map = new Map<string, string>();
@@ -254,10 +260,15 @@ function ViolationComposer({ userId, students, types, onSaved }: {
       toast.error(!studentId ? "اختر الطالب" : "اختر وصف السلوك");
       return;
     }
+    if (hasSameDayAction) {
+      toast.error("لا يمكن تسجيل أكثر من إجراء واحد لنفس الطالب في اليوم الواحد.");
+      return;
+    }
     if (sendToVice && !canSendToVice) {
       toast.error(`لا يمكن التحويل قبل استكمال الإجراءات: ${violationDegreeLabels[degree]} تتطلب ${requiredActions} إجراءات من المعلم، وهذا الإجراء رقم ${actionNumber}.`);
       return;
     }
+
     setBusy(true);
     try {
       await addViolations(list.map((p) => ({
@@ -291,9 +302,11 @@ function ViolationComposer({ userId, students, types, onSaved }: {
       {" "}هذا هو <b>الإجراء رقم {actionNumber}</b> لهذا الطالب في هذه الدرجة.
       {canSendToVice ? " يمكنك الآن التحويل للوكيل." : " احفظه لديك، وبعد استكمال الإجراءات يُفعَّل زر التحويل."}
     </div>}
+    {hasSameDayAction && studentId && <div className="rounded-xl border border-destructive/40 bg-destructive/5 p-3 text-xs text-destructive">سُجِّل إجراء لهذا الطالب في هذا التاريخ — لا يُقبل أكثر من إجراء واحد في اليوم الواحد. اختر تاريخًا آخر.</div>}
     <div className="grid gap-2 sm:grid-cols-2">
-      <Button variant="outline" className="w-full" onClick={() => save(false)} disabled={busy}>{busy ? "جارٍ الحفظ..." : "حفظ لدى المعلم فقط"}</Button>
-      <Button className="w-full" onClick={() => save(true)} disabled={busy || !canSendToVice}>{busy ? "جارٍ الإرسال..." : canSendToVice ? "إضافة وإرسال للوكيل" : `أكمل الإجراءات (${actionNumber}/${requiredActions})`}</Button>
+      <Button variant="outline" className="w-full" onClick={() => save(false)} disabled={busy || hasSameDayAction}>{busy ? "جارٍ الحفظ..." : "حفظ لدى المعلم فقط"}</Button>
+      <Button className="w-full" onClick={() => save(true)} disabled={busy || !canSendToVice || hasSameDayAction}>{busy ? "جارٍ الإرسال..." : canSendToVice ? "إضافة وإرسال للوكيل" : `أكمل الإجراءات (${actionNumber}/${requiredActions})`}</Button>
+
     </div>
     <p className="text-xs text-muted-foreground">«حفظ لدى المعلم فقط» يحفظ المخالفة في سجلاتك دون أن تظهر لوكيل شؤون الطلاب، و«إضافة وإرسال للوكيل» تُظهرها في صندوق وارد الوكيل مباشرة.</p>
   </div>;
