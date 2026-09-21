@@ -112,13 +112,21 @@ function RecordDialog({ entry, classId, userId, types, close, onSaved }: {
   const requiredActions = currentDegree === 1 ? 3 : currentDegree === 2 ? 2 : 0;
   const actionNumber = (prior.data ?? []).filter((r) => r.student_id === entry.studentId && !r.is_cancelled && (r.violation_degree ?? 1) === currentDegree && r.reported_by === userId).length + 1;
   const canSendToVice = requiredActions === 0 || actionNumber >= requiredActions;
+  // لا يُقبل أكثر من إجراء واحد لنفس الطالب في اليوم الواحد
+  const todayKey = new Date().toISOString().slice(0, 10);
+  const hasSameDayAction = (prior.data ?? []).some((r) => r.student_id === entry.studentId && !r.is_cancelled && r.reported_by === userId && new Date(r.occurred_at).toISOString().slice(0, 10) === todayKey);
 
   async function save(sendToVice = true) {
     if (!userId || !classId) return;
+    if (entry.kind === "violation" && hasSameDayAction) {
+      toast.error("لا يمكن تسجيل أكثر من إجراء واحد لنفس الطالب في اليوم الواحد.");
+      return;
+    }
     if (entry.kind === "violation" && sendToVice && !canSendToVice) {
       toast.error(`لا يمكن التحويل قبل استكمال ${requiredActions} إجراءات من المعلم — هذا الإجراء رقم ${actionNumber}.`);
       return;
     }
+
     setBusy(true);
     try {
       if (entry.kind === "positive") await addPositive({ studentId: entry.studentId, category, description: notes || category, points, userId });
