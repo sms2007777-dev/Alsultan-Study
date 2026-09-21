@@ -155,6 +155,19 @@ export function SchoolPlatform() {
   const roles = profileQuery.data?.roles ?? [];
   const role = primaryRole(roles);
   useEffect(() => { if (data?.school?.primary_color) applyPrimaryColor(data.school.primary_color); }, [data?.school?.primary_color]);
+  // وكيل شؤون الطلاب يبدأ من صفحته (جدول المعالجة والإغلاق) بدل لوحة القيادة
+  const viceLanded = useRef(false);
+  useEffect(() => {
+    if (viceLanded.current || !roles.length) return;
+    viceLanded.current = true;
+    const isVice = roles.includes("vice_principal") && !roles.includes("main_admin") && !roles.includes("principal");
+    if (isVice && !new URLSearchParams(window.location.search).get("s")) {
+      const url = new URL(window.location.href);
+      url.searchParams.set("s", "vice-inbox");
+      window.history.replaceState(window.history.state, "", url.toString());
+      setSection("vice-inbox");
+    }
+  }, [roles]);
   const today = new Date().toISOString().slice(0,10);
   // «تنافس» للمعلم مقصور على من لديه إسناد في الصف الثالث أو السادس
   const teacherOnly = roles.includes("teacher") && !roles.some((r) => ["main_admin","principal","vice_principal","counselor","administrative_staff","activity_leader"].includes(r));
