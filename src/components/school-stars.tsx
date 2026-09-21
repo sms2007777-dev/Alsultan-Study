@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Progress } from "@/components/ui/progress";
 import { DataTable, Empty, Loading, Module, SearchField } from "@/components/shared-ui";
 import { getBadgeData } from "@/lib/badges-data";
+import { logicalPeriodAbsences, type AttendanceAnalyticsRow } from "@/lib/attendance-analytics";
 
 /** زر نسخ رابط شاشة العرض العامة /stars لمشاركتها مع أولياء الأمور */
 function CopyPublicStarsLink() {
