@@ -1,7 +1,7 @@
 import { notifyError, notifySuccess } from "@/lib/action-feedback";
 import { useMemo, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Paperclip, Pencil, Plus, Trash2, TrendingUp } from "lucide-react";
+import { Paperclip, Pencil, Plus, Sparkles, Trash2, TrendingUp } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -19,7 +19,7 @@ import { TypesManager } from "@/components/behavior-views";
 import { getExcuseUrl, uploadExcuseFile } from "@/lib/school-data";
 import {
   countTeacherEntriesForDay, deletePositiveRecord, findDuplicatePositive, getBehaviorTypes, getMotivationSettings,
-  getPositiveRecords, getSchoolContext, getStudentList, getTeacherList, savePositiveRecord, saveMotivationSettings,
+  getPositiveRecords, getSchoolContext, getStudentList, getTeacherList, savePositiveRecord, savePositiveRecordsBulk, saveMotivationSettings,
   readTeacherPoints, teacherPointLabels, type TeacherPointWeights,
   updatePositiveRecord,
 } from "@/lib/people-data";
@@ -54,6 +54,9 @@ export function PositiveModule({ userId, canManage = false, roles = [] }: { user
   const [editReason, setEditReason] = useState("");
   const [showCancelled, setShowCancelled] = useState(false);
   const [selected, setSelected] = useState<string[]>([]);
+  const [quickOpen, setQuickOpen] = useState(false);
+  const [quickSaving, setQuickSaving] = useState(false);
+  const [quick, setQuick] = useState({ gradeId: "", classId: "", occurredOn: today(), periodNumber: "" as string, category: "", points: 5, description: "", studentIds: [] as string[] });
   const policy = useRecordPolicy(roles, userId);
   const activeRecords = useMemo(() => (records.data ?? []).filter((r) => !r.is_cancelled), [records.data]);
 
@@ -70,6 +73,17 @@ export function PositiveModule({ userId, canManage = false, roles = [] }: { user
     return [...map.values()];
   }, [allStudents, form.gradeId]);
   const studentsOfClass = allStudents.filter((s) => (form.classId ? s.class_id === form.classId : true) && s.status === "active");
+  const quickClasses = useMemo(() => {
+    const map = new Map<string, { id: string; name: string }>();
+    for (const s of allStudents) {
+      const cls = s.classes;
+      if (!cls || !s.class_id) continue;
+      if (quick.gradeId && cls.grade_id !== quick.gradeId) continue;
+      map.set(s.class_id, { id: s.class_id, name: cls.name });
+    }
+    return [...map.values()];
+  }, [allStudents, quick.gradeId]);
+  const quickStudents = allStudents.filter((s) => (quick.classId ? s.class_id === quick.classId : true) && s.status === "active");
 
   const classOptions = useMemo(() => {
     const map = new Map<string, string>();
@@ -99,6 +113,41 @@ export function PositiveModule({ userId, canManage = false, roles = [] }: { user
     setCustomType(false);
     setForm({ ...emptyForm, occurredOn: today(), category: positiveTypes[0]?.name ?? "", points: Math.min(5, positiveTypes[0]?.points ?? 5) });
     setOpen(true);
+  }
+
+  function openQuick() {
+    setQuick({ gradeId: "", classId: "", occurredOn: today(), periodNumber: "", category: positiveTypes[0]?.name ?? "", points: Math.min(5, positiveTypes[0]?.points ?? 5), description: "", studentIds: [] });
+    setQuickOpen(true);
+  }
+
+  async function saveQuick() {
+    if (!userId) return;
+    if (!quick.studentIds.length) { toast.error("اختر طالبًا واحدًا على الأقل"); return; }
+    if (!quick.category.trim()) { toast.error("اختر نوع السلوك الإيجابي"); return; }
+    if (quick.points < 1 || quick.points > 5) { toast.error("أعلى نقطة في السلوك الإيجابي هي 5 نقاط"); return; }
+    const limit = settings.data?.daily_entry_limit ?? 20;
+    const count = await countTeacherEntriesForDay(userId, quick.occurredOn);
+    if (count + quick.studentIds.length > limit) { toast.error(`سيؤدي هذا الرصد لتجاوز الحد اليومي للتسجيلات (${limit})`); return; }
+    setQuickSaving(true);
+    try {
+      const type = positiveTypes.find((t) => t.name === quick.category);
+      await savePositiveRecordsBulk(quick.studentIds.map((studentId) => ({
+        studentId, category: quick.category, description: quick.description || quick.category,
+        points: quick.points, userId, occurredOn: quick.occurredOn,
+        periodNumber: quick.periodNumber ? Number(quick.periodNumber) : null,
+        behaviorTypeId: type?.id ?? null, encouragement: null,
+      })));
+      notifySuccess(`تم منح ${quick.points} نقاط لـ ${quick.studentIds.length} طالب`, [
+        { label: "نوع السلوك", value: quick.category },
+        { label: "عدد الطلاب", value: quick.studentIds.length },
+        { label: "التاريخ", value: quick.occurredOn },
+      ]);
+      setQuickOpen(false);
+      qc.invalidateQueries({ queryKey: ["positive-records"] });
+      qc.invalidateQueries({ queryKey: ["dashboard"] });
+      qc.invalidateQueries({ queryKey: ["boards"] });
+    } catch (error) { notifyError("تعذر حفظ الرصد السريع", error instanceof Error ? error.message : undefined, () => { void saveQuick(); }); }
+    setQuickSaving(false);
   }
 
   async function upload(file: File) {
@@ -166,7 +215,10 @@ export function PositiveModule({ userId, canManage = false, roles = [] }: { user
   if (records.isLoading || students.isLoading) return <Loading />;
 
   return <Module title="السلوك الإيجابي" subtitle="منظومة تحفيز متكاملة للطلاب والفصول والمعلمين"
-    actions={<Button onClick={openNew}><Plus /> تسجيل سلوك إيجابي</Button>}>
+    actions={<>
+      <Button variant="outline" onClick={openQuick}><Sparkles /> رصد سريع جماعي</Button>
+      <Button onClick={openNew}><Plus /> تسجيل سلوك إيجابي</Button>
+    </>}>
     <Tabs defaultValue="records" dir="rtl" className="max-w-full">
       <TabsList className="flex-nowrap overflow-x-auto pb-1 max-w-full">
         <TabsTrigger value="records" className="whitespace-nowrap">السجلات</TabsTrigger>
@@ -346,6 +398,71 @@ export function PositiveModule({ userId, canManage = false, roles = [] }: { user
             {form.attachmentPath && <p className="mt-1 text-xs text-muted-foreground">تم إرفاق ملف</p>}
           </div>
           <Button className="w-full" disabled={saving} onClick={save}>{saving ? "جارٍ الحفظ…" : "حفظ"}</Button>
+        </div>
+      </DialogContent>
+    </Dialog>
+
+    <Dialog open={quickOpen} onOpenChange={setQuickOpen}>
+      <DialogContent dir="rtl" className="max-h-[90vh] overflow-y-auto">
+        <DialogHeader><DialogTitle>الرصد السريع للسلوك الإيجابي — عدة طلاب دفعة واحدة</DialogTitle></DialogHeader>
+        <div className="space-y-4">
+          <div className="grid gap-3 sm:grid-cols-2">
+            <div><Label>الصف</Label>
+              <Select value={quick.gradeId} onValueChange={(v) => setQuick({ ...quick, gradeId: v, classId: "" })}>
+                <SelectTrigger className="mt-2"><SelectValue placeholder="اختر الصف" /></SelectTrigger>
+                <SelectContent>{(context.data?.grades ?? []).map((g) => <SelectItem key={g.id} value={g.id}>{g.name}</SelectItem>)}</SelectContent>
+              </Select>
+            </div>
+            <div><Label>الفصل</Label>
+              <Select value={quick.classId} onValueChange={(v) => setQuick({ ...quick, classId: v })}>
+                <SelectTrigger className="mt-2"><SelectValue placeholder="اختر الفصل" /></SelectTrigger>
+                <SelectContent>{quickClasses.map((c) => <SelectItem key={c.id} value={c.id}>{c.name}</SelectItem>)}</SelectContent>
+              </Select>
+            </div>
+          </div>
+          <div>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <Label>الطلاب ({quick.studentIds.length} من {quickStudents.length} محدد)</Label>
+              <div className="flex gap-2">
+                <Button type="button" size="sm" variant="outline" disabled={!quickStudents.length}
+                  onClick={() => setQuick({ ...quick, studentIds: quickStudents.map((s) => s.id) })}>تحديد الكل</Button>
+                <Button type="button" size="sm" variant="ghost" disabled={!quick.studentIds.length}
+                  onClick={() => setQuick({ ...quick, studentIds: [] })}>مسح التحديد</Button>
+              </div>
+            </div>
+            {!quick.classId
+              ? <p className="mt-2 rounded-lg border border-dashed p-3 text-center text-sm text-muted-foreground">اختر الصف والفصل لعرض الطلاب</p>
+              : <div className="mt-2 max-h-64 space-y-1 overflow-y-auto rounded-lg border p-2">
+                  {quickStudents.map((s) => (
+                    <label key={s.id} className="flex cursor-pointer items-center gap-2 rounded px-2 py-1.5 hover:bg-accent">
+                      <Checkbox checked={quick.studentIds.includes(s.id)}
+                        onCheckedChange={(v) => setQuick((q) => ({ ...q, studentIds: v ? [...q.studentIds, s.id] : q.studentIds.filter((id) => id !== s.id) }))} />
+                      <span className="min-w-0 break-words text-sm">{s.full_name}</span>
+                      <span className="shrink-0 text-xs text-muted-foreground">{s.student_number}</span>
+                    </label>
+                  ))}
+                </div>}
+          </div>
+          <div className="grid gap-3 sm:grid-cols-2">
+            <div><Label>التاريخ</Label><Input className="mt-2" type="date" value={quick.occurredOn} onChange={(e) => setQuick({ ...quick, occurredOn: e.target.value })} /></div>
+            <div><Label>الحصة (اختياري)</Label>
+              <Select value={quick.periodNumber || "none"} onValueChange={(v) => setQuick({ ...quick, periodNumber: v === "none" ? "" : v })}>
+                <SelectTrigger className="mt-2"><SelectValue placeholder="بدون حصة" /></SelectTrigger>
+                <SelectContent><SelectItem value="none">بدون حصة</SelectItem>{periods.map((p) => <SelectItem key={p} value={String(p)}>الحصة {p}</SelectItem>)}</SelectContent>
+              </Select>
+            </div>
+          </div>
+          <div><Label>نوع السلوك الإيجابي</Label>
+            <Select value={quick.category} onValueChange={(v) => setQuick({ ...quick, category: v, points: Math.min(5, positiveTypes.find((t) => t.name === v)?.points ?? quick.points) })}>
+              <SelectTrigger className="mt-2"><SelectValue placeholder="اختر السلوك" /></SelectTrigger>
+              <SelectContent>{positiveTypes.map((t) => <SelectItem key={t.id} value={t.name}>{t.name} (+{t.points})</SelectItem>)}</SelectContent>
+            </Select>
+          </div>
+          <div><Label>النقاط لكل طالب (الحد الأقصى 5)</Label><Input className="mt-2" type="number" min={1} max={5} value={quick.points} onChange={(e) => setQuick({ ...quick, points: Math.min(5, Math.max(1, Number(e.target.value) || 1)) })} /></div>
+          <div><Label>وصف الموقف (يُطبّق على جميع الطلاب المحددين)</Label><Textarea className="mt-2" value={quick.description} onChange={(e) => setQuick({ ...quick, description: e.target.value })} /></div>
+          <Button className="w-full" disabled={quickSaving} onClick={saveQuick}>
+            {quickSaving ? "جارٍ الحفظ…" : `منح ${quick.points} نقاط لـ ${quick.studentIds.length} طالب`}
+          </Button>
         </div>
       </DialogContent>
     </Dialog>

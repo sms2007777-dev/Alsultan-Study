@@ -1,0 +1,1 @@
+DROP TRIGGER IF EXISTS notify_admins_violation ON public.behavior_violations;

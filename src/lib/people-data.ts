@@ -382,6 +382,18 @@ export async function savePositiveRecord(input: PositiveInput) {
   if (error) throw error;
 }
 
+/** رصد سريع جماعي: منح نقاط سلوك إيجابي لعدة طلاب دفعة واحدة */
+export async function savePositiveRecordsBulk(inputs: PositiveInput[]) {
+  if (!inputs.length) return;
+  const { error } = await supabase.from("positive_behaviors").insert(inputs.map((input) => ({
+    student_id: input.studentId, category: input.category, description: input.description,
+    points: input.points, awarded_by: input.userId, occurred_on: input.occurredOn,
+    period_number: input.periodNumber ?? null, behavior_type_id: input.behaviorTypeId ?? null,
+    attachment_path: input.attachmentPath ?? null, encouragement_message: input.encouragement ?? null,
+  })));
+  if (error) throw error;
+}
+
 export async function updatePositiveRecord(id: string, input: Partial<PositiveInput> & { userId: string }) {
   const { error } = await supabase.from("positive_behaviors").update({
     ...(input.category ? { category: input.category } : {}),
