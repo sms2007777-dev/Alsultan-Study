@@ -45,13 +45,18 @@ export function SchoolStarsBoard() {
       const grade = c.grades?.name ?? "";
       return c.name.includes(grade) ? c.name : `${grade} / ${c.name}`.trim();
     };
+    const deductOn = data.deductViolations !== false;
+    const periodAbsences = logicalPeriodAbsences(data.periodAbsences ?? []);
     const rows = data.students.map((s) => {
       const behavior = data.positives.filter((p) => p.student_id === s.id).reduce((sum, p) => sum + (p.points ?? 0), 0);
       const awards = data.awards.filter((a) => a.student_id === s.id && a.status !== "revoked");
       const badgePoints = awards.reduce((sum, a) => sum + (a.points_granted ?? 0), 0);
+      const violationDeducted = deductOn ? (data.violations ?? []).filter((v) => v.student_id === s.id).reduce((sum, v) => sum + (v.deduction_points ?? 0), 0) : 0;
+      const absenceDeducted = deductOn ? periodAbsences.filter((a) => a.student_id === s.id).reduce((sum, a) => sum + ((a.deduction_points ?? 0) || 1), 0) : 0;
+      const deducted = violationDeducted + absenceDeducted;
       return {
         id: s.id, name: s.full_name, className: className(s.class_id),
-        behavior, badgePoints, badges: awards.length, total: behavior + badgePoints,
+        behavior, badgePoints, badges: awards.length, deducted, total: behavior + badgePoints - deducted,
       };
     }).filter((r) => r.total > 0).sort((a, b) => b.total - a.total || b.badges - a.badges);
     return {
