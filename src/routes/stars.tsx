@@ -290,7 +290,7 @@ function StarsPage() {
                     <p className="break-words text-sm font-bold leading-snug">{studentDisplayName(d)}</p>
                     <p className="break-words text-[.7rem] text-muted-foreground">{classLabel(d.grade_name, d.class_name)}</p>
                     <p className="break-words text-[.68rem] text-muted-foreground">
-                      مخالفات: {d.violation_count ?? 0} · غياب: {d.absent_days ?? 0} · تأخر: {d.late_count ?? 0}
+                      مخالفات: {d.violation_count ?? 0} · غياب: {d.absent_days ?? 0} · حصص: {d.period_absences ?? 0} · تأخر: {d.late_count ?? 0}
                     </p>
                   </div>
                   <span className="shrink-0 rounded-full bg-sky-50 px-2.5 py-1 text-[.7rem] font-black text-sky-700">
