@@ -47,7 +47,7 @@ export function SchoolStarsBoard() {
       return c.name.includes(grade) ? c.name : `${grade} / ${c.name}`.trim();
     };
     const deductOn = data.deductViolations !== false;
-    const periodAbsences = logicalPeriodAbsences(data.periodAbsences ?? []);
+    const periodAbsences = logicalPeriodAbsences((data.periodAbsences ?? []) as AttendanceAnalyticsRow[]);
     const rows = data.students.map((s) => {
       const behavior = data.positives.filter((p) => p.student_id === s.id).reduce((sum, p) => sum + (p.points ?? 0), 0);
       const awards = data.awards.filter((a) => a.student_id === s.id && a.status !== "revoked");
