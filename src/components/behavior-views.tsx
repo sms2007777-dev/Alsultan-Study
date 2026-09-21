@@ -367,6 +367,7 @@ type ViolationRow = Awaited<ReturnType<typeof getViolationRecords>>[number];
 function ViolationInbox({ records, studentName, userId, onSaved }: { records: ViolationRow[]; studentName: (id: string) => string; userId: string | undefined; onSaved: () => void }) {
   const staff = useQuery({ queryKey: ["staff-directory"], queryFn: getStaffDirectory });
   const counselors = (staff.data ?? []).filter((s) => s.roles.includes("counselor"));
+  const staffName = (id: string | null | undefined) => staff.data?.find((s) => s.id === id)?.full_name ?? "—";
   const [current, setCurrent] = useState<ViolationRow | null>(null);
   const [reply, setReply] = useState("");
   const [target, setTarget] = useState("none");
@@ -407,8 +408,9 @@ function ViolationInbox({ records, studentName, userId, onSaved }: { records: Vi
       <h3 className="mb-3 font-bold">بانتظار الرد ({pending.length})</h3>
       {pending.length === 0
         ? <Empty title="لا توجد مخالفات بانتظار الرد" subtitle="جميع المخالفات المسجلة تمت معالجتها." />
-        : <DataTable headers={["الطالب", "المخالفة", "الدرجة", "التاريخ", "إجراء الوكيل"]} rows={pending.map((r) => [
+        : <DataTable headers={["الطالب", "المخالفة", "الدرجة", "المعلم المدخل", "التاريخ", "إجراء الوكيل"]} rows={pending.map((r) => [
           studentName(r.student_id), r.category,
+          staffName(r.reported_by),
           violationDegreeLabels[r.violation_degree ?? 1] ?? `الدرجة ${r.violation_degree ?? 1}`,
           formatDate(r.occurred_at),
           <Button key="a" size="sm" onClick={() => { setCurrent(r); setReply(""); setTarget("none"); }}>الرد على المخالفة</Button>,
