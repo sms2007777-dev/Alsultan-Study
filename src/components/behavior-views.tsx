@@ -350,7 +350,19 @@ function ViolationInbox({ records, studentName, userId, onSaved }: { records: Vi
   const [busy, setBusy] = useState(false);
 
   const pending = records.filter((r) => r.status === "open" || !r.status);
-  const handled = records.filter((r) => r.status && r.status !== "open");
+  const handled = records.filter((r) => r.status && r.status !== "open" && r.status !== "closed");
+  const closedRows = records.filter((r) => r.status === "closed");
+
+  async function closeNow(r: ViolationRow) {
+    if (!userId) return;
+    setBusy(true);
+    try {
+      await respondToViolation({ violationId: r.id, actorId: userId, reply: (r.resolution ?? "").trim() || "تم إغلاق المخالفة بعد الرد", counselorId: null, close: true });
+      notifySuccess("تم إغلاق المخالفة");
+      onSaved();
+    } catch (e) { notifyError("تعذر إغلاق المخالفة", e instanceof Error ? e.message : undefined); }
+    finally { setBusy(false); }
+  }
 
   async function save() {
     if (!current || !userId) return;
