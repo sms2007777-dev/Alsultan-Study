@@ -349,6 +349,71 @@ export function PositiveModule({ userId, canManage = false, roles = [] }: { user
         </div>
       </DialogContent>
     </Dialog>
+
+    <Dialog open={quickOpen} onOpenChange={setQuickOpen}>
+      <DialogContent dir="rtl" className="max-h-[90vh] overflow-y-auto">
+        <DialogHeader><DialogTitle>الرصد السريع للسلوك الإيجابي — عدة طلاب دفعة واحدة</DialogTitle></DialogHeader>
+        <div className="space-y-4">
+          <div className="grid gap-3 sm:grid-cols-2">
+            <div><Label>الصف</Label>
+              <Select value={quick.gradeId} onValueChange={(v) => setQuick({ ...quick, gradeId: v, classId: "" })}>
+                <SelectTrigger className="mt-2"><SelectValue placeholder="اختر الصف" /></SelectTrigger>
+                <SelectContent>{(context.data?.grades ?? []).map((g) => <SelectItem key={g.id} value={g.id}>{g.name}</SelectItem>)}</SelectContent>
+              </Select>
+            </div>
+            <div><Label>الفصل</Label>
+              <Select value={quick.classId} onValueChange={(v) => setQuick({ ...quick, classId: v })}>
+                <SelectTrigger className="mt-2"><SelectValue placeholder="اختر الفصل" /></SelectTrigger>
+                <SelectContent>{quickClasses.map((c) => <SelectItem key={c.id} value={c.id}>{c.name}</SelectItem>)}</SelectContent>
+              </Select>
+            </div>
+          </div>
+          <div>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <Label>الطلاب ({quick.studentIds.length} من {quickStudents.length} محدد)</Label>
+              <div className="flex gap-2">
+                <Button type="button" size="sm" variant="outline" disabled={!quickStudents.length}
+                  onClick={() => setQuick({ ...quick, studentIds: quickStudents.map((s) => s.id) })}>تحديد الكل</Button>
+                <Button type="button" size="sm" variant="ghost" disabled={!quick.studentIds.length}
+                  onClick={() => setQuick({ ...quick, studentIds: [] })}>مسح التحديد</Button>
+              </div>
+            </div>
+            {!quick.classId
+              ? <p className="mt-2 rounded-lg border border-dashed p-3 text-center text-sm text-muted-foreground">اختر الصف والفصل لعرض الطلاب</p>
+              : <div className="mt-2 max-h-64 space-y-1 overflow-y-auto rounded-lg border p-2">
+                  {quickStudents.map((s) => (
+                    <label key={s.id} className="flex cursor-pointer items-center gap-2 rounded px-2 py-1.5 hover:bg-accent">
+                      <Checkbox checked={quick.studentIds.includes(s.id)}
+                        onCheckedChange={(v) => setQuick((q) => ({ ...q, studentIds: v ? [...q.studentIds, s.id] : q.studentIds.filter((id) => id !== s.id) }))} />
+                      <span className="min-w-0 break-words text-sm">{s.full_name}</span>
+                      <span className="shrink-0 text-xs text-muted-foreground">{s.student_number}</span>
+                    </label>
+                  ))}
+                </div>}
+          </div>
+          <div className="grid gap-3 sm:grid-cols-2">
+            <div><Label>التاريخ</Label><Input className="mt-2" type="date" value={quick.occurredOn} onChange={(e) => setQuick({ ...quick, occurredOn: e.target.value })} /></div>
+            <div><Label>الحصة (اختياري)</Label>
+              <Select value={quick.periodNumber || "none"} onValueChange={(v) => setQuick({ ...quick, periodNumber: v === "none" ? "" : v })}>
+                <SelectTrigger className="mt-2"><SelectValue placeholder="بدون حصة" /></SelectTrigger>
+                <SelectContent><SelectItem value="none">بدون حصة</SelectItem>{periods.map((p) => <SelectItem key={p} value={String(p)}>الحصة {p}</SelectItem>)}</SelectContent>
+              </Select>
+            </div>
+          </div>
+          <div><Label>نوع السلوك الإيجابي</Label>
+            <Select value={quick.category} onValueChange={(v) => setQuick({ ...quick, category: v, points: Math.min(5, positiveTypes.find((t) => t.name === v)?.points ?? quick.points) })}>
+              <SelectTrigger className="mt-2"><SelectValue placeholder="اختر السلوك" /></SelectTrigger>
+              <SelectContent>{positiveTypes.map((t) => <SelectItem key={t.id} value={t.name}>{t.name} (+{t.points})</SelectItem>)}</SelectContent>
+            </Select>
+          </div>
+          <div><Label>النقاط لكل طالب (الحد الأقصى 5)</Label><Input className="mt-2" type="number" min={1} max={5} value={quick.points} onChange={(e) => setQuick({ ...quick, points: Math.min(5, Math.max(1, Number(e.target.value) || 1)) })} /></div>
+          <div><Label>وصف الموقف (يُطبّق على جميع الطلاب المحددين)</Label><Textarea className="mt-2" value={quick.description} onChange={(e) => setQuick({ ...quick, description: e.target.value })} /></div>
+          <Button className="w-full" disabled={quickSaving} onClick={saveQuick}>
+            {quickSaving ? "جارٍ الحفظ…" : `منح ${quick.points} نقاط لـ ${quick.studentIds.length} طالب`}
+          </Button>
+        </div>
+      </DialogContent>
+    </Dialog>
   </Module>;
 }
 
