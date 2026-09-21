@@ -407,7 +407,7 @@ function ViolationInbox({ records, studentName, userId, onSaved }: { records: Vi
               </SelectContent>
             </Select>
           </div>
-          <Button className="w-full" onClick={save} disabled={busy}>{busy ? "جارٍ الحفظ..." : target === "none" ? "حفظ الرد بدون تحويل" : "حفظ وتحويل للموجه الطلابي"}</Button>
+          <Button className="w-full" onClick={save} disabled={busy}>{busy ? "جارٍ الحفظ..." : target === "close" ? "حفظ الرد وإغلاق المخالفة" : target === "none" ? "حفظ الرد بدون تحويل" : "حفظ وتحويل للموجه الطلابي"}</Button>
         </div>}
       </DialogContent>
     </Dialog>
