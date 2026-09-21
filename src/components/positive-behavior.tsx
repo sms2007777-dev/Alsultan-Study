@@ -54,6 +54,9 @@ export function PositiveModule({ userId, canManage = false, roles = [] }: { user
   const [editReason, setEditReason] = useState("");
   const [showCancelled, setShowCancelled] = useState(false);
   const [selected, setSelected] = useState<string[]>([]);
+  const [quickOpen, setQuickOpen] = useState(false);
+  const [quickSaving, setQuickSaving] = useState(false);
+  const [quick, setQuick] = useState({ gradeId: "", classId: "", occurredOn: today(), periodNumber: "" as string, category: "", points: 5, description: "", studentIds: [] as string[] });
   const policy = useRecordPolicy(roles, userId);
   const activeRecords = useMemo(() => (records.data ?? []).filter((r) => !r.is_cancelled), [records.data]);
 
