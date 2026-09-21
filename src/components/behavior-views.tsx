@@ -42,6 +42,7 @@ export function ViolationsView({ userId, canManage = false, roles = [] }: { user
   const [open, setOpen] = useState(false);
   const [editId, setEditId] = useState<string | null>(null);
   const [editForm, setEditForm] = useState<{ category: string; description: string; severity: Severity; status: string; degree: number; deduction: number | null; system: string; occurrence: number; periodNumber: number | null }>({ category: "", description: "", severity: "medium", status: "open", degree: 1, deduction: null, system: violationSystems[0], occurrence: 1, periodNumber: null });
+  const [editManual, setEditManual] = useState("");
 
   const policy = useRecordPolicy(roles, userId);
   const [editReason, setEditReason] = useState("");
@@ -81,7 +82,8 @@ export function ViolationsView({ userId, canManage = false, roles = [] }: { user
 
   async function saveEdit() {
     if (!userId || !editId) return;
-    if (!editForm.category.trim()) { toast.error("اختر وصف السلوك"); return; }
+    const finalCategory = editManual.trim() || editForm.category.trim();
+    if (!finalCategory) { toast.error("اختر وصف السلوك أو اكتبه يدويًا"); return; }
     
     if (!(await confirmAction({ destructive: true, title: "هل أنت متأكد من تعديل هذا السجل؟ سيتم تحديث البيانات والإحصائيات المرتبطة به." }))) return;
     try {
