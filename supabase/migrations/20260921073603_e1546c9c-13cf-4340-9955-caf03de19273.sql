@@ -1,0 +1,1 @@
+UPDATE public.behavior_types SET points = 5 WHERE kind = 'positive' AND points > 5;
