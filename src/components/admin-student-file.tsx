@@ -158,42 +158,7 @@ async function getAdminLiveFeed(): Promise<FeedItem[]> {
   return items.sort((a, b) => b.sortKey.localeCompare(a.sortKey)).slice(0, 18);
 }
 
-/** شريط إشعارات متحرك يعرض أحدث المخالفات والغيابات بتفاصيلها دون فتح أي نافذة: تمريرة كاملة واحدة ثم توقف حتى التحديث التالي */
-export function AdminLiveTicker() {
-  const feed = useQuery({ queryKey: ["admin-live-feed"], queryFn: getAdminLiveFeed, refetchInterval: 60_000 });
-  const items = feed.data ?? [];
-  if (!items.length) return null;
-  /* مدة التمريرة تتناسب مع عدد المدخلات (٤ ثوانٍ لكل إشعار تقريبًا) */
-  const passSeconds = Math.min(90, Math.max(20, items.length * 4));
-  const row = (item: FeedItem, key: string) => (
-    <span key={key} className="mx-3 inline-flex items-center gap-2 rounded-full border border-border/60 bg-card px-3 py-1 text-xs shadow-sm">
-      <span className={`size-2 shrink-0 rounded-full ${item.kind === "violation" ? "bg-destructive" : "bg-amber-500"}`} />
-      <span className="font-bold">{item.student}</span>
-      <span className="text-muted-foreground">{item.className}</span>
-      <span>{item.label}</span>
-      {item.detail && <span className="text-muted-foreground">· {item.detail}</span>}
-      <span className="text-muted-foreground">· {item.date}</span>
-    </span>
-  );
-  return (
-    <section className="app-panel overflow-hidden p-0" aria-label="آخر المخالفات والغيابات">
-      <div className="flex items-center gap-2 border-b bg-muted/50 px-4 py-2">
-        <Bell className="size-4 text-primary" />
-        <p className="text-xs font-bold">آخر المخالفات والغيابات</p>
-        <span className="text-[10px] text-muted-foreground">يتحدث تلقائيًا كل دقيقة</span>
-      </div>
-      <div className="ticker-track" dir="ltr">
-        {/* المفتاح dataUpdatedAt يعيد تشغيل التمريرة من البداية عند كل تحديث للبيانات */}
-        <div key={feed.dataUpdatedAt} className="ticker-inner" dir="rtl" style={{ animationDuration: `${passSeconds}s` }}>
-          {items.map((item) => row(item, item.id))}
-          {items.map((item) => row(item, `${item.id}-dup`))}
-        </div>
-      </div>
-    </section>
-  );
-}
-
-/** جدول تلقائي للمخالفات والغيابات يتحدث كل دقيقة، بديل ثابت عن شريط الإشعارات المتحرك */
+/** جدول تلقائي للمخالفات والغيابات يتحدث كل دقيقة، ويصل إشعار للمعلم عند كل تسجيل */
 export function AdminLiveTable({ onOpenStudent }: { onOpenStudent?: (id: string) => void }) {
   const feed = useQuery({ queryKey: ["admin-live-feed"], queryFn: getAdminLiveFeed, refetchInterval: 60_000, refetchOnWindowFocus: true });
   const items = feed.data ?? [];
