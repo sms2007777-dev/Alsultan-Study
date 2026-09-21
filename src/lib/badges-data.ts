@@ -77,6 +77,17 @@ export async function awardBadge(input: { studentId: string; badge: BadgeRow; re
   if (error) throw error;
 }
 
+/** تعديل شارة ممنوحة: الشارة نفسها والنقاط والسبب */
+export async function updateStudentBadge(input: { id: string; badge?: BadgeRow | undefined; points: number; reason: string }) {
+  const payload = {
+    points_granted: input.points,
+    reason: input.reason.trim() || null,
+    ...(input.badge ? { badge_id: input.badge.id, badge_title: input.badge.title, badge_icon: input.badge.icon } : {}),
+  };
+  const { error } = await supabase.from("student_badges").update(payload).eq("id", input.id);
+  if (error) throw error;
+}
+
 export async function revokeBadge(id: string, reason: string) {
   const { error } = await supabase.rpc("revoke_student_badge", { _id: id, _reason: reason });
   if (error) throw error;
