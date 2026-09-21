@@ -11,7 +11,8 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Empty, Loading, Module, behaviorTypeLabel } from "@/components/shared-ui";
 import { addCase, addPositive, addViolation, severityLabels, type Severity } from "@/lib/school-data";
-import { getBehaviorTypes, getClassStudentPoints, getMyAssignedClasses, getStudentList } from "@/lib/people-data";
+import { getBehaviorTypes, getClassStudentPoints, getMyAssignedClasses, getStudentList, getViolationRecords } from "@/lib/people-data";
+import { Badge } from "@/components/ui/badge";
 
 type Kind = "positive" | "violation" | "referral";
 
@@ -24,6 +25,8 @@ export function TeacherWorkspace({ userId }: { userId: string | undefined }) {
   // نقاط طلاب الفصل: الإيجابية والسالبة، وتشمل المخالفات المغلقة، مع تحديث تلقائي
   const pointsQuery = useQuery({ queryKey: ["class-student-points", classId], queryFn: () => getClassStudentPoints(classId), enabled: Boolean(classId), refetchInterval: 60_000, refetchOnWindowFocus: true });
   const [dialog, setDialog] = useState<{ kind: Kind; studentId: string; name: string } | null>(null);
+  // مخالفات المعلم وحالتها لدى الوكيل (تمت المعالجة / محوّلة / مغلقة)
+  const myViolations = useQuery({ queryKey: ["violation-records"], queryFn: getViolationRecords, refetchInterval: 60_000, refetchOnWindowFocus: true });
 
   const myClasses = assigned.data ?? [];
   useEffect(() => { if (!classId && myClasses[0]?.class_id) setClassId(myClasses[0].class_id); }, [myClasses, classId]);
@@ -57,6 +60,25 @@ export function TeacherWorkspace({ userId }: { userId: string | undefined }) {
           <Button className="w-full justify-start sm:justify-center md:justify-start lg:justify-center" size="sm" variant="outline" onClick={() => setDialog({ kind: "referral", studentId: s.id, name: s.full_name })}><FolderKanban className="size-4 shrink-0" /> إحالة</Button>
         </div>
       </div>)}</div>}
+
+    {(() => {
+      const mine = (myViolations.data ?? []).filter((v) => v.reported_by === userId && !v.is_cancelled).slice(0, 12);
+      if (!mine.length) return null;
+      return <section className="mt-8">
+        <h3 className="mb-3 font-bold">حالة مخالفاتك لدى وكيل شؤون الطلاب</h3>
+        <div className="grid gap-3 md:grid-cols-2">{mine.map((v) => <div key={v.id} className="rounded-xl border bg-card p-4">
+          <div className="flex flex-wrap items-center gap-2">
+            <p className="font-bold">{v.students?.full_name ?? "طالب"}</p>
+            <Badge variant={v.status === "closed" ? "secondary" : v.status === "referred" ? "default" : v.status === "resolved" ? "secondary" : "outline"}>
+              {v.status === "closed" ? "تم الإغلاق" : v.status === "referred" ? "محوّلة للموجه الطلابي" : v.status === "resolved" ? "تمت المعالجة" : "بانتظار رد الوكيل"}
+            </Badge>
+          </div>
+          <p className="mt-1 text-xs text-muted-foreground">{v.category} · حسم {v.deduction_points ?? 0} · {new Date(v.occurred_at).toLocaleDateString("ar-SA")}</p>
+          {v.resolution && <p className="mt-2 text-sm"><b>رد الوكيل:</b> {v.resolution}</p>}
+          {v.status === "closed" && <p className="mt-2 text-xs text-muted-foreground">المخالفة مغلقة ويبقى حسمها محتسبًا في النقاط الصافية للطالب.</p>}
+        </div>)}</div>
+      </section>;
+    })()}
 
     {dialog && <RecordDialog
       entry={dialog} classId={classId} userId={userId}
