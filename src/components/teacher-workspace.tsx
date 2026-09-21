@@ -106,8 +106,19 @@ function RecordDialog({ entry, classId, userId, types, close, onSaved }: {
 
   const titles: Record<Kind, string> = { positive: "سلوك إيجابي", violation: "مخالفة", referral: "إحالة لوكيل شؤون الطلاب" };
 
+  // قاعدة الإجراءات قبل التحويل: الدرجة الأولى ثلاثة إجراءات، الدرجة الثانية إجراءان
+  const prior = useQuery({ queryKey: ["violation-records"], queryFn: getViolationRecords });
+  const currentDegree = violationTypes.find((t) => t.name === category)?.violation_degree ?? 1;
+  const requiredActions = currentDegree === 1 ? 3 : currentDegree === 2 ? 2 : 0;
+  const actionNumber = (prior.data ?? []).filter((r) => r.student_id === entry.studentId && !r.is_cancelled && (r.violation_degree ?? 1) === currentDegree && r.reported_by === userId).length + 1;
+  const canSendToVice = requiredActions === 0 || actionNumber >= requiredActions;
+
   async function save(sendToVice = true) {
     if (!userId || !classId) return;
+    if (entry.kind === "violation" && sendToVice && !canSendToVice) {
+      toast.error(`لا يمكن التحويل قبل استكمال ${requiredActions} إجراءات من المعلم — هذا الإجراء رقم ${actionNumber}.`);
+      return;
+    }
     setBusy(true);
     try {
       if (entry.kind === "positive") await addPositive({ studentId: entry.studentId, category, description: notes || category, points, userId });
@@ -132,10 +143,16 @@ function RecordDialog({ entry, classId, userId, types, close, onSaved }: {
       {entry.kind === "referral" && <><div><Label>نوع الحالة</Label><Select value={caseType} onValueChange={setCaseType}><SelectTrigger className="mt-2"><SelectValue/></SelectTrigger><SelectContent><SelectItem value="absence">غياب</SelectItem><SelectItem value="morning_lateness">تأخر صباحي</SelectItem><SelectItem value="class_lateness">تأخر عن الحصة</SelectItem><SelectItem value="behavior_violation">مخالفة سلوكية</SelectItem><SelectItem value="other">مخالفة أخرى</SelectItem></SelectContent></Select></div><div><Label>التاريخ والوقت</Label><Input className="mt-2" type="datetime-local" value={occurredAt} onChange={e=>setOccurredAt(e.target.value)}/></div><div><Label>سبب التحويل</Label><Input className="mt-2" value={category} onChange={e=>setCategory(e.target.value)}/></div><div><Label>الأولوية</Label><Select value={severity} onValueChange={v=>setSeverity(v as Severity)}><SelectTrigger className="mt-2"><SelectValue/></SelectTrigger><SelectContent>{Object.entries(severityLabels).map(([v,l])=><SelectItem key={v} value={v}>{l}</SelectItem>)}</SelectContent></Select></div></>}
       <div><Label>ملاحظات</Label><Textarea className="mt-2" value={notes} onChange={(e) => setNotes(e.target.value)} /></div>
       {entry.kind === "violation"
-        ? <div className="grid gap-2 sm:grid-cols-2">
+        ? <>
+          {requiredActions > 0 && <div className={`rounded-xl border p-3 text-xs ${canSendToVice ? "border-primary/40 bg-primary/5" : "border-amber-500/40 bg-amber-500/5"}`}>
+            هذه الدرجة تتطلب {requiredActions} إجراءات من المعلم قبل التحويل لوكيل شؤون الطلاب، وهذا <b>الإجراء رقم {actionNumber}</b>.
+            {canSendToVice ? " يمكنك الآن التحويل." : " احفظه لديك أولًا."}
+          </div>}
+          <div className="grid gap-2 sm:grid-cols-2">
             <Button variant="outline" className="w-full" onClick={() => save(false)} disabled={busy}>{busy ? "جارٍ الحفظ..." : "حفظ لدى المعلم فقط"}</Button>
-            <Button className="w-full" onClick={() => save(true)} disabled={busy}>{busy ? "جارٍ الإرسال..." : "إضافة وإرسال للوكيل"}</Button>
+            <Button className="w-full" onClick={() => save(true)} disabled={busy || !canSendToVice}>{busy ? "جارٍ الإرسال..." : canSendToVice ? "إضافة وإرسال للوكيل" : `أكمل الإجراءات (${actionNumber}/${requiredActions})`}</Button>
           </div>
+        </>
         : <Button className="w-full" onClick={() => save()} disabled={busy}>{busy ? "جارٍ الحفظ..." : "حفظ"}</Button>}
     </div>
   </DialogContent></Dialog>;
