@@ -55,7 +55,7 @@ import { ReferralsView } from "@/components/referrals-view";
 import { AttendanceModule } from "@/components/attendance-views";
 import { PermitsView } from "@/components/permits-view";
 import { applyPrimaryColor, colorPresets, fontOptions, fontScales, useAppearance } from "@/lib/appearance";
-import { primaryRole, getStaffList, routeCase, acknowledgeCase, getMyNotifications, markNotificationRead, markAllNotificationsRead, getBehaviorTypes, getMyTanafasAccess } from "@/lib/people-data";
+import { primaryRole, getStaffList, routeCase, acknowledgeCase, getMyNotifications, markNotificationRead, markAllNotificationsRead, getBehaviorTypes, getMyTanafasAccess, getViolationRecords } from "@/lib/people-data";
 import { logicalFullDayAbsences, logicalPeriodAbsences } from "@/lib/attendance-analytics";
 import officialLogoAsset from "@/assets/sultan-smart-official-logo.png.asset.json";
 import { downloadOfficialReport } from "@/lib/official-pdf";
