@@ -195,7 +195,8 @@
   display: inline-flex;
   align-items: center;
   white-space: nowrap;
-  animation: ticker-scroll 60s linear infinite;
+  /* تمريرة واحدة لكل تحديث للبيانات ثم توقف حتى التحديث التالي */
+  animation: ticker-scroll 60s linear 1 forwards;
   will-change: transform;
 }
 .ticker-track:hover .ticker-inner {
