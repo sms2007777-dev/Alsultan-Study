@@ -101,6 +101,41 @@ export function PositiveModule({ userId, canManage = false, roles = [] }: { user
     setOpen(true);
   }
 
+  function openQuick() {
+    setQuick({ gradeId: "", classId: "", occurredOn: today(), periodNumber: "", category: positiveTypes[0]?.name ?? "", points: Math.min(5, positiveTypes[0]?.points ?? 5), description: "", studentIds: [] });
+    setQuickOpen(true);
+  }
+
+  async function saveQuick() {
+    if (!userId) return;
+    if (!quick.studentIds.length) { toast.error("اختر طالبًا واحدًا على الأقل"); return; }
+    if (!quick.category.trim()) { toast.error("اختر نوع السلوك الإيجابي"); return; }
+    if (quick.points < 1 || quick.points > 5) { toast.error("أعلى نقطة في السلوك الإيجابي هي 5 نقاط"); return; }
+    const limit = settings.data?.daily_entry_limit ?? 20;
+    const count = await countTeacherEntriesForDay(userId, quick.occurredOn);
+    if (count + quick.studentIds.length > limit) { toast.error(`سيؤدي هذا الرصد لتجاوز الحد اليومي للتسجيلات (${limit})`); return; }
+    setQuickSaving(true);
+    try {
+      const type = positiveTypes.find((t) => t.name === quick.category);
+      await savePositiveRecordsBulk(quick.studentIds.map((studentId) => ({
+        studentId, category: quick.category, description: quick.description || quick.category,
+        points: quick.points, userId, occurredOn: quick.occurredOn,
+        periodNumber: quick.periodNumber ? Number(quick.periodNumber) : null,
+        behaviorTypeId: type?.id ?? null, encouragement: null,
+      })));
+      notifySuccess(`تم منح ${quick.points} نقاط لـ ${quick.studentIds.length} طالب`, [
+        { label: "نوع السلوك", value: quick.category },
+        { label: "عدد الطلاب", value: quick.studentIds.length },
+        { label: "التاريخ", value: quick.occurredOn },
+      ]);
+      setQuickOpen(false);
+      qc.invalidateQueries({ queryKey: ["positive-records"] });
+      qc.invalidateQueries({ queryKey: ["dashboard"] });
+      qc.invalidateQueries({ queryKey: ["boards"] });
+    } catch (error) { notifyError("تعذر حفظ الرصد السريع", error instanceof Error ? error.message : undefined, () => { void saveQuick(); }); }
+    setQuickSaving(false);
+  }
+
   async function upload(file: File) {
     if (!userId) return;
     try { const path = await uploadExcuseFile(file, userId); setForm((f) => ({ ...f, attachmentPath: path })); notifySuccess("تم رفع المرفق"); }
