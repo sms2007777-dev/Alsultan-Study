@@ -199,6 +199,15 @@ function ViolationComposer({ userId, students, types, onSaved }: {
 
   const options = types.filter((t) => (t.violation_degree ?? 1) === degree && (t.violation_system ?? "داخل المدرسة") === system);
 
+  // قاعدة الإجراءات: الدرجة الأولى تتطلب ثلاثة إجراءات من المعلم، والثانية إجراءين، قبل التحويل لوكيل شؤون الطلاب
+  const priorRecords = useQuery({ queryKey: ["violation-records"], queryFn: getViolationRecords });
+  const requiredActions = degree === 1 ? 3 : degree === 2 ? 2 : 0;
+  const priorCount = useMemo(() => (priorRecords.data ?? []).filter((r) =>
+    r.student_id === studentId && !r.is_cancelled && (r.violation_degree ?? 1) === degree && r.reported_by === userId).length,
+    [priorRecords.data, studentId, degree, userId]);
+  const actionNumber = priorCount + 1;
+  const canSendToVice = requiredActions === 0 || actionNumber >= requiredActions;
+
   const gradeOptions = useMemo(() => {
     const map = new Map<string, string>();
     for (const s of students) {
