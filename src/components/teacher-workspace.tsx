@@ -68,6 +68,7 @@ function RecordDialog({ entry, classId, userId, types, close, onSaved }: {
   const [points, setPoints] = useState(positiveTypes[0]?.points ?? 5);
   const [severity, setSeverity] = useState<Severity>(violationTypes[0]?.severity ?? "medium");
   const [notes, setNotes] = useState("");
+  const [manualViolation, setManualViolation] = useState("");
   const [caseType, setCaseType] = useState("other");
   const [occurredAt, setOccurredAt] = useState(() => new Date().toISOString().slice(0, 16));
   const [busy, setBusy] = useState(false);
@@ -79,7 +80,7 @@ function RecordDialog({ entry, classId, userId, types, close, onSaved }: {
     setBusy(true);
     try {
       if (entry.kind === "positive") await addPositive({ studentId: entry.studentId, category, description: notes || category, points, userId });
-      if (entry.kind === "violation") { const selected = violationTypes.find((type) => type.name === category); await addViolation({ studentId: entry.studentId, category, description: notes || category, severity, userId, sentToVice: sendToVice, ...(selected ? { behaviorTypeId: selected.id, degree: selected.violation_degree, guideCategory: selected.guide_category, deduction: selected.deduction_points ?? null } : {}) }); }
+      if (entry.kind === "violation") { const chosen = violationTypes.find((type) => type.name === category); const isFirstDegree = (chosen?.violation_degree ?? 1) === 1; const finalCategory = isFirstDegree && manualViolation.trim() ? manualViolation.trim() : category; if (!finalCategory) { toast.error("اختر وصف السلوك أو اكتبه يدويًا"); return; } const selected = manualViolation.trim() ? undefined : chosen; await addViolation({ studentId: entry.studentId, category: finalCategory, description: notes || finalCategory, severity, userId, sentToVice: sendToVice, degree: chosen?.violation_degree ?? 1, ...(selected ? { behaviorTypeId: selected.id, guideCategory: selected.guide_category, deduction: selected.deduction_points ?? null } : {}) }); }
       if (entry.kind === "referral") await addCase({ studentId: entry.studentId, title: category || "إحالة طالب", reason: category || "إحالة طالب", description: notes, referrerAction: notes, priority: severity, userId, caseType, occurredAt: new Date(occurredAt).toISOString() });
       notifySuccess("تم حفظ السجل");
       onSaved();
@@ -93,7 +94,8 @@ function RecordDialog({ entry, classId, userId, types, close, onSaved }: {
         <div><Label>النقاط</Label><Input className="mt-2" type="number" min={1} max={100} value={points} onChange={(e) => setPoints(Number(e.target.value))} /></div>
       </>}
       {entry.kind === "violation" && <>
-        <div><Label>نوع المخالفة</Label><Select value={category} onValueChange={(v) => { setCategory(v); setSeverity(violationTypes.find((t) => t.name === v)?.severity ?? severity); }}><SelectTrigger className="mt-2"><SelectValue placeholder="اختر المخالفة" /></SelectTrigger><SelectContent>{violationTypes.map((t) => <SelectItem key={t.id} value={t.name}>{behaviorTypeLabel(t)}</SelectItem>)}</SelectContent></Select></div>
+        <div><Label>نوع المخالفة</Label><Select value={category} onValueChange={(v) => { setCategory(v); setManualViolation(""); setSeverity(violationTypes.find((t) => t.name === v)?.severity ?? severity); }}><SelectTrigger className="mt-2"><SelectValue placeholder="اختر المخالفة" /></SelectTrigger><SelectContent>{violationTypes.map((t) => <SelectItem key={t.id} value={t.name}>{behaviorTypeLabel(t)}</SelectItem>)}</SelectContent></Select></div>
+        {(violationTypes.find((t) => t.name === category)?.violation_degree ?? 1) === 1 && <div><Label>أو اكتب وصف السلوك يدويًا</Label><Input className="mt-2" value={manualViolation} onChange={(e) => setManualViolation(e.target.value)} placeholder="اكتب وصف السلوك للدرجة الأولى" /></div>}
         <div><Label>درجة الخطورة</Label><Select value={severity} onValueChange={(v) => setSeverity(v as Severity)}><SelectTrigger className="mt-2"><SelectValue /></SelectTrigger><SelectContent>{Object.entries(severityLabels).map(([value, label]) => <SelectItem key={value} value={value}>{label}</SelectItem>)}</SelectContent></Select></div>
       </>}
       {entry.kind === "referral" && <><div><Label>نوع الحالة</Label><Select value={caseType} onValueChange={setCaseType}><SelectTrigger className="mt-2"><SelectValue/></SelectTrigger><SelectContent><SelectItem value="absence">غياب</SelectItem><SelectItem value="morning_lateness">تأخر صباحي</SelectItem><SelectItem value="class_lateness">تأخر عن الحصة</SelectItem><SelectItem value="behavior_violation">مخالفة سلوكية</SelectItem><SelectItem value="other">مخالفة أخرى</SelectItem></SelectContent></Select></div><div><Label>التاريخ والوقت</Label><Input className="mt-2" type="datetime-local" value={occurredAt} onChange={e=>setOccurredAt(e.target.value)}/></div><div><Label>سبب التحويل</Label><Input className="mt-2" value={category} onChange={e=>setCategory(e.target.value)}/></div><div><Label>الأولوية</Label><Select value={severity} onValueChange={v=>setSeverity(v as Severity)}><SelectTrigger className="mt-2"><SelectValue/></SelectTrigger><SelectContent>{Object.entries(severityLabels).map(([v,l])=><SelectItem key={v} value={v}>{l}</SelectItem>)}</SelectContent></Select></div></>}
