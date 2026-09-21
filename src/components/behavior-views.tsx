@@ -410,8 +410,8 @@ function ViolationInbox({ records, studentName, userId, onSaved }: { records: Vi
         ? <Empty title="لا توجد مخالفات بانتظار الرد" subtitle="جميع المخالفات المسجلة تمت معالجتها." />
         : <DataTable headers={["الطالب", "المخالفة", "الدرجة", "المعلم المدخل", "التاريخ", "إجراء الوكيل"]} rows={pending.map((r) => [
           studentName(r.student_id), r.category,
-          staffName(r.reported_by),
           violationDegreeLabels[r.violation_degree ?? 1] ?? `الدرجة ${r.violation_degree ?? 1}`,
+          staffName(r.reported_by),
           formatDate(r.occurred_at),
           <Button key="a" size="sm" onClick={() => { setCurrent(r); setReply(""); setTarget("none"); }}>الرد على المخالفة</Button>,
         ])} />}
