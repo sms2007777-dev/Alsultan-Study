@@ -383,10 +383,13 @@ function ViolationInbox({ records, studentName, userId, onSaved }: { records: Vi
       <h3 className="mb-3 font-bold">تمت معالجتها ({handled.length})</h3>
       {handled.length === 0
         ? <Empty title="لا توجد مخالفات معالجة بعد" subtitle="ستظهر هنا المخالفات بعد رد وكيل شؤون الطلاب." />
-        : <DataTable headers={["الطالب", "المخالفة", "الحالة", "رد الوكيل", "التاريخ"]} rows={handled.map((r) => [
+        : <DataTable headers={["الطالب", "المخالفة", "الحالة", "رد الوكيل", "التاريخ", "الإغلاق"]} rows={handled.map((r) => [
           studentName(r.student_id), r.category,
           <Badge key="s" variant={r.status === "referred" ? "default" : "secondary"}>{r.status === "referred" ? "محوّلة للموجه الطلابي" : r.status === "closed" ? "مغلقة بعد الرد" : "تمت المعالجة"}</Badge>,
           r.resolution ?? "—", formatDate(r.occurred_at),
+          r.status === "closed"
+            ? <span key="c" className="text-xs text-muted-foreground">مغلقة</span>
+            : <Button key="c" size="sm" variant="outline" onClick={() => { setCurrent(r); setReply(r.resolution ?? ""); setTarget("close"); }}>إغلاق المخالفة</Button>,
         ])} />}
     </section>
 
