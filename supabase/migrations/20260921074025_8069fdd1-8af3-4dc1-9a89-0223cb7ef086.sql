@@ -1,0 +1,1 @@
+REVOKE ALL ON FUNCTION public.notify_class_teachers_on_record() FROM PUBLIC, anon, authenticated;
