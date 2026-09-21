@@ -166,7 +166,10 @@ export function PositiveModule({ userId, canManage = false, roles = [] }: { user
   if (records.isLoading || students.isLoading) return <Loading />;
 
   return <Module title="السلوك الإيجابي" subtitle="منظومة تحفيز متكاملة للطلاب والفصول والمعلمين"
-    actions={<Button onClick={openNew}><Plus /> تسجيل سلوك إيجابي</Button>}>
+    actions={<>
+      <Button variant="outline" onClick={openQuick}><Sparkles /> رصد سريع جماعي</Button>
+      <Button onClick={openNew}><Plus /> تسجيل سلوك إيجابي</Button>
+    </>}>
     <Tabs defaultValue="records" dir="rtl" className="max-w-full">
       <TabsList className="flex-nowrap overflow-x-auto pb-1 max-w-full">
         <TabsTrigger value="records" className="whitespace-nowrap">السجلات</TabsTrigger>
