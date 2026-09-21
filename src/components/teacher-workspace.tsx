@@ -25,6 +25,8 @@ export function TeacherWorkspace({ userId }: { userId: string | undefined }) {
   // نقاط طلاب الفصل: الإيجابية والسالبة، وتشمل المخالفات المغلقة، مع تحديث تلقائي
   const pointsQuery = useQuery({ queryKey: ["class-student-points", classId], queryFn: () => getClassStudentPoints(classId), enabled: Boolean(classId), refetchInterval: 60_000, refetchOnWindowFocus: true });
   const [dialog, setDialog] = useState<{ kind: Kind; studentId: string; name: string } | null>(null);
+  // مخالفات المعلم وحالتها لدى الوكيل (تمت المعالجة / محوّلة / مغلقة)
+  const myViolations = useQuery({ queryKey: ["violation-records"], queryFn: getViolationRecords, refetchInterval: 60_000, refetchOnWindowFocus: true });
 
   const myClasses = assigned.data ?? [];
   useEffect(() => { if (!classId && myClasses[0]?.class_id) setClassId(myClasses[0].class_id); }, [myClasses, classId]);
