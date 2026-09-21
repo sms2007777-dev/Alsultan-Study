@@ -97,7 +97,7 @@ export function PositiveModule({ userId, canManage = false, roles = [] }: { user
   function openNew() {
     setEditId(null);
     setCustomType(false);
-    setForm({ ...emptyForm, occurredOn: today(), category: positiveTypes[0]?.name ?? "", points: positiveTypes[0]?.points ?? 5 });
+    setForm({ ...emptyForm, occurredOn: today(), category: positiveTypes[0]?.name ?? "", points: Math.min(5, positiveTypes[0]?.points ?? 5) });
     setOpen(true);
   }
 
@@ -328,7 +328,7 @@ export function PositiveModule({ userId, canManage = false, roles = [] }: { user
                 </div>
               : <Select value={form.category} onValueChange={(v) => {
                   if (v === "__custom") { setCustomType(true); setForm({ ...form, category: "" }); return; }
-                  setForm({ ...form, category: v, points: positiveTypes.find((t) => t.name === v)?.points ?? form.points });
+                  setForm({ ...form, category: v, points: Math.min(5, positiveTypes.find((t) => t.name === v)?.points ?? form.points) });
                 }}>
                   <SelectTrigger className="mt-2"><SelectValue placeholder="اختر السلوك" /></SelectTrigger>
                   <SelectContent>
