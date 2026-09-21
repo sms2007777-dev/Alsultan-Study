@@ -107,6 +107,7 @@ type FeedItem = {
   id: string;
   kind: "violation" | "absence";
   student: string;
+  studentId: string | null;
   className: string;
   label: string;
   detail: string;
@@ -118,13 +119,13 @@ async function getAdminLiveFeed(): Promise<FeedItem[]> {
   const [violations, absences] = await Promise.all([
     supabase
       .from("behavior_violations")
-      .select("id,occurred_at,category,violation_degree,deduction_points,students!inner(full_name,classes(name))")
+      .select("id,student_id,occurred_at,category,violation_degree,deduction_points,students!inner(full_name,classes(name))")
       .eq("is_cancelled", false)
       .order("occurred_at", { ascending: false })
       .limit(12),
     supabase
       .from("attendance")
-      .select("id,attendance_date,status,absence_type,period_number,recorded_at,students!inner(full_name,classes(name))")
+      .select("id,student_id,attendance_date,status,absence_type,period_number,recorded_at,students!inner(full_name,classes(name))")
       .eq("is_cancelled", false)
       .neq("status", "present")
       .order("recorded_at", { ascending: false })
@@ -136,7 +137,7 @@ async function getAdminLiveFeed(): Promise<FeedItem[]> {
   for (const v of violations.data ?? []) {
     const st = v.students as { full_name: string; classes: { name: string } | null } | null;
     items.push({
-      id: `v-${v.id}`, kind: "violation",
+      id: `v-${v.id}`, kind: "violation", studentId: v.student_id ?? null,
       student: st?.full_name ?? "طالب", className: st?.classes?.name ?? "—",
       label: `مخالفة: ${v.category}`,
       detail: `${violationDegreeLabels[v.violation_degree ?? 1] ?? ""}${v.deduction_points != null ? ` · حسم ${v.deduction_points} درجة` : ""}`,
@@ -147,7 +148,7 @@ async function getAdminLiveFeed(): Promise<FeedItem[]> {
     const st = a.students as { full_name: string; classes: { name: string } | null } | null;
     const isPeriod = (a.absence_type ?? "full_day") === "period";
     items.push({
-      id: `a-${a.id}`, kind: "absence",
+      id: `a-${a.id}`, kind: "absence", studentId: a.student_id ?? null,
       student: st?.full_name ?? "طالب", className: st?.classes?.name ?? "—",
       label: `غياب ${isPeriod ? `عن الحصة ${a.period_number ?? ""}` : "يوم كامل"}`,
       detail: a.status === "excused" ? "بعذر" : "بدون عذر",
@@ -206,7 +207,7 @@ export function AdminLiveTable({ onOpenStudent }: { onOpenStudent?: (id: string)
       </div>
       <div className="p-3">
         <DataTable
-          columns={["النوع", "الطالب", "الفصل", "التفاصيل", "البيان", "التاريخ"]}
+          headers={["النوع", "الطالب", "الفصل", "التفاصيل", "البيان", "التاريخ"]}
           rows={items.map((item) => [
             <Badge key="k" variant={item.kind === "violation" ? "destructive" : "secondary"}>{item.kind === "violation" ? "مخالفة" : "غياب"}</Badge>,
             onOpenStudent && item.studentId
