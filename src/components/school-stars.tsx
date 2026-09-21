@@ -109,6 +109,7 @@ export function SchoolStarsBoard() {
           s.behavior,
           s.badgePoints,
           <Badge key="b" variant="secondary">{s.badges}</Badge>,
+          <span key="d" className="text-destructive">{s.deducted ? `- ${s.deducted}` : "—"}</span>,
           <span key="t" className="font-black text-primary">{s.total}</span>,
           <Progress key="p" value={Math.round((s.total / stats.max) * 100)} className="h-2 min-w-24" />,
         ])}
