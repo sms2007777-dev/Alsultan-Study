@@ -79,12 +79,11 @@ export async function awardBadge(input: { studentId: string; badge: BadgeRow; re
 
 /** تعديل شارة ممنوحة: الشارة نفسها والنقاط والسبب */
 export async function updateStudentBadge(input: { id: string; badge?: BadgeRow | undefined; points: number; reason: string }) {
-  const payload: Record<string, unknown> = { points_granted: input.points, reason: input.reason.trim() || null };
-  if (input.badge) {
-    payload['badge_id'] = input.badge.id;
-    payload['badge_title'] = input.badge.title;
-    payload['badge_icon'] = input.badge.icon;
-  }
+  const payload = {
+    points_granted: input.points,
+    reason: input.reason.trim() || null,
+    ...(input.badge ? { badge_id: input.badge.id, badge_title: input.badge.title, badge_icon: input.badge.icon } : {}),
+  };
   const { error } = await supabase.from("student_badges").update(payload).eq("id", input.id);
   if (error) throw error;
 }
