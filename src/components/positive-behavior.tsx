@@ -1,7 +1,7 @@
 import { notifyError, notifySuccess } from "@/lib/action-feedback";
 import { useMemo, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Paperclip, Pencil, Plus, Trash2, TrendingUp } from "lucide-react";
+import { Paperclip, Pencil, Plus, Sparkles, Trash2, TrendingUp } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
