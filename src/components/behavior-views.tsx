@@ -302,9 +302,11 @@ function ViolationComposer({ userId, students, types, onSaved }: {
       {" "}هذا هو <b>الإجراء رقم {actionNumber}</b> لهذا الطالب في هذه الدرجة.
       {canSendToVice ? " يمكنك الآن التحويل للوكيل." : " احفظه لديك، وبعد استكمال الإجراءات يُفعَّل زر التحويل."}
     </div>}
+    {hasSameDayAction && studentId && <div className="rounded-xl border border-destructive/40 bg-destructive/5 p-3 text-xs text-destructive">سُجِّل إجراء لهذا الطالب في هذا التاريخ — لا يُقبل أكثر من إجراء واحد في اليوم الواحد. اختر تاريخًا آخر.</div>}
     <div className="grid gap-2 sm:grid-cols-2">
-      <Button variant="outline" className="w-full" onClick={() => save(false)} disabled={busy}>{busy ? "جارٍ الحفظ..." : "حفظ لدى المعلم فقط"}</Button>
-      <Button className="w-full" onClick={() => save(true)} disabled={busy || !canSendToVice}>{busy ? "جارٍ الإرسال..." : canSendToVice ? "إضافة وإرسال للوكيل" : `أكمل الإجراءات (${actionNumber}/${requiredActions})`}</Button>
+      <Button variant="outline" className="w-full" onClick={() => save(false)} disabled={busy || hasSameDayAction}>{busy ? "جارٍ الحفظ..." : "حفظ لدى المعلم فقط"}</Button>
+      <Button className="w-full" onClick={() => save(true)} disabled={busy || !canSendToVice || hasSameDayAction}>{busy ? "جارٍ الإرسال..." : canSendToVice ? "إضافة وإرسال للوكيل" : `أكمل الإجراءات (${actionNumber}/${requiredActions})`}</Button>
+
     </div>
     <p className="text-xs text-muted-foreground">«حفظ لدى المعلم فقط» يحفظ المخالفة في سجلاتك دون أن تظهر لوكيل شؤون الطلاب، و«إضافة وإرسال للوكيل» تُظهرها في صندوق وارد الوكيل مباشرة.</p>
   </div>;
