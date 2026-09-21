@@ -11,7 +11,8 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Empty, Loading, Module, behaviorTypeLabel } from "@/components/shared-ui";
 import { addCase, addPositive, addViolation, severityLabels, type Severity } from "@/lib/school-data";
-import { getBehaviorTypes, getClassStudentPoints, getMyAssignedClasses, getStudentList } from "@/lib/people-data";
+import { getBehaviorTypes, getClassStudentPoints, getMyAssignedClasses, getStudentList, getViolationRecords } from "@/lib/people-data";
+import { Badge } from "@/components/ui/badge";
 
 type Kind = "positive" | "violation" | "referral";
 
