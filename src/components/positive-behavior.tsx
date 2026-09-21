@@ -19,7 +19,7 @@ import { TypesManager } from "@/components/behavior-views";
 import { getExcuseUrl, uploadExcuseFile } from "@/lib/school-data";
 import {
   countTeacherEntriesForDay, deletePositiveRecord, findDuplicatePositive, getBehaviorTypes, getMotivationSettings,
-  getPositiveRecords, getSchoolContext, getStudentList, getTeacherList, savePositiveRecord, saveMotivationSettings,
+  getPositiveRecords, getSchoolContext, getStudentList, getTeacherList, savePositiveRecord, savePositiveRecordsBulk, saveMotivationSettings,
   readTeacherPoints, teacherPointLabels, type TeacherPointWeights,
   updatePositiveRecord,
 } from "@/lib/people-data";
