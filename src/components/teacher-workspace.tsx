@@ -61,6 +61,25 @@ export function TeacherWorkspace({ userId }: { userId: string | undefined }) {
         </div>
       </div>)}</div>}
 
+    {(() => {
+      const mine = (myViolations.data ?? []).filter((v) => v.reported_by === userId && !v.is_cancelled).slice(0, 12);
+      if (!mine.length) return null;
+      return <section className="mt-8">
+        <h3 className="mb-3 font-bold">حالة مخالفاتك لدى وكيل شؤون الطلاب</h3>
+        <div className="grid gap-3 md:grid-cols-2">{mine.map((v) => <div key={v.id} className="rounded-xl border bg-card p-4">
+          <div className="flex flex-wrap items-center gap-2">
+            <p className="font-bold">{v.students?.full_name ?? "طالب"}</p>
+            <Badge variant={v.status === "closed" ? "secondary" : v.status === "referred" ? "default" : v.status === "resolved" ? "secondary" : "outline"}>
+              {v.status === "closed" ? "تم الإغلاق" : v.status === "referred" ? "محوّلة للموجه الطلابي" : v.status === "resolved" ? "تمت المعالجة" : "بانتظار رد الوكيل"}
+            </Badge>
+          </div>
+          <p className="mt-1 text-xs text-muted-foreground">{v.category} · حسم {v.deduction_points ?? 0} · {new Date(v.occurred_at).toLocaleDateString("ar-SA")}</p>
+          {v.resolution && <p className="mt-2 text-sm"><b>رد الوكيل:</b> {v.resolution}</p>}
+          {v.status === "closed" && <p className="mt-2 text-xs text-muted-foreground">المخالفة مغلقة ويبقى حسمها محتسبًا في النقاط الصافية للطالب.</p>}
+        </div>)}</div>
+      </section>;
+    })()}
+
     {dialog && <RecordDialog
       entry={dialog} classId={classId} userId={userId}
       types={types.data ?? []}
