@@ -284,9 +284,14 @@ function ViolationComposer({ userId, students, types, onSaved }: {
     <div><Label>رقم الحصة (اختياري)</Label><Select value={periodNumber == null ? "none" : String(periodNumber)} onValueChange={(v) => setPeriodNumber(v === "none" ? null : Number(v))}><SelectTrigger className="mt-2"><SelectValue placeholder="اختر الحصة" /></SelectTrigger><SelectContent><SelectItem value="none">بدون تحديد</SelectItem>{[1,2,3,4,5,6,7,8].map((p) => <SelectItem key={p} value={String(p)}>الحصة {p}</SelectItem>)}</SelectContent></Select></div>
     <div><Label>التاريخ</Label><Input className="mt-2" type="date" value={date} onChange={(e) => setDate(e.target.value)} /></div>
     <div><Label>ملاحظات (اختياري)</Label><Textarea className="mt-2" value={notes} onChange={(e) => setNotes(e.target.value)} /></div>
+    {requiredActions > 0 && studentId && <div className={`rounded-xl border p-3 text-xs ${canSendToVice ? "border-primary/40 bg-primary/5" : "border-amber-500/40 bg-amber-500/5"}`}>
+      <b>إجراءات المعلم:</b> {violationDegreeLabels[degree]} تتطلب {requiredActions} إجراءات من المعلم قبل التحويل لوكيل شؤون الطلاب.
+      {" "}هذا هو <b>الإجراء رقم {actionNumber}</b> لهذا الطالب في هذه الدرجة.
+      {canSendToVice ? " يمكنك الآن التحويل للوكيل." : " احفظه لديك، وبعد استكمال الإجراءات يُفعَّل زر التحويل."}
+    </div>}
     <div className="grid gap-2 sm:grid-cols-2">
       <Button variant="outline" className="w-full" onClick={() => save(false)} disabled={busy}>{busy ? "جارٍ الحفظ..." : "حفظ لدى المعلم فقط"}</Button>
-      <Button className="w-full" onClick={() => save(true)} disabled={busy}>{busy ? "جارٍ الإرسال..." : "إضافة وإرسال للوكيل"}</Button>
+      <Button className="w-full" onClick={() => save(true)} disabled={busy || !canSendToVice}>{busy ? "جارٍ الإرسال..." : canSendToVice ? "إضافة وإرسال للوكيل" : `أكمل الإجراءات (${actionNumber}/${requiredActions})`}</Button>
     </div>
     <p className="text-xs text-muted-foreground">«حفظ لدى المعلم فقط» يحفظ المخالفة في سجلاتك دون أن تظهر لوكيل شؤون الطلاب، و«إضافة وإرسال للوكيل» تُظهرها في صندوق وارد الوكيل مباشرة.</p>
   </div>;
