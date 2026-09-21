@@ -106,8 +106,19 @@ function RecordDialog({ entry, classId, userId, types, close, onSaved }: {
 
   const titles: Record<Kind, string> = { positive: "سلوك إيجابي", violation: "مخالفة", referral: "إحالة لوكيل شؤون الطلاب" };
 
+  // قاعدة الإجراءات قبل التحويل: الدرجة الأولى ثلاثة إجراءات، الدرجة الثانية إجراءان
+  const prior = useQuery({ queryKey: ["violation-records"], queryFn: getViolationRecords });
+  const currentDegree = violationTypes.find((t) => t.name === category)?.violation_degree ?? 1;
+  const requiredActions = currentDegree === 1 ? 3 : currentDegree === 2 ? 2 : 0;
+  const actionNumber = (prior.data ?? []).filter((r) => r.student_id === entry.studentId && !r.is_cancelled && (r.violation_degree ?? 1) === currentDegree && r.reported_by === userId).length + 1;
+  const canSendToVice = requiredActions === 0 || actionNumber >= requiredActions;
+
   async function save(sendToVice = true) {
     if (!userId || !classId) return;
+    if (entry.kind === "violation" && sendToVice && !canSendToVice) {
+      toast.error(`لا يمكن التحويل قبل استكمال ${requiredActions} إجراءات من المعلم — هذا الإجراء رقم ${actionNumber}.`);
+      return;
+    }
     setBusy(true);
     try {
       if (entry.kind === "positive") await addPositive({ studentId: entry.studentId, category, description: notes || category, points, userId });
