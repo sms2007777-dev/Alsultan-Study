@@ -54,7 +54,9 @@ export function ViolationsView({ userId, canManage = false, roles = [] }: { user
   const [toDate, setToDate] = useState("");
   const [selected, setSelected] = useState<string[]>([]);
   const violationTypes = (types.data ?? []).filter((t) => t.kind === "violation" && t.is_active);
+  const staff = useQuery({ queryKey: ["staff-directory"], queryFn: getStaffDirectory });
   const studentName = (id: string) => students.data?.find((s) => s.id === id)?.full_name ?? "طالب";
+  const staffName = (id: string | null | undefined) => staff.data?.find((s) => s.id === id)?.full_name ?? "—";
 
   const gradeOptions = useMemo(() => {
     const map = new Map<string, string>();
@@ -124,7 +126,7 @@ export function ViolationsView({ userId, canManage = false, roles = [] }: { user
           onClear={() => setSelected([])} noun="مخالفة"
           onDelete={deleteViolationRecord}
           invalidate={[["violation-records"], ["dashboard"], ["boards"], ["student-profile"], ["cancelled-records"]]} />}
-        <DataTable headers={[...(deletableIds.length > 0 ? ["تحديد"] : []), "النظام", "الدرجة", "وصف السلوك", "درجة الحسم", "مرة التكرار", "الحصة", "الطالب", "الحالة", "التاريخ", "الاعتماد", "إجراءات"]} rows={filteredRecords.map((r) => [
+        <DataTable headers={[...(deletableIds.length > 0 ? ["تحديد"] : []), "النظام", "الدرجة", "وصف السلوك", "درجة الحسم", "مرة التكرار", "الحصة", "الطالب", "المعلم المدخل", "الحالة", "التاريخ", "الاعتماد", "إجراءات"]} rows={filteredRecords.map((r) => [
           ...(deletableIds.length > 0 ? [<Checkbox key="s" aria-label="تحديد السجل" checked={selected.includes(r.id)}
             onCheckedChange={(v) => setSelected((prev) => (v ? [...new Set([...prev, r.id])] : prev.filter((id) => id !== r.id)))} />] : []),
           r.violation_system ?? "داخل المدرسة",
@@ -132,7 +134,7 @@ export function ViolationsView({ userId, canManage = false, roles = [] }: { user
           r.deduction_points != null ? `حسم ${r.deduction_points} درجة` : "بدون حسم",
           r.occurrence ? occurrenceLabels[r.occurrence] : "—",
           r.period_number ? `الحصة ${r.period_number}` : "—",
-          studentName(r.student_id),
+          studentName(r.student_id), staffName(r.reported_by),
           r.status === "open" ? "مفتوحة" : r.status === "referred" ? "محوّلة للموجه الطلابي" : "تمت المعالجة", formatDate(r.occurred_at),
           r.is_cancelled ? <CancelledBadge key="c" reason={r.cancel_reason} /> : <Badge key="c" variant="secondary">معتمد</Badge>,
           <div key="a" className="flex gap-1">
