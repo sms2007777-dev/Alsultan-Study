@@ -17,7 +17,8 @@ const medals = ["🥇", "🥈", "🥉"];
 const EXCUSED_KEY = "discipline:count-excused";
 
 export function useDisciplineData(filters: DisciplineFilters) {
-  const source = useQuery({ queryKey: ["discipline-source"], queryFn: getDisciplineSource });
+  // تحديث تلقائي لمؤشر الانضباط كل دقيقة وعند العودة للصفحة
+  const source = useQuery({ queryKey: ["discipline-source"], queryFn: getDisciplineSource, refetchInterval: 60_000, refetchOnWindowFocus: true });
   const result = useMemo(() => computeDiscipline(source.data, filters), [source.data, filters]);
   return { ...source, result };
 }

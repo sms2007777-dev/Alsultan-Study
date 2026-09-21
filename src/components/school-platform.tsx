@@ -120,7 +120,8 @@ export function SchoolPlatform() {
   const { step } = useAppearance();
   const [dialog, setDialog] = useState<"attendance" | "late" | "violation" | "positive" | "case" | null>(null);
   const profileQuery = useQuery({ queryKey: ["profile"], queryFn: getCurrentProfile });
-  const dashboard = useQuery({ queryKey: ["dashboard"], queryFn: getDashboardData });
+  // تحديث تلقائي لكل سجلات نقاط الانضباط (مخالفات، غيابات، تأخر، سلوك إيجابي) في لوحة القيادة
+  const dashboard = useQuery({ queryKey: ["dashboard"], queryFn: getDashboardData, refetchInterval: 60_000, refetchOnWindowFocus: true });
   const students = useQuery({ queryKey: ["students"], queryFn: () => getStudentsForClass() });
 
   useEffect(() => { document.documentElement.classList.toggle("dark", dark); }, [dark]);
@@ -361,7 +362,7 @@ function Dashboard({ data, onAction, navigate, userId, role }: { data: Awaited<R
   const monthPrefix=today.slice(0,7);
   const monthOps=(id:string)=>(data?.attendance.filter(r=>r.recorded_by===id&&String(r.attendance_date).startsWith(monthPrefix)).length??0)+(data?.lateness.filter(r=>r.recorded_by===id&&String(r.late_date).startsWith(monthPrefix)).length??0)+(data?.positives.filter(r=>r.awarded_by===id&&String(r.awarded_at??"").startsWith(monthPrefix)).length??0);
   const repeatedStudents=(data?.students??[]).map(student=>({id:student.id,name:student.full_name,count:(data?.cases.filter(c=>c.student_id===student.id).length??0)})).filter(s=>s.count>0).sort((a,b)=>b.count-a.count).slice(0,5);
-  const badgeBoard=useQuery({queryKey:["dashboard-badges"],queryFn:getBadgeData});
+  const badgeBoard=useQuery({queryKey:["dashboard-badges"],queryFn:getBadgeData,refetchInterval:60_000,refetchOnWindowFocus:true});
   const studentMeta=(id:string)=>{const s=data?.students.find(x=>x.id===id);return{name:s?.full_name??"طالب",cls:className(data,s?.class_id??null)};};
   const topAbsent=(data?.students??[]).map(s=>({id:s.id,name:s.full_name,cls:className(data,s.class_id),count:logicalFullDayAbsences(absences.filter(a=>a.student_id===s.id)).length})).filter(s=>s.count>0).sort((a,b)=>b.count-a.count).slice(0,10);
   const topPeriodAbsent=(data?.students??[]).map(s=>({id:s.id,name:s.full_name,cls:className(data,s.class_id),count:logicalPeriodAbsences(absences.filter(a=>a.student_id===s.id)).length})).filter(s=>s.count>0).sort((a,b)=>b.count-a.count).slice(0,10);
