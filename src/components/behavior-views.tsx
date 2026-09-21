@@ -260,10 +260,15 @@ function ViolationComposer({ userId, students, types, onSaved }: {
       toast.error(!studentId ? "اختر الطالب" : "اختر وصف السلوك");
       return;
     }
+    if (hasSameDayAction) {
+      toast.error("لا يمكن تسجيل أكثر من إجراء واحد لنفس الطالب في اليوم الواحد.");
+      return;
+    }
     if (sendToVice && !canSendToVice) {
       toast.error(`لا يمكن التحويل قبل استكمال الإجراءات: ${violationDegreeLabels[degree]} تتطلب ${requiredActions} إجراءات من المعلم، وهذا الإجراء رقم ${actionNumber}.`);
       return;
     }
+
     setBusy(true);
     try {
       await addViolations(list.map((p) => ({
