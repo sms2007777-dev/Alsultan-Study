@@ -1,0 +1,1 @@
+REVOKE ALL ON FUNCTION public.assign_leadership_to_new_class() FROM PUBLIC, anon, authenticated;
