@@ -277,7 +277,7 @@ function StarsPage() {
               <ShieldCheck className="size-5 text-sky-600" /> نجوم الانضباط
             </h2>
             <p className="mb-4 text-xs text-muted-foreground sm:text-sm">
-              طلاب لم يُسجَّل عليهم أي غياب أو مخالفة — انضباط كامل يستحق الفخر.
+              مؤشر الانضباط من 100 = الحضور (50) + السلوك والمخالفات (50)، مرتبًا من الأعلى انضباطًا.
             </p>
             <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
               {discipline.map((d, i) => (
@@ -288,8 +288,13 @@ function StarsPage() {
                   <div className="min-w-0 flex-1">
                     <p className="break-words text-sm font-bold leading-snug">{studentDisplayName(d)}</p>
                     <p className="break-words text-[.7rem] text-muted-foreground">{classLabel(d.grade_name, d.class_name)}</p>
+                    <p className="break-words text-[.68rem] text-muted-foreground">
+                      مخالفات: {d.violation_count ?? 0} · غياب: {d.absent_days ?? 0} · تأخر: {d.late_count ?? 0}
+                    </p>
                   </div>
-                  <span className="shrink-0 rounded-full bg-sky-50 px-2.5 py-1 text-[.65rem] font-bold text-sky-700">بدون غياب · بدون مخالفات</span>
+                  <span className="shrink-0 rounded-full bg-sky-50 px-2.5 py-1 text-[.7rem] font-black text-sky-700">
+                    {d.score ?? 0}
+                  </span>
                 </div>
               ))}
             </div>
