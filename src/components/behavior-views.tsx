@@ -395,15 +395,33 @@ function ViolationInbox({ records, studentName, userId, onSaved }: { records: Vi
       <h3 className="mb-3 font-bold">تمت معالجتها ({handled.length})</h3>
       {handled.length === 0
         ? <Empty title="لا توجد مخالفات معالجة بعد" subtitle="ستظهر هنا المخالفات بعد رد وكيل شؤون الطلاب." />
-        : <DataTable headers={["الطالب", "المخالفة", "الحالة", "رد الوكيل", "التاريخ", "الإغلاق"]} rows={handled.map((r) => [
-          studentName(r.student_id), r.category,
-          <Badge key="s" variant={r.status === "referred" ? "default" : "secondary"}>{r.status === "referred" ? "محوّلة للموجه الطلابي" : r.status === "closed" ? "مغلقة بعد الرد" : "تمت المعالجة"}</Badge>,
-          r.resolution ?? "—", formatDate(r.occurred_at),
-          r.status === "closed"
-            ? <span key="c" className="text-xs text-muted-foreground">مغلقة</span>
-            : <Button key="c" size="sm" variant="outline" onClick={() => { setCurrent(r); setReply(r.resolution ?? ""); setTarget("close"); }}>إغلاق المخالفة</Button>,
-        ])} />}
+        : <div className="grid gap-3">{handled.map((r) => <div key={r.id} className="rounded-xl border bg-card p-4">
+          <div className="flex flex-wrap items-center gap-2">
+            <p className="font-bold">{studentName(r.student_id)}</p>
+            <Badge variant={r.status === "referred" ? "default" : "secondary"}>{r.status === "referred" ? "محوّلة للموجه الطلابي" : "تمت المعالجة"}</Badge>
+          </div>
+          <p className="mt-1 text-sm text-muted-foreground">{r.category} · {formatDate(r.occurred_at)}</p>
+          <p className="mt-2 text-sm"><b>رد الوكيل:</b> {r.resolution ?? "—"}</p>
+          <div className="mt-3 flex flex-wrap gap-2">
+            <Button size="sm" disabled={busy} onClick={() => closeNow(r)}>إغلاق المخالفة</Button>
+            <Button size="sm" variant="outline" onClick={() => { setCurrent(r); setReply(r.resolution ?? ""); setTarget("close"); }}>تعديل الرد ثم الإغلاق</Button>
+          </div>
+        </div>)}</div>}
     </section>
+    <section>
+      <h3 className="mb-3 font-bold">المخالفات المغلقة ({closedRows.length})</h3>
+      {closedRows.length === 0
+        ? <Empty title="لا توجد مخالفات مغلقة" subtitle="ستظهر هنا المخالفات بعد إغلاقها من الوكيل." />
+        : <div className="grid gap-3">{closedRows.map((r) => <div key={r.id} className="rounded-xl border bg-muted/30 p-4">
+          <div className="flex flex-wrap items-center gap-2">
+            <p className="font-bold">{studentName(r.student_id)}</p>
+            <Badge variant="secondary">تم الإغلاق</Badge>
+          </div>
+          <p className="mt-1 text-sm text-muted-foreground">{r.category} · {formatDate(r.occurred_at)}</p>
+          <p className="mt-2 text-sm"><b>رد الوكيل:</b> {r.resolution ?? "—"}</p>
+        </div>)}</div>}
+    </section>
+
 
     <Dialog open={!!current} onOpenChange={(v) => { if (!v) setCurrent(null); }}>
       <DialogContent dir="rtl" className="max-h-[90vh] overflow-y-auto">
