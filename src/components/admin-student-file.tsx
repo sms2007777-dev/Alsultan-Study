@@ -157,11 +157,13 @@ async function getAdminLiveFeed(): Promise<FeedItem[]> {
   return items.sort((a, b) => b.sortKey.localeCompare(a.sortKey)).slice(0, 18);
 }
 
-/** شريط إشعارات متحرك يعرض أحدث المخالفات والغيابات بتفاصيلها دون فتح أي نافذة */
+/** شريط إشعارات متحرك يعرض أحدث المخالفات والغيابات بتفاصيلها دون فتح أي نافذة: تمريرة كاملة واحدة ثم توقف حتى التحديث التالي */
 export function AdminLiveTicker() {
   const feed = useQuery({ queryKey: ["admin-live-feed"], queryFn: getAdminLiveFeed, refetchInterval: 60_000 });
   const items = feed.data ?? [];
   if (!items.length) return null;
+  /* مدة التمريرة تتناسب مع عدد المدخلات (٤ ثوانٍ لكل إشعار تقريبًا) */
+  const passSeconds = Math.min(90, Math.max(20, items.length * 4));
   const row = (item: FeedItem, key: string) => (
     <span key={key} className="mx-3 inline-flex items-center gap-2 rounded-full border border-border/60 bg-card px-3 py-1 text-xs shadow-sm">
       <span className={`size-2 shrink-0 rounded-full ${item.kind === "violation" ? "bg-destructive" : "bg-amber-500"}`} />
