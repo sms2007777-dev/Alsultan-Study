@@ -65,7 +65,7 @@ function RecordDialog({ entry, classId, userId, types, close, onSaved }: {
   const positiveTypes = types.filter((t) => t.kind === "positive" && t.is_active);
   const violationTypes = types.filter((t) => t.kind === "violation" && t.is_active);
   const [category, setCategory] = useState(entry.kind === "positive" ? positiveTypes[0]?.name ?? "" : violationTypes[0]?.name ?? "");
-  const [points, setPoints] = useState(positiveTypes[0]?.points ?? 5);
+  const [points, setPoints] = useState(Math.min(5, positiveTypes[0]?.points ?? 5));
   const [severity, setSeverity] = useState<Severity>(violationTypes[0]?.severity ?? "medium");
   const [notes, setNotes] = useState("");
   const [manualViolation, setManualViolation] = useState("");
@@ -90,8 +90,8 @@ function RecordDialog({ entry, classId, userId, types, close, onSaved }: {
   return <Dialog open onOpenChange={close}><DialogContent dir="rtl"><DialogHeader><DialogTitle>{titles[entry.kind]} — {entry.name}</DialogTitle></DialogHeader>
     <div className="space-y-4">
       {entry.kind === "positive" && <>
-        <div><Label>نوع السلوك</Label><Select value={category} onValueChange={(v) => { setCategory(v); setPoints(positiveTypes.find((t) => t.name === v)?.points ?? points); }}><SelectTrigger className="mt-2"><SelectValue placeholder="اختر السلوك" /></SelectTrigger><SelectContent>{positiveTypes.map((t) => <SelectItem key={t.id} value={t.name}>{t.name} (+{t.points})</SelectItem>)}</SelectContent></Select></div>
-        <div><Label>النقاط</Label><Input className="mt-2" type="number" min={1} max={100} value={points} onChange={(e) => setPoints(Number(e.target.value))} /></div>
+        <div><Label>نوع السلوك</Label><Select value={category} onValueChange={(v) => { setCategory(v); setPoints(Math.min(5, positiveTypes.find((t) => t.name === v)?.points ?? points)); }}><SelectTrigger className="mt-2"><SelectValue placeholder="اختر السلوك" /></SelectTrigger><SelectContent>{positiveTypes.map((t) => <SelectItem key={t.id} value={t.name}>{t.name} (+{t.points})</SelectItem>)}</SelectContent></Select></div>
+        <div><Label>النقاط (الحد الأقصى 5)</Label><Input className="mt-2" type="number" min={1} max={5} value={points} onChange={(e) => setPoints(Math.min(5, Math.max(1, Number(e.target.value) || 1)))} /></div>
       </>}
       {entry.kind === "violation" && <>
         <div><Label>نوع المخالفة</Label><Select value={category} onValueChange={(v) => { setCategory(v); setManualViolation(""); setSeverity(violationTypes.find((t) => t.name === v)?.severity ?? severity); }}><SelectTrigger className="mt-2"><SelectValue placeholder="اختر المخالفة" /></SelectTrigger><SelectContent>{violationTypes.map((t) => <SelectItem key={t.id} value={t.name}>{behaviorTypeLabel(t)}</SelectItem>)}</SelectContent></Select></div>
