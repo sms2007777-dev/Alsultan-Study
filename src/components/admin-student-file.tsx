@@ -182,7 +182,8 @@ export function AdminLiveTicker() {
         <span className="text-[10px] text-muted-foreground">يتحدث تلقائيًا كل دقيقة</span>
       </div>
       <div className="ticker-track" dir="ltr">
-        <div className="ticker-inner" dir="rtl">
+        {/* المفتاح dataUpdatedAt يعيد تشغيل التمريرة من البداية عند كل تحديث للبيانات */}
+        <div key={feed.dataUpdatedAt} className="ticker-inner" dir="rtl" style={{ animationDuration: `${passSeconds}s` }}>
           {items.map((item) => row(item, item.id))}
           {items.map((item) => row(item, `${item.id}-dup`))}
         </div>
