@@ -191,3 +191,34 @@ export function AdminLiveTicker() {
     </section>
   );
 }
+
+/** جدول تلقائي للمخالفات والغيابات يتحدث كل دقيقة، بديل ثابت عن شريط الإشعارات المتحرك */
+export function AdminLiveTable({ onOpenStudent }: { onOpenStudent?: (id: string) => void }) {
+  const feed = useQuery({ queryKey: ["admin-live-feed"], queryFn: getAdminLiveFeed, refetchInterval: 60_000, refetchOnWindowFocus: true });
+  const items = feed.data ?? [];
+  if (!items.length) return null;
+  return (
+    <section className="app-panel overflow-hidden p-0" aria-label="جدول المخالفات والغيابات">
+      <div className="flex items-center gap-2 border-b bg-muted/50 px-4 py-2">
+        <Bell className="size-4 text-primary" />
+        <p className="text-xs font-bold">جدول المخالفات والغيابات</p>
+        <span className="text-[10px] text-muted-foreground">يتحدث تلقائيًا كل دقيقة · يصل إشعار للمعلم عند كل تسجيل</span>
+      </div>
+      <div className="p-3">
+        <DataTable
+          columns={["النوع", "الطالب", "الفصل", "التفاصيل", "البيان", "التاريخ"]}
+          rows={items.map((item) => [
+            <Badge key="k" variant={item.kind === "violation" ? "destructive" : "secondary"}>{item.kind === "violation" ? "مخالفة" : "غياب"}</Badge>,
+            onOpenStudent && item.studentId
+              ? <button key="s" className="font-bold text-primary underline-offset-2 hover:underline" onClick={() => onOpenStudent(item.studentId!)}>{item.student}</button>
+              : <span key="s" className="font-bold">{item.student}</span>,
+            item.className,
+            item.label,
+            item.detail || "—",
+            item.date,
+          ])}
+        />
+      </div>
+    </section>
+  );
+}
