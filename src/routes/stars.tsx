@@ -33,6 +33,7 @@ type DisciplineStar = {
   grade_name: string | null;
   class_name: string | null;
   absent_days?: number;
+  period_absences?: number;
   late_count?: number;
   violation_count?: number;
   score?: number;
