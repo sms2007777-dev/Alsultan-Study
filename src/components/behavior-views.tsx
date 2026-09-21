@@ -425,7 +425,7 @@ function ViolationInbox({ records, studentName, userId, onSaved }: { records: Vi
             <p className="font-bold">{studentName(r.student_id)}</p>
             <Badge variant={r.status === "referred" ? "default" : "secondary"}>{r.status === "referred" ? "محوّلة للموجه الطلابي" : "تمت المعالجة"}</Badge>
           </div>
-          <p className="mt-1 text-sm text-muted-foreground">{r.category} · {formatDate(r.occurred_at)}</p>
+          <p className="mt-1 text-sm text-muted-foreground">{r.category} · المعلم المدخل: {staffName(r.reported_by)} · {formatDate(r.occurred_at)}</p>
           <p className="mt-2 text-sm"><b>رد الوكيل:</b> {r.resolution ?? "—"}</p>
           <div className="mt-3 flex flex-wrap gap-2">
             <Button size="sm" disabled={busy} onClick={() => closeNow(r)}>إغلاق المخالفة</Button>
@@ -442,7 +442,7 @@ function ViolationInbox({ records, studentName, userId, onSaved }: { records: Vi
             <p className="font-bold">{studentName(r.student_id)}</p>
             <Badge variant="secondary">تم الإغلاق</Badge>
           </div>
-          <p className="mt-1 text-sm text-muted-foreground">{r.category} · {formatDate(r.occurred_at)}</p>
+          <p className="mt-1 text-sm text-muted-foreground">{r.category} · المعلم المدخل: {staffName(r.reported_by)} · {formatDate(r.occurred_at)}</p>
           <p className="mt-2 text-sm"><b>رد الوكيل:</b> {r.resolution ?? "—"}</p>
         </div>)}</div>}
     </section>
