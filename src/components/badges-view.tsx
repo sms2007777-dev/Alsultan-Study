@@ -1,7 +1,7 @@
 import { notifySuccess } from "@/lib/action-feedback";
 import { useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Award, Medal, Plus, Undo2, X } from "lucide-react";
+import { Award, Medal, Pencil, Plus, Undo2, X } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -62,6 +62,10 @@ export function BadgesView({ userId, roles }: { userId?: string | undefined; rol
   const [celebrate, setCelebrate] = useState<string | null>(null);
   const [revoking, setRevoking] = useState<StudentBadgeRow | null>(null);
   const [revokeReason, setRevokeReason] = useState("");
+  const [editAward, setEditAward] = useState<StudentBadgeRow | null>(null);
+  const [awardBadgeId, setAwardBadgeId] = useState("");
+  const [awardPoints, setAwardPoints] = useState(0);
+  const [awardReason, setAwardReason] = useState("");
   const [editing, setEditing] = useState<Partial<BadgeRow> | null>(null);
   const [rule, setRule] = useState<Record<string, unknown> | null>(null);
 
@@ -88,6 +92,21 @@ export function BadgesView({ userId, roles }: { userId?: string | undefined; rol
     mutationFn: async () => { if (!revoking) return; await revokeBadge(revoking.id, revokeReason); },
     onSuccess: () => { notifySuccess("تم إلغاء الشارة وخصم نقاطها"); setRevoking(null); setRevokeReason(""); refresh(); },
     onError: (error: Error) => toast.error(error.message || "تعذر إلغاء الشارة"),
+  });
+
+  const openAwardEdit = (a: StudentBadgeRow) => {
+    setEditAward(a); setAwardBadgeId(a.badge_id ?? ""); setAwardPoints(a.points_granted); setAwardReason(a.reason ?? "");
+  };
+
+  const saveAwardEdit = useMutation({
+    mutationFn: async () => {
+      if (!editAward) return;
+      if (!awardReason.trim()) throw new Error("سبب المنح إلزامي");
+      const badge = data?.badges.find((b) => b.id === awardBadgeId);
+      await updateStudentBadge({ id: editAward.id, badge, points: awardPoints, reason: awardReason });
+    },
+    onSuccess: () => { notifySuccess("تم حفظ تعديل الشارة الممنوحة"); setEditAward(null); refresh(); },
+    onError: (error: Error) => toast.error(error.message || "تعذر حفظ التعديل"),
   });
 
   const saveBadgeMutation = useMutation({
@@ -214,7 +233,7 @@ export function BadgesView({ userId, roles }: { userId?: string | undefined; rol
         {(recGrade !== "all" || recClass !== "all" || recSearch) &&
           <div className="mb-4"><Button size="sm" variant="outline" onClick={() => { setRecGrade("all"); setRecClass("all"); setRecSearch(""); }}><X className="size-4" /> مسح التصفية</Button></div>}
         <DataTable
-          headers={["الطالب", "الفصل", "الشارة", "النقاط", "السبب", "المانح", "التاريخ", "الحالة", canManage ? "إجراء" : "—"]}
+          headers={["الطالب", "الفصل", "الشارة", "النقاط", "السبب", "المانح", "التاريخ", "الحالة", "إجراءات"]}
           rows={filteredAwards.map((a) => [
             studentName(a.student_id),
             className(data?.students.find((s) => s.id === a.student_id)?.class_id ?? null),
@@ -224,7 +243,12 @@ export function BadgesView({ userId, roles }: { userId?: string | undefined; rol
             a.is_automatic ? "النظام" : personName(a.awarded_by),
             formatDate(a.awarded_at),
             a.status === "active" ? <Badge>فعّالة</Badge> : <Badge variant="destructive">ملغاة — {personName(a.revoked_by)}</Badge>,
-            canManage && a.status === "active" ? <Button size="sm" variant="outline" onClick={() => setRevoking(a)}><Undo2 className="size-4" /> إلغاء</Button> : "—",
+            a.status === "active" && (canManage || (!a.is_automatic && a.awarded_by === userId))
+              ? <div className="flex flex-wrap gap-2">
+                  <Button size="sm" variant="outline" onClick={() => openAwardEdit(a)}><Pencil className="size-4" /> تعديل</Button>
+                  {canManage && <Button size="sm" variant="outline" onClick={() => setRevoking(a)}><Undo2 className="size-4" /> إلغاء</Button>}
+                </div>
+              : "—",
           ])}
         />
       </TabsContent>
@@ -262,6 +286,23 @@ export function BadgesView({ userId, roles }: { userId?: string | undefined; rol
         <Label>سبب الإلغاء (إلزامي)</Label>
         <Textarea value={revokeReason} onChange={(e) => setRevokeReason(e.target.value)} />
         <Button disabled={!revokeReason.trim() || revoke.isPending} onClick={() => revoke.mutate()}>تأكيد الإلغاء</Button>
+      </DialogContent>
+    </Dialog>
+
+    <Dialog open={!!editAward} onOpenChange={(open) => { if (!open) setEditAward(null); }}>
+      <DialogContent dir="rtl"><DialogHeader><DialogTitle>تعديل الشارة الممنوحة</DialogTitle></DialogHeader>
+        <div className="grid gap-3">
+          <p className="text-sm text-muted-foreground">الطالب: {editAward ? studentName(editAward.student_id) : ""}</p>
+          <div><Label>الشارة</Label>
+            <Select value={awardBadgeId} onValueChange={(v) => { setAwardBadgeId(v); const b = data?.badges.find((x) => x.id === v); if (b) setAwardPoints(b.points); }}>
+              <SelectTrigger className="mt-2"><SelectValue placeholder="اختر الشارة" /></SelectTrigger>
+              <SelectContent>{(data?.badges ?? []).filter((b) => b.is_active).map((b) => <SelectItem key={b.id} value={b.id}>{b.icon} {b.title} — {b.points} نقطة</SelectItem>)}</SelectContent>
+            </Select>
+          </div>
+          <div><Label>النقاط</Label><Input type="number" className="mt-2" value={awardPoints} onChange={(e) => setAwardPoints(Number(e.target.value))} /></div>
+          <div><Label>سبب المنح <span className="text-destructive">*</span></Label><Textarea className="mt-2" value={awardReason} onChange={(e) => setAwardReason(e.target.value)} /></div>
+          <Button disabled={saveAwardEdit.isPending || !awardReason.trim()} onClick={() => saveAwardEdit.mutate()}>حفظ التعديل</Button>
+        </div>
       </DialogContent>
     </Dialog>
 
