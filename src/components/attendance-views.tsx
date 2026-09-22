@@ -566,15 +566,18 @@ function QuickTab({ classes, students, grades, userId, onSaved, attendance, late
   const dayRows = dayRecords.sort((a, b) => a.className.localeCompare(b.className, "ar"));
 
 
-  async function submit() {
-    if (!classId || selected.length === 0) { toast.error("اختر الفصل وحدد الطلاب"); return; }
+  async function submit(ids?: string[]) {
+    const targets = ids ?? selected;
+    if (!classId || targets.length === 0) { toast.error("اختر الفصل وحدد الطلاب"); return; }
     // نقرأ هوية المستخدم من الجلسة إن لم تكن بيانات الحساب قد اكتملت بعد
     const actorId = await resolveCurrentUserId(userId);
     if (!actorId) { toast.error("انتهت الجلسة، سجّل الدخول مرة أخرى"); return; }
     setBusy(true);
+    setSaveStatus((prev) => { const next = new Map(prev); for (const id of targets) next.set(id, { state: "saving" }); return next; });
     let done = 0;
+    const failedIds: string[] = [];
     const failures: string[] = [];
-    for (const studentId of selected) {
+    for (const studentId of targets) {
       try {
         if (kind === "absence") {
           await saveAttendance({ studentId, classId, status: excused ? "excused" : "absent", reason: notes, userId: actorId, date, absenceType, periodNumber: absenceType === "period" ? period : null, deduction });
@@ -582,10 +585,17 @@ function QuickTab({ classes, students, grades, userId, onSaved, attendance, late
           await saveLateness({ studentId, classId, minutes, reason: notes, userId: actorId, date, lateType, periodNumber: lateType === "class" ? period : null, excused, deduction });
         }
         done += 1;
-      } catch (error) { failures.push(error instanceof Error ? error.message : "تعذر الحفظ"); }
+        setSaveStatus((prev) => new Map(prev).set(studentId, { state: "saved" }));
+      } catch (error) {
+        const message = error instanceof Error ? error.message : "تعذر الحفظ";
+        failedIds.push(studentId);
+        failures.push(message);
+        setSaveStatus((prev) => new Map(prev).set(studentId, { state: "failed", message }));
+      }
     }
     setBusy(false);
-    setSelected([]);
+    // نبقي الطلاب المتعذر حفظهم محددين لإعادة المحاولة دون فقدان البيانات، ونزيل من نجح حفظه
+    setSelected(failedIds);
     if (done) {
       notifySuccess(kind === "absence" ? "تم تسجيل الغياب بنجاح" : "تم تسجيل التأخر بنجاح", [
         { label: "عدد الطلاب", value: done },
@@ -594,7 +604,8 @@ function QuickTab({ classes, students, grades, userId, onSaved, attendance, late
         { label: "تعذر حفظه", value: failures.length || null },
       ]);
       onSaved();
-    } else notifyError("تعذر حفظ السجلات", failures[0], () => { void submit(); });
+    }
+    if (failedIds.length) notifyError(`تعذر حفظ ${failedIds.length} سجل — بقيت محددة لإعادة المحاولة`, failures[0], () => { void submit(failedIds); });
   }
 
   return <div className="space-y-5">
