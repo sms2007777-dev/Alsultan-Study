@@ -175,7 +175,176 @@ export function ViolationsView({ userId, canManage = false, roles = [] }: { user
             />}
       </DialogContent>
     </Dialog>
+
+    {bulkOpen && <ViolationBulkDialog userId={userId} students={students.data ?? []} types={violationTypes} onSaved={() => { invalidate(); }} close={() => setBulkOpen(false)} />}
   </Module>;
+}
+
+/** رصد جماعي: نفس المخالفة لعدة طلاب دفعة واحدة، مع حالة حفظ لكل طالب وإعادة محاولة */
+function ViolationBulkDialog({ userId, students, types, onSaved, close }: {
+  userId: string | undefined;
+  students: Awaited<ReturnType<typeof getStudentList>>;
+  types: Awaited<ReturnType<typeof getBehaviorTypes>>;
+  onSaved: () => void;
+  close: () => void;
+}) {
+  const [gradeId, setGradeId] = useState("");
+  const [classId, setClassId] = useState("");
+  const [nameSearch, setNameSearch] = useState("");
+  const [system, setSystem] = useState<string>(violationSystems[0]);
+  const [degree, setDegree] = useState(1);
+  const [category, setCategory] = useState("");
+  const [manualCategory, setManualCategory] = useState("");
+  const [occurrence, setOccurrence] = useState(1);
+  const [periodNumber, setPeriodNumber] = useState<number | null>(null);
+  const [date, setDate] = useState(() => new Date().toISOString().slice(0, 10));
+  const [notes, setNotes] = useState("");
+  const [selected, setSelected] = useState<string[]>([]);
+  const [busy, setBusy] = useState(false);
+  type SaveState = { state: "saving" | "saved" | "failed"; message?: string };
+  const [saveStatus, setSaveStatus] = useState<Map<string, SaveState>>(new Map());
+
+  const priorRecords = useQuery({ queryKey: ["violation-records"], queryFn: getViolationRecords });
+  const options = types.filter((t) => (t.violation_degree ?? 1) === degree && (t.violation_system ?? "داخل المدرسة") === system);
+  const requiredActions = degree === 1 ? 3 : degree === 2 ? 2 : 0;
+
+  const gradeOptions = useMemo(() => {
+    const map = new Map<string, string>();
+    for (const s of students) { if (s.classes?.grade_id && s.classes.grades?.name && !map.has(s.classes.grade_id)) map.set(s.classes.grade_id, s.classes.grades.name); }
+    return sortGradeNames(Array.from(map.entries()).map(([id, name]) => ({ id, name })), (g) => g.name);
+  }, [students]);
+  const classOptions = useMemo(() => {
+    const map = new Map<string, string>();
+    for (const s of students) { if (s.class_id && s.classes?.name && (!gradeId || s.classes?.grade_id === gradeId) && !map.has(s.class_id)) map.set(s.class_id, s.classes.name); }
+    return Array.from(map.entries()).map(([id, name]) => ({ id, name }));
+  }, [students, gradeId]);
+  const filteredStudents = useMemo(() => {
+    let list = students;
+    if (gradeId) list = list.filter((s) => s.classes?.grade_id === gradeId);
+    if (classId) list = list.filter((s) => s.class_id === classId);
+    const q = nameSearch.trim();
+    if (q) list = list.filter((s) => s.full_name.includes(q) || s.student_number.includes(q));
+    return list;
+  }, [students, gradeId, classId, nameSearch]);
+
+  // قواعد لكل طالب: إجراء واحد في اليوم، واستكمال إجراءات الدرجة قبل التحويل
+  const hasSameDay = (sid: string) => (priorRecords.data ?? []).some((r) =>
+    r.student_id === sid && !r.is_cancelled && r.reported_by === userId &&
+    new Date(r.occurred_at).toISOString().slice(0, 10) === date);
+  const actionNumberOf = (sid: string) => (priorRecords.data ?? []).filter((r) =>
+    r.student_id === sid && !r.is_cancelled && (r.violation_degree ?? 1) === degree && r.reported_by === userId).length + 1;
+  const canSend = (sid: string) => requiredActions === 0 || actionNumberOf(sid) >= requiredActions;
+
+  const toggle = (id: string) => setSelected((prev) => prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]);
+  const eligible = filteredStudents.filter((s) => !hasSameDay(s.id) && saveStatus.get(s.id)?.state !== "saved");
+
+  async function save(sendToVice: boolean, ids?: string[]) {
+    const targets = ids ?? selected;
+    const finalCategory = degree === 1 && manualCategory.trim() ? manualCategory.trim() : category;
+    if (!finalCategory) { toast.error("اختر وصف السلوك أو اكتبه يدويًا"); return; }
+    if (!userId) return;
+    if (!targets.length) { toast.error("حدد الطلاب أولًا"); return; }
+    const chosen = manualCategory.trim() ? undefined : options.find((t) => t.name === category);
+    setBusy(true);
+    setSaveStatus((prev) => { const next = new Map(prev); for (const id of targets) next.set(id, { state: "saving" }); return next; });
+    let done = 0;
+    const failedIds: string[] = [];
+    const failures: string[] = [];
+    for (const sid of targets) {
+      if (hasSameDay(sid)) {
+        const message = "سُجِّل له إجراء في هذا التاريخ";
+        failedIds.push(sid); failures.push(message);
+        setSaveStatus((prev) => new Map(prev).set(sid, { state: "failed", message }));
+        continue;
+      }
+      // من لم تكتمل إجراءاته تُحفظ مخالفته لدى المعلم حتى وإن طُلب الإرسال
+      const sendThis = sendToVice && canSend(sid);
+      try {
+        await addViolation({
+          studentId: sid, category: finalCategory, description: notes || finalCategory,
+          severity: (chosen?.severity ?? "medium") as Severity, userId, sentToVice: sendThis, degree,
+          ...(chosen ? { behaviorTypeId: chosen.id, guideCategory: chosen.guide_category, deduction: chosen.deduction_points ?? null } : {}),
+          system, occurrence, periodNumber, occurredAt: new Date(`${date}T08:00:00`).toISOString(),
+        });
+        done += 1;
+        setSaveStatus((prev) => new Map(prev).set(sid, { state: "saved", message: sendToVice && !sendThis ? "حُفظت لدى المعلم — لم تكتمل إجراءات التحويل" : undefined }));
+      } catch (error) {
+        const message = error instanceof Error ? error.message : "تعذر الحفظ";
+        failedIds.push(sid); failures.push(message);
+        setSaveStatus((prev) => new Map(prev).set(sid, { state: "failed", message }));
+      }
+    }
+    setBusy(false);
+    setSelected(failedIds);
+    if (done) { notifySuccess(sendToVice ? "تم رصد المخالفات وإرسال المستوفية للوكيل" : "تم حفظ المخالفات لديك", [{ label: "عدد المخالفات", value: done }, { label: "التاريخ", value: date }, { label: "تعذر حفظه", value: failures.length || null }]); onSaved(); }
+    if (failedIds.length) notifyError(`تعذر حفظ ${failedIds.length} سجل — بقيت محددة لإعادة المحاولة`, failures[0], () => { void save(sendToVice, failedIds); });
+  }
+
+  return <Dialog open onOpenChange={(v) => { if (!busy && !v) close(); }}>
+    <DialogContent dir="rtl" className="max-h-[90vh] max-w-3xl overflow-y-auto">
+      <DialogHeader><DialogTitle>رصد جماعي — نفس المخالفة لعدة طلاب</DialogTitle></DialogHeader>
+      <div className="space-y-4">
+        <div className="grid gap-3 sm:grid-cols-2">
+          <div><Label>النظام</Label><Select value={system} onValueChange={(v) => { setSystem(v); setCategory(""); setManualCategory(""); }}><SelectTrigger className="mt-2"><SelectValue /></SelectTrigger><SelectContent>{violationSystems.map((s) => <SelectItem key={s} value={s}>{s}</SelectItem>)}</SelectContent></Select></div>
+          <div><Label>الدرجة</Label><Select value={String(degree)} onValueChange={(v) => { setDegree(Number(v)); setCategory(""); setManualCategory(""); }}><SelectTrigger className="mt-2"><SelectValue /></SelectTrigger><SelectContent>{[1,2,3,4,5,6,7].map((d) => <SelectItem key={d} value={String(d)}>{violationDegreeLabels[d]}</SelectItem>)}</SelectContent></Select></div>
+          <div className="sm:col-span-2"><Label>وصف السلوك</Label><Select value={category} onValueChange={setCategory}><SelectTrigger className="mt-2"><SelectValue placeholder={options.length ? "اختر وصف السلوك" : "لا توجد بنود لهذه الدرجة"} /></SelectTrigger><SelectContent>{options.map((t) => <SelectItem key={t.id} value={t.name}>{behaviorTypeLabel(t)}</SelectItem>)}</SelectContent></Select></div>
+          {degree === 1 && <div className="sm:col-span-2"><Label>أو اكتب وصف السلوك يدويًا</Label><Input className="mt-2" value={manualCategory} onChange={(e) => setManualCategory(e.target.value)} placeholder="اكتب وصف السلوك للدرجة الأولى" /></div>}
+          <div><Label>مرة التكرار</Label><Select value={String(occurrence)} onValueChange={(v) => setOccurrence(Number(v))}><SelectTrigger className="mt-2"><SelectValue /></SelectTrigger><SelectContent>{[1,2,3,4].map((o) => <SelectItem key={o} value={String(o)}>{occurrenceLabels[o]}</SelectItem>)}</SelectContent></Select></div>
+          <div><Label>رقم الحصة (اختياري)</Label><Select value={periodNumber == null ? "none" : String(periodNumber)} onValueChange={(v) => setPeriodNumber(v === "none" ? null : Number(v))}><SelectTrigger className="mt-2"><SelectValue placeholder="اختر الحصة" /></SelectTrigger><SelectContent><SelectItem value="none">بدون تحديد</SelectItem>{[1,2,3,4,5,6,7,8].map((p) => <SelectItem key={p} value={String(p)}>الحصة {p}</SelectItem>)}</SelectContent></Select></div>
+          <div><Label>التاريخ</Label><Input className="mt-2" type="date" value={date} onChange={(e) => setDate(e.target.value)} /></div>
+          <div className="sm:col-span-2"><Label>ملاحظات (تُطبق على جميع المحددين)</Label><Textarea className="mt-2" value={notes} onChange={(e) => setNotes(e.target.value)} /></div>
+        </div>
+
+        {requiredActions > 0 && <div className="rounded-xl border border-amber-500/40 bg-amber-500/5 p-3 text-xs">
+          {violationDegreeLabels[degree]} تتطلب {requiredActions} إجراءات من المعلم قبل التحويل لوكيل شؤون الطلاب. من لم تكتمل إجراءاته من الطلاب المحددين تُحفظ مخالفته لديك تلقائيًا حتى وإن اخترت الإرسال.
+        </div>}
+
+        <div className="grid gap-3 rounded-lg border p-3 sm:grid-cols-3">
+          <div><Label>الصف</Label><Select value={gradeId} onValueChange={(v) => { setGradeId(v); setClassId(""); }}><SelectTrigger className="mt-2"><SelectValue placeholder="كل الصفوف" /></SelectTrigger><SelectContent><SelectItem value="">الكل</SelectItem>{gradeOptions.map((g) => <SelectItem key={g.id} value={g.id}>{g.name}</SelectItem>)}</SelectContent></Select></div>
+          <div><Label>الفصل</Label><Select value={classId} onValueChange={setClassId}><SelectTrigger className="mt-2"><SelectValue placeholder="كل الفصول" /></SelectTrigger><SelectContent><SelectItem value="">الكل</SelectItem>{classOptions.map((c) => <SelectItem key={c.id} value={c.id}>{c.name}</SelectItem>)}</SelectContent></Select></div>
+          <div><Label>بحث</Label><Input className="mt-2" value={nameSearch} onChange={(e) => setNameSearch(e.target.value)} placeholder="اسم الطالب أو رقمه" /></div>
+        </div>
+        <div className="flex flex-wrap items-center gap-2">
+          <Button variant="outline" size="sm" onClick={() => setSelected(eligible.map((s) => s.id))}>تحديد الكل</Button>
+          <Button variant="outline" size="sm" onClick={() => setSelected([])}>إلغاء التحديد</Button>
+          <Badge variant="secondary">المحددون: {selected.length}</Badge>
+        </div>
+        <div className="grid max-h-72 gap-2 overflow-y-auto pe-1 sm:grid-cols-2">
+          {filteredStudents.map((s) => {
+            const sameDay = hasSameDay(s.id);
+            const save = saveStatus.get(s.id);
+            return <label key={s.id} className={`flex items-start gap-2 rounded-lg border p-2.5 text-sm ${sameDay ? "cursor-not-allowed border-amber-300 bg-amber-50 dark:bg-amber-950/20" : save?.state === "saved" ? "cursor-default border-emerald-400 bg-emerald-50 dark:bg-emerald-950/20" : save?.state === "failed" ? "cursor-pointer border-destructive bg-destructive/5" : `cursor-pointer ${selected.includes(s.id) ? "border-primary bg-primary/5" : ""}`}`}>
+              <input type="checkbox" className="mt-1 size-4" disabled={sameDay || save?.state === "saved"} checked={selected.includes(s.id)} onChange={() => toggle(s.id)} />
+              <span className="min-w-0 flex-1">
+                <span className="block truncate font-medium">{s.full_name}</span>
+                <span className="block text-xs text-muted-foreground">{s.student_number}{s.classes?.name ? ` — ${s.classes.name}` : ""}</span>
+                {sameDay && <span className="mt-1 block text-xs text-amber-700 dark:text-amber-400">سُجِّل له إجراء في هذا التاريخ</span>}
+                {save?.state === "failed" && save.message && <span className="mt-1 block text-xs text-destructive">{save.message}</span>}
+                {save?.state === "saved" && save.message && <span className="mt-1 block text-xs text-amber-700 dark:text-amber-400">{save.message}</span>}
+              </span>
+              {save?.state === "saving" && <Badge variant="secondary" className="shrink-0">جارٍ الحفظ...</Badge>}
+              {save?.state === "saved" && <Badge className="shrink-0 border-emerald-500 bg-emerald-600 text-white">تم الحفظ</Badge>}
+              {save?.state === "failed" && <Badge variant="destructive" className="shrink-0">تعذر الحفظ</Badge>}
+            </label>;
+          })}
+          {!filteredStudents.length && <p className="col-span-full p-4 text-center text-sm text-muted-foreground">لا يوجد طلاب مطابقون</p>}
+        </div>
+
+        {(() => { const failedIds = [...saveStatus.entries()].filter(([, v]) => v.state === "failed").map(([k]) => k);
+          return failedIds.length > 0 && <div className="flex flex-wrap items-center gap-2 rounded-lg border border-destructive/40 bg-destructive/5 p-3">
+            <Badge variant="destructive">تعذر حفظ {failedIds.length} سجل</Badge>
+            <p className="text-xs text-muted-foreground">بقيت محددة دون فقدان البيانات.</p>
+            <Button size="sm" variant="destructive" disabled={busy} onClick={() => void save(false, failedIds)}>{busy ? "جارٍ إعادة المحاولة..." : `إعادة محاولة الحفظ (${failedIds.length})`}</Button>
+          </div>; })()}
+
+        <div className="grid gap-2 sm:grid-cols-2">
+          <Button variant="outline" className="w-full" onClick={() => save(false)} disabled={busy || selected.length === 0}>{busy ? "جارٍ الحفظ..." : `حفظ لدى المعلم فقط (${selected.length})`}</Button>
+          <Button className="w-full" onClick={() => save(true)} disabled={busy || selected.length === 0}>{busy ? "جارٍ الإرسال..." : `إضافة وإرسال للوكيل (${selected.length})`}</Button>
+        </div>
+        <p className="text-xs text-muted-foreground">تُطبَّق القواعد نفسها على كل طالب: إجراء واحد في اليوم، واستكمال إجراءات الدرجة قبل إرساله للوكيل — ومن لم يستوفِ يُحفظ لديك تلقائيًا.</p>
+      </div>
+    </DialogContent>
+  </Dialog>;
 }
 
 function ViolationComposer({ userId, students, types, onSaved }: {
