@@ -397,6 +397,18 @@ export function BadgesView({ userId, roles }: { userId?: string | undefined; rol
               })}
             </div>
           </div>
+          {!quickBusy && (quickDoneIds.length > 0 || quickFailedIds.length > 0) && <div className="rounded-lg border bg-muted/40 p-3 text-sm">
+            <p className="font-bold">ملخص الرصد الجماعي</p>
+            <p className="mt-1 text-emerald-700 dark:text-emerald-400">تم الحفظ: {quickDoneIds.length} سجل</p>
+            {quickDoneIds.length > 0 && <p className="text-xs text-muted-foreground">{quickDoneIds.map((id) => studentName(id)).join(" · ")}</p>}
+            {quickFailedIds.length > 0 && <>
+              <p className="mt-2 text-destructive">تعذر الحفظ: {quickFailedIds.length} سجل</p>
+              <ul className="mt-1 list-inside list-disc text-xs text-muted-foreground">
+                {quickFailedIds.map((id) => <li key={id}>{studentName(id)} — {quickStatus[id]?.error ?? "خطأ غير معروف"}</li>)}
+              </ul>
+              <p className="mt-1 text-xs text-muted-foreground">إعادة المحاولة تشمل السجلات الفاشلة فقط ولا تُكرر الناجحة.</p>
+            </>}
+          </div>}
           <div className="flex flex-wrap gap-2">
             <Button disabled={quickBusy || !quickIds.length || !quickBadgeId || !quickReason.trim()} onClick={() => runQuickAward(quickIds)}>
               <Award className="size-4" /> منح الشارة لـ {quickIds.length} طالب
