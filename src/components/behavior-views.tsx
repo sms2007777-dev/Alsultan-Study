@@ -40,6 +40,7 @@ export function ViolationsView({ userId, canManage = false, roles = [] }: { user
   const records = useQuery({ queryKey: ["violation-records"], queryFn: getViolationRecords });
   const context = useQuery({ queryKey: ["school-context"], queryFn: getSchoolContext });
   const [open, setOpen] = useState(false);
+  const [bulkOpen, setBulkOpen] = useState(false);
   const [editId, setEditId] = useState<string | null>(null);
   const [editForm, setEditForm] = useState<{ category: string; description: string; severity: Severity; status: string; degree: number; deduction: number | null; system: string; occurrence: number; periodNumber: number | null }>({ category: "", description: "", severity: "medium", status: "open", degree: 1, deduction: null, system: violationSystems[0], occurrence: 1, periodNumber: null });
   const [editManual, setEditManual] = useState("");
