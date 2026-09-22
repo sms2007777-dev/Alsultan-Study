@@ -1,5 +1,5 @@
 import { notifyError, notifySuccess } from "@/lib/action-feedback";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { CalendarDays, Clock3, FileDown, FileSpreadsheet, Paperclip, Pencil, Plus, Printer, Repeat2, Search, ShieldCheck, Users } from "lucide-react";
 import { toast } from "sonner";
@@ -519,6 +519,9 @@ function QuickTab({ classes, students, grades, userId, onSaved, attendance, late
   // حالة حفظ كل طالب: جارٍ الحفظ / تم الحفظ / تعذر الحفظ مع سببه
   type SaveState = { state: "saving" | "saved" | "failed"; message?: string };
   const [saveStatus, setSaveStatus] = useState<Map<string, SaveState>>(new Map());
+
+  // مسح مؤشرات الحفظ القديمة عند تغيير الفصل أو التاريخ أو نوع الرصد
+  useEffect(() => { setSaveStatus(new Map()); }, [classId, date, kind, absenceType, lateType, period]);
 
   const classOptions = classes.filter((c) => !gradeId || c.grade_id === gradeId);
   const classStudents = students.filter((s) => s.class_id === classId && s.status === "active");
