@@ -116,7 +116,8 @@ export function BadgesView({ userId, roles }: { userId?: string | undefined; rol
     if (ok) notifySuccess(`${badge.icon} تم منح «${badge.title}» لـ ${ok} طالب`);
     if (failed) toast.error(`تعذر حفظ ${failed} سجل — استخدم إعادة المحاولة`);
   };
-  const quickFailedIds = Object.entries(quickStatus).filter(([, v]) => v.state === "error").map(([k]) => k);
+  const quickFailedIds: string[] = Object.entries(quickStatus).filter(([, v]) => v.state === "error").map(([k]) => k);
+  const quickDoneIds: string[] = Object.entries(quickStatus).filter(([, v]) => v.state === "done").map(([k]) => k);
 
   const grant = useMutation({
     mutationFn: async () => {
