@@ -1,7 +1,7 @@
 import { notifyError, notifySuccess } from "@/lib/action-feedback";
 import { useMemo, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { AlertTriangle, Award, Medal, Pencil, Plus, ShieldAlert, Sparkles, Trash2 } from "lucide-react";
+import { AlertTriangle, Award, Medal, Pencil, Plus, ShieldAlert, Sparkles, Trash2, Users } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -106,7 +106,7 @@ export function ViolationsView({ userId, canManage = false, roles = [] }: { user
   const pendingCount = (records.data ?? []).filter((r) => !r.is_cancelled && (r.status === "open" || !r.status)).length;
 
   if (records.isLoading) return <Loading />;
-  return <Module title="المخالفات" subtitle="تسجيل المخالفات حسب النظام والدرجة وسلوك الدليل ومرة التكرار" actions={<Button onClick={() => { setEditId(null); setOpen(true); }}><Plus /> تسجيل مخالفة</Button>}>
+  return <Module title="المخالفات" subtitle="تسجيل المخالفات حسب النظام والدرجة وسلوك الدليل ومرة التكرار" actions={<div className="flex flex-wrap gap-2"><Button variant="outline" onClick={() => setBulkOpen(true)}><Users /> رصد جماعي</Button><Button onClick={() => { setEditId(null); setOpen(true); }}><Plus /> تسجيل مخالفة</Button></div>}>
     <Tabs defaultValue={canRespond ? "inbox" : "records"} dir="rtl">
       <TabsList className="flex h-auto flex-wrap">{canRespond && <TabsTrigger value="inbox">الواردة للوكيل{pendingCount ? ` (${pendingCount})` : ""}</TabsTrigger>}<TabsTrigger value="records">السجلات</TabsTrigger><TabsTrigger value="types">أنواع المخالفات</TabsTrigger></TabsList>
       {canRespond && <TabsContent value="inbox"><ViolationInbox records={(records.data ?? []).filter((r) => !r.is_cancelled && (r as { sent_to_vice?: boolean | null }).sent_to_vice !== false)} studentName={studentName} userId={userId} onSaved={invalidate} /></TabsContent>}
