@@ -212,7 +212,10 @@ export function BadgesView({ userId, roles }: { userId?: string | undefined; rol
 
   if (query.isLoading) return <Loading />;
 
-  return <Module title="🏅 الشارات" subtitle="منح الشارات التحفيزية للطلاب وإدارتها واحتساب نقاطها تلقائيًا">
+  return <Module title="🏅 الشارات" subtitle="منح الشارات التحفيزية للطلاب وإدارتها واحتساب نقاطها تلقائيًا"
+    actions={quickEnabled && quickBadges.length
+      ? <Button size="sm" onClick={() => { setQuickOpen(true); setQuickIds([]); setQuickStatus({}); }}><Sparkles className="size-4" /> رصد سريع للشارات</Button>
+      : undefined}>
     {celebrate && <div className="mb-5 animate-in fade-in slide-in-from-top-2 rounded-lg border border-primary bg-primary/10 p-4 text-center text-lg font-black text-primary">🎉 {celebrate} 🎉</div>}
     <Tabs defaultValue="grant">
       <TabsList className="mb-5 flex-wrap">
