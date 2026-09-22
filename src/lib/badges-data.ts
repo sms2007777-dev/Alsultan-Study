@@ -5,6 +5,7 @@ import { sortGradeNames } from "@/lib/school-data";
 export type BadgeRow = {
   id: string; title: string; description: string | null; icon: string; color: string;
   points: number; is_active: boolean; is_repeatable: boolean; display_order: number;
+  quick_award_enabled?: boolean;
 };
 
 export type StudentBadgeRow = {
