@@ -669,6 +669,12 @@ function QuickTab({ classes, students, grades, userId, onSaved, attendance, late
         })}
       </div>
 
+      {(() => { const failedIds = [...saveStatus.entries()].filter(([, v]) => v.state === "failed").map(([k]) => k);
+        return failedIds.length > 0 && <div className="flex flex-wrap items-center gap-2 rounded-lg border border-destructive/40 bg-destructive/5 p-3">
+          <Badge variant="destructive">تعذر حفظ {failedIds.length} سجل</Badge>
+          <p className="text-xs text-muted-foreground">بقيت محددة دون فقدان البيانات — أعد المحاولة الآن.</p>
+          <Button size="sm" variant="destructive" disabled={busy} onClick={() => void submit(failedIds)}>{busy ? "جارٍ إعادة المحاولة..." : `إعادة محاولة الحفظ (${failedIds.length})`}</Button>
+        </div>; })()}
       <Button className="w-full sm:w-auto" onClick={() => setConfirming(true)} disabled={busy || selected.length === 0}>{busy ? "جارٍ الحفظ..." : `تأكيد ${kind === "absence" ? "الغياب" : "التأخر"} للمحددين (${selected.length})`}</Button>
 
       <Dialog open={confirming} onOpenChange={(open) => { if (!busy) setConfirming(open); }}>
