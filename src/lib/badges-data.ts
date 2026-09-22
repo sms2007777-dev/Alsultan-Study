@@ -143,6 +143,8 @@ export async function getBadgeData() {
     violations: violations.data ?? [],
     periodAbsences: periodAbsences.data ?? [],
     deductViolations: settings.data?.deduct_violations_from_points ?? true,
+    settingsId: (settings.data as { id?: string } | null)?.id ?? null,
+    quickBadgeEnabled: (settings.data as { quick_badge_enabled?: boolean } | null)?.quick_badge_enabled ?? true,
   };
 }
 
