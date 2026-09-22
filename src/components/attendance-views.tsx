@@ -651,15 +651,20 @@ function QuickTab({ classes, students, grades, userId, onSaved, attendance, late
         {classStudents.map((s) => {
           const recorded = existing.get(s.id);
           const other = otherKinds.get(s.id);
-          return <label key={s.id} className={`flex items-start gap-3 rounded-lg border p-3 text-sm ${recorded ? "cursor-not-allowed border-amber-300 bg-amber-50 dark:bg-amber-950/20" : `cursor-pointer ${selected.includes(s.id) ? "border-primary bg-primary/5" : ""}`}`}>
-            <input type="checkbox" className="mt-1 size-4" disabled={!!recorded} checked={selected.includes(s.id)} onChange={() => toggle(s.id)} />
+          const save = saveStatus.get(s.id);
+          return <label key={s.id} className={`flex items-start gap-3 rounded-lg border p-3 text-sm ${recorded ? "cursor-not-allowed border-amber-300 bg-amber-50 dark:bg-amber-950/20" : save?.state === "saved" ? "cursor-default border-emerald-400 bg-emerald-50 dark:bg-emerald-950/20" : save?.state === "failed" ? "cursor-pointer border-destructive bg-destructive/5" : `cursor-pointer ${selected.includes(s.id) ? "border-primary bg-primary/5" : ""}`}`}>
+            <input type="checkbox" className="mt-1 size-4" disabled={!!recorded || save?.state === "saved"} checked={selected.includes(s.id)} onChange={() => toggle(s.id)} />
             <span className="min-w-0 flex-1">
               <span className="block truncate font-medium">{s.full_name}</span>
               <span className="block text-xs text-muted-foreground">{s.student_number}</span>
               {recorded && <span className="mt-1 block text-xs text-amber-700 dark:text-amber-400">سجّله: {recorded.by}</span>}
               {!recorded && other && <span className="mt-1 block text-xs text-muted-foreground">مسجّل مسبقًا: {other.label} — {other.by}</span>}
+              {save?.state === "failed" && save.message && <span className="mt-1 block text-xs text-destructive">{save.message}</span>}
             </span>
             {recorded && <Badge variant="outline" className="shrink-0 border-amber-400 text-amber-700 dark:text-amber-400">{recorded.label}</Badge>}
+            {!recorded && save?.state === "saving" && <Badge variant="secondary" className="shrink-0">جارٍ الحفظ...</Badge>}
+            {!recorded && save?.state === "saved" && <Badge className="shrink-0 border-emerald-500 bg-emerald-600 text-white">تم الحفظ</Badge>}
+            {!recorded && save?.state === "failed" && <Badge variant="destructive" className="shrink-0">تعذر الحفظ</Badge>}
           </label>;
         })}
       </div>
