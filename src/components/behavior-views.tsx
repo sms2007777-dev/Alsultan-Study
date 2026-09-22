@@ -201,7 +201,7 @@ function ViolationBulkDialog({ userId, students, types, onSaved, close }: {
   const [notes, setNotes] = useState("");
   const [selected, setSelected] = useState<string[]>([]);
   const [busy, setBusy] = useState(false);
-  type SaveState = { state: "saving" | "saved" | "failed"; message?: string };
+  type SaveState = { state: "saving" | "saved" | "failed"; message?: string | undefined };
   const [saveStatus, setSaveStatus] = useState<Map<string, SaveState>>(new Map());
 
   const priorRecords = useQuery({ queryKey: ["violation-records"], queryFn: getViolationRecords });
