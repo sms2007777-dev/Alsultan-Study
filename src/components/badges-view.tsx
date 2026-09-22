@@ -70,6 +70,54 @@ export function BadgesView({ userId, roles }: { userId?: string | undefined; rol
   const [editing, setEditing] = useState<Partial<BadgeRow> | null>(null);
   const [rule, setRule] = useState<Record<string, unknown> | null>(null);
 
+  // ===== الرصد السريع للشارات =====
+  const quickEnabled = data?.quickBadgeEnabled ?? true;
+  const quickBadges = useMemo(() => (data?.badges ?? []).filter((b) => b.is_active && (b.quick_award_enabled ?? true)), [data?.badges]);
+  const [quickOpen, setQuickOpen] = useState(false);
+  const [quickGrade, setQuickGrade] = useState("all");
+  const [quickClass, setQuickClass] = useState("all");
+  const [quickSearch, setQuickSearch] = useState("");
+  const [quickBadgeId, setQuickBadgeId] = useState("");
+  const [quickReason, setQuickReason] = useState("");
+  const [quickIds, setQuickIds] = useState<string[]>([]);
+  const [quickBusy, setQuickBusy] = useState(false);
+  const [quickStatus, setQuickStatus] = useState<Record<string, { state: "saving" | "done" | "error"; error?: string }>>({});
+
+  const quickClassOptions = useMemo(() => (data?.classes ?? []).filter((c) => quickGrade === "all" || c.grade_id === quickGrade), [data?.classes, quickGrade]);
+  const quickStudents = useMemo(() => students.filter((s) => {
+    const cls = s.class_id ? classById.get(s.class_id) : undefined;
+    if (quickGrade !== "all" && cls?.grade_id !== quickGrade) return false;
+    if (quickClass !== "all" && s.class_id !== quickClass) return false;
+    if (quickSearch && !s.full_name.includes(quickSearch) && !(s.student_number ?? "").includes(quickSearch)) return false;
+    return true;
+  }), [students, quickGrade, quickClass, quickSearch, classById]);
+
+  const runQuickAward = async (ids: string[]) => {
+    const badge = quickBadges.find((b) => b.id === quickBadgeId);
+    if (!badge) { toast.error("اختر الشارة"); return; }
+    if (!quickReason.trim()) { toast.error("سبب المنح إلزامي"); return; }
+    if (!userId) { toast.error("يجب تسجيل الدخول"); return; }
+    if (!ids.length) { toast.error("حدد طالبًا واحدًا على الأقل"); return; }
+    setQuickBusy(true);
+    let ok = 0; let failed = 0;
+    for (const id of ids) {
+      setQuickStatus((p) => ({ ...p, [id]: { state: "saving" } }));
+      try {
+        await awardBadge({ studentId: id, badge, reason: quickReason, userId });
+        setQuickStatus((p) => ({ ...p, [id]: { state: "done" } }));
+        ok++;
+      } catch (e) {
+        setQuickStatus((p) => ({ ...p, [id]: { state: "error", error: (e as Error).message } }));
+        failed++;
+      }
+    }
+    setQuickBusy(false);
+    refresh();
+    if (ok) notifySuccess(`${badge.icon} تم منح «${badge.title}» لـ ${ok} طالب`);
+    if (failed) toast.error(`تعذر حفظ ${failed} سجل — استخدم إعادة المحاولة`);
+  };
+  const quickFailedIds = Object.entries(quickStatus).filter(([, v]) => v.state === "error").map(([k]) => k);
+
   const grant = useMutation({
     mutationFn: async () => {
       const badge = data?.badges.find((b) => b.id === badgeId);
