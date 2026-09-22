@@ -223,6 +223,7 @@ export function BadgesView({ userId, roles }: { userId?: string | undefined; rol
         <TabsTrigger value="records">سجل الشارات</TabsTrigger>
         {canManage && <TabsTrigger value="catalog">إدارة الشارات</TabsTrigger>}
         {canManage && <TabsTrigger value="rules">القواعد التلقائية</TabsTrigger>}
+        {canManage && <TabsTrigger value="quick-settings"><Settings2 className="ml-1 size-4" /> إعدادات الرصد السريع</TabsTrigger>}
       </TabsList>
 
       <TabsContent value="grant">
