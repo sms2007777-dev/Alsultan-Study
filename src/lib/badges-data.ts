@@ -45,6 +45,31 @@ export async function setBadgeActive(id: string, active: boolean) {
   if (error) throw error;
 }
 
+/** إتاحة/إيقاف شارة معيّنة في الرصد السريع */
+export async function setBadgeQuickAward(id: string, enabled: boolean) {
+  const { error } = await supabase.from("badges").update({ quick_award_enabled: enabled } as never).eq("id", id);
+  if (error) throw error;
+}
+
+/** تشغيل/إيقاف الرصد السريع للشارات بالكامل */
+export async function setQuickBadgeEnabled(settingsId: string, enabled: boolean) {
+  const { error } = await supabase.from("motivation_settings").update({ quick_badge_enabled: enabled } as never).eq("id", settingsId);
+  if (error) throw error;
+}
+
+/** رصد سريع: منح شارة واحدة لعدة طلاب دفعة واحدة */
+export async function awardBadgeBulk(input: { studentIds: string[]; badge: BadgeRow; reason: string; userId: string }) {
+  const results: { studentId: string; ok: boolean; error?: string }[] = [];
+  for (const studentId of input.studentIds) {
+    const { error } = await supabase.from("student_badges").insert({
+      student_id: studentId, badge_id: input.badge.id, badge_title: input.badge.title, badge_icon: input.badge.icon,
+      reason: input.reason.trim() || null, points_granted: input.badge.points, awarded_by: input.userId,
+    });
+    results.push(error ? { studentId, ok: false, error: error.message } : { studentId, ok: true });
+  }
+  return results;
+}
+
 export async function getAutoRules() {
   const { data, error } = await supabase.from("badge_automatic_rules").select("*").order("display_order").order("threshold_points");
   if (error) throw error;
