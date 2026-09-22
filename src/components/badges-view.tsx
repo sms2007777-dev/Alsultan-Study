@@ -331,7 +331,81 @@ export function BadgesView({ userId, roles }: { userId?: string | undefined; rol
           ])}
         />
       </TabsContent>}
+      {canManage && <TabsContent value="quick-settings">
+        <div className="mb-5 flex flex-wrap items-center gap-3 rounded-lg border bg-card p-4">
+          <Switch checked={quickEnabled} disabled={!data?.settingsId} onCheckedChange={(v) => {
+            if (!data?.settingsId) { toast.error("تعذر الوصول لإعدادات التحفيز"); return; }
+            setQuickBadgeEnabled(data.settingsId, v).then(() => { notifySuccess(v ? "تم تفعيل الرصد السريع للشارات" : "تم إيقاف الرصد السريع للشارات"); refresh(); }).catch(() => toast.error("تعذر التحديث"));
+          }} />
+          <div><p className="font-bold">تفعيل الرصد السريع للشارات</p><p className="text-xs text-muted-foreground">عند الإيقاف يختفي زر «رصد سريع للشارات» لجميع المستخدمين.</p></div>
+        </div>
+        <p className="mb-3 text-sm text-muted-foreground">حدد الشارات المتاحة في الرصد السريع — الشارات الموقفة تبقى متاحة في المنح الفردي.</p>
+        <DataTable
+          headers={["الشارة", "النقاط", "مفعّلة", "متاحة في الرصد السريع"]}
+          rows={(data?.badges ?? []).map((b) => [
+            `${b.icon} ${b.title}`, b.points, b.is_active ? "نعم" : "لا",
+            <Switch checked={b.quick_award_enabled ?? true} onCheckedChange={(v) => setBadgeQuickAward(b.id, v).then(refresh).catch(() => toast.error("تعذر التحديث"))} />,
+          ])}
+        />
+      </TabsContent>}
     </Tabs>
+
+    <Dialog open={quickOpen} onOpenChange={(open) => { if (!open && !quickBusy) setQuickOpen(false); }}>
+      <DialogContent dir="rtl" className="max-h-[90vh] max-w-3xl overflow-y-auto">
+        <DialogHeader><DialogTitle><Sparkles className="inline size-4" /> رصد سريع للشارات</DialogTitle></DialogHeader>
+        <div className="grid gap-3">
+          <div className="grid gap-3 sm:grid-cols-2">
+            <div><Label>الشارة <span className="text-destructive">*</span></Label>
+              <Select value={quickBadgeId} onValueChange={setQuickBadgeId}>
+                <SelectTrigger className="mt-2"><SelectValue placeholder="اختر الشارة" /></SelectTrigger>
+                <SelectContent>{quickBadges.map((b) => <SelectItem key={b.id} value={b.id}>{b.icon} {b.title} — {b.points} نقطة</SelectItem>)}</SelectContent>
+              </Select>
+            </div>
+            <div><Label>بحث عن طالب</Label><SearchField className="mt-2" value={quickSearch} onChange={setQuickSearch} placeholder="اسم الطالب أو رقمه" /></div>
+            <div><Label>الصف</Label>
+              <Select value={quickGrade} onValueChange={(v) => { setQuickGrade(v); setQuickClass("all"); }}>
+                <SelectTrigger className="mt-2"><SelectValue /></SelectTrigger>
+                <SelectContent><SelectItem value="all">كل الصفوف</SelectItem>{grades.map((g) => <SelectItem key={g.id} value={g.id}>{g.name}</SelectItem>)}</SelectContent>
+              </Select>
+            </div>
+            <div><Label>الفصل</Label>
+              <Select value={quickClass} onValueChange={setQuickClass}>
+                <SelectTrigger className="mt-2"><SelectValue /></SelectTrigger>
+                <SelectContent><SelectItem value="all">كل الفصول</SelectItem>{quickClassOptions.map((c) => <SelectItem key={c.id} value={c.id}>{c.name}</SelectItem>)}</SelectContent>
+              </Select>
+            </div>
+          </div>
+          <div><Label>سبب المنح <span className="text-destructive">*</span></Label><Textarea className="mt-2" value={quickReason} onChange={(e) => setQuickReason(e.target.value)} placeholder="الموقف أو السبب المشترك للطلاب المحددين" /></div>
+          <div className="flex flex-wrap items-center gap-2">
+            <Button size="sm" variant="outline" onClick={() => setQuickIds(quickStudents.map((s) => s.id))}>تحديد الكل ({quickStudents.length})</Button>
+            <Button size="sm" variant="outline" onClick={() => setQuickIds([])}>مسح التحديد</Button>
+            <span className="text-sm text-muted-foreground">المحدد: {quickIds.length}</span>
+          </div>
+          <div className="max-h-72 overflow-y-auto rounded-lg border p-2">
+            {quickStudents.length === 0 && <p className="p-3 text-sm text-muted-foreground">لا توجد نتائج مطابقة.</p>}
+            <div className="grid gap-2 sm:grid-cols-2">
+              {quickStudents.map((s) => {
+                const st = quickStatus[s.id];
+                const checked = quickIds.includes(s.id);
+                return <label key={s.id} className={`flex cursor-pointer items-center gap-2 rounded-md border p-2 text-sm ${checked ? "border-primary bg-primary/5" : ""}`}>
+                  <input type="checkbox" checked={checked} disabled={quickBusy} onChange={(e) => setQuickIds((p) => e.target.checked ? [...p, s.id] : p.filter((x) => x !== s.id))} />
+                  <span className="min-w-0 flex-1 break-words">{s.full_name} <span className="text-xs text-muted-foreground">— {className(s.class_id)}</span></span>
+                  {st?.state === "saving" && <Badge variant="secondary">جارٍ الحفظ</Badge>}
+                  {st?.state === "done" && <Badge>تم الحفظ</Badge>}
+                  {st?.state === "error" && <Badge variant="destructive" title={st.error ?? ""}>تعذر الحفظ</Badge>}
+                </label>;
+              })}
+            </div>
+          </div>
+          <div className="flex flex-wrap gap-2">
+            <Button disabled={quickBusy || !quickIds.length || !quickBadgeId || !quickReason.trim()} onClick={() => runQuickAward(quickIds)}>
+              <Award className="size-4" /> منح الشارة لـ {quickIds.length} طالب
+            </Button>
+            {quickFailedIds.length > 0 && <Button variant="outline" disabled={quickBusy} onClick={() => runQuickAward(quickFailedIds)}>إعادة محاولة الحفظ ({quickFailedIds.length})</Button>}
+          </div>
+        </div>
+      </DialogContent>
+    </Dialog>
 
     <Dialog open={!!revoking} onOpenChange={(open) => { if (!open) { setRevoking(null); setRevokeReason(""); } }}>
       <DialogContent dir="rtl"><DialogHeader><DialogTitle>إلغاء الشارة</DialogTitle></DialogHeader>
