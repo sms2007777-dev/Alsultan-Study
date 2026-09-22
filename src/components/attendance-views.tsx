@@ -516,6 +516,9 @@ function QuickTab({ classes, students, grades, userId, onSaved, attendance, late
   const [selected, setSelected] = useState<string[]>([]);
   const [busy, setBusy] = useState(false);
   const [confirming, setConfirming] = useState(false);
+  // حالة حفظ كل طالب: جارٍ الحفظ / تم الحفظ / تعذر الحفظ مع سببه
+  type SaveState = { state: "saving" | "saved" | "failed"; message?: string };
+  const [saveStatus, setSaveStatus] = useState<Map<string, SaveState>>(new Map());
 
   const classOptions = classes.filter((c) => !gradeId || c.grade_id === gradeId);
   const classStudents = students.filter((s) => s.class_id === classId && s.status === "active");
