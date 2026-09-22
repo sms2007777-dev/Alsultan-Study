@@ -1,5 +1,5 @@
 import { notifyError, notifySuccess } from "@/lib/action-feedback";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { CalendarDays, Clock3, FileDown, FileSpreadsheet, Paperclip, Pencil, Plus, Printer, Repeat2, Search, ShieldCheck, Users } from "lucide-react";
 import { toast } from "sonner";
@@ -516,6 +516,12 @@ function QuickTab({ classes, students, grades, userId, onSaved, attendance, late
   const [selected, setSelected] = useState<string[]>([]);
   const [busy, setBusy] = useState(false);
   const [confirming, setConfirming] = useState(false);
+  // حالة حفظ كل طالب: جارٍ الحفظ / تم الحفظ / تعذر الحفظ مع سببه
+  type SaveState = { state: "saving" | "saved" | "failed"; message?: string };
+  const [saveStatus, setSaveStatus] = useState<Map<string, SaveState>>(new Map());
+
+  // مسح مؤشرات الحفظ القديمة عند تغيير الفصل أو التاريخ أو نوع الرصد
+  useEffect(() => { setSaveStatus(new Map()); }, [classId, date, kind, absenceType, lateType, period]);
 
   const classOptions = classes.filter((c) => !gradeId || c.grade_id === gradeId);
   const classStudents = students.filter((s) => s.class_id === classId && s.status === "active");
@@ -563,15 +569,18 @@ function QuickTab({ classes, students, grades, userId, onSaved, attendance, late
   const dayRows = dayRecords.sort((a, b) => a.className.localeCompare(b.className, "ar"));
 
 
-  async function submit() {
-    if (!classId || selected.length === 0) { toast.error("اختر الفصل وحدد الطلاب"); return; }
+  async function submit(ids?: string[]) {
+    const targets = ids ?? selected;
+    if (!classId || targets.length === 0) { toast.error("اختر الفصل وحدد الطلاب"); return; }
     // نقرأ هوية المستخدم من الجلسة إن لم تكن بيانات الحساب قد اكتملت بعد
     const actorId = await resolveCurrentUserId(userId);
     if (!actorId) { toast.error("انتهت الجلسة، سجّل الدخول مرة أخرى"); return; }
     setBusy(true);
+    setSaveStatus((prev) => { const next = new Map(prev); for (const id of targets) next.set(id, { state: "saving" }); return next; });
     let done = 0;
+    const failedIds: string[] = [];
     const failures: string[] = [];
-    for (const studentId of selected) {
+    for (const studentId of targets) {
       try {
         if (kind === "absence") {
           await saveAttendance({ studentId, classId, status: excused ? "excused" : "absent", reason: notes, userId: actorId, date, absenceType, periodNumber: absenceType === "period" ? period : null, deduction });
@@ -579,10 +588,17 @@ function QuickTab({ classes, students, grades, userId, onSaved, attendance, late
           await saveLateness({ studentId, classId, minutes, reason: notes, userId: actorId, date, lateType, periodNumber: lateType === "class" ? period : null, excused, deduction });
         }
         done += 1;
-      } catch (error) { failures.push(error instanceof Error ? error.message : "تعذر الحفظ"); }
+        setSaveStatus((prev) => new Map(prev).set(studentId, { state: "saved" }));
+      } catch (error) {
+        const message = error instanceof Error ? error.message : "تعذر الحفظ";
+        failedIds.push(studentId);
+        failures.push(message);
+        setSaveStatus((prev) => new Map(prev).set(studentId, { state: "failed", message }));
+      }
     }
     setBusy(false);
-    setSelected([]);
+    // نبقي الطلاب المتعذر حفظهم محددين لإعادة المحاولة دون فقدان البيانات، ونزيل من نجح حفظه
+    setSelected(failedIds);
     if (done) {
       notifySuccess(kind === "absence" ? "تم تسجيل الغياب بنجاح" : "تم تسجيل التأخر بنجاح", [
         { label: "عدد الطلاب", value: done },
@@ -591,7 +607,8 @@ function QuickTab({ classes, students, grades, userId, onSaved, attendance, late
         { label: "تعذر حفظه", value: failures.length || null },
       ]);
       onSaved();
-    } else notifyError("تعذر حفظ السجلات", failures[0], () => { void submit(); });
+    }
+    if (failedIds.length) notifyError(`تعذر حفظ ${failedIds.length} سجل — بقيت محددة لإعادة المحاولة`, failures[0], () => { void submit(failedIds); });
   }
 
   return <div className="space-y-5">
@@ -637,19 +654,30 @@ function QuickTab({ classes, students, grades, userId, onSaved, attendance, late
         {classStudents.map((s) => {
           const recorded = existing.get(s.id);
           const other = otherKinds.get(s.id);
-          return <label key={s.id} className={`flex items-start gap-3 rounded-lg border p-3 text-sm ${recorded ? "cursor-not-allowed border-amber-300 bg-amber-50 dark:bg-amber-950/20" : `cursor-pointer ${selected.includes(s.id) ? "border-primary bg-primary/5" : ""}`}`}>
-            <input type="checkbox" className="mt-1 size-4" disabled={!!recorded} checked={selected.includes(s.id)} onChange={() => toggle(s.id)} />
+          const save = saveStatus.get(s.id);
+          return <label key={s.id} className={`flex items-start gap-3 rounded-lg border p-3 text-sm ${recorded ? "cursor-not-allowed border-amber-300 bg-amber-50 dark:bg-amber-950/20" : save?.state === "saved" ? "cursor-default border-emerald-400 bg-emerald-50 dark:bg-emerald-950/20" : save?.state === "failed" ? "cursor-pointer border-destructive bg-destructive/5" : `cursor-pointer ${selected.includes(s.id) ? "border-primary bg-primary/5" : ""}`}`}>
+            <input type="checkbox" className="mt-1 size-4" disabled={!!recorded || save?.state === "saved"} checked={selected.includes(s.id)} onChange={() => toggle(s.id)} />
             <span className="min-w-0 flex-1">
               <span className="block truncate font-medium">{s.full_name}</span>
               <span className="block text-xs text-muted-foreground">{s.student_number}</span>
               {recorded && <span className="mt-1 block text-xs text-amber-700 dark:text-amber-400">سجّله: {recorded.by}</span>}
               {!recorded && other && <span className="mt-1 block text-xs text-muted-foreground">مسجّل مسبقًا: {other.label} — {other.by}</span>}
+              {save?.state === "failed" && save.message && <span className="mt-1 block text-xs text-destructive">{save.message}</span>}
             </span>
             {recorded && <Badge variant="outline" className="shrink-0 border-amber-400 text-amber-700 dark:text-amber-400">{recorded.label}</Badge>}
+            {!recorded && save?.state === "saving" && <Badge variant="secondary" className="shrink-0">جارٍ الحفظ...</Badge>}
+            {!recorded && save?.state === "saved" && <Badge className="shrink-0 border-emerald-500 bg-emerald-600 text-white">تم الحفظ</Badge>}
+            {!recorded && save?.state === "failed" && <Badge variant="destructive" className="shrink-0">تعذر الحفظ</Badge>}
           </label>;
         })}
       </div>
 
+      {(() => { const failedIds = [...saveStatus.entries()].filter(([, v]) => v.state === "failed").map(([k]) => k);
+        return failedIds.length > 0 && <div className="flex flex-wrap items-center gap-2 rounded-lg border border-destructive/40 bg-destructive/5 p-3">
+          <Badge variant="destructive">تعذر حفظ {failedIds.length} سجل</Badge>
+          <p className="text-xs text-muted-foreground">بقيت محددة دون فقدان البيانات — أعد المحاولة الآن.</p>
+          <Button size="sm" variant="destructive" disabled={busy} onClick={() => void submit(failedIds)}>{busy ? "جارٍ إعادة المحاولة..." : `إعادة محاولة الحفظ (${failedIds.length})`}</Button>
+        </div>; })()}
       <Button className="w-full sm:w-auto" onClick={() => setConfirming(true)} disabled={busy || selected.length === 0}>{busy ? "جارٍ الحفظ..." : `تأكيد ${kind === "absence" ? "الغياب" : "التأخر"} للمحددين (${selected.length})`}</Button>
 
       <Dialog open={confirming} onOpenChange={(open) => { if (!busy) setConfirming(open); }}>

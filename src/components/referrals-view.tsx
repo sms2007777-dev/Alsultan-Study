@@ -37,7 +37,9 @@ export function ReferralsView({ userId, role, roles }: { userId?: string; role?:
   },[query.data,gradeFilter,classFilter]);
   const rows=useMemo(()=>{
     let all=query.data??[];
-    if(filter==="auto_absence") all=all.filter(isAutoAbsenceCase);
+    if(filter==="absence") all=all.filter(c=>c.case_type==="absence"||isAutoAbsenceCase(c));
+    else if(filter==="violations") all=all.filter(c=>c.case_type==="behavior_violation"||c.case_type==="other");
+    else if(filter==="lateness") all=all.filter(c=>c.case_type==="morning_lateness"||c.case_type==="class_lateness");
     else if(filter!=="all") all=filter==="open"?all.filter(c=>!["resolved","closed"].includes(c.status)):all.filter(c=>c.status===filter);
     if(gradeFilter!=="all") all=all.filter(c=>c.students?.classes?.grade_id===gradeFilter);
     if(classFilter!=="all") all=all.filter(c=>c.students?.classes?.id===classFilter);
@@ -56,7 +58,7 @@ export function ReferralsView({ userId, role, roles }: { userId?: string; role?:
       <div className="sm:col-span-2"><Label>البحث بالطالب أو الفصل</Label><SearchField className="mt-2" value={studentSearch} onChange={setStudentSearch} placeholder="اكتب اسم الطالب أو الفصل"/></div>
       {(gradeFilter!=="all"||classFilter!=="all"||fromDate||toDate)&&<div className="flex items-end"><Button variant="outline" size="sm" onClick={()=>{setGradeFilter("all");setClassFilter("all");setFromDate("");setToDate("");}}><RotateCcw className="size-4"/>مسح التصفية</Button></div>}
     </div>
-    <Tabs value={filter} onValueChange={setFilter} dir="rtl" className="mb-5"><TabsList className="flex h-auto flex-wrap"><TabsTrigger value="all">الكل</TabsTrigger><TabsTrigger value="auto_absence">🚨 إحالات الغياب</TabsTrigger><TabsTrigger value="open">المفتوحة</TabsTrigger><TabsTrigger value="with_vice_principal">لدى الوكيل</TabsTrigger><TabsTrigger value="with_counselor">لدى الموجه</TabsTrigger><TabsTrigger value="returned_for_completion">معادة</TabsTrigger><TabsTrigger value="resolved">معالجة</TabsTrigger><TabsTrigger value="closed">مغلقة</TabsTrigger></TabsList></Tabs>
+    <Tabs value={filter} onValueChange={setFilter} dir="rtl" className="mb-5"><TabsList className="flex h-auto flex-wrap"><TabsTrigger value="all">الكل</TabsTrigger><TabsTrigger value="absence">🚨 إحالات الغياب</TabsTrigger><TabsTrigger value="violations">⚠️ إحالات المخالفات</TabsTrigger><TabsTrigger value="lateness">⏰ إحالات التأخر</TabsTrigger><TabsTrigger value="open">المفتوحة</TabsTrigger><TabsTrigger value="with_vice_principal">لدى الوكيل</TabsTrigger><TabsTrigger value="with_counselor">لدى الموجه</TabsTrigger><TabsTrigger value="returned_for_completion">معادة</TabsTrigger><TabsTrigger value="resolved">معالجة</TabsTrigger><TabsTrigger value="closed">مغلقة</TabsTrigger></TabsList></Tabs>
     <div className="grid gap-3">{rows.map(c=><button type="button" key={c.id} onClick={()=>setSelected(c)} className="grid gap-3 rounded-lg border bg-card p-4 text-right transition hover:border-primary md:grid-cols-[1fr_auto] md:items-center"><div><div className="flex flex-wrap items-center gap-2"><p className="font-bold">{c.title}</p><Badge variant="outline">{typeLabels[c.case_type]??c.case_type}</Badge>{isAutoAbsenceCase(c)&&<Badge variant="destructive">تلقائية — النظام</Badge>}</div><p className="mt-1 text-sm text-muted-foreground">{c.students?.full_name} · {c.students?.classes?.grades?.name} / {c.students?.classes?.name} · {formatDate(c.occurred_at)} · <span className="font-medium text-foreground">المعلم المدخل: {c.referrer?.full_name??"النظام"}</span></p><p className="mt-2 line-clamp-2 text-sm">{c.problem_details}</p></div><Badge>{statusLabels[c.status]}</Badge></button>)}{!rows.length&&<Empty title="لا توجد إحالات" subtitle="لا توجد حالات مطابقة للتصفية الحالية."/>}</div>
     {selected&&<ReferralDialog item={selected} {...(userId?{userId}:{})} {...(role?{role}:{})} roles={roles&&roles.length?roles:role?[role]:[]} close={()=>setSelected(null)}/>}
   </Module>;
