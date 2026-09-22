@@ -1,0 +1,2 @@
+ALTER TABLE public.motivation_settings ADD COLUMN IF NOT EXISTS quick_badge_enabled boolean NOT NULL DEFAULT true;
+ALTER TABLE public.badges ADD COLUMN IF NOT EXISTS quick_award_enabled boolean NOT NULL DEFAULT true;

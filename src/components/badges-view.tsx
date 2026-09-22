@@ -1,7 +1,7 @@
 import { notifySuccess } from "@/lib/action-feedback";
 import { useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Award, Medal, Pencil, Plus, Undo2, X } from "lucide-react";
+import { Award, Medal, Pencil, Plus, Settings2, Sparkles, Undo2, X } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -16,7 +16,8 @@ import { DataTable, Loading, Module, SearchField, formatDate } from "@/component
 import { getMyAssignedClasses } from "@/lib/people-data";
 import { sortGradeNames } from "@/lib/school-data";
 import {
-  awardBadge, deleteAutoRule, getBadgeData, revokeBadge, saveAutoRule, saveBadge, setBadgeActive, updateStudentBadge,
+  awardBadge, deleteAutoRule, getBadgeData, revokeBadge, saveAutoRule, saveBadge, setBadgeActive,
+  setBadgeQuickAward, setQuickBadgeEnabled, updateStudentBadge,
   type BadgeRow, type StudentBadgeRow,
 } from "@/lib/badges-data";
 
@@ -68,6 +69,55 @@ export function BadgesView({ userId, roles }: { userId?: string | undefined; rol
   const [awardReason, setAwardReason] = useState("");
   const [editing, setEditing] = useState<Partial<BadgeRow> | null>(null);
   const [rule, setRule] = useState<Record<string, unknown> | null>(null);
+
+  // ===== الرصد السريع للشارات =====
+  const quickEnabled = data?.quickBadgeEnabled ?? true;
+  const quickBadges = useMemo(() => (data?.badges ?? []).filter((b) => b.is_active && (b.quick_award_enabled ?? true)), [data?.badges]);
+  const [quickOpen, setQuickOpen] = useState(false);
+  const [quickGrade, setQuickGrade] = useState("all");
+  const [quickClass, setQuickClass] = useState("all");
+  const [quickSearch, setQuickSearch] = useState("");
+  const [quickBadgeId, setQuickBadgeId] = useState("");
+  const [quickReason, setQuickReason] = useState("");
+  const [quickIds, setQuickIds] = useState<string[]>([]);
+  const [quickBusy, setQuickBusy] = useState(false);
+  const [quickStatus, setQuickStatus] = useState<Record<string, { state: "saving" | "done" | "error"; error?: string }>>({});
+
+  const quickClassOptions = useMemo(() => (data?.classes ?? []).filter((c) => quickGrade === "all" || c.grade_id === quickGrade), [data?.classes, quickGrade]);
+  const quickStudents = useMemo(() => students.filter((s) => {
+    const cls = s.class_id ? classById.get(s.class_id) : undefined;
+    if (quickGrade !== "all" && cls?.grade_id !== quickGrade) return false;
+    if (quickClass !== "all" && s.class_id !== quickClass) return false;
+    if (quickSearch && !s.full_name.includes(quickSearch) && !(s.student_number ?? "").includes(quickSearch)) return false;
+    return true;
+  }), [students, quickGrade, quickClass, quickSearch, classById]);
+
+  const runQuickAward = async (ids: string[]) => {
+    const badge = quickBadges.find((b) => b.id === quickBadgeId);
+    if (!badge) { toast.error("اختر الشارة"); return; }
+    if (!quickReason.trim()) { toast.error("سبب المنح إلزامي"); return; }
+    if (!userId) { toast.error("يجب تسجيل الدخول"); return; }
+    if (!ids.length) { toast.error("حدد طالبًا واحدًا على الأقل"); return; }
+    setQuickBusy(true);
+    let ok = 0; let failed = 0;
+    for (const id of ids) {
+      setQuickStatus((p) => ({ ...p, [id]: { state: "saving" } }));
+      try {
+        await awardBadge({ studentId: id, badge, reason: quickReason, userId });
+        setQuickStatus((p) => ({ ...p, [id]: { state: "done" } }));
+        ok++;
+      } catch (e) {
+        setQuickStatus((p) => ({ ...p, [id]: { state: "error", error: (e as Error).message } }));
+        failed++;
+      }
+    }
+    setQuickBusy(false);
+    refresh();
+    if (ok) notifySuccess(`${badge.icon} تم منح «${badge.title}» لـ ${ok} طالب`);
+    if (failed) toast.error(`تعذر حفظ ${failed} سجل — استخدم إعادة المحاولة`);
+  };
+  const quickFailedIds: string[] = Object.entries(quickStatus).filter(([, v]) => v.state === "error").map(([k]) => k);
+  const quickDoneIds: string[] = Object.entries(quickStatus).filter(([, v]) => v.state === "done").map(([k]) => k);
 
   const grant = useMutation({
     mutationFn: async () => {
@@ -163,7 +213,10 @@ export function BadgesView({ userId, roles }: { userId?: string | undefined; rol
 
   if (query.isLoading) return <Loading />;
 
-  return <Module title="🏅 الشارات" subtitle="منح الشارات التحفيزية للطلاب وإدارتها واحتساب نقاطها تلقائيًا">
+  return <Module title="🏅 الشارات" subtitle="منح الشارات التحفيزية للطلاب وإدارتها واحتساب نقاطها تلقائيًا"
+    actions={quickEnabled && quickBadges.length
+      ? <Button size="sm" onClick={() => { setQuickOpen(true); setQuickIds([]); setQuickStatus({}); }}><Sparkles className="size-4" /> رصد سريع للشارات</Button>
+      : undefined}>
     {celebrate && <div className="mb-5 animate-in fade-in slide-in-from-top-2 rounded-lg border border-primary bg-primary/10 p-4 text-center text-lg font-black text-primary">🎉 {celebrate} 🎉</div>}
     <Tabs defaultValue="grant">
       <TabsList className="mb-5 flex-wrap">
@@ -171,6 +224,7 @@ export function BadgesView({ userId, roles }: { userId?: string | undefined; rol
         <TabsTrigger value="records">سجل الشارات</TabsTrigger>
         {canManage && <TabsTrigger value="catalog">إدارة الشارات</TabsTrigger>}
         {canManage && <TabsTrigger value="rules">القواعد التلقائية</TabsTrigger>}
+        {canManage && <TabsTrigger value="quick-settings"><Settings2 className="ml-1 size-4" /> إعدادات الرصد السريع</TabsTrigger>}
       </TabsList>
 
       <TabsContent value="grant">
@@ -278,7 +332,93 @@ export function BadgesView({ userId, roles }: { userId?: string | undefined; rol
           ])}
         />
       </TabsContent>}
+      {canManage && <TabsContent value="quick-settings">
+        <div className="mb-5 flex flex-wrap items-center gap-3 rounded-lg border bg-card p-4">
+          <Switch checked={quickEnabled} disabled={!data?.settingsId} onCheckedChange={(v) => {
+            if (!data?.settingsId) { toast.error("تعذر الوصول لإعدادات التحفيز"); return; }
+            setQuickBadgeEnabled(data.settingsId, v).then(() => { notifySuccess(v ? "تم تفعيل الرصد السريع للشارات" : "تم إيقاف الرصد السريع للشارات"); refresh(); }).catch(() => toast.error("تعذر التحديث"));
+          }} />
+          <div><p className="font-bold">تفعيل الرصد السريع للشارات</p><p className="text-xs text-muted-foreground">عند الإيقاف يختفي زر «رصد سريع للشارات» لجميع المستخدمين.</p></div>
+        </div>
+        <p className="mb-3 text-sm text-muted-foreground">حدد الشارات المتاحة في الرصد السريع — الشارات الموقفة تبقى متاحة في المنح الفردي.</p>
+        <DataTable
+          headers={["الشارة", "النقاط", "مفعّلة", "متاحة في الرصد السريع"]}
+          rows={(data?.badges ?? []).map((b) => [
+            `${b.icon} ${b.title}`, b.points, b.is_active ? "نعم" : "لا",
+            <Switch checked={b.quick_award_enabled ?? true} onCheckedChange={(v) => setBadgeQuickAward(b.id, v).then(refresh).catch(() => toast.error("تعذر التحديث"))} />,
+          ])}
+        />
+      </TabsContent>}
     </Tabs>
+
+    <Dialog open={quickOpen} onOpenChange={(open) => { if (!open && !quickBusy) setQuickOpen(false); }}>
+      <DialogContent dir="rtl" className="max-h-[90vh] max-w-3xl overflow-y-auto">
+        <DialogHeader><DialogTitle><Sparkles className="inline size-4" /> رصد سريع للشارات</DialogTitle></DialogHeader>
+        <div className="grid gap-3">
+          <div className="grid gap-3 sm:grid-cols-2">
+            <div><Label>الشارة <span className="text-destructive">*</span></Label>
+              <Select value={quickBadgeId} onValueChange={setQuickBadgeId}>
+                <SelectTrigger className="mt-2"><SelectValue placeholder="اختر الشارة" /></SelectTrigger>
+                <SelectContent>{quickBadges.map((b) => <SelectItem key={b.id} value={b.id}>{b.icon} {b.title} — {b.points} نقطة</SelectItem>)}</SelectContent>
+              </Select>
+            </div>
+            <div><Label>بحث عن طالب</Label><SearchField className="mt-2" value={quickSearch} onChange={setQuickSearch} placeholder="اسم الطالب أو رقمه" /></div>
+            <div><Label>الصف</Label>
+              <Select value={quickGrade} onValueChange={(v) => { setQuickGrade(v); setQuickClass("all"); }}>
+                <SelectTrigger className="mt-2"><SelectValue /></SelectTrigger>
+                <SelectContent><SelectItem value="all">كل الصفوف</SelectItem>{grades.map((g) => <SelectItem key={g.id} value={g.id}>{g.name}</SelectItem>)}</SelectContent>
+              </Select>
+            </div>
+            <div><Label>الفصل</Label>
+              <Select value={quickClass} onValueChange={setQuickClass}>
+                <SelectTrigger className="mt-2"><SelectValue /></SelectTrigger>
+                <SelectContent><SelectItem value="all">كل الفصول</SelectItem>{quickClassOptions.map((c) => <SelectItem key={c.id} value={c.id}>{c.name}</SelectItem>)}</SelectContent>
+              </Select>
+            </div>
+          </div>
+          <div><Label>سبب المنح <span className="text-destructive">*</span></Label><Textarea className="mt-2" value={quickReason} onChange={(e) => setQuickReason(e.target.value)} placeholder="الموقف أو السبب المشترك للطلاب المحددين" /></div>
+          <div className="flex flex-wrap items-center gap-2">
+            <Button size="sm" variant="outline" onClick={() => setQuickIds(quickStudents.map((s) => s.id))}>تحديد الكل ({quickStudents.length})</Button>
+            <Button size="sm" variant="outline" onClick={() => setQuickIds([])}>مسح التحديد</Button>
+            <span className="text-sm text-muted-foreground">المحدد: {quickIds.length}</span>
+          </div>
+          <div className="max-h-72 overflow-y-auto rounded-lg border p-2">
+            {quickStudents.length === 0 && <p className="p-3 text-sm text-muted-foreground">لا توجد نتائج مطابقة.</p>}
+            <div className="grid gap-2 sm:grid-cols-2">
+              {quickStudents.map((s) => {
+                const st = quickStatus[s.id];
+                const checked = quickIds.includes(s.id);
+                return <label key={s.id} className={`flex cursor-pointer items-center gap-2 rounded-md border p-2 text-sm ${checked ? "border-primary bg-primary/5" : ""}`}>
+                  <input type="checkbox" checked={checked} disabled={quickBusy} onChange={(e) => setQuickIds((p) => e.target.checked ? [...p, s.id] : p.filter((x) => x !== s.id))} />
+                  <span className="min-w-0 flex-1 break-words">{s.full_name} <span className="text-xs text-muted-foreground">— {className(s.class_id)}</span></span>
+                  {st?.state === "saving" && <Badge variant="secondary">جارٍ الحفظ</Badge>}
+                  {st?.state === "done" && <Badge>تم الحفظ</Badge>}
+                  {st?.state === "error" && <Badge variant="destructive" title={st.error ?? ""}>تعذر الحفظ</Badge>}
+                </label>;
+              })}
+            </div>
+          </div>
+          {!quickBusy && (quickDoneIds.length > 0 || quickFailedIds.length > 0) && <div className="rounded-lg border bg-muted/40 p-3 text-sm">
+            <p className="font-bold">ملخص الرصد الجماعي</p>
+            <p className="mt-1 text-emerald-700 dark:text-emerald-400">تم الحفظ: {quickDoneIds.length} سجل</p>
+            {quickDoneIds.length > 0 && <p className="text-xs text-muted-foreground">{quickDoneIds.map((id) => studentName(id)).join(" · ")}</p>}
+            {quickFailedIds.length > 0 && <>
+              <p className="mt-2 text-destructive">تعذر الحفظ: {quickFailedIds.length} سجل</p>
+              <ul className="mt-1 list-inside list-disc text-xs text-muted-foreground">
+                {quickFailedIds.map((id) => <li key={id}>{studentName(id)} — {quickStatus[id]?.error ?? "خطأ غير معروف"}</li>)}
+              </ul>
+              <p className="mt-1 text-xs text-muted-foreground">إعادة المحاولة تشمل السجلات الفاشلة فقط ولا تُكرر الناجحة.</p>
+            </>}
+          </div>}
+          <div className="flex flex-wrap gap-2">
+            <Button disabled={quickBusy || !quickIds.length || !quickBadgeId || !quickReason.trim()} onClick={() => runQuickAward(quickIds)}>
+              <Award className="size-4" /> منح الشارة لـ {quickIds.length} طالب
+            </Button>
+            {quickFailedIds.length > 0 && <Button variant="outline" disabled={quickBusy} onClick={() => runQuickAward(quickFailedIds)}>إعادة محاولة الحفظ ({quickFailedIds.length})</Button>}
+          </div>
+        </div>
+      </DialogContent>
+    </Dialog>
 
     <Dialog open={!!revoking} onOpenChange={(open) => { if (!open) { setRevoking(null); setRevokeReason(""); } }}>
       <DialogContent dir="rtl"><DialogHeader><DialogTitle>إلغاء الشارة</DialogTitle></DialogHeader>

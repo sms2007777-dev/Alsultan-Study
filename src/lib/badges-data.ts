@@ -5,6 +5,7 @@ import { sortGradeNames } from "@/lib/school-data";
 export type BadgeRow = {
   id: string; title: string; description: string | null; icon: string; color: string;
   points: number; is_active: boolean; is_repeatable: boolean; display_order: number;
+  quick_award_enabled?: boolean;
 };
 
 export type StudentBadgeRow = {
@@ -42,6 +43,31 @@ export async function saveBadge(input: { id?: string; title: string; description
 export async function setBadgeActive(id: string, active: boolean) {
   const { error } = await supabase.from("badges").update({ is_active: active }).eq("id", id);
   if (error) throw error;
+}
+
+/** إتاحة/إيقاف شارة معيّنة في الرصد السريع */
+export async function setBadgeQuickAward(id: string, enabled: boolean) {
+  const { error } = await supabase.from("badges").update({ quick_award_enabled: enabled } as never).eq("id", id);
+  if (error) throw error;
+}
+
+/** تشغيل/إيقاف الرصد السريع للشارات بالكامل */
+export async function setQuickBadgeEnabled(settingsId: string, enabled: boolean) {
+  const { error } = await supabase.from("motivation_settings").update({ quick_badge_enabled: enabled } as never).eq("id", settingsId);
+  if (error) throw error;
+}
+
+/** رصد سريع: منح شارة واحدة لعدة طلاب دفعة واحدة */
+export async function awardBadgeBulk(input: { studentIds: string[]; badge: BadgeRow; reason: string; userId: string }) {
+  const results: { studentId: string; ok: boolean; error?: string }[] = [];
+  for (const studentId of input.studentIds) {
+    const { error } = await supabase.from("student_badges").insert({
+      student_id: studentId, badge_id: input.badge.id, badge_title: input.badge.title, badge_icon: input.badge.icon,
+      reason: input.reason.trim() || null, points_granted: input.badge.points, awarded_by: input.userId,
+    });
+    results.push(error ? { studentId, ok: false, error: error.message } : { studentId, ok: true });
+  }
+  return results;
 }
 
 export async function getAutoRules() {
@@ -117,6 +143,8 @@ export async function getBadgeData() {
     violations: violations.data ?? [],
     periodAbsences: periodAbsences.data ?? [],
     deductViolations: settings.data?.deduct_violations_from_points ?? true,
+    settingsId: (settings.data as { id?: string } | null)?.id ?? null,
+    quickBadgeEnabled: (settings.data as { quick_badge_enabled?: boolean } | null)?.quick_badge_enabled ?? true,
   };
 }
 
