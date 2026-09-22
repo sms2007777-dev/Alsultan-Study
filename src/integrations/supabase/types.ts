@@ -362,6 +362,7 @@ export type Database = {
           is_automatic: boolean
           is_repeatable: boolean
           points: number
+          quick_award_enabled: boolean
           school_id: string | null
           title: string
           updated_at: string
@@ -378,6 +379,7 @@ export type Database = {
           is_automatic?: boolean
           is_repeatable?: boolean
           points?: number
+          quick_award_enabled?: boolean
           school_id?: string | null
           title: string
           updated_at?: string
@@ -394,6 +396,7 @@ export type Database = {
           is_automatic?: boolean
           is_repeatable?: boolean
           points?: number
+          quick_award_enabled?: boolean
           school_id?: string | null
           title?: string
           updated_at?: string
@@ -1117,6 +1120,7 @@ export type Database = {
           deduct_violations_from_points: boolean
           encouragement_enabled: boolean
           id: string
+          quick_badge_enabled: boolean
           school_id: string
           season_ends_on: string | null
           season_label: string
@@ -1133,6 +1137,7 @@ export type Database = {
           deduct_violations_from_points?: boolean
           encouragement_enabled?: boolean
           id?: string
+          quick_badge_enabled?: boolean
           school_id: string
           season_ends_on?: string | null
           season_label?: string
@@ -1149,6 +1154,7 @@ export type Database = {
           deduct_violations_from_points?: boolean
           encouragement_enabled?: boolean
           id?: string
+          quick_badge_enabled?: boolean
           school_id?: string
           season_ends_on?: string | null
           season_label?: string
