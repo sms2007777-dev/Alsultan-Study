@@ -37,7 +37,9 @@ export function ReferralsView({ userId, role, roles }: { userId?: string; role?:
   },[query.data,gradeFilter,classFilter]);
   const rows=useMemo(()=>{
     let all=query.data??[];
-    if(filter==="auto_absence") all=all.filter(isAutoAbsenceCase);
+    if(filter==="absence") all=all.filter(c=>c.case_type==="absence"||isAutoAbsenceCase(c));
+    else if(filter==="violations") all=all.filter(c=>c.case_type==="behavior_violation"||c.case_type==="other");
+    else if(filter==="lateness") all=all.filter(c=>c.case_type==="morning_lateness"||c.case_type==="class_lateness");
     else if(filter!=="all") all=filter==="open"?all.filter(c=>!["resolved","closed"].includes(c.status)):all.filter(c=>c.status===filter);
     if(gradeFilter!=="all") all=all.filter(c=>c.students?.classes?.grade_id===gradeFilter);
     if(classFilter!=="all") all=all.filter(c=>c.students?.classes?.id===classFilter);
