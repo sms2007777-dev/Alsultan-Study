@@ -155,6 +155,10 @@ export function SchoolPlatform() {
   const profile = profileQuery.data?.profile;
   const roles = profileQuery.data?.roles ?? [];
   const role = primaryRole(roles);
+  const occasionNow = Date.now();
+  const occasionStarted = !data?.school?.occasion_starts_at || new Date(data.school.occasion_starts_at).getTime() <= occasionNow;
+  const occasionNotEnded = !data?.school?.occasion_ends_at || new Date(data.school.occasion_ends_at).getTime() >= occasionNow;
+  const occasionVisible = Boolean(data?.school?.occasion_enabled && occasionStarted && occasionNotEnded);
   useEffect(() => { if (data?.school?.primary_color) applyPrimaryColor(data.school.primary_color); }, [data?.school?.primary_color]);
   // وكيل شؤون الطلاب يبدأ من صفحته (جدول المعالجة والإغلاق) بدل لوحة القيادة
   const viceLanded = useRef(false);
@@ -221,7 +225,7 @@ export function SchoolPlatform() {
           <NotificationsBell userId={profile?.id} />
         </div>
       </header>
-      {data?.school?.occasion_enabled && (data.school.occasion_title || data.school.occasion_message || occasionImage.data) && <div className="border-b border-primary/20 bg-primary/5 px-4 py-3 md:px-8">
+      {occasionVisible && data?.school && (data.school.occasion_title || data.school.occasion_message || occasionImage.data) && <div className="border-b border-primary/20 bg-primary/5 px-4 py-3 md:px-8">
         <div className="mx-auto flex max-w-[1500px] items-center justify-center gap-3 text-center sm:gap-5">
           {occasionImage.data ? <img src={occasionImage.data} alt={data.school.occasion_title || "شعار المناسبة"} className="size-14 shrink-0 object-contain sm:size-16" /> : <PartyPopper className="size-7 shrink-0 text-primary" />}
           <div className="min-w-0 text-right sm:text-center">
