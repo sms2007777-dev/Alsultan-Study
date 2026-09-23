@@ -651,7 +651,7 @@ export async function getReportsData() {
     supabase.from("staff_subjects").select("id,staff_id,subject_id,subjects(id,name)"),
     supabase.from("school_holidays").select("holiday_date,label"),
   ]);
-  const error = [students, classes, attendance, lateness, positives, violations, cases, profiles, badges].find((result) => result.error)?.error;
+  const error = [students, classes, attendance, lateness, positives, violations, cases, profiles, badges, school, permits, assignments, staffSubjects, holidays].find((result) => result.error)?.error;
   if (error) throw error;
   return { students: students.data ?? [], classes: sortGradeNames(classes.data ?? [], (c) => c.grades?.name), attendance: attendance.data ?? [], lateness: lateness.data ?? [], positives: positives.data ?? [], violations: violations.data ?? [], cases: cases.data ?? [], profiles: profiles.data ?? [], badges: badges.data ?? [], school: school.data ?? null, permits: permits.data ?? [], assignments: assignments.data ?? [], staffSubjects: staffSubjects.data ?? [], holidays: holidays.data ?? [] };
 }

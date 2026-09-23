@@ -163,7 +163,7 @@ export function SchoolCalendarManager({ schoolId, canManage }: { schoolId: strin
       setEditingWeek(null);
       await refresh();
       await qc.invalidateQueries({ queryKey: ["discipline-source"] });
-      await qc.invalidateQueries({ queryKey: ["reports"] });
+      await qc.invalidateQueries({ queryKey: ["detailed-reports"] });
     } catch (error) { toast.error(error instanceof Error ? error.message : "تعذر تعديل الأسبوع"); }
     finally { setBusy(false); }
   }

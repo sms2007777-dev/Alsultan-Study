@@ -49,7 +49,7 @@ export async function getDisciplineSource(): Promise<DisciplineSource> {
     supabase.from("school_weeks").select("week_number,label,starts_on").order("week_number"),
     supabase.from("school_holidays").select("holiday_date"),
   ]);
-  const error = [students, classes, attendance, violations].find((r) => r.error)?.error;
+  const error = [students, classes, attendance, violations, lateness, school, weeks, holidays].find((r) => r.error)?.error;
   if (error) throw error;
   const startWeekNumber = (school.data as { discipline_start_week: number | null } | null)?.discipline_start_week ?? null;
   const startWeek = startWeekNumber
