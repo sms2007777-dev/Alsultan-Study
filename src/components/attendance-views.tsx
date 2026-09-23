@@ -16,6 +16,7 @@ import { BulkDeleteBar, CancelledBadge, RecordActions, useRecordPolicy } from "@
 import { Checkbox } from "@/components/ui/checkbox";
 import { PeriodAbsenceTab, DailyAbsenceBoard, NoAbsenceTab } from "@/components/absence-detail-views";
 import { CalendarNowBadge, useSchoolCalendar } from "@/components/school-calendar";
+import { nonSchoolDayLabel } from "@/lib/school-calendar";
 import { getStudentList, getClassList } from "@/lib/people-data";
 import {
   listAttendanceRecords, listLatenessRecords, saveAttendance, saveLateness,
@@ -576,7 +577,7 @@ function QuickTab({ classes, students, grades, userId, onSaved, attendance, late
   async function submit(ids?: string[]) {
     const targets = ids ?? selected;
     if (!classId || targets.length === 0) { toast.error("اختر الفصل وحدد الطلاب"); return; }
-    if (holidayMap.has(date)) { toast.error(`لا يمكن الرصد في يوم إجازة: ${holidayMap.get(date)}`); return; }
+    if (nonSchoolDayLabel(holidayMap, date)) { toast.error(`لا يمكن الرصد في يوم غير دراسي: ${nonSchoolDayLabel(holidayMap, date)}`); return; }
     // نقرأ هوية المستخدم من الجلسة إن لم تكن بيانات الحساب قد اكتملت بعد
     const actorId = await resolveCurrentUserId(userId);
     if (!actorId) { toast.error("انتهت الجلسة، سجّل الدخول مرة أخرى"); return; }
@@ -620,7 +621,7 @@ function QuickTab({ classes, students, grades, userId, onSaved, attendance, late
     <div className="grid gap-3 rounded-lg border bg-card p-4 sm:grid-cols-2 lg:grid-cols-4">
       <div><Label>الصف</Label><Select value={gradeId} onValueChange={(v) => { setGradeId(v); setClassId(""); setSelected([]); }}><SelectTrigger className="mt-2"><SelectValue placeholder="اختر الصف" /></SelectTrigger><SelectContent>{grades.map((g) => <SelectItem key={g.id} value={g.id}>{g.name}</SelectItem>)}</SelectContent></Select></div>
       <div><Label>الفصل</Label><Select value={classId} onValueChange={(v) => { setClassId(v); setSelected([]); }}><SelectTrigger className="mt-2"><SelectValue placeholder="اختر الفصل" /></SelectTrigger><SelectContent>{classOptions.map((c) => <SelectItem key={c.id} value={c.id}>{c.name}</SelectItem>)}</SelectContent></Select></div>
-      <div><Label>التاريخ</Label><Input className="mt-2" type="date" value={date} onChange={(e) => setDate(e.target.value)} />{holidayMap.has(date) && <p className="mt-1 text-xs font-semibold text-destructive">إجازة: {holidayMap.get(date)} — الرصد متوقف</p>}</div>
+      <div><Label>التاريخ</Label><Input className="mt-2" type="date" value={date} onChange={(e) => setDate(e.target.value)} />{nonSchoolDayLabel(holidayMap, date) && <p className="mt-1 text-xs font-semibold text-destructive">{nonSchoolDayLabel(holidayMap, date)} — الرصد متوقف</p>}</div>
       <div><Label>نوع الرصد</Label><Select value={kind} onValueChange={(v) => setKind(v as "absence" | "late")}><SelectTrigger className="mt-2"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="absence">غياب</SelectItem><SelectItem value="late">تأخر</SelectItem></SelectContent></Select></div>
       <div><Label>حالة العذر</Label><Select value={excused ? "excused" : "unexcused"} onValueChange={(v) => setExcused(v === "excused")}><SelectTrigger className="mt-2"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="unexcused">بدون عذر</SelectItem><SelectItem value="excused">بعذر</SelectItem></SelectContent></Select></div>
       {kind === "absence"
@@ -717,7 +718,7 @@ function StatsTab({ attendance, lateness, classes, holidayMap }: { attendance: A
   const [to, setTo] = useState("");
   const [search, setSearch] = useState("");
 
-  const inRange = (date: string) => !holidayMap.has(date.slice(0, 10)) && (!from || date >= from) && (!to || date <= to);
+  const inRange = (date: string) => !nonSchoolDayLabel(holidayMap, date) && (!from || date >= from) && (!to || date <= to);
   const absences = attendance.filter((r) => {
     const info = studentText(r);
     return r.status !== "present" && inRange(r.attendance_date) && (classId === "all" || r.class_id === classId)
@@ -857,7 +858,7 @@ function RecordDialog({ kind, form, setForm, onClose, grades, classes, students,
   async function submit() {
     if (!kind) return;
     if (!form.studentId || !form.classId || !form.date) { toast.error("اختر الصف والفصل والطالب والتاريخ"); return; }
-    if (holidayMap.has(form.date)) { toast.error(`لا يمكن الرصد في يوم إجازة: ${holidayMap.get(form.date)}`); return; }
+    if (nonSchoolDayLabel(holidayMap, form.date)) { toast.error(`لا يمكن الرصد في يوم غير دراسي: ${nonSchoolDayLabel(holidayMap, form.date)}`); return; }
     // نقرأ هوية المستخدم من الجلسة إن لم تكن بيانات الحساب قد اكتملت بعد
     const actorId = await resolveCurrentUserId(userId);
     if (!actorId) { toast.error("انتهت الجلسة، سجّل الدخول مرة أخرى"); return; }
@@ -924,7 +925,7 @@ function RecordDialog({ kind, form, setForm, onClose, grades, classes, students,
         <div><Label>الفصل</Label><Select value={form.classId} onValueChange={(v) => setForm((prev) => ({ ...prev, classId: v, studentId: "" }))}><SelectTrigger className="mt-2"><SelectValue placeholder="اختر الفصل" /></SelectTrigger><SelectContent>{classes.map((c) => <SelectItem key={c.id} value={c.id}>{c.name}</SelectItem>)}</SelectContent></Select></div>
         <div><Label>الطالب</Label><Select value={form.studentId} onValueChange={(v) => set("studentId", v)}><SelectTrigger className="mt-2"><SelectValue placeholder="اختر الطالب" /></SelectTrigger><SelectContent>{students.map((s) => <SelectItem key={s.id} value={s.id}>{s.full_name}</SelectItem>)}</SelectContent></Select></div>
         <div><Label>رقم الطالب</Label><Input className="mt-2" value={studentNumber} readOnly /></div>
-        <div><Label>التاريخ</Label><Input className="mt-2" type="date" value={form.date} onChange={(e) => set("date", e.target.value)} />{holidayMap.has(form.date) && <p className="mt-1 text-xs font-semibold text-destructive">إجازة: {holidayMap.get(form.date)} — لا يمكن الحفظ</p>}</div>
+        <div><Label>التاريخ</Label><Input className="mt-2" type="date" value={form.date} onChange={(e) => set("date", e.target.value)} />{nonSchoolDayLabel(holidayMap, form.date) && <p className="mt-1 text-xs font-semibold text-destructive">{nonSchoolDayLabel(holidayMap, form.date)} — لا يمكن الحفظ</p>}</div>
         <div><Label>نوع العذر</Label><Select value={form.excused ? "excused" : "unexcused"} onValueChange={(v) => set("excused", v === "excused")}><SelectTrigger className="mt-2"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="excused">{kind === "late" ? "تأخر بعذر" : "غياب بعذر"}</SelectItem><SelectItem value="unexcused">{kind === "late" ? "تأخر بدون عذر" : "غياب بدون عذر"}</SelectItem></SelectContent></Select></div>
 
         {kind === "absence" && <div><Label>نوع الغياب</Label><Select value={form.absenceType} onValueChange={(v) => set("absenceType", v as FormState["absenceType"])}><SelectTrigger className="mt-2"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="full_day">يوم دراسي كامل</SelectItem><SelectItem value="period">حصة دراسية محددة</SelectItem></SelectContent></Select></div>}
