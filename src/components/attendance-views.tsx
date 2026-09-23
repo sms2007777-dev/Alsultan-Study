@@ -858,7 +858,7 @@ function RecordDialog({ kind, form, setForm, onClose, grades, classes, students,
   async function submit() {
     if (!kind) return;
     if (!form.studentId || !form.classId || !form.date) { toast.error("اختر الصف والفصل والطالب والتاريخ"); return; }
-    if (holidayMap.has(form.date)) { toast.error(`لا يمكن الرصد في يوم إجازة: ${holidayMap.get(form.date)}`); return; }
+    if (nonSchoolDayLabel(holidayMap, form.date)) { toast.error(`لا يمكن الرصد في يوم غير دراسي: ${nonSchoolDayLabel(holidayMap, form.date)}`); return; }
     // نقرأ هوية المستخدم من الجلسة إن لم تكن بيانات الحساب قد اكتملت بعد
     const actorId = await resolveCurrentUserId(userId);
     if (!actorId) { toast.error("انتهت الجلسة، سجّل الدخول مرة أخرى"); return; }
