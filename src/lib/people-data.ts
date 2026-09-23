@@ -197,6 +197,17 @@ async function rolesByUser() {
   return map;
 }
 
+/** أعداد الطلاب النشطين والمعلمين لعرضها كترقيم بجانب أيقونات القائمة الجانبية */
+export async function getSidebarCounts() {
+  const [students, rpc] = await Promise.all([
+    supabase.from("students").select("id", { count: "exact", head: true }).eq("status", "active"),
+    (supabase.rpc as unknown as (fn: string) => Promise<{ data: { user_id: string; role: AppRole }[] | null; error: unknown }>)("get_staff_roles"),
+  ]);
+  if (students.error) throw students.error;
+  const teachers = (rpc.data ?? []).filter((row) => row.role === "teacher").length;
+  return { students: students.count ?? 0, teachers };
+}
+
 export async function getStaffDirectory() {
   const [profiles, roleMap] = await Promise.all([
     supabase.from("profiles").select("id,full_name,staff_specialty").order("full_name"),
