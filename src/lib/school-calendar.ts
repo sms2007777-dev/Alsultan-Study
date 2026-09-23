@@ -43,6 +43,21 @@ export function holidayForDate(holidays: SchoolHoliday[], date: string) {
   return holidays.find((holiday) => holiday.holiday_date === date) ?? null;
 }
 
+/** الدوام من الأحد إلى الخميس: الجمعة والسبت عطلة أسبوعية. */
+export function weekendLabel(date: string): string | null {
+  if (!date) return null;
+  const day = new Date(`${date.slice(0, 10)}T00:00:00`).getDay();
+  if (day === 5) return "الجمعة (عطلة أسبوعية)";
+  if (day === 6) return "السبت (عطلة أسبوعية)";
+  return null;
+}
+
+/** اسم سبب توقف الدوام في تاريخ محدد (إجازة رسمية أو عطلة نهاية الأسبوع). */
+export function nonSchoolDayLabel(holidayMap: Map<string, string>, date: string): string | null {
+  if (!date) return null;
+  return holidayMap.get(date.slice(0, 10)) ?? weekendLabel(date);
+}
+
 /** أسبوع بداية احتساب الانضباط المدرسي (يختاره المدير من الإعدادات). */
 export async function getDisciplineStartWeek(schoolId?: string): Promise<number | null> {
   let query = supabase.from("schools").select("discipline_start_week").limit(1);
