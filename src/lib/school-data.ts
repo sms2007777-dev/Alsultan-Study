@@ -120,8 +120,18 @@ export async function updateCaseStatus(input: { caseId: string; fromStatus: Case
   if (actionError) throw actionError;
 }
 
-export async function saveSchoolSettings(input: { schoolId: string; name: string; academicYear: string; primaryColor?: string; principalName?: string }) {
-  const { error } = await supabase.from("schools").update({ name: input.name.trim(), academic_year_label: input.academicYear.trim(), ...(input.primaryColor ? { primary_color: input.primaryColor } : {}), ...(input.principalName === undefined ? {} : { principal_name: input.principalName.trim() || null }) }).eq("id", input.schoolId);
+export async function saveSchoolSettings(input: { schoolId: string; name: string; academicYear: string; primaryColor?: string; principalName?: string; occasionEnabled?: boolean; occasionTitle?: string; occasionMessage?: string }) {
+  const { error } = await supabase.from("schools").update({
+    name: input.name.trim(),
+    academic_year_label: input.academicYear.trim(),
+    ...(input.primaryColor ? { primary_color: input.primaryColor } : {}),
+    ...(input.principalName === undefined ? {} : { principal_name: input.principalName.trim() || null }),
+    ...(input.occasionEnabled === undefined ? {} : {
+      occasion_enabled: input.occasionEnabled,
+      occasion_title: input.occasionTitle?.trim() || null,
+      occasion_message: input.occasionMessage?.trim() || null,
+    }),
+  }).eq("id", input.schoolId);
   if (error) throw error;
 }
 
@@ -159,6 +169,34 @@ export async function uploadSchoolLogo(input: { schoolId: string; file: File; pr
 
 export async function removeSchoolLogo(input: { schoolId: string; path: string }) {
   const { error } = await supabase.from("schools").update({ logo_path: null }).eq("id", input.schoolId);
+  if (error) throw error;
+  const { error: storageError } = await supabase.storage.from("school-branding").remove([input.path]);
+  if (storageError) throw storageError;
+}
+
+export async function uploadOccasionImage(input: { schoolId: string; file: File; previousPath?: string | null }) {
+  if (!logoMimeTypes.has(input.file.type)) throw new Error("صيغة الصورة غير مدعومة");
+  if (input.file.size > 5 * 1024 * 1024) throw new Error("حجم صورة المناسبة يجب ألا يتجاوز 5 ميجابايت");
+
+  const extension = input.file.name.split(".").pop()?.toLowerCase() || "png";
+  const path = `${input.schoolId}/occasion-${Date.now()}.${extension}`;
+  const { error: uploadError } = await supabase.storage.from("school-branding").upload(path, input.file, {
+    contentType: input.file.type,
+    upsert: false,
+  });
+  if (uploadError) throw uploadError;
+
+  const { error: updateError } = await supabase.from("schools").update({ occasion_image_path: path }).eq("id", input.schoolId);
+  if (updateError) {
+    await supabase.storage.from("school-branding").remove([path]);
+    throw updateError;
+  }
+  if (input.previousPath) await supabase.storage.from("school-branding").remove([input.previousPath]);
+  return path;
+}
+
+export async function removeOccasionImage(input: { schoolId: string; path: string }) {
+  const { error } = await supabase.from("schools").update({ occasion_image_path: null }).eq("id", input.schoolId);
   if (error) throw error;
   const { error: storageError } = await supabase.storage.from("school-branding").remove([input.path]);
   if (storageError) throw storageError;
