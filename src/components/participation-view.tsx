@@ -29,13 +29,13 @@ export function ParticipationView({ userId, canSeeAll, teacherName }: { userId: 
         <TabsTrigger value="record">الرصد اليومي</TabsTrigger>
         <TabsTrigger value="log">سجل المشاركة الصفية</TabsTrigger>
       </TabsList>
-      <TabsContent value="record"><RecordTab userId={userId} canSeeAll={canSeeAll} /></TabsContent>
+      <TabsContent value="record"><RecordTab userId={userId} canSeeAll={canSeeAll} teacherName={teacherName} /></TabsContent>
       <TabsContent value="log"><LogTab userId={userId} canSeeAll={canSeeAll} teacherName={teacherName} /></TabsContent>
     </Tabs>
   </Module>;
 }
 
-function RecordTab({ userId, canSeeAll }: { userId: string; canSeeAll: boolean }) {
+function RecordTab({ userId, canSeeAll, teacherName }: { userId: string; canSeeAll: boolean; teacherName?: string | undefined }) {
   const qc = useQueryClient();
   const [gradeName, setGradeName] = useState("");
   const [classId, setClassId] = useState("");
@@ -108,6 +108,7 @@ function RecordTab({ userId, canSeeAll }: { userId: string; canSeeAll: boolean }
         success: "تم حفظ المشاركة الصفية بنجاح",
         error: "تعذر حفظ المشاركة الصفية",
         summary: [
+          { label: "المعلم", value: teacherName ?? "—" },
           { label: "الفصل", value: className },
           { label: "عدد الطلاب", value: students.length },
           { label: "التاريخ", value: date },
