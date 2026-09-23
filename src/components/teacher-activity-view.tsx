@@ -14,10 +14,10 @@ import { getSchoolContext } from "@/lib/people-data";
 import { resolveCurrentUserId } from "@/lib/school-data";
 import { downloadOfficialReport, previewOfficialReport, printOfficialReport, type OfficialReportOptions } from "@/lib/official-pdf";
 
-const reportHeaders = ["الترتيب", "المعلم", "الصفة", "الحضور والغياب", "التأخر", "الاستئذان", "التحفيز", "نقاط التحفيز", "المخالفات", "الإحالات", "المهام المكتملة", "إجمالي العمليات", "نسبة التفاعل"];
+const reportHeaders = ["الترتيب", "المعلم", "الصفة", "الحضور والغياب", "التأخر", "الاستئذان", "التحفيز", "المشاركة الصفية", "نقاط التحفيز", "المخالفات", "الإحالات", "المهام المكتملة", "إجمالي العمليات", "نسبة التفاعل"];
 
 function reportRows(rows: TeacherActivityRow[]) {
-  return rows.map((r, i) => [i + 1, r.name, r.role, r.attendance, r.lateness, r.permits, r.positives, r.positivePoints, r.violations, r.cases, r.casesDone, r.total, `${r.share}%`]);
+  return rows.map((r, i) => [i + 1, r.name, r.role, r.attendance, r.lateness, r.permits, r.positives, r.participation, r.positivePoints, r.violations, r.cases, r.casesDone, r.total, `${r.share}%`]);
 }
 
 export function TeacherActivityPanel({ embedded = false }: { embedded?: boolean }) {
@@ -39,7 +39,7 @@ export function TeacherActivityPanel({ embedded = false }: { embedded?: boolean 
     const source = query.data?.rows ?? [];
     const scoped = month === "all" ? source : source.map((row) => {
       const m = row.monthly.find((x) => x.month === month);
-      return { ...row, attendance: m?.attendance ?? 0, lateness: m?.lateness ?? 0, permits: m?.permits ?? 0, positives: m?.positives ?? 0, violations: m?.violations ?? 0, cases: m?.cases ?? 0, total: m?.total ?? 0 };
+      return { ...row, attendance: m?.attendance ?? 0, lateness: m?.lateness ?? 0, permits: m?.permits ?? 0, positives: m?.positives ?? 0, participation: m?.participation ?? 0, violations: m?.violations ?? 0, cases: m?.cases ?? 0, total: m?.total ?? 0 };
     }).filter((row) => row.total > 0);
     const grand = scoped.reduce((sum, r) => sum + r.total, 0) || 1;
     return scoped
@@ -66,14 +66,14 @@ export function TeacherActivityPanel({ embedded = false }: { embedded?: boolean 
     },
   });
   const meRow: TeacherActivityRow | null = meDataRow ?? (meProfileQuery.data ? {
-    id: meId!, name: meProfileQuery.data.name, role: meProfileQuery.data.role, attendance: 0, lateness: 0, permits: 0, positives: 0,
+    id: meId!, name: meProfileQuery.data.name, role: meProfileQuery.data.role, attendance: 0, lateness: 0, permits: 0, positives: 0, participation: 0,
     positivePoints: 0, violations: 0, cases: 0, casesDone: 0, total: 0, share: 0, lastActivity: null, monthly: [],
   } : null);
   const meRank = meDataRow ? rows.findIndex((r) => r.id === meDataRow.id) + 1 : 0;
   const totals = rows.reduce((acc, r) => ({
     total: acc.total + r.total, attendance: acc.attendance + r.attendance, lateness: acc.lateness + r.lateness,
-    permits: acc.permits + r.permits, positives: acc.positives + r.positives, violations: acc.violations + r.violations,
-  }), { total: 0, attendance: 0, lateness: 0, permits: 0, positives: 0, violations: 0 });
+    permits: acc.permits + r.permits, positives: acc.positives + r.positives, participation: acc.participation + r.participation, violations: acc.violations + r.violations,
+  }), { total: 0, attendance: 0, lateness: 0, permits: 0, positives: 0, participation: 0, violations: 0 });
 
   const report: OfficialReportOptions = {
     title: month === "all" ? "تقرير فعالية المعلمين" : `تقرير فعالية المعلمين — ${monthLabel(month)}`,
@@ -85,7 +85,7 @@ export function TeacherActivityPanel({ embedded = false }: { embedded?: boolean 
     summary: [
       `عدد المنسوبين المتفاعلين: ${rows.length}`,
       `إجمالي العمليات: ${totals.total}`,
-      `الحضور والغياب: ${totals.attendance} · التأخر: ${totals.lateness} · الاستئذان: ${totals.permits} · التحفيز: ${totals.positives}`,
+      `الحضور والغياب: ${totals.attendance} · التأخر: ${totals.lateness} · الاستئذان: ${totals.permits} · التحفيز: ${totals.positives} · المشاركة الصفية: ${totals.participation}`,
       `المخالفات والإحالات تظهر للمتابعة والتنظيم فقط ولا تدخل في الإجمالي أو الترتيب`,
       top ? `الأعلى تفاعلاً: ${top.name} (${top.total} عملية · ${top.share}%)` : "لا توجد بيانات",
     ],
@@ -105,8 +105,8 @@ export function TeacherActivityPanel({ embedded = false }: { embedded?: boolean 
     academicYear: context.data?.school?.academic_year_label ?? null,
     subtitle: detail.role,
     orientation: "portrait",
-    headers: ["الشهر", "الحضور والغياب", "التأخر", "الاستئذان", "التحفيز", "المخالفات", "الإحالات", "الإجمالي"],
-    rows: detail.monthly.map((m) => [monthLabel(m.month), m.attendance, m.lateness, m.permits, m.positives, m.violations, m.cases, m.total]),
+    headers: ["الشهر", "الحضور والغياب", "التأخر", "الاستئذان", "التحفيز", "المشاركة الصفية", "المخالفات", "الإحالات", "الإجمالي"],
+    rows: detail.monthly.map((m) => [monthLabel(m.month), m.attendance, m.lateness, m.permits, m.positives, m.participation, m.violations, m.cases, m.total]),
     summary: [
       `إجمالي العمليات: ${detail.total}`,
       `نقاط التحفيز الممنوحة: ${detail.positivePoints}`,
@@ -130,8 +130,8 @@ export function TeacherActivityPanel({ embedded = false }: { embedded?: boolean 
           <p className="text-3xl font-black text-primary">{meRow.total}</p>
         </div>
       </div>
-      <div className="mt-4 grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-6">
-        {[["الحضور والغياب", meRow.attendance], ["التأخر", meRow.lateness], ["الاستئذان", meRow.permits], ["التحفيز", meRow.positives]].map(([label, value]) =>
+      <div className="mt-4 grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-7">
+        {[["الحضور والغياب", meRow.attendance], ["التأخر", meRow.lateness], ["الاستئذان", meRow.permits], ["التحفيز", meRow.positives], ["المشاركة الصفية", meRow.participation]].map(([label, value]) =>
           <div key={String(label)} className="rounded-lg border border-border/60 bg-card p-3 text-center"><p className="text-[11px] text-muted-foreground">{label}</p><p className="mt-1 text-xl font-black">{value}</p></div>)}
         {[["المخالفات", meRow.violations], ["الإحالات", meRow.cases]].map(([label, value]) =>
           <div key={String(label)} className="rounded-lg border border-dashed border-border/70 bg-muted/40 p-3 text-center"><p className="text-[11px] text-muted-foreground">{label} (للمتابعة)</p><p className="mt-1 text-xl font-black">{value}</p></div>)}
@@ -140,7 +140,7 @@ export function TeacherActivityPanel({ embedded = false }: { embedded?: boolean 
     </div>}
 
     <div className="mb-5 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-      {[["إجمالي العمليات", totals.total], ["الحضور والغياب", totals.attendance], ["التحفيز", totals.positives], ["المخالفات (للمتابعة)", totals.violations]].map(([label, value]) =>
+      {[["إجمالي العمليات", totals.total], ["الحضور والغياب", totals.attendance], ["المشاركة الصفية", totals.participation], ["المخالفات (للمتابعة)", totals.violations]].map(([label, value]) =>
         <div key={String(label)} className="rounded-xl border border-border/70 bg-card p-5 shadow-[var(--shadow-card)]"><p className="text-sm text-muted-foreground">{label}</p><p className="mt-2 text-2xl font-black">{value}</p></div>)}
     </div>
 
@@ -158,7 +158,7 @@ export function TeacherActivityPanel({ embedded = false }: { embedded?: boolean 
       <div className="mb-5 space-y-2">
         {rows.slice(0, 6).map((row, i) => <button type="button" key={row.id} onClick={() => setSelected(row.id)} className="w-full rounded-xl border border-border/70 bg-card p-4 text-right shadow-[var(--shadow-card)] transition hover:border-primary/30">
           <div className="flex items-center justify-between gap-3">
-            <div className="min-w-0"><p className="truncate font-bold">{i + 1}. {row.name}</p><p className="mt-0.5 text-xs text-muted-foreground">{row.role} · {row.total} عملية · {row.positives} تحفيز · {row.violations} مخالفة</p></div>
+            <div className="min-w-0"><p className="truncate font-bold">{i + 1}. {row.name}</p><p className="mt-0.5 text-xs text-muted-foreground">{row.role} · {row.total} عملية · {row.positives} تحفيز · {row.participation} مشاركة صفية · {row.violations} مخالفة</p></div>
             <Badge variant="outline">{row.share}%</Badge>
           </div>
           <div className="mt-3 h-2 overflow-hidden rounded-full bg-muted"><div className="h-full rounded-full bg-primary" style={{ width: `${Math.min(row.share * 2, 100)}%` }} /></div>
@@ -174,7 +174,7 @@ export function TeacherActivityPanel({ embedded = false }: { embedded?: boolean 
         </ResponsiveContainer></div>
       </div>
 
-      <DataTable headers={reportHeaders} rows={rows.map((r, i) => [i + 1, <button type="button" className="font-bold text-primary underline-offset-4 hover:underline" onClick={() => setSelected(r.id)}>{r.name}</button>, r.role, r.attendance, r.lateness, r.permits, r.positives, r.positivePoints, r.violations, r.cases, r.casesDone, <Badge>{r.total}</Badge>, `${r.share}%`])} />
+      <DataTable headers={reportHeaders} rows={rows.map((r, i) => [i + 1, <button type="button" className="font-bold text-primary underline-offset-4 hover:underline" onClick={() => setSelected(r.id)}>{r.name}</button>, r.role, r.attendance, r.lateness, r.permits, r.positives, r.participation, r.positivePoints, r.violations, r.cases, r.casesDone, <Badge>{r.total}</Badge>, `${r.share}%`])} />
     </> : <Empty title="لا توجد عمليات مسجلة" subtitle="ستظهر فعالية المعلمين بعد تسجيل أول عملية." />}
 
     {detail && <div className="mt-6 rounded-xl border border-border/70 bg-card p-5 shadow-[var(--shadow-card)]">
@@ -186,8 +186,8 @@ export function TeacherActivityPanel({ embedded = false }: { embedded?: boolean 
           <Button size="sm" variant="ghost" onClick={() => setSelected(null)}>إغلاق</Button>
         </div>
       </div>
-      <DataTable headers={["الشهر", "الحضور والغياب", "التأخر", "الاستئذان", "التحفيز", "المخالفات", "الإحالات", "الإجمالي"]}
-        rows={detail.monthly.map((m) => [monthLabel(m.month), m.attendance, m.lateness, m.permits, m.positives, m.violations, m.cases, <Badge variant="outline">{m.total}</Badge>])} />
+      <DataTable headers={["الشهر", "الحضور والغياب", "التأخر", "الاستئذان", "التحفيز", "المشاركة الصفية", "المخالفات", "الإحالات", "الإجمالي"]}
+        rows={detail.monthly.map((m) => [monthLabel(m.month), m.attendance, m.lateness, m.permits, m.positives, m.participation, m.violations, m.cases, <Badge variant="outline">{m.total}</Badge>])} />
     </div>}
   </>;
 
