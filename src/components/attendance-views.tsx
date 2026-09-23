@@ -577,7 +577,7 @@ function QuickTab({ classes, students, grades, userId, onSaved, attendance, late
   async function submit(ids?: string[]) {
     const targets = ids ?? selected;
     if (!classId || targets.length === 0) { toast.error("اختر الفصل وحدد الطلاب"); return; }
-    if (holidayMap.has(date)) { toast.error(`لا يمكن الرصد في يوم إجازة: ${holidayMap.get(date)}`); return; }
+    if (nonSchoolDayLabel(holidayMap, date)) { toast.error(`لا يمكن الرصد في يوم غير دراسي: ${nonSchoolDayLabel(holidayMap, date)}`); return; }
     // نقرأ هوية المستخدم من الجلسة إن لم تكن بيانات الحساب قد اكتملت بعد
     const actorId = await resolveCurrentUserId(userId);
     if (!actorId) { toast.error("انتهت الجلسة، سجّل الدخول مرة أخرى"); return; }
