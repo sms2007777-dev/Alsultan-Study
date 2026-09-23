@@ -55,7 +55,7 @@ import { ReferralsView } from "@/components/referrals-view";
 import { AttendanceModule } from "@/components/attendance-views";
 import { PermitsView } from "@/components/permits-view";
 import { applyPrimaryColor, colorPresets, fontOptions, fontScales, useAppearance } from "@/lib/appearance";
-import { primaryRole, getStaffList, routeCase, acknowledgeCase, getMyNotifications, markNotificationRead, markAllNotificationsRead, getBehaviorTypes, getMyTanafasAccess, getViolationRecords } from "@/lib/people-data";
+import { primaryRole, getStaffList, getSidebarCounts, routeCase, acknowledgeCase, getMyNotifications, markNotificationRead, markAllNotificationsRead, getBehaviorTypes, getMyTanafasAccess, getViolationRecords } from "@/lib/people-data";
 import { logicalFullDayAbsences, logicalPeriodAbsences } from "@/lib/attendance-analytics";
 import officialLogoAsset from "@/assets/sultan-smart-official-logo.png.asset.json";
 import { downloadOfficialReport } from "@/lib/official-pdf";
@@ -335,11 +335,19 @@ function Sidebar({ schoolName, profileName, role, roleCode, roles, canTanafas = 
     const active = navGroups.find((g) => (g.items as string[]).includes(section));
     if (active) setOpen((prev) => (prev.includes(active.id) ? prev : [...prev, active.id]));
   }, [section]);
+  const counts = useQuery({ queryKey: ["sidebar-counts"], queryFn: getSidebarCounts, enabled: codes.some((c) => ["main_admin","principal","vice_principal","counselor","administrative_staff","activity_leader"].includes(c)), refetchInterval: 120_000, refetchOnWindowFocus: true });
+  const countFor = (id: string) => {
+    if (!counts.data) return null;
+    if (id === "students") return counts.data.students;
+    if (id === "teachers") return counts.data.teachers;
+    return null;
+  };
   const rest = visible.filter((item) => !groupedIds.has(item.id) && !topOrder.includes(item.id as Section) && !bottomOrder.includes(item.id as Section));
   const NavButton = ({ item, nested = false }: { item: typeof navigation[number]; nested?: boolean }) => (
     <Button variant="ghost" className={`w-full justify-start gap-3 rounded-lg border ${section === item.id ? "border-sidebar-primary/25 bg-sidebar-accent text-sidebar-accent-foreground shadow-sm" : "border-transparent text-sidebar-foreground/75 hover:bg-sidebar-accent hover:text-sidebar-accent-foreground"} ${nested ? "h-10 ps-8 text-[13px] font-medium" : "h-11 font-semibold"}`} onClick={() => setSection(item.id)}>
       <span className={`grid size-7 shrink-0 place-items-center rounded-md border ${section === item.id ? "border-sidebar-primary/25 bg-sidebar-primary/10 text-sidebar-primary" : "border-sidebar-border bg-sidebar-accent/60 text-sidebar-foreground/60"}`}><item.icon className="size-4" /></span>
       <span className="truncate">{item.label}</span>
+      {countFor(item.id) !== null && <span className="ms-auto shrink-0 rounded-full bg-sidebar-primary/12 px-2 py-0.5 text-[11px] font-bold tabular-nums text-sidebar-primary" title={item.id === "students" ? "عدد الطلاب النشطين" : "عدد المعلمين"}>{countFor(item.id)}</span>}
     </Button>
   );
   return <div className="flex h-full flex-col p-4">
