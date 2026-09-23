@@ -159,6 +159,7 @@ export function SchoolPlatform() {
   const occasionStarted = !data?.school?.occasion_starts_at || new Date(data.school.occasion_starts_at).getTime() <= occasionNow;
   const occasionNotEnded = !data?.school?.occasion_ends_at || new Date(data.school.occasion_ends_at).getTime() >= occasionNow;
   const occasionVisible = Boolean(data?.school?.occasion_enabled && occasionStarted && occasionNotEnded);
+  const [occasionZoomOpen, setOccasionZoomOpen] = useState(false);
   useEffect(() => { if (data?.school?.primary_color) applyPrimaryColor(data.school.primary_color); }, [data?.school?.primary_color]);
   // وكيل شؤون الطلاب يبدأ من صفحته (جدول المعالجة والإغلاق) بدل لوحة القيادة
   const viceLanded = useRef(false);
