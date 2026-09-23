@@ -94,6 +94,7 @@ export function SchoolCalendarManager({ schoolId, canManage }: { schoolId: strin
     const num = Number(weekNumber);
     if (!num || num < 1 || !weekStart || !weekEnd) { toast.error("أكمل رقم الأسبوع وتاريخيه"); return; }
     if (weekEnd < weekStart) { toast.error("تاريخ نهاية الأسبوع قبل بدايته"); return; }
+    if (new Date(`${weekStart}T00:00:00`).getDay() !== 0 || new Date(`${weekEnd}T00:00:00`).getDay() !== 4) { toast.error("يجب أن يبدأ الأسبوع يوم الأحد وينتهي يوم الخميس"); return; }
     setBusy(true);
     try {
       await saveWeek({ schoolId, termId: weekTerm === "none" ? null : weekTerm, weekNumber: num, label: `الأسبوع ${num}`, startsOn: weekStart, endsOn: weekEnd });
@@ -154,6 +155,7 @@ export function SchoolCalendarManager({ schoolId, canManage }: { schoolId: strin
     const number = Number(editNumber);
     const days = weekDays(editStart, editEnd);
     if (!number || !editLabel.trim() || !editStart || !editEnd || editEnd < editStart) { toast.error("تحقق من بيانات الأسبوع وتواريخه"); return; }
+    if (new Date(`${editStart}T00:00:00`).getDay() !== 0 || new Date(`${editEnd}T00:00:00`).getDay() !== 4) { toast.error("يجب أن يبدأ الأسبوع يوم الأحد وينتهي يوم الخميس"); return; }
     if (!days.length) { toast.error("يجب أن يتضمن الأسبوع يومًا دراسيًا من الأحد إلى الخميس"); return; }
     setBusy(true);
     try {
@@ -164,6 +166,10 @@ export function SchoolCalendarManager({ schoolId, canManage }: { schoolId: strin
       await refresh();
       await qc.invalidateQueries({ queryKey: ["discipline-source"] });
       await qc.invalidateQueries({ queryKey: ["detailed-reports"] });
+      await qc.invalidateQueries({ queryKey: ["dashboard"] });
+      await qc.invalidateQueries({ queryKey: ["boards"] });
+      await qc.invalidateQueries({ queryKey: ["dashboard-badges"] });
+      await qc.invalidateQueries({ queryKey: ["motivation-board"] });
     } catch (error) { toast.error(error instanceof Error ? error.message : "تعذر تعديل الأسبوع"); }
     finally { setBusy(false); }
   }
