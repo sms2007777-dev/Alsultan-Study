@@ -1,17 +1,19 @@
 import { useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { CalendarDays, CalendarRange, Plus, Sparkles, Trash2 } from "lucide-react";
+import { CalendarDays, CalendarRange, Pencil, Plus, Sparkles, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
+import { Checkbox } from "@/components/ui/checkbox";
+import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { DataTable, Empty, Loading, formatDate } from "@/components/shared-ui";
 import { notifySuccess } from "@/lib/action-feedback";
 import {
   currentCalendarPosition, deleteTerm, deleteWeek, generateTermWeeks, getDisciplineStartWeek, getSchoolCalendar,
-  saveDisciplineStartWeek, saveTerm, saveWeek,
+   saveDisciplineStartWeek, saveTerm, saveWeek, saveWeekHolidays,
   type SchoolTerm, type SchoolWeek,
 } from "@/lib/school-calendar";
 
@@ -44,6 +46,7 @@ export function SchoolCalendarManager({ schoolId, canManage }: { schoolId: strin
   const calendar = useSchoolCalendar();
   const terms = calendar.data?.terms ?? [];
   const weeks = calendar.data?.weeks ?? [];
+  const holidays = calendar.data?.holidays ?? [];
   const [termName, setTermName] = useState("");
   const [termStart, setTermStart] = useState("");
   const [termEnd, setTermEnd] = useState("");
@@ -52,6 +55,13 @@ export function SchoolCalendarManager({ schoolId, canManage }: { schoolId: strin
   const [weekEnd, setWeekEnd] = useState("");
   const [weekTerm, setWeekTerm] = useState<string>("none");
   const [busy, setBusy] = useState(false);
+  const [editingWeek, setEditingWeek] = useState<SchoolWeek | null>(null);
+  const [editNumber, setEditNumber] = useState("");
+  const [editLabel, setEditLabel] = useState("");
+  const [editStart, setEditStart] = useState("");
+  const [editEnd, setEditEnd] = useState("");
+  const [editTerm, setEditTerm] = useState("none");
+  const [editHolidays, setEditHolidays] = useState<Record<string, string>>({});
   const startWeek = useQuery({ queryKey: ["discipline-start-week", schoolId], queryFn: () => getDisciplineStartWeek(schoolId) });
 
   async function refresh() { await qc.invalidateQueries({ queryKey: ["school-calendar"] }); }
@@ -84,6 +94,7 @@ export function SchoolCalendarManager({ schoolId, canManage }: { schoolId: strin
     const num = Number(weekNumber);
     if (!num || num < 1 || !weekStart || !weekEnd) { toast.error("أكمل رقم الأسبوع وتاريخيه"); return; }
     if (weekEnd < weekStart) { toast.error("تاريخ نهاية الأسبوع قبل بدايته"); return; }
+    if (new Date(`${weekStart}T00:00:00`).getDay() !== 0 || new Date(`${weekEnd}T00:00:00`).getDay() !== 4) { toast.error("يجب أن يبدأ الأسبوع يوم الأحد وينتهي يوم الخميس"); return; }
     setBusy(true);
     try {
       await saveWeek({ schoolId, termId: weekTerm === "none" ? null : weekTerm, weekNumber: num, label: `الأسبوع ${num}`, startsOn: weekStart, endsOn: weekEnd });
@@ -114,6 +125,53 @@ export function SchoolCalendarManager({ schoolId, canManage }: { schoolId: strin
     if (!window.confirm(`حذف «${week.label}»؟`)) return;
     try { await deleteWeek(week.id); notifySuccess("تم حذف الأسبوع"); await refresh(); }
     catch { toast.error("تعذر الحذف"); }
+  }
+
+  function openWeekEditor(week: SchoolWeek) {
+    setEditingWeek(week);
+    setEditNumber(String(week.week_number));
+    setEditLabel(week.label);
+    setEditStart(week.starts_on);
+    setEditEnd(week.ends_on);
+    setEditTerm(week.term_id ?? "none");
+    setEditHolidays(Object.fromEntries(holidays.filter((holiday) => holiday.week_id === week.id).map((holiday) => [holiday.holiday_date, holiday.label])));
+  }
+
+  function weekDays(start: string, end: string) {
+    if (!start || !end || end < start) return [];
+    const result: string[] = [];
+    const cursor = new Date(`${start}T00:00:00`);
+    const last = new Date(`${end}T00:00:00`);
+    while (cursor <= last) {
+      const day = cursor.getDay();
+      if (day >= 0 && day <= 4) result.push(cursor.toISOString().slice(0, 10));
+      cursor.setDate(cursor.getDate() + 1);
+    }
+    return result;
+  }
+
+  async function updateWeek() {
+    if (!editingWeek) return;
+    const number = Number(editNumber);
+    const days = weekDays(editStart, editEnd);
+    if (!number || !editLabel.trim() || !editStart || !editEnd || editEnd < editStart) { toast.error("تحقق من بيانات الأسبوع وتواريخه"); return; }
+    if (new Date(`${editStart}T00:00:00`).getDay() !== 0 || new Date(`${editEnd}T00:00:00`).getDay() !== 4) { toast.error("يجب أن يبدأ الأسبوع يوم الأحد وينتهي يوم الخميس"); return; }
+    if (!days.length) { toast.error("يجب أن يتضمن الأسبوع يومًا دراسيًا من الأحد إلى الخميس"); return; }
+    setBusy(true);
+    try {
+      await saveWeek({ id: editingWeek.id, schoolId, termId: editTerm === "none" ? null : editTerm, weekNumber: number, label: editLabel.trim(), startsOn: editStart, endsOn: editEnd });
+      await saveWeekHolidays({ schoolId, weekId: editingWeek.id, holidays: days.filter((date) => editHolidays[date] !== undefined).map((date) => ({ date, label: editHolidays[date] || "إجازة" })) });
+      notifySuccess("تم تعديل الأسبوع وأيام الإجازة");
+      setEditingWeek(null);
+      await refresh();
+      await qc.invalidateQueries({ queryKey: ["discipline-source"] });
+      await qc.invalidateQueries({ queryKey: ["detailed-reports"] });
+      await qc.invalidateQueries({ queryKey: ["dashboard"] });
+      await qc.invalidateQueries({ queryKey: ["boards"] });
+      await qc.invalidateQueries({ queryKey: ["dashboard-badges"] });
+      await qc.invalidateQueries({ queryKey: ["motivation-board"] });
+    } catch (error) { toast.error(error instanceof Error ? error.message : "تعذر تعديل الأسبوع"); }
+    finally { setBusy(false); }
   }
 
   if (calendar.isLoading) return <Loading />;
@@ -192,17 +250,43 @@ export function SchoolCalendarManager({ schoolId, canManage }: { schoolId: strin
 
       {weeks.length > 0 && (
         <DataTable
-          headers={["#", "الأسبوع", "من", "إلى", "الفترة", ...(canManage ? [""] : [])]}
+          headers={["#", "الأسبوع", "من", "إلى", "أيام الإجازة", "الفترة", ...(canManage ? ["إجراءات"] : [])]}
           rows={weeks.map((week) => [
             String(week.week_number),
             <span className="font-semibold">{week.label}</span>,
             formatDate(week.starts_on),
             formatDate(week.ends_on),
+            <div className="flex max-w-xs flex-wrap gap-1">{holidays.filter((holiday) => holiday.week_id === week.id).map((holiday) => <Badge key={holiday.id} variant="secondary">{formatDate(holiday.holiday_date)} · {holiday.label}</Badge>)}{!holidays.some((holiday) => holiday.week_id === week.id) && "—"}</div>,
             terms.find((t) => t.id === week.term_id)?.name ?? "—",
-            ...(canManage ? [<Button size="sm" variant="ghost" onClick={() => removeWeek(week)}><Trash2 className="text-destructive" /></Button>] : []),
+            ...(canManage ? [<div className="flex gap-1"><Button size="sm" variant="outline" onClick={() => openWeekEditor(week)}><Pencil className="size-4" /> تعديل</Button><Button size="sm" variant="ghost" onClick={() => removeWeek(week)} aria-label="حذف الأسبوع"><Trash2 className="text-destructive" /></Button></div>] : []),
           ])}
         />
       )}
+
+      <Dialog open={Boolean(editingWeek)} onOpenChange={(open) => !open && setEditingWeek(null)}>
+        <DialogContent dir="rtl" className="sm:max-w-2xl">
+          <DialogHeader><DialogTitle>تعديل الأسبوع وإضافة أيام الإجازة</DialogTitle></DialogHeader>
+          <div className="grid gap-3 sm:grid-cols-2">
+            <div><Label>رقم الأسبوع</Label><Input className="mt-1.5" type="number" min={1} value={editNumber} onChange={(e) => setEditNumber(e.target.value)} /></div>
+            <div><Label>اسم الأسبوع</Label><Input className="mt-1.5" value={editLabel} onChange={(e) => setEditLabel(e.target.value)} /></div>
+            <div><Label>من تاريخ</Label><Input className="mt-1.5" type="date" value={editStart} onChange={(e) => { setEditStart(e.target.value); setEditHolidays({}); }} /></div>
+            <div><Label>إلى تاريخ</Label><Input className="mt-1.5" type="date" value={editEnd} onChange={(e) => { setEditEnd(e.target.value); setEditHolidays({}); }} /></div>
+            <div className="sm:col-span-2"><Label>الفترة</Label><Select value={editTerm} onValueChange={setEditTerm}><SelectTrigger className="mt-1.5"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="none">بدون فترة</SelectItem>{terms.map((term) => <SelectItem key={term.id} value={term.id}>{term.name}</SelectItem>)}</SelectContent></Select></div>
+          </div>
+          <div className="space-y-3 rounded-xl border bg-muted/30 p-4">
+            <div><h4 className="font-bold">أيام الإجازة داخل الأسبوع</h4><p className="text-xs text-muted-foreground">حدد اليوم واكتب اسم المناسبة. أيام الجمعة والسبت لا تظهر لأنها خارج الأسبوع الدراسي.</p></div>
+            {weekDays(editStart, editEnd).map((date) => {
+              const selected = editHolidays[date] !== undefined;
+              return <div key={date} className="grid items-center gap-2 rounded-lg border bg-background p-3 sm:grid-cols-[auto_1fr_1.4fr]">
+                <Checkbox checked={selected} onCheckedChange={(checked) => setEditHolidays((current) => { const next = { ...current }; if (checked) next[date] = next[date] ?? "إجازة"; else delete next[date]; return next; })} />
+                <span className="text-sm font-medium">{new Intl.DateTimeFormat("ar-SA", { weekday: "long", day: "numeric", month: "long" }).format(new Date(`${date}T00:00:00`))}</span>
+                <Input disabled={!selected} value={editHolidays[date] ?? ""} onChange={(e) => setEditHolidays((current) => ({ ...current, [date]: e.target.value }))} placeholder="اسم الإجازة" />
+              </div>;
+            })}
+          </div>
+          <DialogFooter className="gap-2"><Button variant="outline" onClick={() => setEditingWeek(null)}>إلغاء</Button><Button onClick={updateWeek} disabled={busy}>حفظ التعديلات</Button></DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

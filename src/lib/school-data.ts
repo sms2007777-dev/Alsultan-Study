@@ -64,10 +64,10 @@ export async function getDashboardData() {
   const attendanceQuery = fetchAllRows((from, to) => supabase.from("attendance").select("id,status,student_id,class_id,attendance_date,recorded_by,absence_type,period_number").eq("is_cancelled", false).range(from, to));
   const latenessQuery = fetchAllRows((from, to) => supabase.from("lateness").select("id,minutes_late,student_id,class_id,late_date,recorded_by").eq("is_cancelled", false).range(from, to));
   const studentsQuery = fetchAllRows((from, to) => supabase.from("students").select("id,full_name,student_number,class_id,status").eq("status", "active").range(from, to));
-  const violationsQuery = fetchAllRows((from, to) => supabase.from("behavior_violations").select("id,severity,status,created_at,student_id,reported_by").eq("is_cancelled", false).order("created_at", { ascending: false }).range(from, to));
+  const violationsQuery = fetchAllRows((from, to) => supabase.from("behavior_violations").select("id,severity,status,created_at,occurred_at,student_id,reported_by").eq("is_cancelled", false).order("created_at", { ascending: false }).range(from, to));
   const positivesQuery = fetchAllRows((from, to) => supabase.from("positive_behaviors").select("id,points,awarded_at,student_id,awarded_by").eq("is_cancelled", false).order("awarded_at", { ascending: false }).range(from, to));
   const casesQuery = fetchAllRows((from, to) => supabase.from("cases").select("id,title,status,priority,student_id,created_at,assigned_to,referred_by,referral_reason,problem_details,referrer_action,case_type,occurred_at,due_at,resolved_at,final_action").order("created_at", { ascending: false }).range(from, to));
-  const [students, attendance, lateness, violations, positives, cases, classes, school, profiles, adminRoles] =
+  const [students, attendance, lateness, violations, positives, cases, classes, school, profiles, adminRoles, holidays] =
     await Promise.all([
       studentsQuery,
       attendanceQuery,
@@ -79,12 +79,14 @@ export async function getDashboardData() {
       supabase.from("schools").select("*").limit(1).single(),
       supabase.from("profiles").select("id,full_name"),
       (supabase.rpc as unknown as (fn: string) => { data: { user_id: string }[] | null; error: unknown })("get_leadership_user_ids"),
+      supabase.from("school_holidays").select("holiday_date"),
     ]);
-  const firstError = [students, attendance, lateness, violations, positives, cases, classes, school, profiles, adminRoles].find((result) => result.error)?.error;
+  const firstError = [students, attendance, lateness, violations, positives, cases, classes, school, profiles, adminRoles, holidays].find((result) => result.error)?.error;
   if (firstError) throw firstError;
+  const holidayDates = new Set((holidays.data ?? []).map((holiday) => holiday.holiday_date));
   return {
-    students: students.data ?? [], attendance: attendance.data ?? [], lateness: lateness.data ?? [],
-    violations: violations.data ?? [], positives: positives.data ?? [], cases: cases.data ?? [],
+    students: students.data ?? [], attendance: (attendance.data ?? []).filter((row) => !holidayDates.has(row.attendance_date)), lateness: (lateness.data ?? []).filter((row) => !holidayDates.has(row.late_date)),
+    violations: (violations.data ?? []).filter((row) => !holidayDates.has(row.occurred_at.slice(0, 10))), positives: (positives.data ?? []).filter((row) => !holidayDates.has(row.awarded_at.slice(0, 10))), cases: cases.data ?? [],
     classes: sortGradeNames(classes.data ?? [], (c) => c.grades?.name), school: school.data, profiles: profiles.data ?? [],
     adminIds: new Set((adminRoles.data ?? []).map((r) => r.user_id)),
   };

@@ -618,24 +618,26 @@ export async function deleteViolationRecord(id: string) {
 }
 
 export async function getBoardsData() {
-  const [students, attendance, lateness, positives, violations, classes] = await Promise.all([
+  const [students, attendance, lateness, positives, violations, classes, holidays] = await Promise.all([
     supabase.from("students").select("id,full_name,class_id").eq("status", "active"),
     fetchAllRows((from, to) => supabase.from("attendance").select("student_id,status,attendance_date,absence_type,period_number,deduction_points").eq("is_cancelled", false).range(from, to)),
-    supabase.from("lateness").select("student_id").eq("is_cancelled", false),
-    supabase.from("positive_behaviors").select("student_id,points").eq("is_cancelled", false),
-    supabase.from("behavior_violations").select("student_id,severity").eq("is_cancelled", false),
+    supabase.from("lateness").select("student_id,late_date").eq("is_cancelled", false),
+    supabase.from("positive_behaviors").select("student_id,points,awarded_at").eq("is_cancelled", false),
+    supabase.from("behavior_violations").select("student_id,severity,occurred_at").eq("is_cancelled", false),
     supabase.from("classes").select("id,name"),
+    supabase.from("school_holidays").select("holiday_date"),
   ]);
-  const error = [students, attendance, lateness, positives, violations, classes].find((r) => r.error)?.error;
+  const error = [students, attendance, lateness, positives, violations, classes, holidays].find((r) => r.error)?.error;
   if (error) throw error;
+  const holidayDates = new Set((holidays.data ?? []).map((holiday) => holiday.holiday_date));
   return {
-    students: students.data ?? [], attendance: attendance.data ?? [], lateness: lateness.data ?? [],
-    positives: positives.data ?? [], violations: violations.data ?? [], classes: classes.data ?? [],
+    students: students.data ?? [], attendance: (attendance.data ?? []).filter((row) => !holidayDates.has(row.attendance_date)), lateness: (lateness.data ?? []).filter((row) => !holidayDates.has(row.late_date)),
+    positives: (positives.data ?? []).filter((row) => !holidayDates.has(row.awarded_at.slice(0, 10))), violations: (violations.data ?? []).filter((row) => !holidayDates.has(row.occurred_at.slice(0, 10))), classes: classes.data ?? [],
   };
 }
 
 export async function getReportsData() {
-  const [students, classes, attendance, lateness, positives, violations, cases, profiles, badges, school, permits, assignments, staffSubjects] = await Promise.all([
+  const [students, classes, attendance, lateness, positives, violations, cases, profiles, badges, school, permits, assignments, staffSubjects, holidays] = await Promise.all([
     supabase.from("students").select("id,full_name,student_number,class_id,classes(name,grade_id,grades(name,school_stages(name)))").eq("status", "active"),
     supabase.from("classes").select("id,name,grade_id,grades(name,school_stages(name))"),
     fetchAllRows((from, to) => supabase.from("attendance").select("id,student_id,class_id,status,attendance_date,recorded_at,recorded_by,absence_type,period_number,deduction_points,reason").eq("is_cancelled", false).range(from, to)),
@@ -649,10 +651,11 @@ export async function getReportsData() {
     supabase.from("student_permits").select("id,student_id,class_id,entry_date,kind,permit_type,note,recorded_by").eq("is_cancelled", false),
     supabase.from("staff_class_assignments").select("id,staff_id,class_id,is_homeroom"),
     supabase.from("staff_subjects").select("id,staff_id,subject_id,subjects(id,name)"),
+    supabase.from("school_holidays").select("holiday_date,label"),
   ]);
-  const error = [students, classes, attendance, lateness, positives, violations, cases, profiles, badges].find((result) => result.error)?.error;
+  const error = [students, classes, attendance, lateness, positives, violations, cases, profiles, badges, school, permits, assignments, staffSubjects, holidays].find((result) => result.error)?.error;
   if (error) throw error;
-  return { students: students.data ?? [], classes: sortGradeNames(classes.data ?? [], (c) => c.grades?.name), attendance: attendance.data ?? [], lateness: lateness.data ?? [], positives: positives.data ?? [], violations: violations.data ?? [], cases: cases.data ?? [], profiles: profiles.data ?? [], badges: badges.data ?? [], school: school.data ?? null, permits: permits.data ?? [], assignments: assignments.data ?? [], staffSubjects: staffSubjects.data ?? [] };
+  return { students: students.data ?? [], classes: sortGradeNames(classes.data ?? [], (c) => c.grades?.name), attendance: attendance.data ?? [], lateness: lateness.data ?? [], positives: positives.data ?? [], violations: violations.data ?? [], cases: cases.data ?? [], profiles: profiles.data ?? [], badges: badges.data ?? [], school: school.data ?? null, permits: permits.data ?? [], assignments: assignments.data ?? [], staffSubjects: staffSubjects.data ?? [], holidays: holidays.data ?? [] };
 }
 
 
