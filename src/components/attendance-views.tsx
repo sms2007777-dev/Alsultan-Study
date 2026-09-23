@@ -15,7 +15,7 @@ import { DataTable, Loading, Module, SearchField } from "@/components/shared-ui"
 import { BulkDeleteBar, CancelledBadge, RecordActions, useRecordPolicy } from "@/components/record-actions";
 import { Checkbox } from "@/components/ui/checkbox";
 import { PeriodAbsenceTab, DailyAbsenceBoard, NoAbsenceTab } from "@/components/absence-detail-views";
-import { CalendarNowBadge } from "@/components/school-calendar";
+import { CalendarNowBadge, useSchoolCalendar } from "@/components/school-calendar";
 import { getStudentList, getClassList } from "@/lib/people-data";
 import {
   listAttendanceRecords, listLatenessRecords, saveAttendance, saveLateness,
@@ -64,6 +64,8 @@ export function AttendanceModule({ userId, role }: { userId?: string | undefined
   const classes = useQuery({ queryKey: ["class-list"], queryFn: getClassList });
   const attendance = useQuery({ queryKey: ["attendance-records"], queryFn: listAttendanceRecords });
   const lateness = useQuery({ queryKey: ["lateness-records"], queryFn: listLatenessRecords });
+  const calendar = useSchoolCalendar();
+  const holidayMap = useMemo(() => new Map((calendar.data?.holidays ?? []).map((holiday) => [holiday.holiday_date, holiday.label])), [calendar.data?.holidays]);
 
   const isManagement = Boolean(role && managementRoles.includes(role));
   const policy = useRecordPolicy(role ? [role] : [], userId);
@@ -214,7 +216,7 @@ export function AttendanceModule({ userId, role }: { userId?: string | undefined
       </div>
 
       <TabsContent value="quick">
-        <QuickTab classes={classes.data ?? []} students={students.data ?? []} grades={grades} userId={userId} onSaved={refresh} attendance={attendance.data ?? []} lateness={lateness.data ?? []} />
+        <QuickTab classes={classes.data ?? []} students={students.data ?? []} grades={grades} userId={userId} onSaved={refresh} attendance={attendance.data ?? []} lateness={lateness.data ?? []} holidayMap={holidayMap} />
       </TabsContent>
 
       <TabsContent value="absence">
@@ -249,7 +251,7 @@ export function AttendanceModule({ userId, role }: { userId?: string | undefined
       </TabsContent>
 
       <TabsContent value="stats">
-        <StatsTab attendance={(attendance.data ?? []).filter((r) => !r.is_cancelled)} lateness={(lateness.data ?? []).filter((r) => !r.is_cancelled)} classes={classes.data ?? []} />
+        <StatsTab attendance={(attendance.data ?? []).filter((r) => !r.is_cancelled)} lateness={(lateness.data ?? []).filter((r) => !r.is_cancelled)} classes={classes.data ?? []} holidayMap={holidayMap} />
       </TabsContent>
     </Tabs>
 
@@ -258,6 +260,7 @@ export function AttendanceModule({ userId, role }: { userId?: string | undefined
       grades={grades} classes={formClasses} students={formStudents} studentNumber={selectedStudent?.student_number ?? ""}
       userId={userId} onSaved={() => { setDialogKind(null); refresh(); }}
       periodOptions={periods}
+      holidayMap={holidayMap}
     />
   </Module>;
 }
@@ -493,7 +496,7 @@ function Stat({ label, value }: { label: string; value: string | number }) {
 }
 
 /** رصد سريع: اختيار عدة طلاب وتسجيل الغياب أو التأخر لهم دفعة واحدة */
-function QuickTab({ classes, students, grades, userId, onSaved, attendance, lateness }: {
+function QuickTab({ classes, students, grades, userId, onSaved, attendance, lateness, holidayMap }: {
   classes: Awaited<ReturnType<typeof getClassList>>;
   students: Awaited<ReturnType<typeof getStudentList>>;
   grades: { id: string; name: string }[];
@@ -501,6 +504,7 @@ function QuickTab({ classes, students, grades, userId, onSaved, attendance, late
   onSaved: () => void;
   attendance: AttendanceRecord[];
   lateness: LatenessRecord[];
+  holidayMap: Map<string, string>;
 }) {
   const [gradeId, setGradeId] = useState("");
   const [classId, setClassId] = useState("");
@@ -572,6 +576,7 @@ function QuickTab({ classes, students, grades, userId, onSaved, attendance, late
   async function submit(ids?: string[]) {
     const targets = ids ?? selected;
     if (!classId || targets.length === 0) { toast.error("اختر الفصل وحدد الطلاب"); return; }
+    if (holidayMap.has(date)) { toast.error(`لا يمكن الرصد في يوم إجازة: ${holidayMap.get(date)}`); return; }
     // نقرأ هوية المستخدم من الجلسة إن لم تكن بيانات الحساب قد اكتملت بعد
     const actorId = await resolveCurrentUserId(userId);
     if (!actorId) { toast.error("انتهت الجلسة، سجّل الدخول مرة أخرى"); return; }
@@ -615,7 +620,7 @@ function QuickTab({ classes, students, grades, userId, onSaved, attendance, late
     <div className="grid gap-3 rounded-lg border bg-card p-4 sm:grid-cols-2 lg:grid-cols-4">
       <div><Label>الصف</Label><Select value={gradeId} onValueChange={(v) => { setGradeId(v); setClassId(""); setSelected([]); }}><SelectTrigger className="mt-2"><SelectValue placeholder="اختر الصف" /></SelectTrigger><SelectContent>{grades.map((g) => <SelectItem key={g.id} value={g.id}>{g.name}</SelectItem>)}</SelectContent></Select></div>
       <div><Label>الفصل</Label><Select value={classId} onValueChange={(v) => { setClassId(v); setSelected([]); }}><SelectTrigger className="mt-2"><SelectValue placeholder="اختر الفصل" /></SelectTrigger><SelectContent>{classOptions.map((c) => <SelectItem key={c.id} value={c.id}>{c.name}</SelectItem>)}</SelectContent></Select></div>
-      <div><Label>التاريخ</Label><Input className="mt-2" type="date" value={date} onChange={(e) => setDate(e.target.value)} /></div>
+      <div><Label>التاريخ</Label><Input className="mt-2" type="date" value={date} onChange={(e) => setDate(e.target.value)} />{holidayMap.has(date) && <p className="mt-1 text-xs font-semibold text-destructive">إجازة: {holidayMap.get(date)} — الرصد متوقف</p>}</div>
       <div><Label>نوع الرصد</Label><Select value={kind} onValueChange={(v) => setKind(v as "absence" | "late")}><SelectTrigger className="mt-2"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="absence">غياب</SelectItem><SelectItem value="late">تأخر</SelectItem></SelectContent></Select></div>
       <div><Label>حالة العذر</Label><Select value={excused ? "excused" : "unexcused"} onValueChange={(v) => setExcused(v === "excused")}><SelectTrigger className="mt-2"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="unexcused">بدون عذر</SelectItem><SelectItem value="excused">بعذر</SelectItem></SelectContent></Select></div>
       {kind === "absence"
@@ -706,13 +711,13 @@ function QuickTab({ classes, students, grades, userId, onSaved, attendance, late
 }
 
 
-function StatsTab({ attendance, lateness, classes }: { attendance: AttendanceRecord[]; lateness: LatenessRecord[]; classes: Awaited<ReturnType<typeof getClassList>> }) {
+function StatsTab({ attendance, lateness, classes, holidayMap }: { attendance: AttendanceRecord[]; lateness: LatenessRecord[]; classes: Awaited<ReturnType<typeof getClassList>>; holidayMap: Map<string, string> }) {
   const [classId, setClassId] = useState("all");
   const [from, setFrom] = useState("");
   const [to, setTo] = useState("");
   const [search, setSearch] = useState("");
 
-  const inRange = (date: string) => (!from || date >= from) && (!to || date <= to);
+  const inRange = (date: string) => !holidayMap.has(date.slice(0, 10)) && (!from || date >= from) && (!to || date <= to);
   const absences = attendance.filter((r) => {
     const info = studentText(r);
     return r.status !== "present" && inRange(r.attendance_date) && (classId === "all" || r.class_id === classId)
@@ -832,7 +837,7 @@ function StatsTab({ attendance, lateness, classes }: { attendance: AttendanceRec
   </div>;
 }
 
-function RecordDialog({ kind, form, setForm, onClose, grades, classes, students, studentNumber, userId, onSaved, periodOptions }: {
+function RecordDialog({ kind, form, setForm, onClose, grades, classes, students, studentNumber, userId, onSaved, periodOptions, holidayMap }: {
   kind: "absence" | "late" | null;
   form: FormState; setForm: (updater: (prev: FormState) => FormState) => void;
   onClose: () => void;
@@ -843,6 +848,7 @@ function RecordDialog({ kind, form, setForm, onClose, grades, classes, students,
   userId?: string | undefined;
   onSaved: () => void;
   periodOptions: number[];
+  holidayMap: Map<string, string>;
 }) {
   const [busy, setBusy] = useState(false);
   const [file, setFile] = useState<File | null>(null);
@@ -851,6 +857,7 @@ function RecordDialog({ kind, form, setForm, onClose, grades, classes, students,
   async function submit() {
     if (!kind) return;
     if (!form.studentId || !form.classId || !form.date) { toast.error("اختر الصف والفصل والطالب والتاريخ"); return; }
+    if (holidayMap.has(form.date)) { toast.error(`لا يمكن الرصد في يوم إجازة: ${holidayMap.get(form.date)}`); return; }
     // نقرأ هوية المستخدم من الجلسة إن لم تكن بيانات الحساب قد اكتملت بعد
     const actorId = await resolveCurrentUserId(userId);
     if (!actorId) { toast.error("انتهت الجلسة، سجّل الدخول مرة أخرى"); return; }
@@ -917,7 +924,7 @@ function RecordDialog({ kind, form, setForm, onClose, grades, classes, students,
         <div><Label>الفصل</Label><Select value={form.classId} onValueChange={(v) => setForm((prev) => ({ ...prev, classId: v, studentId: "" }))}><SelectTrigger className="mt-2"><SelectValue placeholder="اختر الفصل" /></SelectTrigger><SelectContent>{classes.map((c) => <SelectItem key={c.id} value={c.id}>{c.name}</SelectItem>)}</SelectContent></Select></div>
         <div><Label>الطالب</Label><Select value={form.studentId} onValueChange={(v) => set("studentId", v)}><SelectTrigger className="mt-2"><SelectValue placeholder="اختر الطالب" /></SelectTrigger><SelectContent>{students.map((s) => <SelectItem key={s.id} value={s.id}>{s.full_name}</SelectItem>)}</SelectContent></Select></div>
         <div><Label>رقم الطالب</Label><Input className="mt-2" value={studentNumber} readOnly /></div>
-        <div><Label>التاريخ</Label><Input className="mt-2" type="date" value={form.date} onChange={(e) => set("date", e.target.value)} /></div>
+        <div><Label>التاريخ</Label><Input className="mt-2" type="date" value={form.date} onChange={(e) => set("date", e.target.value)} />{holidayMap.has(form.date) && <p className="mt-1 text-xs font-semibold text-destructive">إجازة: {holidayMap.get(form.date)} — لا يمكن الحفظ</p>}</div>
         <div><Label>نوع العذر</Label><Select value={form.excused ? "excused" : "unexcused"} onValueChange={(v) => set("excused", v === "excused")}><SelectTrigger className="mt-2"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="excused">{kind === "late" ? "تأخر بعذر" : "غياب بعذر"}</SelectItem><SelectItem value="unexcused">{kind === "late" ? "تأخر بدون عذر" : "غياب بدون عذر"}</SelectItem></SelectContent></Select></div>
 
         {kind === "absence" && <div><Label>نوع الغياب</Label><Select value={form.absenceType} onValueChange={(v) => set("absenceType", v as FormState["absenceType"])}><SelectTrigger className="mt-2"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="full_day">يوم دراسي كامل</SelectItem><SelectItem value="period">حصة دراسية محددة</SelectItem></SelectContent></Select></div>}
