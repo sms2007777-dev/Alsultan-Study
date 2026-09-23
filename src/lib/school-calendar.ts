@@ -79,6 +79,8 @@ export async function saveWeek(input: { id?: string; schoolId: string; termId: s
 }
 
 export async function deleteWeek(id: string) {
+  const { error: holidayError } = await supabase.from("school_holidays").delete().eq("week_id", id);
+  if (holidayError) throw holidayError;
   const { error } = await supabase.from("school_weeks").delete().eq("id", id);
   if (error) throw error;
 }
