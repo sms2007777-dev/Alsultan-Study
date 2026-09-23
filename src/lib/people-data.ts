@@ -618,19 +618,21 @@ export async function deleteViolationRecord(id: string) {
 }
 
 export async function getBoardsData() {
-  const [students, attendance, lateness, positives, violations, classes] = await Promise.all([
+  const [students, attendance, lateness, positives, violations, classes, holidays] = await Promise.all([
     supabase.from("students").select("id,full_name,class_id").eq("status", "active"),
     fetchAllRows((from, to) => supabase.from("attendance").select("student_id,status,attendance_date,absence_type,period_number,deduction_points").eq("is_cancelled", false).range(from, to)),
-    supabase.from("lateness").select("student_id").eq("is_cancelled", false),
-    supabase.from("positive_behaviors").select("student_id,points").eq("is_cancelled", false),
-    supabase.from("behavior_violations").select("student_id,severity").eq("is_cancelled", false),
+    supabase.from("lateness").select("student_id,late_date").eq("is_cancelled", false),
+    supabase.from("positive_behaviors").select("student_id,points,awarded_at").eq("is_cancelled", false),
+    supabase.from("behavior_violations").select("student_id,severity,occurred_at").eq("is_cancelled", false),
     supabase.from("classes").select("id,name"),
+    supabase.from("school_holidays").select("holiday_date"),
   ]);
-  const error = [students, attendance, lateness, positives, violations, classes].find((r) => r.error)?.error;
+  const error = [students, attendance, lateness, positives, violations, classes, holidays].find((r) => r.error)?.error;
   if (error) throw error;
+  const holidayDates = new Set((holidays.data ?? []).map((holiday) => holiday.holiday_date));
   return {
-    students: students.data ?? [], attendance: attendance.data ?? [], lateness: lateness.data ?? [],
-    positives: positives.data ?? [], violations: violations.data ?? [], classes: classes.data ?? [],
+    students: students.data ?? [], attendance: (attendance.data ?? []).filter((row) => !holidayDates.has(row.attendance_date)), lateness: (lateness.data ?? []).filter((row) => !holidayDates.has(row.late_date)),
+    positives: (positives.data ?? []).filter((row) => !holidayDates.has(row.awarded_at.slice(0, 10))), violations: (violations.data ?? []).filter((row) => !holidayDates.has(row.occurred_at.slice(0, 10))), classes: classes.data ?? [],
   };
 }
 
