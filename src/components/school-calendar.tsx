@@ -144,7 +144,7 @@ export function SchoolCalendarManager({ schoolId, canManage }: { schoolId: strin
     const last = new Date(`${end}T00:00:00`);
     while (cursor <= last) {
       const day = cursor.getDay();
-      if (day >= 0 && day <= 4) result.push(cursor.toISOString().slice(0, 10));
+      if (day >= 0 && day <= 4) result.push(`${cursor.getFullYear()}-${String(cursor.getMonth() + 1).padStart(2, "0")}-${String(cursor.getDate()).padStart(2, "0")}`);
       cursor.setDate(cursor.getDate() + 1);
     }
     return result;
