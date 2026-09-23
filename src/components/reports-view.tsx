@@ -69,7 +69,7 @@ export function DetailedReportsView(){
       const scopedClasses=data.classes.filter(c=>classId==="all"||c.id===classId);
       const classOf=(sid:string)=>data.students.find(s=>s.id===sid)?.class_id??null;
       const rows=scopedClasses.map(c=>{
-        const mine=data.violations.filter(r=>classOf(r.student_id)===c.id);
+        const mine=data.violations.filter(r=>classOf(r.student_id)===c.id&&inRange(r.occurred_at));
         const daily=mine.filter(r=>r.occurred_at.slice(0,10)===todayStr);
         const weekly=mine.filter(r=>r.occurred_at.slice(0,10)>=weekStartStr);
         const monthlyItems=mine.filter(r=>r.occurred_at.slice(0,7)===monthStr);
@@ -80,9 +80,9 @@ export function DetailedReportsView(){
     }
     if(kind==="class-violations"){
       const scoped=students;
-      const countOf=(id:string)=>data.violations.filter(r=>r.student_id===id&&inMonth(r.occurred_at)).length;
+      const countOf=(id:string)=>data.violations.filter(r=>r.student_id===id&&inRange(r.occurred_at)).length;
       const ranked=[...scoped].sort((a,b)=>countOf(b.id)-countOf(a.id)||a.full_name.localeCompare(b.full_name,"ar"));
-      const rows=ranked.map((s,index)=>{const items=data.violations.filter(r=>r.student_id===s.id&&inMonth(r.occurred_at));return[index+1,s.full_name,className(s.class_id),items.length,items.reduce((sum,r)=>sum+(r.deduction_points??0),0),items.map(r=>r.category).join("، ")||"—",monthLabel(month),termLabel(month)] as (string|number)[];});
+      const rows=ranked.map((s,index)=>{const items=data.violations.filter(r=>r.student_id===s.id&&inRange(r.occurred_at));return[index+1,s.full_name,className(s.class_id),items.length,items.reduce((sum,r)=>sum+(r.deduction_points??0),0),items.map(r=>r.category).join("، ")||"—",monthLabel(month),termLabel(month)] as (string|number)[];});
       return{headers:["الترتيب","الطالب","الفصل","عدد المخالفات","درجات الحسم","أنواع المخالفات","الشهر","الفصل الدراسي"],rows,total:`${classId==="all"?"كل الفصول":className(classId)} · ${monthLabel(month)} · ${termLabel(month)} · إجمالي المخالفات: ${rows.reduce((s,r)=>s+Number(r[3]),0)}`};
     }
     if(kind==="absence-detail"){
@@ -140,7 +140,7 @@ export function DetailedReportsView(){
       return{headers:["المعلم","الصفوف والفصول المسندة","الدرجات","رصد الغياب","رصد التأخر","سلوك إيجابي","مخالفات","إحالات","أيام المتابعة","إجمالي الإدخالات"],rows:rows.map(r=>[r.name,r.classText,r.points,r.att,r.late,r.pos,r.viol,r.refs,r.activeDays,r.total]),total:`عدد المعلمين: ${rows.length} · إجمالي الدرجات: ${rows.reduce((s2,r)=>s2+r.points,0)} · الغياب: ${rows.reduce((s2,r)=>s2+r.att,0)} · التأخر: ${rows.reduce((s2,r)=>s2+r.late,0)}`};
     }
     if(kind==="teachers"){
-      const items=data.positives.filter(r=>inMonth(r.awarded_at)&&(classId==="all"||students.some(s=>s.id===r.student_id)));
+      const items=data.positives.filter(r=>inRange(r.awarded_at)&&(classId==="all"||students.some(s=>s.id===r.student_id)));
       const map=new Map<string,{records:number;points:number;studentIds:Set<string>}>();
       items.forEach(r=>{const key=r.awarded_by??"—";const entry=map.get(key)??{records:0,points:0,studentIds:new Set<string>()};entry.records+=1;entry.points+=r.points;entry.studentIds.add(r.student_id);map.set(key,entry);});
       const ranked=[...map.entries()].sort((a,b)=>b[1].records-a[1].records||b[1].points-a[1].points);
