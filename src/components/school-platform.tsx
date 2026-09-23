@@ -159,6 +159,7 @@ export function SchoolPlatform() {
   const occasionStarted = !data?.school?.occasion_starts_at || new Date(data.school.occasion_starts_at).getTime() <= occasionNow;
   const occasionNotEnded = !data?.school?.occasion_ends_at || new Date(data.school.occasion_ends_at).getTime() >= occasionNow;
   const occasionVisible = Boolean(data?.school?.occasion_enabled && occasionStarted && occasionNotEnded);
+  const [occasionZoomOpen, setOccasionZoomOpen] = useState(false);
   useEffect(() => { if (data?.school?.primary_color) applyPrimaryColor(data.school.primary_color); }, [data?.school?.primary_color]);
   // وكيل شؤون الطلاب يبدأ من صفحته (جدول المعالجة والإغلاق) بدل لوحة القيادة
   const viceLanded = useRef(false);
@@ -227,13 +228,20 @@ export function SchoolPlatform() {
       </header>
       {occasionVisible && data?.school && (data.school.occasion_title || data.school.occasion_message || occasionImage.data) && <div className="border-b border-primary/20 bg-primary/5 px-4 py-3 md:px-8">
         <div className="mx-auto flex max-w-[1500px] items-center justify-center gap-3 text-center sm:gap-5">
-          {occasionImage.data ? <img src={occasionImage.data} alt={data.school.occasion_title || "شعار المناسبة"} className="size-14 shrink-0 object-contain sm:size-16" /> : <PartyPopper className="size-7 shrink-0 text-primary" />}
+          {occasionImage.data ? <button type="button" onClick={() => setOccasionZoomOpen(true)} aria-label="تكبير صورة المناسبة" title="اضغط لتكبير الصورة" className="shrink-0 cursor-zoom-in rounded-md transition hover:opacity-85 focus-visible:outline-2 focus-visible:outline-primary"><img src={occasionImage.data} alt={data.school.occasion_title || "شعار المناسبة"} className="size-14 object-contain sm:size-16" /></button> : <PartyPopper className="size-7 shrink-0 text-primary" />}
           <div className="min-w-0 text-right sm:text-center">
             {data.school.occasion_title && <p className="text-base font-black text-primary sm:text-lg">{data.school.occasion_title}</p>}
             {data.school.occasion_message && <p className="mt-0.5 break-words text-sm font-medium leading-6 text-foreground">{data.school.occasion_message}</p>}
           </div>
         </div>
       </div>}
+      {occasionZoomOpen && occasionImage.data && <Dialog open={occasionZoomOpen} onOpenChange={setOccasionZoomOpen}>
+        <DialogContent className="max-w-3xl overflow-hidden p-3">
+          <DialogHeader className="sr-only"><DialogTitle>{data?.school?.occasion_title || "صورة المناسبة"}</DialogTitle></DialogHeader>
+          <img src={occasionImage.data} alt={data?.school?.occasion_title || "شعار المناسبة"} className="mx-auto max-h-[75vh] w-auto max-w-full rounded-lg object-contain" />
+          {data?.school?.occasion_title && <p className="pb-1 text-center text-sm font-bold text-primary">{data.school.occasion_title}</p>}
+        </DialogContent>
+      </Dialog>}
       <main className="mx-auto max-w-[1500px] p-4 pb-10 md:p-8">
         {dashboard.isLoading ? <Loading /> : dashboard.error ? <Empty title="تعذر تحميل البيانات" subtitle="تحقق من الاتصال ثم حاول مجددًا." /> : <>
           {section === "dashboard" && <Dashboard data={data} onAction={setDialog} navigate={openSection} {...(profile?.id ? { userId: profile.id } : {})} {...(role ? { role } : {})} />}
