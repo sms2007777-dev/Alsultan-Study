@@ -129,7 +129,7 @@ export async function generateTermWeeks(input: { schoolId: string; term: SchoolT
   const cursor = new Date(start);
   // محاذاة البداية إلى يوم الأحد
   while (cursor.getDay() !== 0) cursor.setDate(cursor.getDate() + 1);
-  const fmt = (d: Date) => d.toISOString().slice(0, 10);
+  const fmt = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
   while (cursor <= end) {
     const weekStart = new Date(cursor);
     const weekEnd = new Date(cursor);
