@@ -254,8 +254,8 @@ export function SchoolCalendarManager({ schoolId, canManage }: { schoolId: strin
           rows={weeks.map((week) => [
             String(week.week_number),
             <span className="font-semibold">{week.label}</span>,
-            formatDate(week.starts_on),
-            formatDate(week.ends_on),
+            <span><span className="font-semibold">{new Intl.DateTimeFormat("ar-SA", { weekday: "long" }).format(new Date(`${week.starts_on}T00:00:00`))}</span> {formatDate(week.starts_on)}</span>,
+            <span><span className="font-semibold">{new Intl.DateTimeFormat("ar-SA", { weekday: "long" }).format(new Date(`${week.ends_on}T00:00:00`))}</span> {formatDate(week.ends_on)}</span>,
             <div className="flex max-w-xs flex-wrap gap-1">{holidays.filter((holiday) => holiday.week_id === week.id).map((holiday) => <Badge key={holiday.id} variant="secondary">{formatDate(holiday.holiday_date)} · {holiday.label}</Badge>)}{!holidays.some((holiday) => holiday.week_id === week.id) && "—"}</div>,
             terms.find((t) => t.id === week.term_id)?.name ?? "—",
             ...(canManage ? [<div className="flex gap-1"><Button size="sm" variant="outline" onClick={() => openWeekEditor(week)}><Pencil className="size-4" /> تعديل</Button><Button size="sm" variant="ghost" onClick={() => removeWeek(week)} aria-label="حذف الأسبوع"><Trash2 className="text-destructive" /></Button></div>] : []),
