@@ -718,7 +718,7 @@ function StatsTab({ attendance, lateness, classes, holidayMap }: { attendance: A
   const [to, setTo] = useState("");
   const [search, setSearch] = useState("");
 
-  const inRange = (date: string) => !holidayMap.has(date.slice(0, 10)) && (!from || date >= from) && (!to || date <= to);
+  const inRange = (date: string) => !nonSchoolDayLabel(holidayMap, date) && (!from || date >= from) && (!to || date <= to);
   const absences = attendance.filter((r) => {
     const info = studentText(r);
     return r.status !== "present" && inRange(r.attendance_date) && (classId === "all" || r.class_id === classId)
