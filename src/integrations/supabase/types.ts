@@ -1777,6 +1777,10 @@ export type Database = {
           id: string
           logo_path: string | null
           name: string
+          occasion_enabled: boolean
+          occasion_image_path: string | null
+          occasion_message: string | null
+          occasion_title: string | null
           phone: string | null
           primary_color: string
           principal_name: string | null
@@ -1791,6 +1795,10 @@ export type Database = {
           id?: string
           logo_path?: string | null
           name?: string
+          occasion_enabled?: boolean
+          occasion_image_path?: string | null
+          occasion_message?: string | null
+          occasion_title?: string | null
           phone?: string | null
           primary_color?: string
           principal_name?: string | null
@@ -1805,6 +1813,10 @@ export type Database = {
           id?: string
           logo_path?: string | null
           name?: string
+          occasion_enabled?: boolean
+          occasion_image_path?: string | null
+          occasion_message?: string | null
+          occasion_title?: string | null
           phone?: string | null
           primary_color?: string
           principal_name?: string | null
