@@ -16,6 +16,7 @@ import { BulkDeleteBar, CancelledBadge, RecordActions, useRecordPolicy } from "@
 import { Checkbox } from "@/components/ui/checkbox";
 import { PeriodAbsenceTab, DailyAbsenceBoard, NoAbsenceTab } from "@/components/absence-detail-views";
 import { CalendarNowBadge, useSchoolCalendar } from "@/components/school-calendar";
+import { nonSchoolDayLabel } from "@/lib/school-calendar";
 import { getStudentList, getClassList } from "@/lib/people-data";
 import {
   listAttendanceRecords, listLatenessRecords, saveAttendance, saveLateness,
