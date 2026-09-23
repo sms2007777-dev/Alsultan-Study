@@ -19,14 +19,28 @@ export type SchoolWeek = {
   ends_on: string;
 };
 
-export async function getSchoolCalendar(): Promise<{ terms: SchoolTerm[]; weeks: SchoolWeek[] }> {
-  const [terms, weeks] = await Promise.all([
+export type SchoolHoliday = {
+  id: string;
+  school_id: string;
+  week_id: string | null;
+  holiday_date: string;
+  label: string;
+};
+
+export async function getSchoolCalendar(): Promise<{ terms: SchoolTerm[]; weeks: SchoolWeek[]; holidays: SchoolHoliday[] }> {
+  const [terms, weeks, holidays] = await Promise.all([
     supabase.from("school_terms").select("id,school_id,name,starts_on,ends_on,order_index").order("order_index").order("starts_on"),
     supabase.from("school_weeks").select("id,school_id,term_id,week_number,label,starts_on,ends_on").order("week_number"),
+    supabase.from("school_holidays").select("id,school_id,week_id,holiday_date,label").order("holiday_date"),
   ]);
   if (terms.error) throw terms.error;
   if (weeks.error) throw weeks.error;
-  return { terms: terms.data ?? [], weeks: weeks.data ?? [] };
+  if (holidays.error) throw holidays.error;
+  return { terms: terms.data ?? [], weeks: weeks.data ?? [], holidays: holidays.data ?? [] };
+}
+
+export function holidayForDate(holidays: SchoolHoliday[], date: string) {
+  return holidays.find((holiday) => holiday.holiday_date === date) ?? null;
 }
 
 /** أسبوع بداية احتساب الانضباط المدرسي (يختاره المدير من الإعدادات). */
@@ -66,6 +80,19 @@ export async function saveWeek(input: { id?: string; schoolId: string; termId: s
 
 export async function deleteWeek(id: string) {
   const { error } = await supabase.from("school_weeks").delete().eq("id", id);
+  if (error) throw error;
+}
+
+export async function saveWeekHolidays(input: { schoolId: string; weekId: string; holidays: { date: string; label: string }[] }) {
+  const { error: deleteError } = await supabase.from("school_holidays").delete().eq("week_id", input.weekId);
+  if (deleteError) throw deleteError;
+  if (!input.holidays.length) return;
+  const { error } = await supabase.from("school_holidays").insert(input.holidays.map((holiday) => ({
+    school_id: input.schoolId,
+    week_id: input.weekId,
+    holiday_date: holiday.date,
+    label: holiday.label.trim() || "إجازة",
+  })));
   if (error) throw error;
 }
 

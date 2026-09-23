@@ -35,10 +35,11 @@ export type DisciplineSource = {
   /** تاريخ بداية الاحتساب وفق الأسبوع المختار في الإعدادات (إن وُجد) */
   startWeekDate: string | null;
   startWeekLabel: string | null;
+  holidayDates: string[];
 };
 
 export async function getDisciplineSource(): Promise<DisciplineSource> {
-  const [students, classes, attendance, violations, lateness, school, weeks] = await Promise.all([
+  const [students, classes, attendance, violations, lateness, school, weeks, holidays] = await Promise.all([
     supabase.from("students").select("id,full_name,student_number,class_id,status").eq("status", "active"),
     supabase.from("classes").select("id,name,grades(name)").order("name"),
     fetchAllRows((from, to) => supabase.from("attendance").select("id,student_id,class_id,attendance_date,status,absence_type,period_number,is_cancelled").eq("is_cancelled", false).range(from, to)),
@@ -46,6 +47,7 @@ export async function getDisciplineSource(): Promise<DisciplineSource> {
     fetchAllRows((from, to) => supabase.from("lateness").select("id,student_id,late_date,excused,is_cancelled").eq("is_cancelled", false).range(from, to)),
     supabase.from("schools").select("discipline_start_week").limit(1).maybeSingle(),
     supabase.from("school_weeks").select("week_number,label,starts_on").order("week_number"),
+    supabase.from("school_holidays").select("holiday_date"),
   ]);
   const error = [students, classes, attendance, violations].find((r) => r.error)?.error;
   if (error) throw error;
@@ -61,6 +63,7 @@ export async function getDisciplineSource(): Promise<DisciplineSource> {
     lateness: (lateness.data ?? []) as LatenessRow[],
     startWeekDate: startWeek?.starts_on ?? null,
     startWeekLabel: startWeek?.label ?? null,
+    holidayDates: (holidays.data ?? []).map((holiday) => holiday.holiday_date),
   };
 }
 
@@ -152,7 +155,8 @@ export function computeDiscipline(source: DisciplineSource | undefined, filters:
   const periodKey = start ? new Date(start.getTime() - start.getTimezoneOffset() * 60000).toISOString().slice(0, 10) : null;
   // بداية الاحتساب = الأسبوع المختار في الإعدادات، وإن كانت الفترة المختارة أحدث فتُعتمد الأحدث
   const startKey = [periodKey, source.startWeekDate].filter(Boolean).sort().pop() ?? null;
-  const inRange = (date: string) => !startKey || date >= startKey;
+  const holidayDates = new Set(source.holidayDates);
+  const inRange = (date: string) => (!startKey || date >= startKey) && !holidayDates.has(date.slice(0, 10));
 
   const classInfo = new Map(source.classes.map((c) => [c.id, { name: c.name, grade: c.grades?.name ?? "—" }]));
   const matchesScope = (classId: string | null) => {
