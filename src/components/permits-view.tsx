@@ -27,6 +27,7 @@ export function PermitsView({ userId }: { userId?: string | undefined }) {
   const [open, setOpen] = useState(false);
   const [form, setForm] = useState<Form>(emptyForm());
   const [search, setSearch] = useState("");
+  const [filterGrade, setFilterGrade] = useState("all");
   const [filterClass, setFilterClass] = useState("all");
   const [busy, setBusy] = useState(false);
   const [selected, setSelected] = useState<string[]>([]);
@@ -47,11 +48,16 @@ export function PermitsView({ userId }: { userId?: string | undefined }) {
   const rows = useMemo(() => {
     const term = search.trim();
     return (permits.data ?? []).filter((r) => {
-      if (filterClass !== "all" && (r.class_id ?? r.students?.class_id) !== filterClass) return false;
+      const classId = r.class_id ?? r.students?.class_id;
+      if (filterClass !== "all" && classId !== filterClass) return false;
+      if (filterGrade !== "all") {
+        const cls = (classes.data ?? []).find((c) => c.id === classId);
+        if (cls?.grade_id !== filterGrade) return false;
+      }
       if (term && !(r.students?.full_name ?? "").includes(term)) return false;
       return true;
     });
-  }, [permits.data, search, filterClass]);
+  }, [permits.data, classes.data, search, filterGrade, filterClass]);
 
   function openNew() { setForm(emptyForm()); setOpen(true); }
   function openEdit(id: string) {
