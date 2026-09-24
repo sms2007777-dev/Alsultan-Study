@@ -127,14 +127,18 @@ export function PermitsView({ userId }: { userId?: string | undefined }) {
         <Button variant="outline" onClick={() => window.print()}><Printer /> طباعة</Button>
       </div>}
     >
-      <div className="mb-4 grid gap-3 rounded-lg border bg-card p-4 md:grid-cols-2">
+      <div className="mb-4 grid gap-3 rounded-lg border bg-card p-4 md:grid-cols-3">
         <div>
-          <Label>بحث باسم الطالب</Label>
-          <SearchField className="mt-2" value={search} onChange={setSearch} placeholder="اكتب اسم الطالب" />
+          <Label>الصف</Label>
+          <Select value={filterGrade} onValueChange={(v) => { setFilterGrade(v); setFilterClass("all"); }}><SelectTrigger className="mt-2"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="all">كل الصفوف</SelectItem>{grades.map((g) => <SelectItem key={g.id} value={g.id}>{g.name}</SelectItem>)}</SelectContent></Select>
         </div>
         <div>
           <Label>الفصل</Label>
-          <Select value={filterClass} onValueChange={setFilterClass}><SelectTrigger className="mt-2"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="all">كل الفصول</SelectItem>{(classes.data ?? []).map((c) => <SelectItem key={c.id} value={c.id}>{c.name}</SelectItem>)}</SelectContent></Select>
+          <Select value={filterClass} onValueChange={setFilterClass}><SelectTrigger className="mt-2"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="all">كل الفصول</SelectItem>{(classes.data ?? []).filter((c) => filterGrade === "all" || c.grade_id === filterGrade).map((c) => <SelectItem key={c.id} value={c.id}>{c.name}</SelectItem>)}</SelectContent></Select>
+        </div>
+        <div>
+          <Label>بحث باسم الطالب</Label>
+          <SearchField className="mt-2" value={search} onChange={setSearch} placeholder="اكتب اسم الطالب" />
         </div>
       </div>
 
