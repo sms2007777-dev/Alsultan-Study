@@ -27,6 +27,7 @@ export function PermitsView({ userId }: { userId?: string | undefined }) {
   const [open, setOpen] = useState(false);
   const [form, setForm] = useState<Form>(emptyForm());
   const [search, setSearch] = useState("");
+  const [filterGrade, setFilterGrade] = useState("all");
   const [filterClass, setFilterClass] = useState("all");
   const [busy, setBusy] = useState(false);
   const [selected, setSelected] = useState<string[]>([]);
@@ -47,11 +48,16 @@ export function PermitsView({ userId }: { userId?: string | undefined }) {
   const rows = useMemo(() => {
     const term = search.trim();
     return (permits.data ?? []).filter((r) => {
-      if (filterClass !== "all" && (r.class_id ?? r.students?.class_id) !== filterClass) return false;
+      const classId = r.class_id ?? r.students?.class_id;
+      if (filterClass !== "all" && classId !== filterClass) return false;
+      if (filterGrade !== "all") {
+        const cls = (classes.data ?? []).find((c) => c.id === classId);
+        if (cls?.grade_id !== filterGrade) return false;
+      }
       if (term && !(r.students?.full_name ?? "").includes(term)) return false;
       return true;
     });
-  }, [permits.data, search, filterClass]);
+  }, [permits.data, classes.data, search, filterGrade, filterClass]);
 
   function openNew() { setForm(emptyForm()); setOpen(true); }
   function openEdit(id: string) {
@@ -121,14 +127,18 @@ export function PermitsView({ userId }: { userId?: string | undefined }) {
         <Button variant="outline" onClick={() => window.print()}><Printer /> طباعة</Button>
       </div>}
     >
-      <div className="mb-4 grid gap-3 rounded-lg border bg-card p-4 md:grid-cols-2">
+      <div className="mb-4 grid gap-3 rounded-lg border bg-card p-4 md:grid-cols-3">
         <div>
-          <Label>بحث باسم الطالب</Label>
-          <SearchField className="mt-2" value={search} onChange={setSearch} placeholder="اكتب اسم الطالب" />
+          <Label>الصف</Label>
+          <Select value={filterGrade} onValueChange={(v) => { setFilterGrade(v); setFilterClass("all"); }}><SelectTrigger className="mt-2"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="all">كل الصفوف</SelectItem>{grades.map((g) => <SelectItem key={g.id} value={g.id}>{g.name}</SelectItem>)}</SelectContent></Select>
         </div>
         <div>
           <Label>الفصل</Label>
-          <Select value={filterClass} onValueChange={setFilterClass}><SelectTrigger className="mt-2"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="all">كل الفصول</SelectItem>{(classes.data ?? []).map((c) => <SelectItem key={c.id} value={c.id}>{c.name}</SelectItem>)}</SelectContent></Select>
+          <Select value={filterClass} onValueChange={setFilterClass}><SelectTrigger className="mt-2"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="all">كل الفصول</SelectItem>{(classes.data ?? []).filter((c) => filterGrade === "all" || c.grade_id === filterGrade).map((c) => <SelectItem key={c.id} value={c.id}>{c.name}</SelectItem>)}</SelectContent></Select>
+        </div>
+        <div>
+          <Label>بحث باسم الطالب</Label>
+          <SearchField className="mt-2" value={search} onChange={setSearch} placeholder="اكتب اسم الطالب" />
         </div>
       </div>
 
