@@ -355,11 +355,12 @@ export function StudentsView() {
         <Button size="sm" variant="ghost" onClick={() => setSelected(new Set())}>إلغاء التحديد</Button>
       </>}
     </div>
-    <DataTable headers={["تحديد", "الاسم", "الصف", "الفصل", "رقم الطالب", "رقم الجوال", "إجراءات"]} rows={rows.map((s) => [
+    <DataTable headers={["تحديد", "م", "الاسم", "الصف", "الفصل", "رقم الطالب", "رقم الجوال", "إجراءات"]} rows={(() => { const seq = new Map<string, number>(); return rows.map((s) => { const k = s.class_id ?? "none"; const n = (seq.get(k) ?? 0) + 1; seq.set(k, n); return [
       <Checkbox key="c" checked={selected.has(s.id)} onCheckedChange={(v) => toggleSelect(s.id, v === true)} aria-label={`تحديد ${s.full_name}`} />,
+      <span key="n" className="font-bold tabular-nums text-muted-foreground">{n}</span>,
       s.full_name, s.classes?.grades?.name ?? "—", s.classes?.name ?? "غير مسند", s.national_id ?? s.student_number, s.phone ?? "—",
       <div key="a" className="flex gap-1"><Button size="icon" variant="ghost" aria-label="تعديل" onClick={() => openEdit(s)}><Pencil className="size-4" /></Button><Button size="icon" variant="ghost" aria-label="حذف" onClick={() => remove(s.id)}><Trash2 className="size-4 text-destructive" /></Button></div>,
-    ])} />
+    ]; }); })()} />
 
     <Dialog open={moveOpen} onOpenChange={setMoveOpen}><DialogContent dir="rtl"><DialogHeader><DialogTitle>نقل الطلاب بين الفصول</DialogTitle></DialogHeader>
       <div className="space-y-4">
