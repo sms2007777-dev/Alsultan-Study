@@ -1,7 +1,7 @@
 import { notifyError, notifySuccess } from "@/lib/action-feedback";
 import { useMemo, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { FileSpreadsheet, Pencil, Plus, Printer, Search, Trash2 } from "lucide-react";
+import { FileSpreadsheet, FileText, Pencil, Plus, Printer, Search, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -17,7 +17,10 @@ import { BulkDeleteBar } from "@/components/record-actions";
 import { getStudentList, getClassList } from "@/lib/people-data";
 import { listPermits, savePermit, deletePermit, permitKindLabels, permitTypeLabels, type PermitKind, type PermitType } from "@/lib/permits-data";
 
-const today = () => new Date().toISOString().slice(0, 10);
+const today = () => {
+  const d = new Date();
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+};
 
 type Form = { id?: string; gradeId: string; classId: string; studentId: string; date: string; kind: PermitKind; permitType: PermitType | ""; note: string };
 const emptyForm = (): Form => ({ gradeId: "", classId: "", studentId: "", date: today(), kind: "note", permitType: "", note: "" });
@@ -29,6 +32,10 @@ export function PermitsView({ userId }: { userId?: string | undefined }) {
   const [search, setSearch] = useState("");
   const [filterGrade, setFilterGrade] = useState("all");
   const [filterClass, setFilterClass] = useState("all");
+  const [filterKind, setFilterKind] = useState("all");
+  const [filterDateFrom, setFilterDateFrom] = useState("");
+  const [filterDateTo, setFilterDateTo] = useState("");
+  const [filterRecorder, setFilterRecorder] = useState("all");
   const [busy, setBusy] = useState(false);
   const [selected, setSelected] = useState<string[]>([]);
 
@@ -45,6 +52,12 @@ export function PermitsView({ userId }: { userId?: string | undefined }) {
   const formClasses = (classes.data ?? []).filter((c) => !form.gradeId || c.grade_id === form.gradeId);
   const formStudents = (students.data ?? []).filter((s) => (!form.classId || s.class_id === form.classId) && s.status === "active");
 
+  const recorders = useMemo(() => [...new Set((permits.data ?? []).map((r) => r.profiles?.full_name ?? "").filter(Boolean))].sort(), [permits.data]);
+  const gradeNameFor = (classId: string | null | undefined) => {
+    const cls = (classes.data ?? []).find((c) => c.id === classId);
+    return grades.find((g) => g.id === cls?.grade_id)?.name ?? "—";
+  };
+
   const rows = useMemo(() => {
     const term = search.trim();
     return (permits.data ?? []).filter((r) => {
@@ -55,9 +68,13 @@ export function PermitsView({ userId }: { userId?: string | undefined }) {
         if (cls?.grade_id !== filterGrade) return false;
       }
       if (term && !(r.students?.full_name ?? "").includes(term)) return false;
+      if (filterKind !== "all" && r.kind !== filterKind) return false;
+      if (filterDateFrom && r.entry_date < filterDateFrom) return false;
+      if (filterDateTo && r.entry_date > filterDateTo) return false;
+      if (filterRecorder !== "all" && (r.profiles?.full_name ?? "") !== filterRecorder) return false;
       return true;
     });
-  }, [permits.data, classes.data, search, filterGrade, filterClass]);
+  }, [permits.data, classes.data, search, filterGrade, filterClass, filterKind, filterDateFrom, filterDateTo, filterRecorder]);
 
   function openNew() { setForm(emptyForm()); setOpen(true); }
   function openEdit(id: string) {
@@ -107,12 +124,54 @@ export function PermitsView({ userId }: { userId?: string | undefined }) {
   async function excel() {
     const XLSX = await import("xlsx");
     const sheet = XLSX.utils.aoa_to_sheet([
-      ["الطالب", "الفصل", "التاريخ", "النوع", "نوع الإذن", "الملاحظة", "المسجّل"],
-      ...rows.map((r) => [r.students?.full_name ?? "—", r.students?.classes?.name ?? "—", r.entry_date, permitKindLabels[r.kind], r.permit_type ? permitTypeLabels[r.permit_type] : "—", r.note ?? "—", r.profiles?.full_name ?? "—"]),
+      ["الصف", "الفصل", "الطالب", "التاريخ", "حالة الطلب", "نوع الإذن", "الملاحظة", "مقدم الاستئذان"],
+      ...rows.map((r) => [
+        gradeNameFor(r.class_id ?? r.students?.class_id),
+        r.students?.classes?.name ?? "—",
+        r.students?.full_name ?? "—",
+        r.entry_date,
+        permitKindLabels[r.kind],
+        r.kind === "permit" ? (r.permit_type ? permitTypeLabels[r.permit_type] : "—") : "—",
+        r.note ?? "—",
+        r.profiles?.full_name ?? "—",
+      ]),
     ]);
     const book = XLSX.utils.book_new();
     XLSX.utils.book_append_sheet(book, sheet, "الاستئذان والملاحظات");
     XLSX.writeFile(book, "الاستئذان-والملاحظات.xlsx");
+  }
+
+  function escapeHtml(text: string) {
+    return text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+  }
+
+  function exportPdf() {
+    const win = window.open("", "_blank");
+    if (!win) { toast.error("تعذر فتح نافذة التصدير — فعّل النوافذ المنبثقة"); return; }
+    const body = rows.map((r, i) => `<tr>
+        <td>${i + 1}</td>
+        <td>${escapeHtml(gradeNameFor(r.class_id ?? r.students?.class_id))}</td>
+        <td>${escapeHtml(r.students?.classes?.name ?? "—")}</td>
+        <td>${escapeHtml(r.students?.full_name ?? "—")}</td>
+        <td>${r.entry_date}</td>
+        <td>${permitKindLabels[r.kind]}</td>
+        <td>${escapeHtml(r.kind === "permit" ? (r.permit_type ? permitTypeLabels[r.permit_type] : "—") : (r.note ?? "—"))}</td>
+        <td>${escapeHtml(r.profiles?.full_name ?? "—")}</td>
+      </tr>`).join("");
+    win.document.write(`<!DOCTYPE html><html dir="rtl" lang="ar"><head><meta charset="utf-8" /><title>تقرير الاستئذان والملاحظات</title><style>
+      body { font-family: system-ui, sans-serif; padding: 24px; }
+      h1 { font-size: 20px; text-align: center; margin: 0 0 4px; }
+      p { text-align: center; color: #666; font-size: 13px; margin: 0 0 16px; }
+      table { width: 100%; border-collapse: collapse; font-size: 13px; }
+      th, td { border: 1px solid #999; padding: 6px 8px; text-align: right; vertical-align: top; }
+      th { background: #f0f0f0; }
+    </style></head><body>
+      <h1>تقرير الاستئذان والملاحظات</h1>
+      <p>عدد السجلات: ${rows.length} — تاريخ التصدير: ${today()}</p>
+      <table><thead><tr><th>م</th><th>الصف</th><th>الفصل</th><th>الطالب</th><th>التاريخ</th><th>حالة الطلب</th><th>التفاصيل</th><th>مقدم الاستئذان</th></tr></thead><tbody>${body || '<tr><td colspan="8" style="text-align:center">لا توجد سجلات</td></tr>'}</tbody></table>
+      <script>window.onload = function() { window.print(); };</script>
+    </body></html>`);
+    win.document.close();
   }
 
   if (permits.isLoading) return <Loading />;
@@ -124,10 +183,11 @@ export function PermitsView({ userId }: { userId?: string | undefined }) {
       actions={<div className="flex flex-wrap gap-2">
         <Button onClick={openNew}><Plus /> سجل جديد</Button>
         <Button variant="outline" onClick={excel}><FileSpreadsheet /> Excel</Button>
+        <Button variant="outline" onClick={exportPdf}><FileText /> PDF</Button>
         <Button variant="outline" onClick={() => window.print()}><Printer /> طباعة</Button>
       </div>}
     >
-      <div className="mb-4 grid gap-3 rounded-lg border bg-card p-4 md:grid-cols-3">
+      <div className="mb-4 grid gap-3 rounded-lg border bg-card p-4 md:grid-cols-4">
         <div>
           <Label>الصف</Label>
           <Select value={filterGrade} onValueChange={(v) => { setFilterGrade(v); setFilterClass("all"); }}><SelectTrigger className="mt-2"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="all">كل الصفوف</SelectItem>{grades.map((g) => <SelectItem key={g.id} value={g.id}>{g.name}</SelectItem>)}</SelectContent></Select>
@@ -140,6 +200,25 @@ export function PermitsView({ userId }: { userId?: string | undefined }) {
           <Label>بحث باسم الطالب</Label>
           <SearchField className="mt-2" value={search} onChange={setSearch} placeholder="اكتب اسم الطالب" />
         </div>
+        <div>
+          <Label>حالة الطلب</Label>
+          <Select value={filterKind} onValueChange={setFilterKind}><SelectTrigger className="mt-2"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="all">كل الحالات</SelectItem><SelectItem value="note">ملاحظة</SelectItem><SelectItem value="permit">إذن</SelectItem></SelectContent></Select>
+        </div>
+        <div>
+          <Label>من تاريخ</Label>
+          <Input type="date" className="mt-2" value={filterDateFrom} onChange={(e) => setFilterDateFrom(e.target.value)} />
+        </div>
+        <div>
+          <Label>إلى تاريخ</Label>
+          <Input type="date" className="mt-2" value={filterDateTo} onChange={(e) => setFilterDateTo(e.target.value)} />
+        </div>
+        <div>
+          <Label>مقدم الاستئذان</Label>
+          <Select value={filterRecorder} onValueChange={setFilterRecorder}><SelectTrigger className="mt-2"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="all">كل مقدمي الاستئذان</SelectItem>{recorders.map((n) => <SelectItem key={n} value={n}>{n}</SelectItem>)}</SelectContent></Select>
+        </div>
+        <div className="flex items-end">
+          <Button variant="outline" className="w-full" onClick={() => { setSearch(""); setFilterGrade("all"); setFilterClass("all"); setFilterKind("all"); setFilterDateFrom(""); setFilterDateTo(""); setFilterRecorder("all"); }}>إعادة تعيين الفلاتر</Button>
+        </div>
       </div>
 
       {rows.length > 0 && <BulkDeleteBar
@@ -150,7 +229,7 @@ export function PermitsView({ userId }: { userId?: string | undefined }) {
         invalidate={[["permits"]]} />}
 
       <Table>
-        <TableHeader><TableRow><TableHead className="w-10">تحديد</TableHead><TableHead>الطالب</TableHead><TableHead>الفصل</TableHead><TableHead>التاريخ</TableHead><TableHead>النوع</TableHead><TableHead>التفاصيل</TableHead><TableHead>المسجّل</TableHead><TableHead>إجراءات</TableHead></TableRow></TableHeader>
+        <TableHeader><TableRow><TableHead className="w-10">تحديد</TableHead><TableHead>الطالب</TableHead><TableHead>الفصل</TableHead><TableHead>التاريخ</TableHead><TableHead>حالة الطلب</TableHead><TableHead>التفاصيل</TableHead><TableHead>مقدم الاستئذان</TableHead><TableHead>إجراءات</TableHead></TableRow></TableHeader>
         <TableBody>
           {rows.length === 0 && <TableRow><TableCell colSpan={8} className="text-center text-muted-foreground">لا توجد سجلات</TableCell></TableRow>}
           {rows.map((r) => (
