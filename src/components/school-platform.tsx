@@ -347,7 +347,7 @@ function Sidebar({ schoolName, profileName, role, roleCode, roles, canTanafas = 
     <Button variant="ghost" className={`w-full justify-start gap-3 rounded-lg border ${section === item.id ? "border-sidebar-primary/25 bg-sidebar-accent text-sidebar-accent-foreground shadow-sm" : "border-transparent text-sidebar-foreground/75 hover:bg-sidebar-accent hover:text-sidebar-accent-foreground"} ${nested ? "h-10 ps-8 text-[13px] font-medium" : "h-11 font-semibold"}`} onClick={() => setSection(item.id)}>
       <span className={`grid size-7 shrink-0 place-items-center rounded-md border ${section === item.id ? "border-sidebar-primary/25 bg-sidebar-primary/10 text-sidebar-primary" : "border-sidebar-border bg-sidebar-accent/60 text-sidebar-foreground/60"}`}><item.icon className="size-4" /></span>
       <span className="truncate">{item.label}</span>
-      {countFor(item.id) !== null && <span className="ms-auto shrink-0 rounded-full bg-sidebar-primary/12 px-2 py-0.5 text-[11px] font-bold tabular-nums text-sidebar-primary" title={item.id === "students" ? "عدد الطلاب النشطين" : "عدد المعلمين"}>{countFor(item.id)}</span>}
+      {countFor(item.id) !== null && <span className="ms-1.5 shrink-0 rounded-full bg-sidebar-primary/12 px-2 py-0.5 text-[11px] font-bold tabular-nums text-sidebar-primary" title={item.id === "students" ? "عدد الطلاب النشطين" : "عدد المعلمين"}>{countFor(item.id)}</span>}
     </Button>
   );
   return <div className="flex h-full flex-col p-4">
