@@ -808,3 +808,30 @@ export function BehaviorRulesView({ canManage }: { canManage: boolean }) {
     {canManage && <div className="mt-7"><h3 className="mb-4 font-bold">تعديل البنود وإضافة بند جديد</h3><TypesManager kind="violation" schoolId={context.data?.school?.id} canManage /></div>}
   </Module>;
 }
+
+type DegreeRecord = { student_id: string; violation_degree: number | null; category: string; occurred_at: string };
+type DegreeStudent = { id: string; full_name: string; classes?: { name?: string | null; grades?: { name?: string | null } | null } | null };
+function DegreeRegister({ records, students }: { records: DegreeRecord[]; students: DegreeStudent[] }) {
+  const [degree, setDegree] = useState(1);
+  const [search, setSearch] = useState("");
+  const info = useMemo(() => new Map(students.map((s) => [s.id, s])), [students]);
+  const counts = [1, 2, 3, 4, 5].map((d) => new Set(records.filter((r) => (r.violation_degree ?? 1) === d).map((r) => r.student_id)).size);
+  const rows = useMemo(() => {
+    const map = new Map<string, { count: number; last: string; items: string[] }>();
+    for (const r of records) {
+      if ((r.violation_degree ?? 1) !== degree) continue;
+      const e = map.get(r.student_id) ?? { count: 0, last: "", items: [] };
+      e.count++; if (r.occurred_at > e.last) e.last = r.occurred_at; if (!e.items.includes(r.category)) e.items.push(r.category);
+      map.set(r.student_id, e);
+    }
+    return Array.from(map.entries()).map(([id, e]) => ({ id, s: info.get(id), ...e }))
+      .filter((x) => !search.trim() || (x.s?.full_name ?? "").includes(search.trim()))
+      .sort((a, b) => b.count - a.count || (a.s?.full_name ?? "").localeCompare(b.s?.full_name ?? "", "ar"));
+  }, [records, degree, search, info]);
+  return <div className="space-y-4">
+    <div className="flex flex-wrap gap-2">{[1, 2, 3, 4, 5].map((d, i) => (counts[i] || d <= 4) ? <Button key={d} size="sm" variant={degree === d ? "default" : "outline"} onClick={() => setDegree(d)}>{violationDegreeLabels[d] ?? `الدرجة ${d}`} ({counts[i]})</Button> : null)}</div>
+    <Input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="ابحث باسم الطالب" className="max-w-sm" />
+    <p className="text-sm text-muted-foreground">عدد الطلاب الحاصلين على مخالفات {violationDegreeLabels[degree] ?? `الدرجة ${degree}`}: {rows.length}</p>
+    {rows.length ? <DataTable headers={["م", "الطالب", "الصف", "الفصل", "عدد المخالفات", "المخالفات", "آخر مخالفة"]} rows={rows.map((x, i) => [i + 1, x.s?.full_name ?? "طالب", x.s?.classes?.grades?.name ?? "—", x.s?.classes?.name ?? "—", x.count, x.items.join("، "), formatDate(x.last)])} /> : <Empty title="لا يوجد طلاب في هذه الدرجة" subtitle="لم تُسجل مخالفات من هذه الدرجة." />}
+  </div>;
+}
