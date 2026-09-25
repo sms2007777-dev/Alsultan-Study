@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { fetchAllRows } from "@/lib/fetch-all";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Bell, CheckCheck, RefreshCw } from "lucide-react";
+import { Bell, CheckCheck, RefreshCw, RotateCcw } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -11,6 +11,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { SearchField } from "@/components/shared-ui";
 import { NotificationBody } from "@/components/notification-body";
 import { notifySuccess, notifyError } from "@/lib/action-feedback";
+import { getClassList, getStudentList, getTeacherList, sortByArabicName } from "@/lib/people-data";
 
 export type AlertKind = "attendance" | "violation" | "participation" | "tanafas" | "other";
 
@@ -30,7 +31,16 @@ const kindColors: Record<AlertKind, string> = {
   other: "bg-muted text-muted-foreground",
 };
 
-type AlertRow = { id: string; title: string; body: string; created_at: string; read_at: string | null; kind: AlertKind };
+type AlertRow = {
+  id: string;
+  title: string;
+  body: string;
+  created_at: string;
+  read_at: string | null;
+  student_id: string | null;
+  sent_by: string | null;
+  kind: AlertKind;
+};
 
 function parseKind(body: string): AlertKind {
   if (body.includes("[attendance:")) return "attendance";
@@ -40,10 +50,24 @@ function parseKind(body: string): AlertKind {
   return "other";
 }
 
+/** استخراج اسم المعلم/الراصد من نص التنبيه (سجّله: … أو المعلم: …) */
+function teacherNameFrom(body: string): string | null {
+  const match = body.match(/(?:سجّله|سجله|المعلم):\s*([^—\[]+)/);
+  const name = match?.[1]?.trim();
+  return name || null;
+}
+
+/** استخراج اسم الفصل من نص التنبيه (الفصل: …) */
+function classNameFrom(body: string): string | null {
+  const match = body.match(/الفصل[:：]\s*([^—\[]+)/);
+  const name = match?.[1]?.trim();
+  return name || null;
+}
+
 async function getAlerts(userId: string): Promise<AlertRow[]> {
   const { data, error } = await fetchAllRows((from, to) => supabase
     .from("notifications")
-    .select("id,title,body,created_at,read_at")
+    .select("id,title,body,created_at,read_at,student_id,sent_by")
     .eq("recipient_id", userId)
     .eq("channel", "in_app")
     .order("created_at", { ascending: false })
@@ -62,6 +86,9 @@ export function AlertsView({ userId }: { userId: string | undefined }) {
   const [kind, setKind] = useState<"all" | AlertKind>("all");
   const [unreadOnly, setUnreadOnly] = useState(false);
   const [search, setSearch] = useState("");
+  const [filterGrade, setFilterGrade] = useState("all");
+  const [filterClass, setFilterClass] = useState("all");
+  const [filterTeacher, setFilterTeacher] = useState("all");
   const [busy, setBusy] = useState(false);
 
   const alerts = useQuery({
@@ -71,13 +98,79 @@ export function AlertsView({ userId }: { userId: string | undefined }) {
     refetchInterval: 20000,
   });
 
+  const classes = useQuery({ queryKey: ["class-list"], queryFn: getClassList, staleTime: 120_000 });
+  const students = useQuery({ queryKey: ["student-list"], queryFn: getStudentList, staleTime: 120_000 });
+  const teachers = useQuery({
+    queryKey: ["teacher-list"],
+    queryFn: async () => (await getTeacherList()).teachers,
+    staleTime: 120_000,
+  });
+
+  const grades = useMemo(() => {
+    const map = new Map<string, string>();
+    (classes.data ?? []).forEach((c) => { if (c.grade_id && c.grades?.name) map.set(c.grade_id, c.grades.name); });
+    return [...map].sort((a, b) => a[1].localeCompare(b[1], "ar"));
+  }, [classes.data]);
+
+  const studentMap = useMemo(() => new Map((students.data ?? []).map((s) => [s.id, s])), [students.data]);
+
+  /** خيارات المعلمين: قائمة المعلمين + الأسماء الواردة فعليًا في التنبيهات */
+  const teacherOptions = useMemo(() => {
+    const names = new Set<string>();
+    (teachers.data ?? []).forEach((t) => { if (t.full_name) names.add(t.full_name); });
+    (alerts.data ?? []).forEach((a) => {
+      const extracted = teacherNameFrom(a.body);
+      if (extracted) names.add(extracted);
+    });
+    return sortByArabicName([...names].map((full_name) => ({ id: full_name, full_name })));
+  }, [teachers.data, alerts.data]);
+
+  /** فصل التنبيه: من بيانات الطالب، أو من اسم الفصل داخل النص */
+  const classIdOf = (alert: AlertRow): string | null => {
+    const student = alert.student_id ? studentMap.get(alert.student_id) : undefined;
+    if (student?.class_id) return student.class_id;
+    const name = classNameFrom(alert.body);
+    if (name) return (classes.data ?? []).find((c) => c.name === name)?.id ?? null;
+    return null;
+  };
+
+  const hasFilters = kind !== "all" || unreadOnly || filterGrade !== "all" || filterClass !== "all" || filterTeacher !== "all" || Boolean(search.trim());
+
+  const resetFilters = () => {
+    setKind("all");
+    setUnreadOnly(false);
+    setFilterGrade("all");
+    setFilterClass("all");
+    setFilterTeacher("all");
+    setSearch("");
+  };
+
   const rows = useMemo(() => {
     const term = search.trim();
-    return (alerts.data ?? []).filter((a) =>
-      (kind === "all" || a.kind === kind) &&
-      (!unreadOnly || !a.read_at) &&
-      (!term || a.body.includes(term) || a.title.includes(term)));
-  }, [alerts.data, kind, unreadOnly, search]);
+    return (alerts.data ?? []).filter((a) => {
+      if (kind !== "all" && a.kind !== kind) return false;
+      if (unreadOnly && a.read_at) return false;
+      if (filterGrade !== "all" || filterClass !== "all") {
+        const classId = classIdOf(a);
+        if (!classId) return false;
+        const cls = (classes.data ?? []).find((c) => c.id === classId);
+        if (filterGrade !== "all" && cls?.grade_id !== filterGrade) return false;
+        if (filterClass !== "all" && classId !== filterClass) return false;
+      }
+      if (filterTeacher !== "all") {
+        const teacher = teacherOptions.find((t) => t.id === filterTeacher);
+        const name = teacher?.full_name ?? "";
+        if (!(a.sent_by === filterTeacher || (name && a.body.includes(name)))) return false;
+      }
+      if (term) {
+        const student = a.student_id ? studentMap.get(a.student_id) : undefined;
+        const matches = a.body.includes(term) || a.title.includes(term) || (student?.full_name ?? "").includes(term);
+        if (!matches) return false;
+      }
+      return true;
+    });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [alerts.data, kind, unreadOnly, search, filterGrade, filterClass, filterTeacher, classes.data, students.data, teacherOptions]);
 
   const counts = useMemo(() => {
     const list = alerts.data ?? [];
@@ -151,13 +244,47 @@ export function AlertsView({ userId }: { userId: string | undefined }) {
         </Select>
       </div>
       <div>
-        <Label>بحث (اسم الطالب أو الفصل)</Label>
+        <Label>الصف</Label>
+        <Select value={filterGrade} onValueChange={(v) => { setFilterGrade(v); setFilterClass("all"); }}>
+          <SelectTrigger className="mt-2"><SelectValue /></SelectTrigger>
+          <SelectContent>
+            <SelectItem value="all">كل الصفوف</SelectItem>
+            {grades.map(([id, name]) => <SelectItem key={id} value={id}>{name}</SelectItem>)}
+          </SelectContent>
+        </Select>
+      </div>
+      <div>
+        <Label>الفصل</Label>
+        <Select value={filterClass} onValueChange={setFilterClass} disabled={filterGrade === "all"}>
+          <SelectTrigger className="mt-2"><SelectValue /></SelectTrigger>
+          <SelectContent>
+            <SelectItem value="all">كل الفصول</SelectItem>
+            {(classes.data ?? []).filter((c) => filterGrade === "all" || c.grade_id === filterGrade).map((c) =>
+              <SelectItem key={c.id} value={c.id}>{c.name}</SelectItem>)}
+          </SelectContent>
+        </Select>
+      </div>
+      <div>
+        <Label>اسم المعلم</Label>
+        <Select value={filterTeacher} onValueChange={setFilterTeacher}>
+          <SelectTrigger className="mt-2"><SelectValue /></SelectTrigger>
+          <SelectContent>
+            <SelectItem value="all">كل المعلمين</SelectItem>
+            {teacherOptions.map((t) => <SelectItem key={t.id} value={t.id}>{t.full_name}</SelectItem>)}
+          </SelectContent>
+        </Select>
+      </div>
+      <div>
+        <Label>بحث (اسم الطالب أو المعلم أو الفصل)</Label>
         <SearchField className="mt-2" value={search} onChange={setSearch} placeholder="اكتب للبحث" />
       </div>
-      <div className="flex items-end">
-        <Button variant={unreadOnly ? "secondary" : "outline"} className="w-full" onClick={() => setUnreadOnly(!unreadOnly)}>
+      <div className="flex items-end gap-2">
+        <Button variant={unreadOnly ? "secondary" : "outline"} className="flex-1" onClick={() => setUnreadOnly(!unreadOnly)}>
           {unreadOnly ? "عرض الكل" : "غير المقروء فقط"}
         </Button>
+        {hasFilters && (
+          <Button variant="ghost" onClick={resetFilters} title="إعادة تعيين الفلاتر"><RotateCcw className="size-4" /> إعادة تعيين</Button>
+        )}
       </div>
     </div>
 
