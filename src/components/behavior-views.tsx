@@ -810,12 +810,24 @@ export function BehaviorRulesView({ canManage }: { canManage: boolean }) {
 }
 
 type DegreeRecord = { student_id: string; violation_degree: number | null; category: string; occurred_at: string };
-type DegreeStudent = { id: string; full_name: string; classes?: { name?: string | null; grades?: { name?: string | null } | null } | null };
+type DegreeStudent = { id: string; full_name: string; classes?: { name?: string | null; grade_id?: string | null; grades?: { name?: string | null } | null } | null };
 function DegreeRegister({ records, students }: { records: DegreeRecord[]; students: DegreeStudent[] }) {
   const [degree, setDegree] = useState(1);
+  const [gradeFilter, setGradeFilter] = useState("all");
+  const [classFilter, setClassFilter] = useState("all");
   const [search, setSearch] = useState("");
   const info = useMemo(() => new Map(students.map((s) => [s.id, s])), [students]);
   const counts = [1, 2, 3, 4, 5].map((d) => new Set(records.filter((r) => (r.violation_degree ?? 1) === d).map((r) => r.student_id)).size);
+  const gradeOptions = useMemo(() => {
+    const map = new Map<string, string>();
+    for (const s of students) { const gid = s.classes?.grade_id; const gname = s.classes?.grades?.name; if (gid && gname && !map.has(gid)) map.set(gid, gname); }
+    return sortGradeNames(Array.from(map.entries()).map(([id, name]) => ({ id, name })), (g) => g.name);
+  }, [students]);
+  const classOptions = useMemo(() => {
+    const map = new Map<string, string>();
+    for (const s of students) { const cls = s.classes; if (!cls?.name) continue; if (gradeFilter !== "all" && cls.grade_id !== gradeFilter) continue; if (!map.has((cls.grade_id ?? "") + cls.name)) map.set((cls.grade_id ?? "") + cls.name, cls.name); }
+    return Array.from(map.values());
+  }, [students, gradeFilter]);
   const rows = useMemo(() => {
     const map = new Map<string, { count: number; last: string; items: string[] }>();
     for (const r of records) {
@@ -824,13 +836,22 @@ function DegreeRegister({ records, students }: { records: DegreeRecord[]; studen
       e.count++; if (r.occurred_at > e.last) e.last = r.occurred_at; if (!e.items.includes(r.category)) e.items.push(r.category);
       map.set(r.student_id, e);
     }
+    const q = search.trim();
     return Array.from(map.entries()).map(([id, e]) => ({ id, s: info.get(id), ...e }))
-      .filter((x) => !search.trim() || (x.s?.full_name ?? "").includes(search.trim()))
+      .filter((x) => gradeFilter === "all" || x.s?.classes?.grade_id === gradeFilter)
+      .filter((x) => classFilter === "all" || (x.s?.classes?.name === classFilter && (gradeFilter === "all" || x.s?.classes?.grade_id === gradeFilter)))
+      .filter((x) => !q || (x.s?.full_name ?? "").includes(q) || (x.s?.full_name ?? "").split(" ").some((w) => w.startsWith(q)))
       .sort((a, b) => b.count - a.count || (a.s?.full_name ?? "").localeCompare(b.s?.full_name ?? "", "ar"));
-  }, [records, degree, search, info]);
+  }, [records, degree, gradeFilter, classFilter, search, info]);
+  const hasFilters = gradeFilter !== "all" || classFilter !== "all" || search.trim() !== "";
   return <div className="space-y-4">
     <div className="flex flex-wrap gap-2">{[1, 2, 3, 4, 5].map((d, i) => (counts[i] || d <= 4) ? <Button key={d} size="sm" variant={degree === d ? "default" : "outline"} onClick={() => setDegree(d)}>{violationDegreeLabels[d] ?? `الدرجة ${d}`} ({counts[i]})</Button> : null)}</div>
-    <Input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="ابحث باسم الطالب" className="max-w-sm" />
+    <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+      <div><Label>الصف</Label><Select value={gradeFilter} onValueChange={(v) => { setGradeFilter(v); setClassFilter("all"); }}><SelectTrigger className="mt-2"><SelectValue placeholder="اختر الصف" /></SelectTrigger><SelectContent><SelectItem value="all">كل الصفوف</SelectItem>{gradeOptions.map((g) => <SelectItem key={g.id} value={g.id}>{g.name}</SelectItem>)}</SelectContent></Select></div>
+      <div><Label>الفصل</Label><Select value={classFilter} onValueChange={setClassFilter}><SelectTrigger className="mt-2"><SelectValue placeholder={gradeFilter === "all" ? "اختر الصف أولًا" : "اختر الفصل"} /></SelectTrigger><SelectContent><SelectItem value="all">كل الفصول</SelectItem>{classOptions.map((name) => <SelectItem key={name} value={name}>{name}</SelectItem>)}</SelectContent></Select></div>
+      <div><Label>البحث بالطالب</Label><Input className="mt-2" value={search} onChange={(e) => setSearch(e.target.value)} placeholder="اسم الطالب" /></div>
+      {hasFilters && <div className="flex items-end"><Button variant="outline" size="sm" onClick={() => { setGradeFilter("all"); setClassFilter("all"); setSearch(""); }}><Trash2 className="size-4" />مسح التصفية</Button></div>}
+    </div>
     <p className="text-sm text-muted-foreground">عدد الطلاب الحاصلين على مخالفات {violationDegreeLabels[degree] ?? `الدرجة ${degree}`}: {rows.length}</p>
     {rows.length ? <DataTable headers={["م", "الطالب", "الصف", "الفصل", "عدد المخالفات", "المخالفات", "آخر مخالفة"]} rows={rows.map((x, i) => [i + 1, x.s?.full_name ?? "طالب", x.s?.classes?.grades?.name ?? "—", x.s?.classes?.name ?? "—", x.count, x.items.join("، "), formatDate(x.last)])} /> : <Empty title="لا يوجد طلاب في هذه الدرجة" subtitle="لم تُسجل مخالفات من هذه الدرجة." />}
   </div>;
