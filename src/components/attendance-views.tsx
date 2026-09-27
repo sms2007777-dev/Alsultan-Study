@@ -367,6 +367,8 @@ function AbsenceTab({ records, loading, onCreate, onEdit, onToggleExcuse, canMod
   const logicalDays = logicalAbsenceDays(active);
   const logicalPeriods = logicalPeriodAbsences(active);
   const deletableIds = rows.filter(canDeleteRow).map((r) => r.id);
+  /** السجل المحدد الوحيد — لتمكين زر «تعديل المحدد» أعلى الجدول */
+  const selectedSingle = selected.length === 1 ? rows.find((r) => r.id === selected[0]) : undefined;
 
   if (loading) return <Loading />;
 
@@ -393,8 +395,14 @@ function AbsenceTab({ records, loading, onCreate, onEdit, onToggleExcuse, canMod
       ids={selected.filter((id) => deletableIds.includes(id))} total={deletableIds.length}
       onToggleAll={(checked) => setSelected(checked ? deletableIds : [])}
       onClear={() => setSelected([])} noun="سجل غياب"
+      onEdit={() => {
+        const r = selectedSingle;
+        if (!r) return;
+        if (r.is_cancelled || !canModify(r.recorded_by, r.recorded_at)) { toast.error("لا تملك صلاحية تعديل هذا السجل"); return; }
+        onEdit(r);
+      }}
       invalidate={[["attendance-records"], ["dashboard"], ["boards"], ["student-profile"], ["cancelled-records"]]} />}
-    <DataTable
+    <DataTable hideUnder2xl={["الحصة", "درجة الحسم", "الملاحظات", "آخر تعديل"]}
       headers={[...(deletableIds.length > 0 ? ["تحديد"] : []), "الطالب", "الصف/الفصل", "التاريخ", "نوع العذر", "نوع الغياب", "الحصة", "درجة الحسم", "الملاحظات", "الحالة", "آخر تعديل", "الإجراءات"]}
       rows={rows.map((r) => {
         const info = studentText(r);
@@ -452,6 +460,8 @@ function LatenessTab({ records, loading, onCreate, onEdit, onToggleExcuse, canMo
 
   const active = rows.filter((r) => !r.is_cancelled);
   const deletableIds = rows.filter(canDeleteRow).map((r) => r.id);
+  /** السجل المحدد الوحيد — لتمكين زر «تعديل المحدد» أعلى الجدول */
+  const selectedSingle = selected.length === 1 ? rows.find((r) => r.id === selected[0]) : undefined;
 
   if (loading) return <Loading />;
 
@@ -471,8 +481,14 @@ function LatenessTab({ records, loading, onCreate, onEdit, onToggleExcuse, canMo
       ids={selected.filter((id) => deletableIds.includes(id))} total={deletableIds.length}
       onToggleAll={(checked) => setSelected(checked ? deletableIds : [])}
       onClear={() => setSelected([])} noun="سجل تأخر"
+      onEdit={() => {
+        const r = selectedSingle;
+        if (!r) return;
+        if (r.is_cancelled || !canModify(r.recorded_by, r.created_at)) { toast.error("لا تملك صلاحية تعديل هذا السجل"); return; }
+        onEdit(r);
+      }}
       invalidate={[["lateness-records"], ["dashboard"], ["boards"], ["student-profile"], ["cancelled-records"]]} />}
-    <DataTable
+    <DataTable hideUnder2xl={["الحصة", "مدة التأخر", "درجة الحسم", "الملاحظات", "آخر تعديل"]}
       headers={[...(deletableIds.length > 0 ? ["تحديد"] : []), "الطالب", "الصف/الفصل", "التاريخ", "نوع العذر", "نوع التأخر", "الحصة", "مدة التأخر", "درجة الحسم", "الملاحظات", "الحالة", "آخر تعديل", "الإجراءات"]}
       rows={rows.map((r) => {
         const info = studentText(r);

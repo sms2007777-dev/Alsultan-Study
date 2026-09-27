@@ -5,7 +5,7 @@ import { cn } from "@/lib/utils";
 const Table = React.forwardRef<HTMLTableElement, React.HTMLAttributes<HTMLTableElement>>(
   ({ className, ...props }, ref) => (
     <div className="data-table-scroll relative w-full overflow-x-auto" dir="rtl" role="region" aria-label="جدول بيانات قابل للتمرير">
-      <table ref={ref} dir="rtl" className={cn("data-table min-w-full w-max caption-bottom border-collapse text-sm", className)} {...props} />
+      <table ref={ref} dir="rtl" className={cn("data-table min-w-full w-full caption-bottom border-collapse text-sm", className)} {...props} />
     </div>
   ),
 );
@@ -60,7 +60,7 @@ const TableHead = React.forwardRef<
   <th
     ref={ref}
     className={cn(
-      "h-12 px-4 text-right align-middle text-xs font-bold text-muted-foreground [&:has([role=checkbox])]:pe-0 [&>[role=checkbox]]:translate-y-[2px]",
+      "h-11 px-3 text-right align-middle text-xs font-bold text-muted-foreground [&:has([role=checkbox])]:pe-0 [&>[role=checkbox]]:translate-y-[2px]",
       className,
     )}
     {...props}
@@ -75,7 +75,7 @@ const TableCell = React.forwardRef<
   <td
     ref={ref}
     className={cn(
-      "px-4 py-3.5 text-right align-middle leading-6 [&:has([role=checkbox])]:pe-0 [&>[role=checkbox]]:translate-y-[2px]",
+      "px-3 py-2.5 text-right align-middle leading-6 [&:has([role=checkbox])]:pe-0 [&>[role=checkbox]]:translate-y-[2px]",
       className,
     )}
     {...props}

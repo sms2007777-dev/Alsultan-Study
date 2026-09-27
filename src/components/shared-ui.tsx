@@ -39,9 +39,21 @@ export function Module({ title, subtitle, actions, children }: { title: string; 
   return <div className="app-enter"><div className="module-heading mb-6 grid grid-cols-1 gap-4 border-b border-border/70 pb-5 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-end"><div className="min-w-0"><div className="mb-3 h-1 w-10 rounded-full bg-primary"/><h2 className="text-2xl font-black md:text-3xl">{title}</h2><p className="mt-1.5 max-w-3xl text-sm leading-6 text-muted-foreground">{subtitle}</p></div>{actions && <div className="flex shrink-0 flex-wrap gap-2 sm:justify-end">{actions}</div>}</div>{children}</div>;
 }
 
-export function DataTable({ headers, rows }: { headers: React.ReactNode[]; rows: React.ReactNode[][] }) {
+export function DataTable({ headers, rows, hideUnderXl, hideUnder2xl }: {
+  headers: React.ReactNode[]; rows: React.ReactNode[][];
+  /** أسماء أعمدة تُخفى على الشاشات الأضيق من 1280px وتظهر مجددًا عند اتساعها */
+  hideUnderXl?: string[];
+  /** أسماء أعمدة تُخفى على الشاشات الأضيق من 1536px وتظهر مجددًا عند اتساعها */
+  hideUnder2xl?: string[];
+}) {
   if (!rows.length) return <Empty title="لا توجد سجلات" subtitle="أضف أول سجل ليظهر هنا." />;
-  return <div className="data-surface overflow-hidden rounded-lg border border-border/70 bg-card shadow-[var(--shadow-card)]" dir="rtl"><Table><TableHeader><TableRow>{headers.map((h, i) => <TableHead key={i}>{h}</TableHead>)}</TableRow></TableHeader><TableBody>{rows.map((row, i) => <TableRow key={i}>{row.map((cell, j) => <TableCell key={j}>{cell}</TableCell>)}</TableRow>)}</TableBody></Table></div>;
+  const colCls = headers.map((h) => {
+    const name = typeof h === "string" ? h : "";
+    if (name && hideUnder2xl?.includes(name)) return "hidden 2xl:table-cell";
+    if (name && hideUnderXl?.includes(name)) return "hidden xl:table-cell";
+    return "";
+  });
+  return <div className="data-surface overflow-hidden rounded-lg border border-border/70 bg-card shadow-[var(--shadow-card)]" dir="rtl"><Table><TableHeader><TableRow>{headers.map((h, i) => <TableHead key={i} className={colCls[i]}>{h}</TableHead>)}</TableRow></TableHeader><TableBody>{rows.map((row, i) => <TableRow key={i}>{row.map((cell, j) => <TableCell key={j} className={j < colCls.length ? colCls[j] : undefined}>{cell}</TableCell>)}</TableRow>)}</TableBody></Table></div>;
 }
 
 export function Empty({ title, subtitle }: { title: string; subtitle: string }) {
