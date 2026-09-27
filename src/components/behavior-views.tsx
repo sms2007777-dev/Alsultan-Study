@@ -58,6 +58,8 @@ export function ViolationsView({ userId, canManage = false, roles = [] }: { user
   const staff = useQuery({ queryKey: ["staff-directory"], queryFn: getStaffDirectory });
   const studentName = (id: string) => students.data?.find((s) => s.id === id)?.full_name ?? "طالب";
   const staffName = (id: string | null | undefined) => staff.data?.find((s) => s.id === id)?.full_name ?? "—";
+  const isLeadership = roles.some((r) => ["main_admin", "principal", "vice_principal"].includes(r));
+  const sourceTeachers = isLeadership ? (staff.data ?? []).filter((s) => s.id !== userId).map((s) => ({ id: s.id, full_name: s.full_name })).sort((a, b) => a.full_name.localeCompare(b.full_name, "ar")) : [];
 
   const gradeOptions = useMemo(() => {
     const map = new Map<string, string>();
@@ -170,6 +172,7 @@ export function ViolationsView({ userId, canManage = false, roles = [] }: { user
             </div>
           : <ViolationComposer
               userId={userId}
+              teachers={sourceTeachers}
               students={students.data ?? []}
               types={violationTypes}
               onSaved={() => { invalidate(); setOpen(false); }}
@@ -177,18 +180,30 @@ export function ViolationsView({ userId, canManage = false, roles = [] }: { user
       </DialogContent>
     </Dialog>
 
-    {bulkOpen && <ViolationBulkDialog userId={userId} students={students.data ?? []} types={violationTypes} onSaved={() => { invalidate(); }} close={() => setBulkOpen(false)} />}
+    {bulkOpen && <ViolationBulkDialog userId={userId} teachers={sourceTeachers} students={students.data ?? []} types={violationTypes} onSaved={() => { invalidate(); }} close={() => setBulkOpen(false)} />}
   </Module>;
 }
 
+/** اختيار المعلم مصدر المخالفة عند إدخالها من الإدارة */
+function SourceTeacherSelect({ teachers, value, onChange }: { teachers: { id: string; full_name: string }[]; value: string; onChange: (v: string) => void }) {
+  return <div className="rounded-lg border border-primary/30 bg-primary/5 p-3">
+    <Label>المعلم مصدر المخالفة</Label>
+    <Select value={value} onValueChange={onChange}><SelectTrigger className="mt-2"><SelectValue placeholder="أنا (المُدخل الحالي)" /></SelectTrigger><SelectContent><SelectItem value="">أنا (المُدخل الحالي)</SelectItem>{teachers.map((t) => <SelectItem key={t.id} value={t.id}>{t.full_name}</SelectItem>)}</SelectContent></Select>
+    <p className="mt-1 text-xs text-muted-foreground">تُسجَّل المخالفة باسم المعلم المختار ليظهر كمصدر أساسي لها في السجلات والتنبيهات.</p>
+  </div>;
+}
+
 /** رصد جماعي: نفس المخالفة لعدة طلاب دفعة واحدة، مع حالة حفظ لكل طالب وإعادة محاولة */
-function ViolationBulkDialog({ userId, students, types, onSaved, close }: {
+function ViolationBulkDialog({ userId: accountId, teachers = [], students, types, onSaved, close }: {
   userId: string | undefined;
+  teachers?: { id: string; full_name: string }[];
   students: Awaited<ReturnType<typeof getStudentList>>;
   types: Awaited<ReturnType<typeof getBehaviorTypes>>;
   onSaved: () => void;
   close: () => void;
 }) {
+  const [sourceTeacher, setSourceTeacher] = useState("");
+  const userId = sourceTeacher || accountId;
   const [gradeId, setGradeId] = useState("");
   const [classId, setClassId] = useState("");
   const [nameSearch, setNameSearch] = useState("");
@@ -285,6 +300,7 @@ function ViolationBulkDialog({ userId, students, types, onSaved, close }: {
     <DialogContent dir="rtl" className="max-h-[90vh] max-w-3xl overflow-y-auto">
       <DialogHeader><DialogTitle>رصد جماعي — نفس المخالفة لعدة طلاب</DialogTitle></DialogHeader>
       <div className="space-y-4">
+        {teachers.length > 0 && <SourceTeacherSelect teachers={teachers} value={sourceTeacher} onChange={setSourceTeacher} />}
         <div className="grid gap-3 sm:grid-cols-2">
           <div><Label>النظام</Label><Select value={system} onValueChange={(v) => { setSystem(v); setCategory(""); setManualCategory(""); }}><SelectTrigger className="mt-2"><SelectValue /></SelectTrigger><SelectContent>{violationSystems.map((s) => <SelectItem key={s} value={s}>{s}</SelectItem>)}</SelectContent></Select></div>
           <div><Label>الدرجة</Label><Select value={String(degree)} onValueChange={(v) => { setDegree(Number(v)); setCategory(""); setManualCategory(""); }}><SelectTrigger className="mt-2"><SelectValue /></SelectTrigger><SelectContent>{[1,2,3,4,5,6,7].map((d) => <SelectItem key={d} value={String(d)}>{violationDegreeLabels[d]}</SelectItem>)}</SelectContent></Select></div>
@@ -348,12 +364,15 @@ function ViolationBulkDialog({ userId, students, types, onSaved, close }: {
   </Dialog>;
 }
 
-function ViolationComposer({ userId, students, types, onSaved }: {
+function ViolationComposer({ userId: accountId, teachers = [], students, types, onSaved }: {
   userId: string | undefined;
+  teachers?: { id: string; full_name: string }[];
   students: Awaited<ReturnType<typeof getStudentList>>;
   types: Awaited<ReturnType<typeof getBehaviorTypes>>;
   onSaved: () => void;
 }) {
+  const [sourceTeacher, setSourceTeacher] = useState("");
+  const userId = sourceTeacher || accountId;
   const [gradeId, setGradeId] = useState("");
   const [classId, setClassId] = useState("");
   const [nameSearch, setNameSearch] = useState("");
@@ -369,6 +388,7 @@ function ViolationComposer({ userId, students, types, onSaved }: {
   const [notes, setNotes] = useState("");
   const [pending, setPending] = useState<PendingViolation[]>([]);
   const [busy, setBusy] = useState(false);
+
 
   const options = types.filter((t) => (t.violation_degree ?? 1) === degree && (t.violation_system ?? "داخل المدرسة") === system);
 
@@ -455,6 +475,7 @@ function ViolationComposer({ userId, students, types, onSaved }: {
   }
 
   return <div className="space-y-4">
+    {teachers.length > 0 && <SourceTeacherSelect teachers={teachers} value={sourceTeacher} onChange={setSourceTeacher} />}
     <div><Label>الصف</Label><Select value={gradeId} onValueChange={(v) => { setGradeId(v); setClassId(""); setStudentId(""); }}><SelectTrigger className="mt-2"><SelectValue placeholder="اختر الصف" /></SelectTrigger><SelectContent><SelectItem value="">الكل</SelectItem>{gradeOptions.map((g) => <SelectItem key={g.id} value={g.id}>{g.name}</SelectItem>)}</SelectContent></Select></div>
     <div><Label>الفصل</Label><Select value={classId} onValueChange={(v) => { setClassId(v); setStudentId(""); }}><SelectTrigger className="mt-2"><SelectValue placeholder={gradeId ? "اختر الفصل" : "اختر الصف أولًا"} /></SelectTrigger><SelectContent><SelectItem value="">الكل</SelectItem>{classOptions.map((c) => <SelectItem key={c.id} value={c.id}>{c.name}</SelectItem>)}</SelectContent></Select></div>
     <div><Label>البحث بالاسم أو الرقم</Label><Input className="mt-2" value={nameSearch} onChange={(e) => setNameSearch(e.target.value)} placeholder="اكتب اسم الطالب أو رقمه" /></div>
