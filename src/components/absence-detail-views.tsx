@@ -10,7 +10,7 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { DataTable, Loading, SearchField } from "@/components/shared-ui";
 import { BulkDeleteBar, RecordActions } from "@/components/record-actions";
 import { getStaffDirectory, getClassList, getSchoolContext, getStudentList } from "@/lib/people-data";
-import { roleLabels } from "@/lib/school-data";
+import { roleLabels, gradeOrderOf } from "@/lib/school-data";
 import { downloadOfficialReport } from "@/lib/official-pdf";
 import type { AttendanceRecord } from "@/lib/school-data";
 import { logicalAbsenceDays, logicalFullDayAbsences, logicalPeriodAbsences } from "@/lib/attendance-analytics";
@@ -68,7 +68,12 @@ export function PeriodAbsenceTab({ records, loading, policy }: { records: Attend
     const text = `${r.students?.full_name ?? ""} ${r.students?.student_number ?? ""} ${r.students?.classes?.name ?? ""}`;
     if (search && !text.includes(search.trim())) return false;
     return true;
-  }).sort((a, b) => b.attendance_date.localeCompare(a.attendance_date) || (a.period_number ?? 0) - (b.period_number ?? 0)), [records, classId, gradeId, period, from, to, search, scopedClasses]);
+  }).sort((a, b) =>
+    gradeOrderOf(a.students?.classes?.grades?.name) - gradeOrderOf(b.students?.classes?.grades?.name)
+    || (a.students?.classes?.name ?? "").localeCompare(b.students?.classes?.name ?? "", "ar")
+    || (a.students?.full_name ?? "").localeCompare(b.students?.full_name ?? "", "ar")
+    || b.attendance_date.localeCompare(a.attendance_date)
+    || (a.period_number ?? 0) - (b.period_number ?? 0)), [records, classId, gradeId, period, from, to, search, scopedClasses]);
 
   const headers = ["الطالب", "الصف/الفصل", "التاريخ", "الحصة", "وقت الرصد", "نوع العذر", "السبب", "درجة الحسم", "الراصد", "صفة الراصد"];
   const isMainAdmin = policy?.isMainAdmin ?? false;
@@ -175,7 +180,7 @@ export function DailyAbsenceBoard({ records, loading }: { records: AttendanceRec
       name: c.name,
       fullDay,
       periodsMissed,
-      names: fullDay.map((r) => r.students?.full_name ?? "—"),
+      names: fullDay.map((r) => r.students?.full_name ?? "—").sort((a, b) => a.localeCompare(b, "ar")),
       periodsText: [...new Set(periodsMissed.map((r) => r.period_number).filter(Boolean))].sort((a, b) => (a ?? 0) - (b ?? 0)).map((p) => periodLabels[p as number] ?? `الحصة ${p}`).join("، ") || "—",
       recorders,
     };
@@ -302,7 +307,10 @@ export function NoAbsenceTab({ records, loading }: { records: AttendanceRecord[]
     const text = `${s.full_name} ${s.student_number ?? ""} ${s.classes?.name ?? ""}`;
     if (search && !text.includes(search.trim())) return false;
     return true;
-  }).sort((a, b) => (absenceCounts.get(a.id) ?? 0) - (absenceCounts.get(b.id) ?? 0)), [students.data, absenceCounts, countFilter, classId, gradeId, scopedClasses, search]);
+  }).sort((a, b) => (absenceCounts.get(a.id) ?? 0) - (absenceCounts.get(b.id) ?? 0)
+    || gradeOrderOf(a.classes?.grades?.name) - gradeOrderOf(b.classes?.grades?.name)
+    || (a.classes?.name ?? "").localeCompare(b.classes?.name ?? "", "ar")
+    || a.full_name.localeCompare(b.full_name, "ar")), [students.data, absenceCounts, countFilter, classId, gradeId, scopedClasses, search]);
 
   const countOf = (id: string) => absenceCounts.get(id) ?? 0;
   const countText = (n: number) => n === 0 ? "بدون غياب" : n === 1 ? "غياب يوم واحد" : n === 2 ? "غياب يومين" : `غياب ${n} أيام`;
