@@ -303,6 +303,17 @@ function studentText(record: { students: { full_name: string; student_number: st
   };
 }
 
+/** ترتيب السجلات حسب الصف (الأول حتى السادس) ثم الفصل ثم اسم الطالب */
+function sortStudentRows<T>(rows: T[], info: (r: T) => { grade: string; className: string; name: string }): T[] {
+  return [...rows].sort((a, b) => {
+    const ia = info(a);
+    const ib = info(b);
+    return gradeOrderOf(ia.grade) - gradeOrderOf(ib.grade)
+      || ia.className.localeCompare(ib.className, "ar")
+      || ia.name.localeCompare(ib.name, "ar");
+  });
+}
+
 function AbsenceTab({ records, loading, onCreate, onEdit, onToggleExcuse, canModify, onAttachment, policy, grades, classes }: {
   records: AttendanceRecord[]; loading: boolean; onCreate: () => void;
   onEdit: (r: AttendanceRecord) => void; onToggleExcuse: (r: AttendanceRecord) => void;
