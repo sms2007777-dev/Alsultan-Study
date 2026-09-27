@@ -245,7 +245,7 @@ function ViolationBulkDialog({ userId: accountId, teachers = [], students, types
 
   // قواعد لكل طالب: إجراء واحد في اليوم، واستكمال إجراءات الدرجة قبل التحويل
   const hasSameDay = (sid: string) => (priorRecords.data ?? []).some((r) =>
-    r.student_id === sid && !r.is_cancelled && r.reported_by === userId &&
+    r.student_id === sid && !r.is_cancelled && r.reported_by === userId && r.category === (degree === 1 && manualCategory.trim() ? manualCategory.trim() : category) &&
     new Date(r.occurred_at).toISOString().slice(0, 10) === date);
   const actionNumberOf = (sid: string) => (priorRecords.data ?? []).filter((r) =>
     r.student_id === sid && !r.is_cancelled && (r.violation_degree ?? 1) === degree && r.reported_by === userId).length + 1;
@@ -268,7 +268,7 @@ function ViolationBulkDialog({ userId: accountId, teachers = [], students, types
     const failures: string[] = [];
     for (const sid of targets) {
       if (hasSameDay(sid)) {
-        const message = "سُجِّل له إجراء في هذا التاريخ";
+        const message = "سُجّلت له هذه المخالفة نفسها في هذا التاريخ";
         failedIds.push(sid); failures.push(message);
         setSaveStatus((prev) => new Map(prev).set(sid, { state: "failed", message }));
         continue;
@@ -335,7 +335,7 @@ function ViolationBulkDialog({ userId: accountId, teachers = [], students, types
               <span className="min-w-0 flex-1">
                 <span className="block truncate font-medium">{s.full_name}</span>
                 <span className="block text-xs text-muted-foreground">{s.student_number}{s.classes?.name ? ` — ${s.classes.name}` : ""}</span>
-                {sameDay && <span className="mt-1 block text-xs text-amber-700 dark:text-amber-400">سُجِّل له إجراء في هذا التاريخ</span>}
+                {sameDay && <span className="mt-1 block text-xs text-amber-700 dark:text-amber-400">سُجّلت له هذه المخالفة نفسها في هذا التاريخ</span>}
                 {save?.state === "failed" && save.message && <span className="mt-1 block text-xs text-destructive">{save.message}</span>}
                 {save?.state === "saved" && save.message && <span className="mt-1 block text-xs text-amber-700 dark:text-amber-400">{save.message}</span>}
               </span>
@@ -402,9 +402,9 @@ function ViolationComposer({ userId: accountId, teachers = [], students, types, 
   const canSendToVice = requiredActions === 0 || actionNumber >= requiredActions;
   // لا يُقبل أكثر من إجراء واحد لنفس الطالب في اليوم الواحد من المعلم نفسه
   const hasSameDayAction = useMemo(() => (priorRecords.data ?? []).some((r) =>
-    r.student_id === studentId && !r.is_cancelled && r.reported_by === userId &&
+    r.student_id === studentId && !r.is_cancelled && r.reported_by === userId && r.category === (degree === 1 && manualCategory.trim() ? manualCategory.trim() : category) &&
     new Date(r.occurred_at).toISOString().slice(0, 10) === date),
-    [priorRecords.data, studentId, userId, date]);
+    [priorRecords.data, studentId, userId, date, degree, manualCategory, category]);
 
 
   const gradeOptions = useMemo(() => {
@@ -452,7 +452,7 @@ function ViolationComposer({ userId: accountId, teachers = [], students, types, 
       return;
     }
     if (hasSameDayAction) {
-      toast.error("لا يمكن تسجيل أكثر من إجراء واحد لنفس الطالب في اليوم الواحد.");
+      toast.error("سُجّلت هذه المخالفة نفسها لهذا الطالب منك في هذا اليوم.");
       return;
     }
     if (sendToVice && !canSendToVice) {
@@ -494,7 +494,7 @@ function ViolationComposer({ userId: accountId, teachers = [], students, types, 
       {" "}هذا هو <b>الإجراء رقم {actionNumber}</b> لهذا الطالب في هذه الدرجة.
       {canSendToVice ? " يمكنك الآن التحويل للوكيل." : " احفظه لديك، وبعد استكمال الإجراءات يُفعَّل زر التحويل."}
     </div>}
-    {hasSameDayAction && studentId && <div className="rounded-xl border border-destructive/40 bg-destructive/5 p-3 text-xs text-destructive">سُجِّل إجراء لهذا الطالب في هذا التاريخ — لا يُقبل أكثر من إجراء واحد في اليوم الواحد. اختر تاريخًا آخر.</div>}
+    {hasSameDayAction && studentId && <div className="rounded-xl border border-destructive/40 bg-destructive/5 p-3 text-xs text-destructive">سُجّلت هذه المخالفة نفسها لهذا الطالب في هذا التاريخ — يمكنك تسجيل مخالفة مختلفة أو اختيار تاريخ آخر.</div>}
     <div className="grid gap-2 sm:grid-cols-2">
       <Button variant="outline" className="w-full" onClick={() => save(false)} disabled={busy || hasSameDayAction}>{busy ? "جارٍ الحفظ..." : "حفظ لدى المعلم فقط"}</Button>
       <Button className="w-full" onClick={() => save(true)} disabled={busy || !canSendToVice || hasSameDayAction}>{busy ? "جارٍ الإرسال..." : canSendToVice ? "إضافة وإرسال للوكيل" : `أكمل الإجراءات (${actionNumber}/${requiredActions})`}</Button>
