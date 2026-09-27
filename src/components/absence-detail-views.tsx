@@ -184,7 +184,8 @@ export function DailyAbsenceBoard({ records, loading }: { records: AttendanceRec
       periodsText: [...new Set(periodsMissed.map((r) => r.period_number).filter(Boolean))].sort((a, b) => (a ?? 0) - (b ?? 0)).map((p) => periodLabels[p as number] ?? `الحصة ${p}`).join("، ") || "—",
       recorders,
     };
-  }).filter((c) => c.fullDay.length || c.periodsMissed.length);
+  });
+  const noAbsenceText = "لا يوجد غياب";
 
   const headers = ["الصف", "الفصل", "غياب يوم كامل", "أسماء الغائبين", "سجلات غياب الحصص", "الحصص المفقودة", "المعلم المُدخل"];
   const exportRows = board.map((c) => [c.grade, c.name, c.fullDay.length, c.names.join("، ") || "—", c.periodsMissed.length, c.periodsText, c.recorders] as (string | number)[]);
