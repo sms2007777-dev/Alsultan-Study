@@ -1,7 +1,7 @@
 import { notifySuccess } from "@/lib/action-feedback";
 import { useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { History, RotateCcw, Trash2, Undo2 } from "lucide-react";
+import { History, Pencil, RotateCcw, Trash2, Undo2 } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -96,11 +96,13 @@ export function RecordActions({ entity, id, isCancelled, canCancel, canRestore, 
   </>;
 }
 
-export function BulkDeleteBar({ entity, ids, total, onToggleAll, onClear, invalidate, noun = "سجل", mode = "admin", onDelete }: {
+export function BulkDeleteBar({ entity, ids, total, onToggleAll, onClear, invalidate, noun = "سجل", mode = "admin", onDelete, onEdit }: {
   entity?: RecordEntity; ids: string[]; total: number;
   onToggleAll: (checked: boolean) => void; onClear: () => void; invalidate: string[][]; noun?: string; mode?: "admin" | "self";
   /** دالة حذف مخصصة لكل سجل (تتجاوز حذف المدير/الذات الافتراضي) */
   onDelete?: (id: string) => Promise<void>;
+  /** تعديل السجل المحدد — يظهر زر «تعديل المحدد» بجانب زر الحذف أعلى الجدول */
+  onEdit?: () => void;
 }) {
   const qc = useQueryClient();
   const [busy, setBusy] = useState(false);
@@ -141,6 +143,10 @@ export function BulkDeleteBar({ entity, ids, total, onToggleAll, onClear, invali
     <Button size="sm" variant="destructive" className="mr-auto" disabled={!ids.length || busy} onClick={removeSelected}>
       <Trash2 className="size-4" /> {busy ? "جارٍ الحذف…" : `حذف المحدد (${ids.length})`}
     </Button>
+    {onEdit && <Button size="sm" variant="outline" disabled={ids.length !== 1 || busy}
+      title={ids.length === 1 ? "تعديل السجل المحدد" : "اختر سجلًا واحدًا فقط لتعديله"} onClick={onEdit}>
+      <Pencil className="size-4" /> تعديل المحدد
+    </Button>}
     {ids.length > 0 && <Button size="sm" variant="ghost" onClick={onClear}>إلغاء التحديد</Button>}
   </div>;
 }
