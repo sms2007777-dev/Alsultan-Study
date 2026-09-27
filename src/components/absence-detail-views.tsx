@@ -184,17 +184,18 @@ export function DailyAbsenceBoard({ records, loading }: { records: AttendanceRec
       periodsText: [...new Set(periodsMissed.map((r) => r.period_number).filter(Boolean))].sort((a, b) => (a ?? 0) - (b ?? 0)).map((p) => periodLabels[p as number] ?? `الحصة ${p}`).join("، ") || "—",
       recorders,
     };
-  }).filter((c) => c.fullDay.length || c.periodsMissed.length);
+  });
+  const noAbsenceText = "لا يوجد غياب";
 
   const headers = ["الصف", "الفصل", "غياب يوم كامل", "أسماء الغائبين", "سجلات غياب الحصص", "الحصص المفقودة", "المعلم المُدخل"];
-  const exportRows = board.map((c) => [c.grade, c.name, c.fullDay.length, c.names.join("، ") || "—", c.periodsMissed.length, c.periodsText, c.recorders] as (string | number)[]);
+  const exportRows = board.map((c) => [c.grade, c.name, c.fullDay.length, c.names.join("، ") || noAbsenceText, c.periodsMissed.length, c.periodsText, c.recorders] as (string | number)[]);
   const summary = `التاريخ: ${date} · غياب يوم كامل: ${board.reduce((s, c) => s + c.fullDay.length, 0)} · غياب حصص: ${board.reduce((s, c) => s + c.periodsMissed.length, 0)}`;
 
   async function pdf() {
     const pdfRows = board.flatMap((c) => {
       const sortedNames = [...c.names].sort((a, b) => a.localeCompare(b, "ar"));
       if (!sortedNames.length) {
-        return [[c.grade, c.name, 0, "—", c.periodsMissed.length, c.periodsText, c.recorders] as (string | number)[]];
+        return [[c.grade, c.name, 0, noAbsenceText, c.periodsMissed.length, c.periodsText, c.recorders] as (string | number)[]];
       }
       return sortedNames.map((studentName, index) => [
         c.grade,
@@ -236,7 +237,9 @@ export function DailyAbsenceBoard({ records, loading }: { records: AttendanceRec
         c.grade, c.name,
         <Badge key="f" variant={c.fullDay.length ? "destructive" : "secondary"}>{c.fullDay.length}</Badge>,
         <div key="s" className="flex max-w-md flex-wrap gap-1.5">
-          {c.names.map((n, i) => <span key={i} className="rounded-md border bg-muted px-2.5 py-1 text-xs leading-5 text-foreground/80 transition-colors hover:bg-accent">{n}</span>)}
+          {c.names.length
+            ? c.names.map((n, i) => <span key={i} className="rounded-md border bg-muted px-2.5 py-1 text-xs leading-5 text-foreground/80 transition-colors hover:bg-accent">{n}</span>)
+            : <span className="rounded-md border border-success/40 bg-success/10 px-2.5 py-1 text-xs font-bold leading-5 text-success">{noAbsenceText}</span>}
         </div>,
         c.periodsMissed.length,
         <span key="p" className="text-xs text-muted-foreground">{c.periodsText}</span>,
@@ -247,7 +250,7 @@ export function DailyAbsenceBoard({ records, loading }: { records: AttendanceRec
       {board.map((c) => <div key={c.id} className="rounded-xl border bg-card p-4">
         <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3">
           <p className="min-w-0 truncate font-black">{c.grade} / {c.name}</p>
-          <Badge className="shrink-0" variant={c.fullDay.length ? "destructive" : "secondary"}>{c.fullDay.length} غياب</Badge>
+          <Badge className="shrink-0" variant={c.fullDay.length ? "destructive" : "secondary"}>{c.fullDay.length ? `${c.fullDay.length} غياب` : noAbsenceText}</Badge>
         </div>
         {c.names.length > 0 && <div className="mt-3">
           <p className="mb-2 text-xs font-bold text-muted-foreground">الغائبون:</p>
@@ -259,7 +262,7 @@ export function DailyAbsenceBoard({ records, loading }: { records: AttendanceRec
         <p className="mt-1 break-words text-xs leading-6 text-muted-foreground">المعلم المُدخل: <span className="font-medium text-foreground/80">{c.recorders}</span></p>
       </div>)}
     </div>
-    {!board.length && <p className="mt-4 text-sm text-muted-foreground">لا توجد حالات غياب مسجلة في هذا التاريخ.</p>}
+    {!board.length && <p className="mt-4 text-sm text-muted-foreground">لا توجد فصول مطابقة للفلاتر المحددة.</p>}
   </div>;
 }
 
