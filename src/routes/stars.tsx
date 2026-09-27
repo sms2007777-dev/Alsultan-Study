@@ -148,6 +148,10 @@ function StarsPage() {
               {updatedAt ? `آخر تحديث: ${updatedAt}` : "جارٍ التحديث..."}
             </span>
           </div>
+          <div className="mt-4 space-y-1 text-sm font-bold text-emerald-50 sm:text-base">
+            <p>مدرسة طارق بن زياد الإبتدائية</p>
+            <p>وكيل المدرسة / سلطان الخيبري</p>
+          </div>
         </div>
       </header>
 
@@ -247,29 +251,69 @@ function StarsPage() {
           </>
         )}
 
-        {/* الفصول المتصدرة */}
+        {/* الفصول المتصدرة — بنفس طريقة الطلاب المتصدرين */}
         {classes.length > 0 && (
-          <section aria-label="الفصول المتصدرة">
-            <h2 className="mb-4 flex items-center gap-2 text-lg font-black sm:text-xl">
-              <Users className="size-5 text-emerald-600" /> الفصول المتصدرة
-            </h2>
-            <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-              {classes.map((c) => (
-                <div key={`${c.class_name}-${c.rank}`} className="flex items-center gap-3 rounded-2xl border bg-white p-4 shadow-sm transition hover:-translate-y-0.5 hover:shadow-md">
-                  <span className={`grid size-11 shrink-0 place-items-center rounded-xl text-lg font-black ${c.rank <= 3 ? "bg-amber-100" : "bg-secondary"}`}>
-                    {c.rank <= 3 ? MEDALS[c.rank - 1] : c.rank}
-                  </span>
-                  <div className="min-w-0 flex-1">
-                    <p className="break-words text-sm font-black leading-snug sm:text-base">{classLabel(c.grade_name, c.class_name)}</p>
-                    <p className="text-[.7rem] text-muted-foreground sm:text-xs">المركز {c.rank} على مستوى المدرسة</p>
-                  </div>
-                  <span className="shrink-0 rounded-full bg-emerald-100 px-3 py-1.5 text-sm font-black text-emerald-700">
-                    {c.points}
-                  </span>
+          <>
+            <section aria-label="منصة تتويج الفصول">
+              <h2 className="mb-5 flex items-center justify-center gap-2 text-xl font-black sm:text-2xl">
+                <Users className="size-6 text-emerald-600" /> الفصول المتصدرة
+              </h2>
+              <div className="grid grid-cols-3 items-end gap-2 sm:gap-4">
+                {PODIUM_ORDER.map((idx) => {
+                  const c = classes[idx];
+                  if (!c) return <div key={idx} />;
+                  const first = idx === 0;
+                  return (
+                    <div
+                      key={`${c.class_name}-${c.rank}`}
+                      className={`rounded-2xl border bg-white text-center shadow-md transition hover:-translate-y-1 ${
+                        first ? "border-amber-300 p-4 sm:p-6" : "border-border/70 p-3 sm:p-5"
+                      }`}
+                    >
+                      <div className={`mx-auto grid place-items-center rounded-full ${first ? "size-14 bg-amber-100 text-3xl sm:size-20 sm:text-4xl" : "size-11 bg-secondary text-2xl sm:size-16 sm:text-3xl"}`}>
+                        {MEDALS[idx]}
+                      </div>
+                      <p className={`mt-2 break-words font-black leading-snug ${first ? "text-base sm:text-xl" : "text-sm sm:text-lg"}`}>
+                        {classLabel(c.grade_name, c.class_name)}
+                      </p>
+                      <p className={`mt-2 font-black text-emerald-600 ${first ? "text-2xl sm:text-4xl" : "text-xl sm:text-3xl"}`}>
+                        {c.points}
+                      </p>
+                      <p className="text-[.65rem] text-muted-foreground sm:text-xs">نقطة</p>
+                      <span className={`mt-2 inline-block rounded-full px-3 py-1 text-[.65rem] font-bold sm:text-xs ${first ? "bg-amber-100 text-amber-800" : "bg-secondary text-secondary-foreground"}`}>
+                        المركز {c.rank}
+                      </span>
+                    </div>
+                  );
+                })}
+              </div>
+            </section>
+
+            {classes.length > 3 && (
+              <section aria-label="قائمة الفصول المتصدرة">
+                <h2 className="mb-4 flex items-center gap-2 text-lg font-black sm:text-xl">
+                  <Users className="size-5 text-emerald-600" /> قائمة الفصول المتصدرة
+                </h2>
+                <div className="overflow-hidden rounded-2xl border bg-white shadow-sm">
+                  <ul className="divide-y divide-border/60">
+                    {classes.slice(3).map((c, i) => (
+                      <li key={`${c.class_name}-${c.rank}-${i}`} className="flex items-center gap-3 px-4 py-3 transition hover:bg-emerald-50/50 sm:px-5">
+                        <span className={`grid size-9 shrink-0 place-items-center rounded-full text-sm font-black ${c.rank <= 10 ? "bg-emerald-100 text-emerald-700" : "bg-secondary text-secondary-foreground"}`}>
+                          {c.rank}
+                        </span>
+                        <div className="min-w-0 flex-1">
+                          <p className="break-words text-sm font-bold leading-snug sm:text-base">{classLabel(c.grade_name, c.class_name)}</p>
+                        </div>
+                        <span className="shrink-0 rounded-full bg-amber-100 px-3 py-1 text-sm font-black text-amber-800">
+                          {c.points} نقطة
+                        </span>
+                      </li>
+                    ))}
+                  </ul>
                 </div>
-              ))}
-            </div>
-          </section>
+              </section>
+            )}
+          </>
         )}
         {/* نجوم الانضباط: بلا غياب وبلا مخالفات */}
         {discipline.length > 0 && (
