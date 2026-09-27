@@ -21,7 +21,7 @@ import { getStudentList, getClassList } from "@/lib/people-data";
 import {
   listAttendanceRecords, listLatenessRecords, saveAttendance, saveLateness,
   updateAttendanceRecord, updateLatenessRecord,
-  findDuplicateLateness, uploadExcuseFile, getExcuseUrl, resolveCurrentUserId,
+  findDuplicateLateness, uploadExcuseFile, getExcuseUrl, resolveCurrentUserId, gradeOrderOf,
   type AttendanceRecord, type LatenessRecord,
 } from "@/lib/school-data";
 import { logicalAbsenceDays, logicalAbsenceDeduction, logicalFullDayAbsences, logicalPeriodAbsences } from "@/lib/attendance-analytics";
@@ -336,7 +336,7 @@ function AbsenceTab({ records, loading, onCreate, onEdit, onToggleExcuse, canMod
   }, [records]);
   const classOptions = useMemo(() => classes.filter((c) => gradeId === "all" || c.grade_id === gradeId), [classes, gradeId]);
 
-  const rows = useMemo(() => records.filter((r) => {
+  const rows = useMemo(() => sortStudentRows(records.filter((r) => {
     if (r.status === "present") return false;
     if (fromDate && r.attendance_date < fromDate) return false;
     if (toDate && r.attendance_date > toDate) return false;
@@ -350,7 +350,7 @@ function AbsenceTab({ records, loading, onCreate, onEdit, onToggleExcuse, canMod
     if (type !== "all" && (r.absence_type ?? "full_day") !== type) return false;
     if (!showCancelled && r.is_cancelled) return false;
     return true;
-  }), [records, search, excuse, type, fromDate, toDate, showCancelled, gradeId, classId, classGrade]);
+  })), [records, search, excuse, type, fromDate, toDate, showCancelled, gradeId, classId, classGrade]);
 
   const active = rows.filter((r) => !r.is_cancelled);
   const logicalDays = logicalAbsenceDays(active);
@@ -427,7 +427,7 @@ function LatenessTab({ records, loading, onCreate, onEdit, onToggleExcuse, canMo
   const [selected, setSelected] = useState<string[]>([]);
   const canDeleteRow = (r: LatenessRecord) => policy.isMainAdmin || Boolean(policy.userId && r.recorded_by === policy.userId);
 
-  const rows = useMemo(() => records.filter((r) => {
+  const rows = useMemo(() => sortStudentRows(records.filter((r) => {
     if (date && r.late_date !== date) return false;
     const info = studentText(r);
     const text = `${info.name} ${info.number} ${info.className} ${info.grade} ${r.late_date}`;
@@ -437,7 +437,7 @@ function LatenessTab({ records, loading, onCreate, onEdit, onToggleExcuse, canMo
     if (type !== "all" && (r.late_type ?? "morning") !== type) return false;
     if (!showCancelled && r.is_cancelled) return false;
     return true;
-  }), [records, search, excuse, type, date, showCancelled]);
+  })), [records, search, excuse, type, date, showCancelled]);
 
   const active = rows.filter((r) => !r.is_cancelled);
   const deletableIds = rows.filter(canDeleteRow).map((r) => r.id);
@@ -562,16 +562,22 @@ function QuickTab({ classes, students, grades, userId, onSaved, attendance, late
   const dayRecords = date ? [
     ...attendance.filter((r) => !r.is_cancelled && r.attendance_date === date && r.status !== "present").map((r) => ({
       id: `a-${r.id}`, student: r.students?.full_name ?? "—", className: r.students?.classes?.name ?? "—",
+      grade: r.students?.classes?.grades?.name ?? "—",
       label: `${(r.absence_type ?? "full_day") === "period" ? `غياب ${periodLabels[r.period_number ?? 1] ?? "حصة"}` : "غياب يوم كامل"}${r.status === "excused" ? " بعذر" : ""}`,
       by: r.recorder?.full_name ?? "—",
     })),
     ...lateness.filter((r) => !r.is_cancelled && r.late_date === date).map((r) => ({
       id: `l-${r.id}`, student: r.students?.full_name ?? "—", className: r.students?.classes?.name ?? "—",
+      grade: r.students?.classes?.grades?.name ?? "—",
       label: (r.late_type ?? "morning") === "class" ? `تأخر ${periodLabels[r.period_number ?? 1] ?? "حصة"}` : "تأخر صباحي",
       by: r.recorder?.full_name ?? "—",
     })),
   ] : [];
-  const dayRows = dayRecords.sort((a, b) => a.className.localeCompare(b.className, "ar"));
+  // ترتيب سجلات اليوم: الصف من الأول حتى السادس، ثم الفصل، ثم اسم الطالب
+  const dayRows = [...dayRecords].sort((a, b) =>
+    gradeOrderOf(a.grade) - gradeOrderOf(b.grade)
+    || a.className.localeCompare(b.className, "ar")
+    || a.student.localeCompare(b.student, "ar"));
 
 
   async function submit(ids?: string[]) {
