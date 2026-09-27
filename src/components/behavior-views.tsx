@@ -245,7 +245,7 @@ function ViolationBulkDialog({ userId: accountId, teachers = [], students, types
 
   // قواعد لكل طالب: إجراء واحد في اليوم، واستكمال إجراءات الدرجة قبل التحويل
   const hasSameDay = (sid: string) => (priorRecords.data ?? []).some((r) =>
-    r.student_id === sid && !r.is_cancelled && r.reported_by === userId &&
+    r.student_id === sid && !r.is_cancelled && r.reported_by === userId && r.category === (degree === 1 && manualCategory.trim() ? manualCategory.trim() : category) &&
     new Date(r.occurred_at).toISOString().slice(0, 10) === date);
   const actionNumberOf = (sid: string) => (priorRecords.data ?? []).filter((r) =>
     r.student_id === sid && !r.is_cancelled && (r.violation_degree ?? 1) === degree && r.reported_by === userId).length + 1;
@@ -402,9 +402,9 @@ function ViolationComposer({ userId: accountId, teachers = [], students, types, 
   const canSendToVice = requiredActions === 0 || actionNumber >= requiredActions;
   // لا يُقبل أكثر من إجراء واحد لنفس الطالب في اليوم الواحد من المعلم نفسه
   const hasSameDayAction = useMemo(() => (priorRecords.data ?? []).some((r) =>
-    r.student_id === studentId && !r.is_cancelled && r.reported_by === userId &&
+    r.student_id === studentId && !r.is_cancelled && r.reported_by === userId && r.category === (degree === 1 && manualCategory.trim() ? manualCategory.trim() : category) &&
     new Date(r.occurred_at).toISOString().slice(0, 10) === date),
-    [priorRecords.data, studentId, userId, date]);
+    [priorRecords.data, studentId, userId, date, degree, manualCategory, category]);
 
 
   const gradeOptions = useMemo(() => {
@@ -452,7 +452,7 @@ function ViolationComposer({ userId: accountId, teachers = [], students, types, 
       return;
     }
     if (hasSameDayAction) {
-      toast.error("لا يمكن تسجيل أكثر من إجراء واحد لنفس الطالب في اليوم الواحد.");
+      toast.error("سُجّلت هذه المخالفة نفسها لهذا الطالب منك في هذا اليوم.");
       return;
     }
     if (sendToVice && !canSendToVice) {

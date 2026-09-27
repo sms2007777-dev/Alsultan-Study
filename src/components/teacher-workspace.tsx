@@ -114,12 +114,12 @@ function RecordDialog({ entry, classId, userId, types, close, onSaved }: {
   const canSendToVice = requiredActions === 0 || actionNumber >= requiredActions;
   // لا يُقبل أكثر من إجراء واحد لنفس الطالب في اليوم الواحد
   const todayKey = new Date().toISOString().slice(0, 10);
-  const hasSameDayAction = (prior.data ?? []).some((r) => r.student_id === entry.studentId && !r.is_cancelled && r.reported_by === userId && new Date(r.occurred_at).toISOString().slice(0, 10) === todayKey);
+  const hasSameDayAction = (prior.data ?? []).some((r) => r.student_id === entry.studentId && !r.is_cancelled && r.reported_by === userId && r.category === category && new Date(r.occurred_at).toISOString().slice(0, 10) === todayKey);
 
   async function save(sendToVice = true) {
     if (!userId || !classId) return;
     if (entry.kind === "violation" && hasSameDayAction) {
-      toast.error("لا يمكن تسجيل أكثر من إجراء واحد لنفس الطالب في اليوم الواحد.");
+      toast.error("سُجّلت هذه المخالفة نفسها لهذا الطالب منك في هذا اليوم.");
       return;
     }
     if (entry.kind === "violation" && sendToVice && !canSendToVice) {
