@@ -237,7 +237,9 @@ export function DailyAbsenceBoard({ records, loading }: { records: AttendanceRec
         c.grade, c.name,
         <Badge key="f" variant={c.fullDay.length ? "destructive" : "secondary"}>{c.fullDay.length}</Badge>,
         <div key="s" className="flex max-w-md flex-wrap gap-1.5">
-          {c.names.map((n, i) => <span key={i} className="rounded-md border bg-muted px-2.5 py-1 text-xs leading-5 text-foreground/80 transition-colors hover:bg-accent">{n}</span>)}
+          {c.names.length
+            ? c.names.map((n, i) => <span key={i} className="rounded-md border bg-muted px-2.5 py-1 text-xs leading-5 text-foreground/80 transition-colors hover:bg-accent">{n}</span>)
+            : <span className="rounded-md border border-emerald-500/40 bg-emerald-500/10 px-2.5 py-1 text-xs font-bold leading-5 text-emerald-700 dark:text-emerald-400">{noAbsenceText}</span>}
         </div>,
         c.periodsMissed.length,
         <span key="p" className="text-xs text-muted-foreground">{c.periodsText}</span>,
