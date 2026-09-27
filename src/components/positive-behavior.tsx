@@ -272,7 +272,7 @@ export function PositiveModule({ userId, canManage = false, roles = [] }: { user
               }}
               invalidate={[["positive-records"], ["dashboard"], ["boards"], ["student-profile"], ["cancelled-records"]]} />}
             <div className="hidden md:block overflow-x-auto rounded-lg border">
-              <DataTable headers={[...(deletableIds.length > 0 ? ["تحديد"] : []), "التاريخ", "الطالب", "الفصل", "السلوك", "الحصة", "النقاط", "المسجِّل", "مرفق", "الاعتماد", "إجراءات"]} rows={rows.map((r) => [
+              <DataTable hideUnder2xl={["الحصة", "مرفق", "الاعتماد"]} headers={[...(deletableIds.length > 0 ? ["تحديد"] : []), "التاريخ", "الطالب", "الفصل", "السلوك", "الحصة", "النقاط", "المسجِّل", "مرفق", "الاعتماد", "إجراءات"]} rows={rows.map((r) => [
                 ...(deletableIds.length > 0 ? [<Checkbox key="s" aria-label="تحديد السجل" checked={selected.includes(r.id)}
                   onCheckedChange={(v) => setSelected((prev) => (v ? [...new Set([...prev, r.id])] : prev.filter((id) => id !== r.id)))} />] : []),
                 formatDate(r.occurred_on), r.students?.full_name ?? "طالب",

@@ -142,7 +142,7 @@ export function ViolationsView({ userId, canManage = false, roles = [] }: { user
             openViolationEdit(r);
           }}
           invalidate={[["violation-records"], ["dashboard"], ["boards"], ["student-profile"], ["cancelled-records"]]} />}
-        <DataTable headers={[...(deletableIds.length > 0 ? ["تحديد"] : []), "النظام", "الدرجة", "وصف السلوك", "درجة الحسم", "مرة التكرار", "الحصة", "الطالب", "المعلم المدخل", "الحالة", "التاريخ", "الاعتماد", "إجراءات"]} rows={filteredRecords.map((r) => [
+        <DataTable hideUnder2xl={["مرة التكرار", "الحصة", "الاعتماد"]} headers={[...(deletableIds.length > 0 ? ["تحديد"] : []), "النظام", "الدرجة", "وصف السلوك", "درجة الحسم", "مرة التكرار", "الحصة", "الطالب", "المعلم المدخل", "الحالة", "التاريخ", "الاعتماد", "إجراءات"]} rows={filteredRecords.map((r) => [
           ...(deletableIds.length > 0 ? [<Checkbox key="s" aria-label="تحديد السجل" checked={selected.includes(r.id)}
             onCheckedChange={(v) => setSelected((prev) => (v ? [...new Set([...prev, r.id])] : prev.filter((id) => id !== r.id)))} />] : []),
           r.violation_system ?? "داخل المدرسة",

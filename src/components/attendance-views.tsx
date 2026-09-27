@@ -402,7 +402,7 @@ function AbsenceTab({ records, loading, onCreate, onEdit, onToggleExcuse, canMod
         onEdit(r);
       }}
       invalidate={[["attendance-records"], ["dashboard"], ["boards"], ["student-profile"], ["cancelled-records"]]} />}
-    <DataTable
+    <DataTable hideUnder2xl={["الحصة", "درجة الحسم", "الملاحظات", "آخر تعديل"]}
       headers={[...(deletableIds.length > 0 ? ["تحديد"] : []), "الطالب", "الصف/الفصل", "التاريخ", "نوع العذر", "نوع الغياب", "الحصة", "درجة الحسم", "الملاحظات", "الحالة", "آخر تعديل", "الإجراءات"]}
       rows={rows.map((r) => {
         const info = studentText(r);
@@ -488,7 +488,7 @@ function LatenessTab({ records, loading, onCreate, onEdit, onToggleExcuse, canMo
         onEdit(r);
       }}
       invalidate={[["lateness-records"], ["dashboard"], ["boards"], ["student-profile"], ["cancelled-records"]]} />}
-    <DataTable
+    <DataTable hideUnder2xl={["الحصة", "مدة التأخر", "درجة الحسم", "الملاحظات", "آخر تعديل"]}
       headers={[...(deletableIds.length > 0 ? ["تحديد"] : []), "الطالب", "الصف/الفصل", "التاريخ", "نوع العذر", "نوع التأخر", "الحصة", "مدة التأخر", "درجة الحسم", "الملاحظات", "الحالة", "آخر تعديل", "الإجراءات"]}
       rows={rows.map((r) => {
         const info = studentText(r);
