@@ -195,7 +195,7 @@ export function DailyAbsenceBoard({ records, loading }: { records: AttendanceRec
     const pdfRows = board.flatMap((c) => {
       const sortedNames = [...c.names].sort((a, b) => a.localeCompare(b, "ar"));
       if (!sortedNames.length) {
-        return [[c.grade, c.name, 0, "—", c.periodsMissed.length, c.periodsText, c.recorders] as (string | number)[]];
+        return [[c.grade, c.name, 0, noAbsenceText, c.periodsMissed.length, c.periodsText, c.recorders] as (string | number)[]];
       }
       return sortedNames.map((studentName, index) => [
         c.grade,
