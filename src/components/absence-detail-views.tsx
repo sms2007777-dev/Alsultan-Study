@@ -188,7 +188,7 @@ export function DailyAbsenceBoard({ records, loading }: { records: AttendanceRec
   const noAbsenceText = "لا يوجد غياب";
 
   const headers = ["الصف", "الفصل", "غياب يوم كامل", "أسماء الغائبين", "سجلات غياب الحصص", "الحصص المفقودة", "المعلم المُدخل"];
-  const exportRows = board.map((c) => [c.grade, c.name, c.fullDay.length, c.names.join("، ") || "—", c.periodsMissed.length, c.periodsText, c.recorders] as (string | number)[]);
+  const exportRows = board.map((c) => [c.grade, c.name, c.fullDay.length, c.names.join("، ") || noAbsenceText, c.periodsMissed.length, c.periodsText, c.recorders] as (string | number)[]);
   const summary = `التاريخ: ${date} · غياب يوم كامل: ${board.reduce((s, c) => s + c.fullDay.length, 0)} · غياب حصص: ${board.reduce((s, c) => s + c.periodsMissed.length, 0)}`;
 
   async function pdf() {
