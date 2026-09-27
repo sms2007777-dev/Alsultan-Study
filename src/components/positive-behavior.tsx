@@ -108,6 +108,18 @@ export function PositiveModule({ userId, canManage = false, roles = [] }: { user
 
   const teacherName = (id: string | null) => (teachers.data?.teachers ?? []).find((t) => t.id === id)?.full_name ?? "—";
 
+  /** فتح نموذج تعديل السلوك الإيجابي — يُستخدم من زر التعديل في الصف ومن زر «تعديل المحدد» أعلى الجدول */
+  function openEditRecord(r: (typeof rows)[number]) {
+    setEditId(r.id); setEditReason(""); setCustomType(!positiveTypes.some((t) => t.name === r.category));
+    setForm({
+      gradeId: "", classId: r.students?.class_id ?? "", studentId: r.student_id, occurredOn: r.occurred_on,
+      periodNumber: r.period_number ? String(r.period_number) : "", category: r.category,
+      description: r.description, points: r.points, attachmentPath: r.attachment_path,
+      encouragement: r.encouragement_message ?? "",
+    });
+    setOpen(true);
+  }
+
   function openNew() {
     setEditId(null);
     setCustomType(false);
@@ -252,6 +264,12 @@ export function PositiveModule({ userId, canManage = false, roles = [] }: { user
               onToggleAll={(checked) => setSelected(checked ? deletableIds : [])}
               onClear={() => setSelected([])} noun="سلوك إيجابي"
               onDelete={deletePositiveRecord}
+              onEdit={() => {
+                const r = selected.length === 1 ? rows.find((x) => x.id === selected[0]) : undefined;
+                if (!r) return;
+                if (r.is_cancelled || !policy.canEdit(r.awarded_by, r.created_at)) { toast.error("لا تملك صلاحية تعديل هذا السجل"); return; }
+                openEditRecord(r);
+              }}
               invalidate={[["positive-records"], ["dashboard"], ["boards"], ["student-profile"], ["cancelled-records"]]} />}
             <div className="hidden md:block overflow-x-auto rounded-lg border">
               <DataTable headers={[...(deletableIds.length > 0 ? ["تحديد"] : []), "التاريخ", "الطالب", "الفصل", "السلوك", "الحصة", "النقاط", "المسجِّل", "مرفق", "الاعتماد", "إجراءات"]} rows={rows.map((r) => [
@@ -264,16 +282,7 @@ export function PositiveModule({ userId, canManage = false, roles = [] }: { user
                 r.attachment_path ? <Button key="f" size="icon" variant="ghost" aria-label="عرض المرفق" onClick={() => openAttachment(r.attachment_path!)}><Paperclip className="size-4" /></Button> : "—",
                 r.is_cancelled ? <CancelledBadge key="c" reason={r.cancel_reason} /> : <Badge key="c" variant="secondary">معتمد</Badge>,
                 <div key="a" className="flex gap-1">
-                  {!r.is_cancelled && policy.canEdit(r.awarded_by, r.created_at) && <Button size="icon" variant="ghost" aria-label="تعديل" title="تعديل" onClick={() => {
-                    setEditId(r.id); setEditReason(""); setCustomType(!positiveTypes.some((t) => t.name === r.category));
-                    setForm({
-                      gradeId: "", classId: r.students?.class_id ?? "", studentId: r.student_id, occurredOn: r.occurred_on,
-                      periodNumber: r.period_number ? String(r.period_number) : "", category: r.category,
-                      description: r.description, points: r.points, attachmentPath: r.attachment_path,
-                      encouragement: r.encouragement_message ?? "",
-                    });
-                    setOpen(true);
-                  }}><Pencil className="size-4" /></Button>}
+                    {!r.is_cancelled && policy.canEdit(r.awarded_by, r.created_at) && <Button size="icon" variant="ghost" aria-label="تعديل" title="تعديل" onClick={() => openEditRecord(r)}><Pencil className="size-4" /></Button>}
                   <RecordActions entity="positive_behaviors" id={r.id} isCancelled={r.is_cancelled}
                     canCancel={policy.canCancel(r.awarded_by, r.created_at)} canRestore={policy.isAdmin} canDelete={policy.isAdmin}
                     invalidate={[["positive-records"], ["dashboard"], ["boards"], ["student-profile"], ["cancelled-records"]]} />
@@ -306,16 +315,7 @@ export function PositiveModule({ userId, canManage = false, roles = [] }: { user
                   <div className="mt-3 flex flex-wrap items-center gap-2">
                     {r.is_cancelled ? <CancelledBadge reason={r.cancel_reason} /> : <Badge variant="secondary">معتمد</Badge>}
                     {r.attachment_path && <Button size="icon" variant="ghost" aria-label="عرض المرفق" onClick={() => openAttachment(r.attachment_path!)}><Paperclip className="size-4" /></Button>}
-                    {!r.is_cancelled && policy.canEdit(r.awarded_by, r.created_at) && <Button size="icon" variant="ghost" aria-label="تعديل" title="تعديل" onClick={() => {
-                      setEditId(r.id); setEditReason(""); setCustomType(!positiveTypes.some((t) => t.name === r.category));
-                      setForm({
-                        gradeId: "", classId: r.students?.class_id ?? "", studentId: r.student_id, occurredOn: r.occurred_on,
-                        periodNumber: r.period_number ? String(r.period_number) : "", category: r.category,
-                        description: r.description, points: r.points, attachmentPath: r.attachment_path,
-                        encouragement: r.encouragement_message ?? "",
-                      });
-                      setOpen(true);
-                    }}><Pencil className="size-4" /></Button>}
+                  {!r.is_cancelled && policy.canEdit(r.awarded_by, r.created_at) && <Button size="icon" variant="ghost" aria-label="تعديل" title="تعديل" onClick={() => openEditRecord(r)}><Pencil className="size-4" /></Button>}
                     <RecordActions entity="positive_behaviors" id={r.id} isCancelled={r.is_cancelled}
                       canCancel={policy.canCancel(r.awarded_by, r.created_at)} canRestore={policy.isAdmin} canDelete={policy.isAdmin}
                       invalidate={[["positive-records"], ["dashboard"], ["boards"], ["student-profile"], ["cancelled-records"]]} />

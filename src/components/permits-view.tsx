@@ -226,6 +226,7 @@ export function PermitsView({ userId }: { userId?: string | undefined }) {
         onToggleAll={(checked) => setSelected(checked ? rows.map((r) => r.id) : [])}
         onClear={() => setSelected([])} noun="سجل استئذان"
         onDelete={deletePermit}
+        onEdit={() => { const r = selected.length === 1 ? rows.find((x) => x.id === selected[0]) : undefined; if (r) openEdit(r.id); }}
         invalidate={[["permits"]]} />}
 
       <Table>

@@ -104,6 +104,12 @@ export function ViolationsView({ userId, canManage = false, roles = [] }: { user
     try { await deleteViolationRecord(id); notifySuccess("تم حذف السجل بنجاح"); qc.invalidateQueries({ queryKey: ["violation-records"] }); qc.invalidateQueries({ queryKey: ["boards"] }); }
     catch { toast.error("تعذر الحذف"); }
   }
+  /** فتح نموذج تعديل المخالفة — يُستخدم من زر التعديل في الصف ومن زر «تعديل المحدد» أعلى الجدول */
+  function openViolationEdit(r: (typeof filteredRecords)[number]) {
+    setEditId(r.id); setEditReason(""); setEditManual("");
+    setEditForm({ category: r.category, description: r.description, severity: r.severity, status: r.status, degree: r.violation_degree ?? 1, deduction: r.deduction_points, system: r.violation_system ?? violationSystems[0], occurrence: r.occurrence ?? 1, periodNumber: r.period_number ?? null });
+    setOpen(true);
+  }
 
   const canRespond = roles.some((r) => ["vice_principal", "main_admin", "principal"].includes(r));
   const pendingCount = (records.data ?? []).filter((r) => !r.is_cancelled && (r.status === "open" || !r.status)).length;
@@ -129,6 +135,12 @@ export function ViolationsView({ userId, canManage = false, roles = [] }: { user
           onToggleAll={(checked) => setSelected(checked ? deletableIds : [])}
           onClear={() => setSelected([])} noun="مخالفة"
           onDelete={deleteViolationRecord}
+          onEdit={() => {
+            const r = selected.length === 1 ? filteredRecords.find((x) => x.id === selected[0]) : undefined;
+            if (!r) return;
+            if (r.is_cancelled || !policy.canEdit(r.reported_by, r.created_at)) { toast.error("لا تملك صلاحية تعديل هذا السجل"); return; }
+            openViolationEdit(r);
+          }}
           invalidate={[["violation-records"], ["dashboard"], ["boards"], ["student-profile"], ["cancelled-records"]]} />}
         <DataTable headers={[...(deletableIds.length > 0 ? ["تحديد"] : []), "النظام", "الدرجة", "وصف السلوك", "درجة الحسم", "مرة التكرار", "الحصة", "الطالب", "المعلم المدخل", "الحالة", "التاريخ", "الاعتماد", "إجراءات"]} rows={filteredRecords.map((r) => [
           ...(deletableIds.length > 0 ? [<Checkbox key="s" aria-label="تحديد السجل" checked={selected.includes(r.id)}
@@ -142,7 +154,7 @@ export function ViolationsView({ userId, canManage = false, roles = [] }: { user
           r.status === "open" ? "مفتوحة" : r.status === "referred" ? "محوّلة للموجه الطلابي" : "تمت المعالجة", formatDate(r.occurred_at),
           r.is_cancelled ? <CancelledBadge key="c" reason={r.cancel_reason} /> : <Badge key="c" variant="secondary">معتمد</Badge>,
           <div key="a" className="flex gap-1">
-            {!r.is_cancelled && policy.canEdit(r.reported_by, r.created_at) && <Button size="icon" variant="ghost" aria-label="تعديل" title="تعديل" onClick={() => { setEditId(r.id); setEditReason(""); setEditManual(""); setEditForm({ category: r.category, description: r.description, severity: r.severity, status: r.status, degree: r.violation_degree ?? 1, deduction: r.deduction_points, system: r.violation_system ?? violationSystems[0], occurrence: r.occurrence ?? 1, periodNumber: r.period_number ?? null }); setOpen(true); }}><Pencil className="size-4" /></Button>}
+            {!r.is_cancelled && policy.canEdit(r.reported_by, r.created_at) && <Button size="icon" variant="ghost" aria-label="تعديل" title="تعديل" onClick={() => openViolationEdit(r)}><Pencil className="size-4" /></Button>}
             <RecordActions entity="behavior_violations" id={r.id} isCancelled={r.is_cancelled}
               canCancel={policy.canCancel(r.reported_by, r.created_at)} canRestore={policy.isAdmin} canDelete={policy.isMainAdmin}
               invalidate={[["violation-records"], ["dashboard"], ["boards"], ["student-profile"], ["cancelled-records"]]} />
