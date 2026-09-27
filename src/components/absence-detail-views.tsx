@@ -250,7 +250,7 @@ export function DailyAbsenceBoard({ records, loading }: { records: AttendanceRec
       {board.map((c) => <div key={c.id} className="rounded-xl border bg-card p-4">
         <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3">
           <p className="min-w-0 truncate font-black">{c.grade} / {c.name}</p>
-          <Badge className="shrink-0" variant={c.fullDay.length ? "destructive" : "secondary"}>{c.fullDay.length} غياب</Badge>
+          <Badge className="shrink-0" variant={c.fullDay.length ? "destructive" : "secondary"}>{c.fullDay.length ? `${c.fullDay.length} غياب` : noAbsenceText}</Badge>
         </div>
         {c.names.length > 0 && <div className="mt-3">
           <p className="mb-2 text-xs font-bold text-muted-foreground">الغائبون:</p>
@@ -262,7 +262,7 @@ export function DailyAbsenceBoard({ records, loading }: { records: AttendanceRec
         <p className="mt-1 break-words text-xs leading-6 text-muted-foreground">المعلم المُدخل: <span className="font-medium text-foreground/80">{c.recorders}</span></p>
       </div>)}
     </div>
-    {!board.length && <p className="mt-4 text-sm text-muted-foreground">لا توجد حالات غياب مسجلة في هذا التاريخ.</p>}
+    {!board.length && <p className="mt-4 text-sm text-muted-foreground">لا توجد فصول مطابقة للفلاتر المحددة.</p>}
   </div>;
 }
 
