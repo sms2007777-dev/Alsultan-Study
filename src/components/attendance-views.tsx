@@ -361,7 +361,7 @@ function AbsenceTab({ records, loading, onCreate, onEdit, onToggleExcuse, canMod
     if (type !== "all" && (r.absence_type ?? "full_day") !== type) return false;
     if (!showCancelled && r.is_cancelled) return false;
     return true;
-  })), [records, search, excuse, type, fromDate, toDate, showCancelled, gradeId, classId, classGrade]);
+  }), studentText), [records, search, excuse, type, fromDate, toDate, showCancelled, gradeId, classId, classGrade]);
 
   const active = rows.filter((r) => !r.is_cancelled);
   const logicalDays = logicalAbsenceDays(active);
@@ -448,7 +448,7 @@ function LatenessTab({ records, loading, onCreate, onEdit, onToggleExcuse, canMo
     if (type !== "all" && (r.late_type ?? "morning") !== type) return false;
     if (!showCancelled && r.is_cancelled) return false;
     return true;
-  })), [records, search, excuse, type, date, showCancelled]);
+  }), studentText), [records, search, excuse, type, date, showCancelled]);
 
   const active = rows.filter((r) => !r.is_cancelled);
   const deletableIds = rows.filter(canDeleteRow).map((r) => r.id);
