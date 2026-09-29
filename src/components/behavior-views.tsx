@@ -874,7 +874,7 @@ function DegreeRegister({ records, students }: { records: DegreeRecord[]; studen
       .filter((x) => gradeFilter === "all" || x.s?.classes?.grade_id === gradeFilter)
       .filter((x) => classFilter === "all" || (x.s?.classes?.name === classFilter && (gradeFilter === "all" || x.s?.classes?.grade_id === gradeFilter)))
       .filter((x) => !q || (x.s?.full_name ?? "").includes(q) || (x.s?.full_name ?? "").split(" ").some((w) => w.startsWith(q)))
-      .sort((a, b) => b.count - a.count || (a.s?.full_name ?? "").localeCompare(b.s?.full_name ?? "", "ar"));
+      .sort((a, b) => b.last.localeCompare(a.last) || (a.s?.full_name ?? "").localeCompare(b.s?.full_name ?? "", "ar"));
   }, [records, degree, gradeFilter, classFilter, search, info]);
   const hasFilters = gradeFilter !== "all" || classFilter !== "all" || search.trim() !== "";
   return <div className="space-y-4">
