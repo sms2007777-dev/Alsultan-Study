@@ -121,13 +121,7 @@ export function ViolationsView({ userId, canManage = false, roles = [] }: { user
     <Tabs defaultValue={canRespond ? "inbox" : "records"} dir="rtl">
       <TabsList className="flex h-auto flex-wrap">{canRespond && <TabsTrigger value="inbox">الواردة للوكيل{pendingCount ? ` (${pendingCount})` : ""}</TabsTrigger>}<TabsTrigger value="records">السجلات</TabsTrigger><TabsTrigger value="saved" className="gap-1"><FolderLock className="size-4" />المحفوظة لدى المعلم ({savedWithTeacher.length})</TabsTrigger><TabsTrigger value="degrees">سجل الدرجات</TabsTrigger><TabsTrigger value="types">أنواع المخالفات</TabsTrigger></TabsList>
       {canRespond && <TabsContent value="inbox"><ViolationInbox records={(records.data ?? []).filter((r) => !r.is_cancelled && (r as { sent_to_vice?: boolean | null }).sent_to_vice !== false)} studentName={studentName} userId={userId} onSaved={invalidate} /></TabsContent>}
-      <TabsContent value="saved">
-        <p className="mb-3 text-sm text-muted-foreground">المخالفات التي سجّلها المعلمون وبقيت محفوظة لديهم ولم تُحوَّل للوكيل.</p>
-        {savedWithTeacher.length ? <DataTable headers={["م", "الطالب", "الصف", "الفصل", "المخالفة", "المعلم", "التاريخ", "الحصة"]} rows={savedWithTeacher.map((r, i) => {
-          const st = r.students as { full_name?: string; classes?: { name?: string; grades?: { name?: string } | null } | null } | null;
-          return [i + 1, st?.full_name ?? studentName(r.student_id), st?.classes?.grades?.name ?? "—", st?.classes?.name ?? "—", r.category, staffName(r.reported_by), formatDate(r.occurred_at), r.period_number ? `الحصة ${r.period_number}` : "—"];
-        })} /> : <Empty title="لا توجد مخالفات محفوظة لدى المعلمين" subtitle="كل المخالفات المسجلة حُوّلت للوكيل." />}
-      </TabsContent>
+      <TabsContent value="saved"><SavedWithTeacher records={savedWithTeacher} studentName={studentName} staffName={staffName} /></TabsContent>
       <TabsContent value="degrees"><DegreeRegister records={(records.data ?? []).filter((r) => !r.is_cancelled)} students={students.data ?? []} /></TabsContent>
       <TabsContent value="records">
         <div className="mb-3 flex justify-end"><Button variant={showCancelled ? "secondary" : "outline"} size="sm" onClick={() => setShowCancelled(!showCancelled)}>{showCancelled ? "إخفاء الملغاة" : "عرض السجلات الملغاة"}</Button></div>
