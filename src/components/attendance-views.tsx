@@ -303,12 +303,14 @@ function studentText(record: { students: { full_name: string; student_number: st
   };
 }
 
-/** ترتيب السجلات حسب الصف (الأول حتى السادس) ثم الفصل ثم اسم الطالب */
+/** ترتيب السجلات حسب التاريخ (الأحدث أولًا) ثم الصف ثم الفصل ثم اسم الطالب */
 function sortStudentRows<T>(rows: T[], info: (r: T) => { grade: string; className: string; name: string }): T[] {
+  const dateOf = (r: T) => String((r as { attendance_date?: string; late_date?: string }).attendance_date ?? (r as { late_date?: string }).late_date ?? "");
   return [...rows].sort((a, b) => {
     const ia = info(a);
     const ib = info(b);
-    return gradeOrderOf(ia.grade) - gradeOrderOf(ib.grade)
+    return dateOf(b).localeCompare(dateOf(a))
+      || gradeOrderOf(ia.grade) - gradeOrderOf(ib.grade)
       || ia.className.localeCompare(ib.className, "ar")
       || ia.name.localeCompare(ib.name, "ar");
   });
@@ -571,7 +573,7 @@ function QuickTab({ classes, students, grades, userId, onSaved, attendance, late
     attendance.forEach((r) => {
       if (r.is_cancelled || r.class_id !== classId || r.attendance_date !== date || r.status === "present") return;
       const rowType = (r.absence_type ?? "full_day") as "full_day" | "period";
-      const base = rowType === "period" ? `غياب ${periodLabels[r.period_number ?? 1] ?? "حصة"}` : "غياب يوم كامل";
+      const base = rowType === "period" ? `غياب ${periodLabels[r.period_number ?? 1] ?? "حصة"}` : "تم تسجيل غيابه مسبقاً";
       const label = r.status === "excused" ? `${base} بعذر` : base;
       const sameSlot = kind === "absence" && rowType === absenceType && (absenceType !== "period" || r.period_number === period);
       put(sameSlot ? existing : otherKinds, r.student_id, label, r.recorder?.full_name);

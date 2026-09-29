@@ -226,6 +226,14 @@ export type AttendanceInput = {
 };
 
 export async function saveAttendance(input: AttendanceInput) {
+  if ((input.absenceType ?? "full_day") === "full_day") {
+    const day = input.date ?? new Date().toLocaleDateString("en-CA");
+    const { data: dup, error: dupError } = await supabase.from("attendance").select("id")
+      .eq("student_id", input.studentId).eq("attendance_date", day).eq("absence_type", "full_day")
+      .eq("is_cancelled", false).neq("status", "present").limit(1);
+    if (dupError) throw dupError;
+    if ((dup ?? []).length) throw new Error("تم تسجيل غيابه مسبقاً في هذا التاريخ (يمكن حذفه من صفحة الغياب)");
+  }
   const row = {
     student_id: input.studentId, class_id: input.classId, status: input.status,
     reason: input.reason || null, recorded_by: input.userId,
