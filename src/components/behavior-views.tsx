@@ -905,6 +905,14 @@ function SavedWithTeacher({ records, studentName, staffName }: { records: SavedR
   const teachers = [...new Set(records.map((r) => r.reported_by))].map((id) => ({ id, name: staffName(id) })).sort((a, b) => a.name.localeCompare(b.name, "ar"));
   const grades = sortGradeNames([...new Set(records.map((r) => info(r)?.classes?.grades?.name).filter(Boolean) as string[])].map((name) => ({ name })), (g) => g.name).map((g) => g.name);
   const classes = [...new Set(records.filter((r) => grade === "all" || info(r)?.classes?.grades?.name === grade).map((r) => info(r)?.classes?.name).filter(Boolean) as string[])].sort((a, b) => a.localeCompare(b, "ar"));
+  const repeatMap = useMemo(() => {
+    const map = new Map<string, number>();
+    for (const r of records) {
+      const key = r.student_id + "||" + r.category;
+      map.set(key, (map.get(key) ?? 0) + 1);
+    }
+    return map;
+  }, [records]);
   const rows = records.filter((r) => {
     const s = info(r); const d = r.occurred_at.slice(0, 10);
     return (teacher === "all" || r.reported_by === teacher) && (grade === "all" || s?.classes?.grades?.name === grade)
@@ -912,7 +920,7 @@ function SavedWithTeacher({ records, studentName, staffName }: { records: SavedR
   });
   const has = teacher !== "all" || grade !== "all" || cls !== "all" || from || to;
   return <div className="space-y-4">
-    <p className="text-sm text-muted-foreground">المخالفات التي سجّلها المعلمون وبقيت محفوظة لديهم ولم تُحوَّل للوكيل.</p>
+    <p className="text-sm text-muted-foreground">المخالفات التي سجّلها المعلمون وبقيت محفوظة لديهم ولم تُحوَّل للوكيل. «عدد التكرار» = كم مرة تكررت المخالفة نفسها لنفس الطالب.</p>
     <div className="grid gap-3 rounded-lg border bg-card p-4 sm:grid-cols-2 lg:grid-cols-6">
       <div><Label>المعلم</Label><Select value={teacher} onValueChange={setTeacher}><SelectTrigger className="mt-2"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="all">كل المعلمين</SelectItem>{teachers.map((t) => <SelectItem key={t.id} value={t.id}>{t.name}</SelectItem>)}</SelectContent></Select></div>
       <div><Label>من تاريخ</Label><Input className="mt-2" type="date" value={from} onChange={(e) => setFrom(e.target.value)} /></div>
@@ -922,9 +930,10 @@ function SavedWithTeacher({ records, studentName, staffName }: { records: SavedR
       {has && <div className="flex items-end"><Button variant="outline" size="sm" onClick={() => { setTeacher("all"); setGrade("all"); setCls("all"); setFrom(""); setTo(""); }}><Trash2 className="size-4" />مسح التصفية</Button></div>}
     </div>
     <p className="text-sm text-muted-foreground">عدد المخالفات: {rows.length}</p>
-    {rows.length ? <DataTable headers={["م", "الطالب", "الصف", "الفصل", "المخالفة", "المعلم", "التاريخ", "الحصة"]} rows={rows.map((r, i) => {
+    {rows.length ? <DataTable headers={["م", "الطالب", "الصف", "الفصل", "المخالفة", "عدد التكرار", "المعلم", "التاريخ", "الحصة"]} rows={rows.map((r, i) => {
       const st = info(r);
-      return [i + 1, st?.full_name ?? studentName(r.student_id), st?.classes?.grades?.name ?? "—", st?.classes?.name ?? "—", r.category, staffName(r.reported_by), formatDate(r.occurred_at), r.period_number ? `الحصة ${r.period_number}` : "—"];
+      const repeat = repeatMap.get(r.student_id + "||" + r.category) ?? 1;
+      return [i + 1, st?.full_name ?? studentName(r.student_id), st?.classes?.grades?.name ?? "—", st?.classes?.name ?? "—", r.category, repeat > 1 ? `متكررة ×${repeat}` : "أول مرة", staffName(r.reported_by), formatDate(r.occurred_at), r.period_number ? `الحصة ${r.period_number}` : "—"];
     })} /> : <Empty title="لا توجد مخالفات مطابقة" subtitle="غيّر التصفية أو لا توجد مخالفات محفوظة لدى المعلمين." />}
   </div>;
 }
