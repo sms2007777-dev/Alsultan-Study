@@ -70,6 +70,7 @@ export function AttendanceModule({ userId, role }: { userId?: string | undefined
   const holidayMap = useMemo(() => new Map((calendar.data?.holidays ?? []).map((holiday) => [holiday.holiday_date, holiday.label])), [calendar.data?.holidays]);
 
   const isManagement = Boolean(role && managementRoles.includes(role));
+  const canSeeRepeated = Boolean(role && ["vice_principal", "counselor", "main_admin"].includes(role));
   const policy = useRecordPolicy(role ? [role] : [], userId);
   const canModify = (recordedBy: string, createdAt?: string | null) =>
     policy.canEdit(recordedBy, createdAt ?? null) || (isManagement && !createdAt);
@@ -212,7 +213,7 @@ export function AttendanceModule({ userId, role }: { userId?: string | undefined
           <TabsTrigger className="shrink-0 whitespace-nowrap text-xs sm:text-sm" value="periods">غياب الحصص</TabsTrigger>
           <TabsTrigger className="shrink-0 whitespace-nowrap text-xs sm:text-sm" value="daily">الغياب اليومي للفصول</TabsTrigger>
           <TabsTrigger className="shrink-0 whitespace-nowrap text-xs sm:text-sm" value="no-absence"><ShieldCheck className="me-1 size-4" /> طلاب بدون غياب</TabsTrigger>
-          <TabsTrigger className="shrink-0 whitespace-nowrap text-xs sm:text-sm" value="repeated">متكررو الغياب</TabsTrigger>
+          {canSeeRepeated && <TabsTrigger className="shrink-0 whitespace-nowrap text-xs sm:text-sm" value="repeated">متكررو الغياب</TabsTrigger>}
           <TabsTrigger className="shrink-0 whitespace-nowrap text-xs sm:text-sm" value="late"><Clock3 className="me-1 size-4" /> التأخر</TabsTrigger>
           <TabsTrigger className="shrink-0 whitespace-nowrap text-xs sm:text-sm" value="stats">الإحصائيات</TabsTrigger>
         </TabsList>
@@ -244,9 +245,9 @@ export function AttendanceModule({ userId, role }: { userId?: string | undefined
         <NoAbsenceTab records={attendance.data ?? []} loading={attendance.isLoading} />
       </TabsContent>
 
-      <TabsContent value="repeated">
+      {canSeeRepeated && <TabsContent value="repeated">
         <RepeatedAbsenceTab attendance={attendance.data ?? []} lateness={lateness.data ?? []} loading={attendance.isLoading || lateness.isLoading} />
-      </TabsContent>
+      </TabsContent>}
 
       <TabsContent value="late">
         <LatenessTab
