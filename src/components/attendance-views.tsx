@@ -25,6 +25,7 @@ import {
   type AttendanceRecord, type LatenessRecord,
 } from "@/lib/school-data";
 import { logicalAbsenceDays, logicalAbsenceDeduction, logicalFullDayAbsences, logicalPeriodAbsences } from "@/lib/attendance-analytics";
+import { RepeatedAbsenceTab } from "@/components/repeated-absence-view";
 import { confirmAction } from "@/components/ui/confirm-dialog";
 import { downloadOfficialReport } from "@/lib/official-pdf";
 
@@ -211,6 +212,7 @@ export function AttendanceModule({ userId, role }: { userId?: string | undefined
           <TabsTrigger className="shrink-0 whitespace-nowrap text-xs sm:text-sm" value="periods">غياب الحصص</TabsTrigger>
           <TabsTrigger className="shrink-0 whitespace-nowrap text-xs sm:text-sm" value="daily">الغياب اليومي للفصول</TabsTrigger>
           <TabsTrigger className="shrink-0 whitespace-nowrap text-xs sm:text-sm" value="no-absence"><ShieldCheck className="me-1 size-4" /> طلاب بدون غياب</TabsTrigger>
+          <TabsTrigger className="shrink-0 whitespace-nowrap text-xs sm:text-sm" value="repeated">متكررو الغياب</TabsTrigger>
           <TabsTrigger className="shrink-0 whitespace-nowrap text-xs sm:text-sm" value="late"><Clock3 className="me-1 size-4" /> التأخر</TabsTrigger>
           <TabsTrigger className="shrink-0 whitespace-nowrap text-xs sm:text-sm" value="stats">الإحصائيات</TabsTrigger>
         </TabsList>
@@ -240,6 +242,10 @@ export function AttendanceModule({ userId, role }: { userId?: string | undefined
 
       <TabsContent value="no-absence">
         <NoAbsenceTab records={attendance.data ?? []} loading={attendance.isLoading} />
+      </TabsContent>
+
+      <TabsContent value="repeated">
+        <RepeatedAbsenceTab attendance={attendance.data ?? []} lateness={lateness.data ?? []} loading={attendance.isLoading || lateness.isLoading} />
       </TabsContent>
 
       <TabsContent value="late">

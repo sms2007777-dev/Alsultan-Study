@@ -121,13 +121,7 @@ export function ViolationsView({ userId, canManage = false, roles = [] }: { user
     <Tabs defaultValue={canRespond ? "inbox" : "records"} dir="rtl">
       <TabsList className="flex h-auto flex-wrap">{canRespond && <TabsTrigger value="inbox">الواردة للوكيل{pendingCount ? ` (${pendingCount})` : ""}</TabsTrigger>}<TabsTrigger value="records">السجلات</TabsTrigger><TabsTrigger value="saved" className="gap-1"><FolderLock className="size-4" />المحفوظة لدى المعلم ({savedWithTeacher.length})</TabsTrigger><TabsTrigger value="degrees">سجل الدرجات</TabsTrigger><TabsTrigger value="types">أنواع المخالفات</TabsTrigger></TabsList>
       {canRespond && <TabsContent value="inbox"><ViolationInbox records={(records.data ?? []).filter((r) => !r.is_cancelled && (r as { sent_to_vice?: boolean | null }).sent_to_vice !== false)} studentName={studentName} userId={userId} onSaved={invalidate} /></TabsContent>}
-      <TabsContent value="saved">
-        <p className="mb-3 text-sm text-muted-foreground">المخالفات التي سجّلها المعلمون وبقيت محفوظة لديهم ولم تُحوَّل للوكيل.</p>
-        {savedWithTeacher.length ? <DataTable headers={["م", "الطالب", "الصف", "الفصل", "المخالفة", "المعلم", "التاريخ", "الحصة"]} rows={savedWithTeacher.map((r, i) => {
-          const st = r.students as { full_name?: string; classes?: { name?: string; grades?: { name?: string } | null } | null } | null;
-          return [i + 1, st?.full_name ?? studentName(r.student_id), st?.classes?.grades?.name ?? "—", st?.classes?.name ?? "—", r.category, staffName(r.reported_by), formatDate(r.occurred_at), r.period_number ? `الحصة ${r.period_number}` : "—"];
-        })} /> : <Empty title="لا توجد مخالفات محفوظة لدى المعلمين" subtitle="كل المخالفات المسجلة حُوّلت للوكيل." />}
-      </TabsContent>
+      <TabsContent value="saved"><SavedWithTeacher records={savedWithTeacher} studentName={studentName} staffName={staffName} /></TabsContent>
       <TabsContent value="degrees"><DegreeRegister records={(records.data ?? []).filter((r) => !r.is_cancelled)} students={students.data ?? []} /></TabsContent>
       <TabsContent value="records">
         <div className="mb-3 flex justify-end"><Button variant={showCancelled ? "secondary" : "outline"} size="sm" onClick={() => setShowCancelled(!showCancelled)}>{showCancelled ? "إخفاء الملغاة" : "عرض السجلات الملغاة"}</Button></div>
@@ -896,5 +890,40 @@ function DegreeRegister({ records, students }: { records: DegreeRecord[]; studen
     </div>
     <p className="text-sm text-muted-foreground">عدد الطلاب الحاصلين على مخالفات {violationDegreeLabels[degree] ?? `الدرجة ${degree}`}: {rows.length}</p>
     {rows.length ? <DataTable headers={["م", "الطالب", "الصف", "الفصل", "عدد المخالفات", "المخالفات", "آخر مخالفة"]} rows={rows.map((x, i) => [i + 1, x.s?.full_name ?? "طالب", x.s?.classes?.grades?.name ?? "—", x.s?.classes?.name ?? "—", x.count, x.items.join("، "), formatDate(x.last)])} /> : <Empty title="لا يوجد طلاب في هذه الدرجة" subtitle="لم تُسجل مخالفات من هذه الدرجة." />}
+  </div>;
+}
+
+type SavedRow = { id: string; student_id: string; category: string; reported_by: string; occurred_at: string; period_number?: number | null; students?: unknown };
+function SavedWithTeacher({ records, studentName, staffName }: { records: SavedRow[]; studentName: (id: string) => string; staffName: (id: string) => string }) {
+  const [teacher, setTeacher] = useState("all");
+  const [grade, setGrade] = useState("all");
+  const [cls, setCls] = useState("all");
+  const [from, setFrom] = useState("");
+  const [to, setTo] = useState("");
+  const info = (r: SavedRow) => r.students as { full_name?: string; classes?: { name?: string; grades?: { name?: string } | null } | null } | null;
+  const teachers = [...new Set(records.map((r) => r.reported_by))].map((id) => ({ id, name: staffName(id) })).sort((a, b) => a.name.localeCompare(b.name, "ar"));
+  const grades = sortGradeNames([...new Set(records.map((r) => info(r)?.classes?.grades?.name).filter(Boolean) as string[])].map((name) => ({ name })), (g) => g.name).map((g) => g.name);
+  const classes = [...new Set(records.filter((r) => grade === "all" || info(r)?.classes?.grades?.name === grade).map((r) => info(r)?.classes?.name).filter(Boolean) as string[])].sort((a, b) => a.localeCompare(b, "ar"));
+  const rows = records.filter((r) => {
+    const s = info(r); const d = r.occurred_at.slice(0, 10);
+    return (teacher === "all" || r.reported_by === teacher) && (grade === "all" || s?.classes?.grades?.name === grade)
+      && (cls === "all" || s?.classes?.name === cls) && (!from || d >= from) && (!to || d <= to);
+  });
+  const has = teacher !== "all" || grade !== "all" || cls !== "all" || from || to;
+  return <div className="space-y-4">
+    <p className="text-sm text-muted-foreground">المخالفات التي سجّلها المعلمون وبقيت محفوظة لديهم ولم تُحوَّل للوكيل.</p>
+    <div className="grid gap-3 rounded-lg border bg-card p-4 sm:grid-cols-2 lg:grid-cols-6">
+      <div><Label>المعلم</Label><Select value={teacher} onValueChange={setTeacher}><SelectTrigger className="mt-2"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="all">كل المعلمين</SelectItem>{teachers.map((t) => <SelectItem key={t.id} value={t.id}>{t.name}</SelectItem>)}</SelectContent></Select></div>
+      <div><Label>من تاريخ</Label><Input className="mt-2" type="date" value={from} onChange={(e) => setFrom(e.target.value)} /></div>
+      <div><Label>إلى تاريخ</Label><Input className="mt-2" type="date" value={to} onChange={(e) => setTo(e.target.value)} /></div>
+      <div><Label>الصف</Label><Select value={grade} onValueChange={(v) => { setGrade(v); setCls("all"); }}><SelectTrigger className="mt-2"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="all">كل الصفوف</SelectItem>{grades.map((g) => <SelectItem key={g} value={g}>{g}</SelectItem>)}</SelectContent></Select></div>
+      <div><Label>الفصل</Label><Select value={cls} onValueChange={setCls}><SelectTrigger className="mt-2"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="all">كل الفصول</SelectItem>{classes.map((c) => <SelectItem key={c} value={c}>{c}</SelectItem>)}</SelectContent></Select></div>
+      {has && <div className="flex items-end"><Button variant="outline" size="sm" onClick={() => { setTeacher("all"); setGrade("all"); setCls("all"); setFrom(""); setTo(""); }}><Trash2 className="size-4" />مسح التصفية</Button></div>}
+    </div>
+    <p className="text-sm text-muted-foreground">عدد المخالفات: {rows.length}</p>
+    {rows.length ? <DataTable headers={["م", "الطالب", "الصف", "الفصل", "المخالفة", "المعلم", "التاريخ", "الحصة"]} rows={rows.map((r, i) => {
+      const st = info(r);
+      return [i + 1, st?.full_name ?? studentName(r.student_id), st?.classes?.grades?.name ?? "—", st?.classes?.name ?? "—", r.category, staffName(r.reported_by), formatDate(r.occurred_at), r.period_number ? `الحصة ${r.period_number}` : "—"];
+    })} /> : <Empty title="لا توجد مخالفات مطابقة" subtitle="غيّر التصفية أو لا توجد مخالفات محفوظة لدى المعلمين." />}
   </div>;
 }
