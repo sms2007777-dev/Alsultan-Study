@@ -2108,6 +2108,7 @@ export type Database = {
           created_at: string
           edit_reason: string | null
           entry_date: string
+          exit_time: string | null
           id: string
           is_cancelled: boolean
           kind: string
@@ -2126,6 +2127,7 @@ export type Database = {
           created_at?: string
           edit_reason?: string | null
           entry_date?: string
+          exit_time?: string | null
           id?: string
           is_cancelled?: boolean
           kind: string
@@ -2144,6 +2146,7 @@ export type Database = {
           created_at?: string
           edit_reason?: string | null
           entry_date?: string
+          exit_time?: string | null
           id?: string
           is_cancelled?: boolean
           kind?: string
