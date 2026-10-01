@@ -98,6 +98,7 @@ function ExamLog({ userId, canSeeAll }: { userId: string; canSeeAll: boolean }) 
   const [from, setFrom] = useState(localDate().slice(0, 8) + "01"); const [to, setTo] = useState(localDate());
   const [grade, setGrade] = useState("all"); const [classId, setClassId] = useState("all"); const [subjectId, setSubjectId] = useState("all"); const [title, setTitle] = useState(""); const [student, setStudent] = useState("");
   const [editing, setEditing] = useState<ExamRecord | null>(null); const [editScore, setEditScore] = useState(1); const [updating, setUpdating] = useState(false);
+  const [deleting, setDeleting] = useState<ExamRecord | null>(null); const [removing, setRemoving] = useState(false);
   const query = useQuery({ queryKey: ["exam-records", userId, canSeeAll, from, to], queryFn: () => getExamRecords({ teacherId: userId, all: canSeeAll, from, to }) });
   const all = query.data ?? [];
   const grades = [...new Set(all.map((row) => row.gradeName))];
