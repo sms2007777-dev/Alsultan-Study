@@ -1,4 +1,4 @@
-import ministryLogoAsset from "@/assets/ministry-of-education-logo.png.asset.json";
+import ministryLogoAsset from "@/assets/ministry-of-education-logo-transparent.png.asset.json";
 
 export type CertificateStudent = {
   name: string;
