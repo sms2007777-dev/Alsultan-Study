@@ -1,5 +1,5 @@
 import { supabase } from "@/integrations/supabase/client";
-import ministryLogoAsset from "@/assets/ministry-of-education-logo.png.asset.json";
+import ministryLogoAsset from "@/assets/ministry-of-education-logo-transparent.png.asset.json";
 
 export const defaultMinistryLogoUrl = ministryLogoAsset.url;
 
