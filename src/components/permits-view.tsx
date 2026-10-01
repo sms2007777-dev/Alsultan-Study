@@ -22,8 +22,22 @@ const today = () => {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 };
 
-type Form = { id?: string; gradeId: string; classId: string; studentId: string; date: string; kind: PermitKind; permitType: PermitType | ""; note: string };
-const emptyForm = (): Form => ({ gradeId: "", classId: "", studentId: "", date: today(), kind: "note", permitType: "", note: "" });
+const currentTime = () => {
+  const d = new Date();
+  return `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`;
+};
+
+const formatTime = (value: string | null | undefined) => {
+  if (!value) return "—";
+  const [hourText, minuteText] = value.split(":");
+  const hour = Number(hourText);
+  const minute = Number(minuteText);
+  if (!Number.isFinite(hour) || !Number.isFinite(minute)) return value;
+  return new Intl.DateTimeFormat("ar-SA", { hour: "numeric", minute: "2-digit", hour12: true, timeZone: "UTC" }).format(new Date(Date.UTC(2000, 0, 1, hour, minute)));
+};
+
+type Form = { id?: string; gradeId: string; classId: string; studentId: string; date: string; exitTime: string; kind: PermitKind; permitType: PermitType | ""; note: string };
+const emptyForm = (): Form => ({ gradeId: "", classId: "", studentId: "", date: today(), exitTime: currentTime(), kind: "note", permitType: "", note: "" });
 
 export function PermitsView({ userId }: { userId?: string | undefined }) {
   const queryClient = useQueryClient();
@@ -84,7 +98,7 @@ export function PermitsView({ userId }: { userId?: string | undefined }) {
     const cls = (classes.data ?? []).find((c) => c.id === (record.class_id ?? student?.class_id));
     setForm({
       id: record.id, gradeId: cls?.grade_id ?? "", classId: cls?.id ?? "", studentId: record.student_id,
-      date: record.entry_date, kind: record.kind, permitType: record.permit_type ?? "", note: record.note ?? "",
+      date: record.entry_date, exitTime: record.exit_time?.slice(0, 5) ?? currentTime(), kind: record.kind, permitType: record.permit_type ?? "", note: record.note ?? "",
     });
     setOpen(true);
   }
@@ -95,6 +109,7 @@ export function PermitsView({ userId }: { userId?: string | undefined }) {
     if (!form.date) { toast.error("اختر التاريخ"); return; }
     if (form.kind === "note" && !form.note.trim()) { toast.error("اكتب نص الملاحظة"); return; }
     if (form.kind === "permit" && !form.permitType) { toast.error("اختر نوع الإذن"); return; }
+    if (form.kind === "permit" && !form.exitTime) { toast.error("حدد وقت خروج الطالب"); return; }
     setBusy(true);
     try {
       const student = (students.data ?? []).find((s) => s.id === form.studentId);
@@ -104,6 +119,7 @@ export function PermitsView({ userId }: { userId?: string | undefined }) {
         studentId: form.studentId,
         classId: form.classId || student?.class_id || null,
         date: form.date,
+        exitTime: form.kind === "permit" ? form.exitTime : null,
         kind: form.kind,
         permitType: form.permitType || null,
         note: form.note,
@@ -124,12 +140,13 @@ export function PermitsView({ userId }: { userId?: string | undefined }) {
   async function excel() {
     const XLSX = await import("xlsx");
     const sheet = XLSX.utils.aoa_to_sheet([
-      ["الصف", "الفصل", "الطالب", "التاريخ", "حالة الطلب", "نوع الإذن", "الملاحظة", "مقدم الاستئذان"],
+      ["الصف", "الفصل", "الطالب", "التاريخ", "وقت الخروج", "حالة الطلب", "نوع الإذن", "الملاحظة", "مقدم الاستئذان"],
       ...rows.map((r) => [
         gradeNameFor(r.class_id ?? r.students?.class_id),
         r.students?.classes?.name ?? "—",
         r.students?.full_name ?? "—",
         r.entry_date,
+        r.kind === "permit" ? formatTime(r.exit_time) : "—",
         permitKindLabels[r.kind],
         r.kind === "permit" ? (r.permit_type ? permitTypeLabels[r.permit_type] : "—") : "—",
         r.note ?? "—",
@@ -154,6 +171,7 @@ export function PermitsView({ userId }: { userId?: string | undefined }) {
         <td>${escapeHtml(r.students?.classes?.name ?? "—")}</td>
         <td>${escapeHtml(r.students?.full_name ?? "—")}</td>
         <td>${r.entry_date}</td>
+        <td>${r.kind === "permit" ? formatTime(r.exit_time) : "—"}</td>
         <td>${permitKindLabels[r.kind]}</td>
         <td>${escapeHtml(r.kind === "permit" ? (r.permit_type ? permitTypeLabels[r.permit_type] : "—") : (r.note ?? "—"))}</td>
         <td>${escapeHtml(r.profiles?.full_name ?? "—")}</td>
@@ -168,7 +186,7 @@ export function PermitsView({ userId }: { userId?: string | undefined }) {
     </style></head><body>
       <h1>تقرير الاستئذان والملاحظات</h1>
       <p>عدد السجلات: ${rows.length} — تاريخ التصدير: ${today()}</p>
-      <table><thead><tr><th>م</th><th>الصف</th><th>الفصل</th><th>الطالب</th><th>التاريخ</th><th>حالة الطلب</th><th>التفاصيل</th><th>مقدم الاستئذان</th></tr></thead><tbody>${body || '<tr><td colspan="8" style="text-align:center">لا توجد سجلات</td></tr>'}</tbody></table>
+      <table><thead><tr><th>م</th><th>الصف</th><th>الفصل</th><th>الطالب</th><th>التاريخ</th><th>وقت الخروج</th><th>حالة الطلب</th><th>التفاصيل</th><th>مقدم الاستئذان</th></tr></thead><tbody>${body || '<tr><td colspan="9" style="text-align:center">لا توجد سجلات</td></tr>'}</tbody></table>
       <script>window.onload = function() { window.print(); };</script>
     </body></html>`);
     win.document.close();
@@ -230,9 +248,9 @@ export function PermitsView({ userId }: { userId?: string | undefined }) {
         invalidate={[["permits"]]} />}
 
       <Table>
-        <TableHeader><TableRow><TableHead className="w-10">تحديد</TableHead><TableHead>الطالب</TableHead><TableHead>الفصل</TableHead><TableHead>التاريخ</TableHead><TableHead>حالة الطلب</TableHead><TableHead>التفاصيل</TableHead><TableHead>مقدم الاستئذان</TableHead><TableHead>إجراءات</TableHead></TableRow></TableHeader>
+        <TableHeader><TableRow><TableHead className="w-10">تحديد</TableHead><TableHead>الطالب</TableHead><TableHead>الفصل</TableHead><TableHead>التاريخ</TableHead><TableHead>وقت الخروج</TableHead><TableHead>حالة الطلب</TableHead><TableHead>التفاصيل</TableHead><TableHead>مقدم الاستئذان</TableHead><TableHead>إجراءات</TableHead></TableRow></TableHeader>
         <TableBody>
-          {rows.length === 0 && <TableRow><TableCell colSpan={8} className="text-center text-muted-foreground">لا توجد سجلات</TableCell></TableRow>}
+          {rows.length === 0 && <TableRow><TableCell colSpan={9} className="text-center text-muted-foreground">لا توجد سجلات</TableCell></TableRow>}
           {rows.map((r) => (
             <TableRow key={r.id}>
               <TableCell><Checkbox aria-label="تحديد السجل" checked={selected.includes(r.id)}
@@ -240,6 +258,7 @@ export function PermitsView({ userId }: { userId?: string | undefined }) {
               <TableCell>{r.students?.full_name ?? "—"}</TableCell>
               <TableCell>{r.students?.classes?.name ?? "—"}</TableCell>
               <TableCell>{r.entry_date}</TableCell>
+              <TableCell>{r.kind === "permit" ? formatTime(r.exit_time) : "—"}</TableCell>
               <TableCell><Badge variant={r.kind === "permit" ? "default" : "secondary"}>{permitKindLabels[r.kind]}</Badge></TableCell>
               <TableCell className="max-w-[22rem] whitespace-pre-wrap">{r.kind === "permit" ? (r.permit_type ? permitTypeLabels[r.permit_type] : "—") : (r.note ?? "—")}{r.kind === "permit" && r.note ? ` — ${r.note}` : ""}</TableCell>
               <TableCell>{r.profiles?.full_name ?? "—"}</TableCell>
@@ -256,7 +275,10 @@ export function PermitsView({ userId }: { userId?: string | undefined }) {
             <div><Label>الصف</Label><Select value={form.gradeId} onValueChange={(v) => setForm((f) => ({ ...f, gradeId: v, classId: "", studentId: "" }))}><SelectTrigger className="mt-2"><SelectValue placeholder="اختر الصف" /></SelectTrigger><SelectContent>{grades.map((g) => <SelectItem key={g.id} value={g.id}>{g.name}</SelectItem>)}</SelectContent></Select></div>
             <div><Label>الفصل</Label><Select value={form.classId} onValueChange={(v) => setForm((f) => ({ ...f, classId: v, studentId: "" }))}><SelectTrigger className="mt-2"><SelectValue placeholder="اختر الفصل" /></SelectTrigger><SelectContent>{formClasses.map((c) => <SelectItem key={c.id} value={c.id}>{c.name}</SelectItem>)}</SelectContent></Select></div>
             <div><Label>الطالب</Label><Select value={form.studentId} onValueChange={(v) => setForm((f) => ({ ...f, studentId: v }))}><SelectTrigger className="mt-2"><SelectValue placeholder="اختر الطالب" /></SelectTrigger><SelectContent>{formStudents.map((s) => <SelectItem key={s.id} value={s.id}>{s.full_name}</SelectItem>)}</SelectContent></Select></div>
-            <div><Label>التاريخ</Label><Input type="date" className="mt-2" value={form.date} onChange={(e) => setForm((f) => ({ ...f, date: e.target.value }))} /></div>
+            <div className="grid gap-3 sm:grid-cols-2">
+              <div><Label>التاريخ</Label><Input type="date" className="mt-2" value={form.date} onChange={(e) => setForm((f) => ({ ...f, date: e.target.value }))} /></div>
+              {form.kind === "permit" && <div><Label>وقت خروج الطالب</Label><Input type="time" className="mt-2" value={form.exitTime} onChange={(e) => setForm((f) => ({ ...f, exitTime: e.target.value }))} /></div>}
+            </div>
             <div><Label>النوع</Label><Select value={form.kind} onValueChange={(v) => setForm((f) => ({ ...f, kind: v as PermitKind, permitType: "", note: "" }))}><SelectTrigger className="mt-2"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="note">ملاحظة</SelectItem><SelectItem value="permit">إذن</SelectItem></SelectContent></Select></div>
             {form.kind === "note"
               ? <div><Label>نص الملاحظة</Label><Textarea className="mt-2" rows={4} value={form.note} onChange={(e) => setForm((f) => ({ ...f, note: e.target.value }))} placeholder="اكتب الملاحظة" /></div>
