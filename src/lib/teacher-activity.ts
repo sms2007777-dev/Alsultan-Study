@@ -1,7 +1,7 @@
 import { supabase } from "@/integrations/supabase/client";
 import { fetchAllRows } from "@/lib/fetch-all";
 
-export type TeacherMonthly = { month: string; attendance: number; lateness: number; permits: number; positives: number; participation: number; violations: number; cases: number; total: number };
+export type TeacherMonthly = { month: string; attendance: number; lateness: number; permits: number; positives: number; participation: number; violations: number; cases: number; followUps: number; total: number };
 
 export type TeacherActivityRow = {
   id: string;
@@ -46,7 +46,7 @@ export async function getTeacherActivityData() {
   const casesQuery = fetchAllRows((from, to) => supabase.from("cases").select("id,referred_by,assigned_to,status,created_at").range(from, to));
   const actionsQuery = fetchAllRows((from, to) => supabase.from("case_actions").select("id,actor_id,created_at").range(from, to));
   const [profiles, roles, leadership, attendance, lateness, permits, positives, participation, violations, cases, actions] = await Promise.all([
-    supabase.from("profiles").select("id,full_name,is_active"),
+    supabase.from("profiles").select("id,full_name,is_active,staff_specialty"),
     supabase.from("user_roles").select("user_id,role"),
     supabase.rpc("get_leadership_user_ids"),
     attendanceQuery,
@@ -64,22 +64,30 @@ export async function getTeacherActivityData() {
   const leadershipIds = new Set((leadership.data ?? []).map((r: { user_id: string }) => r.user_id));
   const excludedRoles = new Set(["main_admin", "principal", "vice_principal"]);
 
+  const rolesByUser = new Map<string, Set<string>>();
+  for (const role of roles.data ?? []) {
+    const userRoles = rolesByUser.get(role.user_id) ?? new Set<string>();
+    userRoles.add(role.role);
+    rolesByUser.set(role.user_id, userRoles);
+  }
   const roleByUser = new Map<string, string>();
-  for (const r of roles.data ?? []) if (!roleByUser.has(r.user_id)) roleByUser.set(r.user_id, r.role);
+  for (const [userId, userRoles] of rolesByUser) roleByUser.set(userId, [...userRoles][0] ?? "");
 
   const rows = new Map<string, TeacherActivityRow>();
   const months = new Map<string, Map<string, TeacherMonthly>>();
 
   const ensure = (id: string | null) => {
     if (!id) return null;
-    if (leadershipIds.has(id)) return null;
-    if (excludedRoles.has(roleByUser.get(id) ?? "")) return null;
     const profile = (profiles.data ?? []).find((p) => p.id === id);
     if (!profile) return null;
+    const userRoles = rolesByUser.get(id) ?? new Set<string>();
+    const isStudentAffairsVice = userRoles.has("vice_principal") && profile.staff_specialty === "student_affairs";
+    if (leadershipIds.has(id) && !isStudentAffairsVice) return null;
+    if ([...userRoles].some((role) => excludedRoles.has(role)) && !isStudentAffairsVice) return null;
     let row = rows.get(id);
     if (!row) {
       row = {
-        id, name: profile.full_name, role: staffRoleLabels[roleByUser.get(id) ?? ""] ?? "منسوب",
+        id, name: profile.full_name, role: isStudentAffairsVice ? "وكيل شؤون الطلاب" : staffRoleLabels[roleByUser.get(id) ?? ""] ?? "منسوب",
         attendance: 0, lateness: 0, permits: 0, positives: 0, participation: 0, positivePoints: 0, violations: 0, cases: 0, casesDone: 0,
         total: 0, share: 0, lastActivity: null, monthly: [],
       };
@@ -94,7 +102,7 @@ export async function getTeacherActivityData() {
     const month = monthKey(date);
     if (!month) return;
     const map = months.get(id)!;
-    const entry = map.get(month) ?? { month, attendance: 0, lateness: 0, permits: 0, positives: 0, participation: 0, violations: 0, cases: 0, total: 0 };
+    const entry = map.get(month) ?? { month, attendance: 0, lateness: 0, permits: 0, positives: 0, participation: 0, violations: 0, cases: 0, followUps: 0, total: 0 };
     if (key !== "month") entry[key] = (entry[key] as number) + 1;
     if (countInTotal) entry.total += 1;
     map.set(month, entry);
@@ -115,7 +123,7 @@ export async function getTeacherActivityData() {
     const owner = ensure(r.assigned_to);
     if (owner && ["resolved", "closed"].includes(r.status)) owner.casesDone += 1;
   }
-  for (const r of actions.data ?? []) { const row = ensure(r.actor_id); if (row) row.casesDone += 1; }
+  for (const r of actions.data ?? []) { const row = ensure(r.actor_id); if (row) { row.casesDone += 1; bump(row.id, "followUps", r.created_at, false); } }
 
   const list = [...rows.values()].map((row) => {
     row.total = row.attendance + row.lateness + row.permits + row.positives + row.participation;
