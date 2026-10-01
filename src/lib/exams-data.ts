@@ -88,6 +88,14 @@ export async function saveExamScores(input: {
   return { examId, count: scored.length };
 }
 
+export async function updateExamScore(input: { scoreId: string; score: number; maxScore: number; userId: string }) {
+  if (!input.scoreId || !input.userId) throw new Error("بيانات التعديل غير مكتملة");
+  if (![10, 15, 20].includes(input.maxScore)) throw new Error("الدرجة العظمى غير صحيحة");
+  if (!Number.isInteger(input.score) || input.score < 1 || input.score > input.maxScore) throw new Error(`الدرجة يجب أن تكون من 1 إلى ${input.maxScore}`);
+  const { error } = await supabase.from("exam_scores").update({ score: input.score, updated_by: input.userId }).eq("id", input.scoreId);
+  if (error) throw error;
+}
+
 export async function getExamRecords(input: { teacherId: string; all: boolean; from?: string; to?: string }) {
   const { data, error } = await fetchAllRows((from, to) => {
     let query = supabase.from("exam_scores").select("id,score,points,created_at,updated_at,student_id,students(full_name,student_number),exams!inner(id,title,exam_date,max_score,subject_id,class_id,teacher_id,subjects(name),classes(name,grades(name)),profiles!exams_teacher_id_fkey(full_name))").order("created_at", { ascending: false });
