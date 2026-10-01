@@ -11,7 +11,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { DataTable, Empty, Loading, Module, SearchField } from "@/components/shared-ui";
 import { getStudentsForClass } from "@/lib/school-data";
 import { sortByArabicName } from "@/lib/people-data";
-import { getExamForEntry, getExamOptions, getExamRecords, saveExamScores, updateExamScore, type ExamRecord } from "@/lib/exams-data";
+import { getExamForEntry, getExamOptions, getExamRecords, saveExamScores, updateExamScore, deleteExamScore, type ExamRecord } from "@/lib/exams-data";
 import { downloadOfficialReport, printOfficialReport } from "@/lib/official-pdf";
 
 const localDate = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; };
