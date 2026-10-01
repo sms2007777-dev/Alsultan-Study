@@ -3,7 +3,11 @@ import { useQuery } from "@tanstack/react-query";
 import { Award, Check, Copy, Printer, Sparkles, Star, Users } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
 import { Progress } from "@/components/ui/progress";
+import { toast } from "sonner";
 import { DataTable, Empty, Loading, Module, SearchField } from "@/components/shared-ui";
 import { getBadgeData } from "@/lib/badges-data";
 import { logicalPeriodAbsences, type AttendanceAnalyticsRow } from "@/lib/attendance-analytics";
@@ -37,6 +41,10 @@ function CopyPublicStarsLink() {
 export function SchoolStarsBoard({ canPrintCertificates = false }: { canPrintCertificates?: boolean }) {
   const query = useQuery({ queryKey: ["school-stars"], queryFn: getBadgeData, refetchInterval: 60000 });
   const [search, setSearch] = useState("");
+  const [certificateGroup, setCertificateGroup] = useState<{ label: string; students: ReturnType<typeof certificateRows> } | null>(null);
+  const [schoolName, setSchoolName] = useState("");
+  const [vicePrincipalName, setVicePrincipalName] = useState("");
+  const [principalName, setPrincipalName] = useState("");
 
   const stats = useMemo(() => {
     const data = query.data;
@@ -85,12 +93,30 @@ export function SchoolStarsBoard({ canPrintCertificates = false }: { canPrintCer
   const primaryCertificates = certificateRows(["الأول", "الثاني", "الثالث"]);
   const upperCertificates = certificateRows(["الرابع", "الخامس", "السادس"]);
 
+  function openCertificates(students: typeof primaryCertificates, label: string) {
+    setCertificateGroup({ students, label });
+  }
+
+  function exportCertificates() {
+    if (!certificateGroup) return;
+    const values = [schoolName.trim(), vicePrincipalName.trim(), principalName.trim()];
+    if (values.some((value) => value.length === 0)) { toast.error("أكمل اسم المدرسة واسم الوكيل واسم المدير"); return; }
+    if (values.some((value) => value.length > 120)) { toast.error("يجب ألا يتجاوز أي اسم 120 حرفًا"); return; }
+    const opened = printStarCertificates(certificateGroup.students, certificateGroup.label, {
+      schoolName: values[0] ?? "",
+      vicePrincipalName: values[1] ?? "",
+      principalName: values[2] ?? "",
+    });
+    if (!opened) { toast.error("تعذر فتح الشهادات؛ اسمح بالنوافذ المنبثقة ثم أعد المحاولة"); return; }
+    setCertificateGroup(null);
+  }
+
   const actions = <>
     <CopyPublicStarsLink />
-    {canPrintCertificates && primaryCertificates.length > 0 && <Button type="button" variant="outline" size="sm" onClick={() => printStarCertificates(primaryCertificates, "نجوم الصفوف الأولية")}>
+    {canPrintCertificates && primaryCertificates.length > 0 && <Button type="button" variant="outline" size="sm" onClick={() => openCertificates(primaryCertificates, "نجوم الصفوف الأولية")}>
       <Printer className="size-4" /> شهادات أول 10 في الصفوف الأولية
     </Button>}
-    {canPrintCertificates && upperCertificates.length > 0 && <Button type="button" variant="outline" size="sm" onClick={() => printStarCertificates(upperCertificates, "نجوم الصفوف العليا")}>
+    {canPrintCertificates && upperCertificates.length > 0 && <Button type="button" variant="outline" size="sm" onClick={() => openCertificates(upperCertificates, "نجوم الصفوف العليا")}>
       <Printer className="size-4" /> شهادات أول 10 في الصفوف العليا
     </Button>}
   </>;
@@ -135,6 +161,17 @@ export function SchoolStarsBoard({ canPrintCertificates = false }: { canPrintCer
           <Progress key="p" value={Math.round((s.total / stats.max) * 100)} className="h-2 min-w-24" />,
         ])}
       />
+      <Dialog open={Boolean(certificateGroup)} onOpenChange={(open) => { if (!open) setCertificateGroup(null); }}>
+        <DialogContent dir="rtl">
+          <DialogHeader><DialogTitle>بيانات شهادات {certificateGroup?.label}</DialogTitle></DialogHeader>
+          <div className="space-y-4">
+            <div><Label htmlFor="certificate-school">اسم المدرسة</Label><Input id="certificate-school" className="mt-2" value={schoolName} onChange={(event) => setSchoolName(event.target.value)} maxLength={120} placeholder="اكتب اسم المدرسة" /></div>
+            <div><Label htmlFor="certificate-vice">اسم وكيل المدرسة</Label><Input id="certificate-vice" className="mt-2" value={vicePrincipalName} onChange={(event) => setVicePrincipalName(event.target.value)} maxLength={120} placeholder="اكتب اسم الوكيل" /></div>
+            <div><Label htmlFor="certificate-principal">اسم مدير المدرسة</Label><Input id="certificate-principal" className="mt-2" value={principalName} onChange={(event) => setPrincipalName(event.target.value)} maxLength={120} placeholder="اكتب اسم المدير" /></div>
+          </div>
+          <DialogFooter><Button variant="outline" onClick={() => setCertificateGroup(null)}>إلغاء</Button><Button onClick={exportCertificates}><Printer />إصدار الشهادات</Button></DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   </Module>;
 }

@@ -41,7 +41,7 @@ export function printStarCertificates(students: CertificateStudent[], groupLabel
           </div>
           <img src="${escapeHtml(ministryLogoUrl)}" alt="شعار وزارة التعليم" />
           <div class="header-balance" aria-hidden="true"></div>
-        </div>
+        </header>
         <div class="ornament"><i></i><b>✦</b><i></i></div>
         <p class="kicker">تقديرًا للتميّز والسلوك الإيجابي</p>
         <h1>شهادة شكر وتقدير</h1>
