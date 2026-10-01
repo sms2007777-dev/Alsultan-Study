@@ -659,7 +659,7 @@ export async function getReportsData() {
     supabase.from("profiles").select("id,full_name"),
     supabase.from("student_badges").select("id,student_id,badge_title,badge_icon,points_granted,awarded_at,status").eq("status", "active"),
     supabase.from("schools").select("name,academic_year_label").limit(1).maybeSingle(),
-    supabase.from("student_permits").select("id,student_id,class_id,entry_date,kind,permit_type,note,recorded_by").eq("is_cancelled", false),
+    supabase.from("student_permits").select("id,student_id,class_id,entry_date,exit_time,kind,permit_type,note,recorded_by").eq("is_cancelled", false),
     supabase.from("staff_class_assignments").select("id,staff_id,class_id,is_homeroom"),
     supabase.from("staff_subjects").select("id,staff_id,subject_id,subjects(id,name)"),
     supabase.from("school_holidays").select("holiday_date,label"),

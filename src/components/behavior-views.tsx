@@ -120,9 +120,10 @@ export function ViolationsView({ userId, canManage = false, roles = [] }: { user
   if (records.isLoading) return <Loading />;
   return <Module title="المخالفات" subtitle="تسجيل المخالفات حسب النظام والدرجة وسلوك الدليل ومرة التكرار" actions={<div className="flex flex-wrap gap-2"><Button variant="outline" onClick={() => setBulkOpen(true)}><Users /> رصد جماعي</Button><Button onClick={() => { setEditId(null); setOpen(true); }}><Plus /> تسجيل مخالفة</Button></div>}>
     <Tabs defaultValue={canRespond ? "inbox" : "records"} dir="rtl">
-      <TabsList className="flex h-auto flex-wrap">{canRespond && <TabsTrigger value="inbox">الواردة للوكيل{pendingCount ? ` (${pendingCount})` : ""}</TabsTrigger>}<TabsTrigger value="records">السجلات</TabsTrigger>{canSeeSaved && <TabsTrigger value="saved" className="gap-1"><FolderLock className="size-4" />المحفوظة لدى المعلم ({savedWithTeacher.length})</TabsTrigger>}<TabsTrigger value="degrees">سجل الدرجات</TabsTrigger><TabsTrigger value="types">أنواع المخالفات</TabsTrigger></TabsList>
+      <TabsList className="flex h-auto flex-wrap">{canRespond && <TabsTrigger value="inbox">الواردة للوكيل{pendingCount ? ` (${pendingCount})` : ""}</TabsTrigger>}<TabsTrigger value="records">السجلات</TabsTrigger>{canSeeSaved && <TabsTrigger value="saved" className="gap-1"><FolderLock className="size-4" />المحفوظة لدى المعلم ({savedWithTeacher.length})</TabsTrigger>}<TabsTrigger value="repeat-offenders" className="gap-1"><ShieldAlert className="size-4" />الأكثر مخالفات</TabsTrigger><TabsTrigger value="degrees">سجل الدرجات</TabsTrigger><TabsTrigger value="types">أنواع المخالفات</TabsTrigger></TabsList>
       {canRespond && <TabsContent value="inbox"><ViolationInbox records={(records.data ?? []).filter((r) => !r.is_cancelled && (r as { sent_to_vice?: boolean | null }).sent_to_vice !== false)} studentName={studentName} userId={userId} onSaved={invalidate} /></TabsContent>}
       {canSeeSaved && <TabsContent value="saved"><SavedWithTeacher records={savedWithTeacher} studentName={studentName} staffName={staffName} /></TabsContent>}
+      <TabsContent value="repeat-offenders"><RepeatOffendersRegister records={(records.data ?? []).filter((r) => !r.is_cancelled)} students={students.data ?? []} /></TabsContent>
       <TabsContent value="degrees"><DegreeRegister records={(records.data ?? []).filter((r) => !r.is_cancelled)} students={students.data ?? []} /></TabsContent>
       <TabsContent value="records">
         <div className="mb-3 flex justify-end"><Button variant={showCancelled ? "secondary" : "outline"} size="sm" onClick={() => setShowCancelled(!showCancelled)}>{showCancelled ? "إخفاء الملغاة" : "عرض السجلات الملغاة"}</Button></div>
@@ -891,6 +892,71 @@ function DegreeRegister({ records, students }: { records: DegreeRecord[]; studen
     </div>
     <p className="text-sm text-muted-foreground">عدد الطلاب الحاصلين على مخالفات {violationDegreeLabels[degree] ?? `الدرجة ${degree}`}: {rows.length}</p>
     {rows.length ? <DataTable headers={["م", "الطالب", "الصف", "الفصل", "عدد المخالفات", "المخالفات", "آخر مخالفة"]} rows={rows.map((x, i) => [i + 1, x.s?.full_name ?? "طالب", x.s?.classes?.grades?.name ?? "—", x.s?.classes?.name ?? "—", x.count, x.items.join("، "), formatDate(x.last)])} /> : <Empty title="لا يوجد طلاب في هذه الدرجة" subtitle="لم تُسجل مخالفات من هذه الدرجة." />}
+  </div>;
+}
+
+function RepeatOffendersRegister({ records, students }: { records: DegreeRecord[]; students: DegreeStudent[] }) {
+  const [bucket, setBucket] = useState<"3" | "4" | "5" | "more">("3");
+  const [gradeFilter, setGradeFilter] = useState("all");
+  const [classFilter, setClassFilter] = useState("all");
+  const [search, setSearch] = useState("");
+  const info = useMemo(() => new Map(students.map((student) => [student.id, student])), [students]);
+  const totals = useMemo(() => {
+    const map = new Map<string, { count: number; last: string; items: string[] }>();
+    for (const record of records) {
+      const current = map.get(record.student_id) ?? { count: 0, last: "", items: [] };
+      current.count += 1;
+      if (record.occurred_at > current.last) current.last = record.occurred_at;
+      if (!current.items.includes(record.category)) current.items.push(record.category);
+      map.set(record.student_id, current);
+    }
+    return map;
+  }, [records]);
+  const bucketCount = (value: "3" | "4" | "5" | "more") => [...totals.values()].filter((item) => value === "more" ? item.count > 5 : item.count === Number(value)).length;
+  const gradeOptions = useMemo(() => {
+    const map = new Map<string, string>();
+    for (const student of students) {
+      const gradeId = student.classes?.grade_id;
+      const gradeName = student.classes?.grades?.name;
+      if (gradeId && gradeName) map.set(gradeId, gradeName);
+    }
+    return sortGradeNames([...map.entries()].map(([id, name]) => ({ id, name })), (grade) => grade.name);
+  }, [students]);
+  const classOptions = useMemo(() => {
+    const names = new Set<string>();
+    for (const student of students) {
+      if (gradeFilter !== "all" && student.classes?.grade_id !== gradeFilter) continue;
+      if (student.classes?.name) names.add(student.classes.name);
+    }
+    return [...names].sort((a, b) => a.localeCompare(b, "ar"));
+  }, [students, gradeFilter]);
+  const rows = useMemo(() => {
+    const query = search.trim();
+    return [...totals.entries()]
+      .map(([id, total]) => ({ id, student: info.get(id), ...total }))
+      .filter((item) => bucket === "more" ? item.count > 5 : item.count === Number(bucket))
+      .filter((item) => gradeFilter === "all" || item.student?.classes?.grade_id === gradeFilter)
+      .filter((item) => classFilter === "all" || item.student?.classes?.name === classFilter)
+      .filter((item) => !query || (item.student?.full_name ?? "").includes(query))
+      .sort((a, b) => b.count - a.count || b.last.localeCompare(a.last) || (a.student?.full_name ?? "").localeCompare(b.student?.full_name ?? "", "ar"));
+  }, [totals, info, bucket, gradeFilter, classFilter, search]);
+  const hasFilters = gradeFilter !== "all" || classFilter !== "all" || search.trim() !== "";
+  const options: { value: "3" | "4" | "5" | "more"; label: string }[] = [
+    { value: "3", label: "٣ مخالفات" },
+    { value: "4", label: "٤ مخالفات" },
+    { value: "5", label: "٥ مخالفات" },
+    { value: "more", label: "أكثر من ٥" },
+  ];
+  return <div className="space-y-4">
+    <div className="flex flex-wrap gap-2">{options.map((option) => <Button key={option.value} size="sm" variant={bucket === option.value ? "default" : "outline"} onClick={() => setBucket(option.value)}>{option.label} ({bucketCount(option.value)})</Button>)}</div>
+    <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+      <div><Label>الصف</Label><Select value={gradeFilter} onValueChange={(value) => { setGradeFilter(value); setClassFilter("all"); }}><SelectTrigger className="mt-2"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="all">كل الصفوف</SelectItem>{gradeOptions.map((grade) => <SelectItem key={grade.id} value={grade.id}>{grade.name}</SelectItem>)}</SelectContent></Select></div>
+      <div><Label>الفصل</Label><Select value={classFilter} onValueChange={setClassFilter}><SelectTrigger className="mt-2"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="all">كل الفصول</SelectItem>{classOptions.map((name) => <SelectItem key={name} value={name}>{name}</SelectItem>)}</SelectContent></Select></div>
+      <div><Label>البحث بالطالب</Label><Input className="mt-2" value={search} onChange={(event) => setSearch(event.target.value)} placeholder="اسم الطالب" /></div>
+      {hasFilters && <div className="flex items-end"><Button variant="outline" size="sm" onClick={() => { setGradeFilter("all"); setClassFilter("all"); setSearch(""); }}><Trash2 className="size-4" />مسح التصفية</Button></div>}
+    </div>
+    <p className="text-sm text-muted-foreground">عدد الطلاب في الفئة المحددة: {rows.length}</p>
+    {rows.length ? <DataTable headers={["م", "الطالب", "الصف", "الفصل", "عدد المخالفات", "أنواع المخالفات", "آخر مخالفة"]} rows={rows.map((item, index) => [index + 1, item.student?.full_name ?? "طالب", item.student?.classes?.grades?.name ?? "—", item.student?.classes?.name ?? "—", item.count, item.items.join("، "), formatDate(item.last)])} /> : <Empty title="لا يوجد طلاب في هذه الفئة" subtitle="لا توجد نتائج مطابقة للفئة أو عوامل البحث المحددة." />}
   </div>;
 }
 

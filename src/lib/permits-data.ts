@@ -19,6 +19,7 @@ export type PermitRecord = {
   student_id: string;
   class_id: string | null;
   entry_date: string;
+  exit_time: string | null;
   kind: PermitKind;
   permit_type: PermitType | null;
   note: string | null;
@@ -32,7 +33,7 @@ export type PermitRecord = {
 export async function listPermits() {
   const { data, error } = await fetchAllRows((from, to) => supabase
     .from("student_permits")
-    .select("id,student_id,class_id,entry_date,kind,permit_type,note,recorded_by,is_cancelled,created_at,students(full_name,class_id,classes(name)),profiles!student_permits_recorded_by_fkey(full_name)")
+    .select("id,student_id,class_id,entry_date,exit_time,kind,permit_type,note,recorded_by,is_cancelled,created_at,students(full_name,class_id,classes(name)),profiles!student_permits_recorded_by_fkey(full_name)")
     .eq("is_cancelled", false)
     .order("entry_date", { ascending: false })
     .range(from, to));
@@ -44,6 +45,7 @@ export type PermitInput = {
   studentId: string;
   classId: string | null;
   date: string;
+  exitTime: string | null;
   kind: PermitKind;
   permitType: PermitType | null;
   note: string;
@@ -54,6 +56,7 @@ export async function savePermit(input: PermitInput & { id?: string; userId: str
     student_id: input.studentId,
     class_id: input.classId,
     entry_date: input.date,
+    exit_time: input.kind === "permit" ? input.exitTime : null,
     kind: input.kind,
     permit_type: input.kind === "permit" ? input.permitType : null,
     note: input.kind === "note" ? input.note.trim() || null : input.note.trim() || null,
