@@ -118,7 +118,7 @@ function escapeHtml(value: string | number | null | undefined) {
     .replaceAll("'", "&#039;");
 }
 
-function printPrimaryCertificates(students: StarStudent[]) {
+function printCertificates(students: StarStudent[], groupLabel: string) {
   if (students.length === 0) return;
   const printWindow = window.open("", "_blank");
   if (!printWindow) return;
@@ -136,19 +136,19 @@ function printPrimaryCertificates(students: StarStudent[]) {
         <p class="intro">تتشرف إدارة المدرسة بتكريم الطالب</p>
         <h2>${escapeHtml(studentDisplayName(student))}</h2>
         <p class="class-name">${escapeHtml(classLabel(student.grade_name, student.class_name))}</p>
-        <p class="copy">لتفوقه ضمن <strong>نجوم الصفوف الأولية</strong>، وحصوله على المركز
+        <p class="copy">لتفوقه ضمن <strong>${escapeHtml(groupLabel)}</strong>، وحصوله على المركز
           <strong>${escapeHtml(student.rank)}</strong> برصيد <strong>${escapeHtml(student.points)} نقطة</strong>،<br />
           تقديرًا لسلوكه الإيجابي وتميّزه، مع أطيب الأمنيات له بدوام النجاح والتألق.</p>
         <div class="footer-row">
           <div><span>تاريخ الإصدار</span><strong>${escapeHtml(issuedOn)}</strong></div>
-          <div class="seal"><b>نجم</b><small>الصفوف الأولية</small></div>
+          <div class="seal"><b>نجم</b><small>${escapeHtml(groupLabel.replace("نجوم ", ""))}</small></div>
           <div><span>وكيل المدرسة</span><strong>سلطان الخيبري</strong></div>
         </div>
       </div>
     </article>`).join("");
 
   printWindow.document.write(`<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8" />
-    <title>شهادات تكريم نجوم الصفوف الأولية</title>
+    <title>شهادات تكريم ${escapeHtml(groupLabel)}</title>
     <style>
       @page{size:A4 landscape;margin:0}*{box-sizing:border-box}body{margin:0;background:#e9efeb;color:#17211c;font-family:"Tahoma","Arial",sans-serif}
       .toolbar{position:sticky;top:0;z-index:5;display:flex;align-items:center;justify-content:center;gap:14px;padding:12px;background:#163e31;color:#fff}.toolbar button{border:0;border-radius:7px;background:#d6a836;color:#18241d;padding:10px 24px;font:700 15px Tahoma;cursor:pointer}.toolbar span{font-size:13px}
@@ -191,6 +191,13 @@ function StarsPage() {
       .slice(0, 20);
   }, [query.data, primarySearch]);
   const totalPrimaryStudents = query.data?.primary_students.length ?? 0;
+  const upperLeaders = useMemo(
+    () => (query.data?.all_students ?? [])
+      .filter((student) => (student.grade_level ?? 0) >= 4 && (student.grade_level ?? 0) <= 6 && student.points > 0)
+      .map((student, index) => ({ ...student, rank: index + 1 }))
+      .slice(0, 10),
+    [query.data],
+  );
 
   const copyLink = async () => {
     const url = window.location.href.split(/[?#]/)[0] ?? window.location.href;
@@ -404,9 +411,16 @@ function StarsPage() {
                       <Sparkles className="size-6 text-amber-500" /> نجوم الصفوف الأولية
                     </h2>
                     <p className="mt-1 text-xs text-muted-foreground sm:text-sm">متصدرو الصف الأول والثاني والثالث بترتيب مستقل</p>
-                    <Button className="mt-4" variant="outline" onClick={() => printPrimaryCertificates(primaryLeaders.slice(0, 10))}>
-                      <Printer /> شهادات تكريم أول 10 طلاب
-                    </Button>
+                    <div className="mt-4 flex flex-wrap justify-center gap-2">
+                      <Button variant="outline" onClick={() => printCertificates(primaryLeaders.slice(0, 10), "نجوم الصفوف الأولية")}>
+                        <Printer /> شهادات أول 10 في الصفوف الأولية
+                      </Button>
+                      {upperLeaders.length > 0 && (
+                        <Button variant="outline" onClick={() => printCertificates(upperLeaders, "نجوم الصفوف العليا")}>
+                          <Printer /> شهادات أول 10 في الصفوف العليا
+                        </Button>
+                      )}
+                    </div>
                   </div>
 
                   <div className="mx-auto mt-5 max-w-2xl">
