@@ -108,6 +108,24 @@ export async function deleteExamScore(input: { scoreId: string; examId: string }
   }
 }
 
+export async function deleteExamScores(items: { scoreId: string; examId: string }[]) {
+  if (!items.length) return;
+  const ids = items.map((i) => i.scoreId);
+  for (let i = 0; i < ids.length; i += 200) {
+    const { error } = await supabase.from("exam_scores").delete().in("id", ids.slice(i, i + 200));
+    if (error) throw error;
+  }
+  const examIds = [...new Set(items.map((i) => i.examId))];
+  const remaining = await supabase.from("exam_scores").select("exam_id").in("exam_id", examIds);
+  if (remaining.error) throw remaining.error;
+  const still = new Set((remaining.data ?? []).map((r) => r.exam_id));
+  const empty = examIds.filter((id) => !still.has(id));
+  if (empty.length) {
+    const removed = await supabase.from("exams").delete().in("id", empty);
+    if (removed.error) throw removed.error;
+  }
+}
+
 export async function getExamRecords(input: { teacherId: string; all: boolean; from?: string; to?: string }) {
   const { data, error } = await fetchAllRows((from, to) => {
     let query = supabase.from("exam_scores").select("id,score,points,created_at,updated_at,student_id,students(full_name,student_number),exams!inner(id,title,exam_date,max_score,subject_id,class_id,teacher_id,subjects(name),classes(name,grades(name)),profiles!exams_teacher_id_fkey(full_name))").order("created_at", { ascending: false });
