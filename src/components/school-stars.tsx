@@ -11,7 +11,7 @@ import { toast } from "sonner";
 import { DataTable, Empty, Loading, Module, SearchField } from "@/components/shared-ui";
 import { getBadgeData } from "@/lib/badges-data";
 import { logicalPeriodAbsences, type AttendanceAnalyticsRow } from "@/lib/attendance-analytics";
-import { printStarCertificates } from "@/lib/star-certificates";
+import { printStarCertificates, type CertificateStudent } from "@/lib/star-certificates";
 
 /** زر نسخ رابط شاشة العرض العامة /stars لمشاركتها مع أولياء الأمور */
 function CopyPublicStarsLink() {
@@ -41,7 +41,7 @@ function CopyPublicStarsLink() {
 export function SchoolStarsBoard({ canPrintCertificates = false }: { canPrintCertificates?: boolean }) {
   const query = useQuery({ queryKey: ["school-stars"], queryFn: getBadgeData, refetchInterval: 60000 });
   const [search, setSearch] = useState("");
-  const [certificateGroup, setCertificateGroup] = useState<{ label: string; students: ReturnType<typeof certificateRows> } | null>(null);
+  const [certificateGroup, setCertificateGroup] = useState<{ label: string; students: CertificateStudent[] } | null>(null);
   const [schoolName, setSchoolName] = useState("");
   const [vicePrincipalName, setVicePrincipalName] = useState("");
   const [principalName, setPrincipalName] = useState("");

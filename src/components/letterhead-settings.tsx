@@ -15,7 +15,7 @@ const fields = [
   { key: "schoolName", label: "اسم المدرسة" },
   { key: "department", label: "القسم أو الجهة" },
   { key: "academicYear", label: "العام الدراسي" },
-  { key: "principalName", label: "اسم مدير المنصة" },
+  { key: "principalName", label: "اسم مدير المدرسة" },
   { key: "vicePrincipalName", label: "اسم وكيل المدرسة" },
 ] as const;
 
@@ -176,7 +176,7 @@ export function LetterheadPreview({ form, logoUrl }: { form: FormState; logoUrl:
                 {form.vicePrincipalName && (<><p className="font-semibold">وكيل المدرسة</p><p className="mt-1">{form.vicePrincipalName}</p><p className="mt-6 text-muted-foreground">التوقيع: ..........................</p></>)}
               </td>
               <td className="w-1/2 border-0 p-2 align-top">
-                {form.principalName && (<><p className="font-semibold">مدير المنصة</p><p className="mt-1">{form.principalName}</p><p className="mt-6 text-muted-foreground">التوقيع: ..........................</p></>)}
+                {form.principalName && (<><p className="font-semibold">مدير المدرسة</p><p className="mt-1">{form.principalName}</p><p className="mt-6 text-muted-foreground">التوقيع: ..........................</p></>)}
               </td>
             </tr>
           </tbody>
