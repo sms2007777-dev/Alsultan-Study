@@ -16,6 +16,7 @@ type StarStudent = {
   first_name: string;
   second_name: string | null;
   grade_name: string | null;
+  grade_level?: number;
   class_name: string | null;
   behavior_points: number;
   badge_points: number;
@@ -47,6 +48,7 @@ type DisciplineStar = {
 type StarsPayload = {
   students: StarStudent[];
   all_students: StarStudent[];
+  primary_students: StarStudent[];
   classes: StarClass[];
   discipline: DisciplineStar[];
   generated_at: string;
@@ -59,6 +61,7 @@ async function fetchStars(): Promise<StarsPayload> {
   return {
     students: payload?.students ?? [],
     all_students: payload?.all_students ?? [],
+    primary_students: payload?.primary_students ?? [],
     classes: payload?.classes ?? [],
     discipline: payload?.discipline ?? [],
     generated_at: payload?.generated_at ?? new Date().toISOString(),
@@ -80,7 +83,7 @@ export const Route = createFileRoute("/stars")({
   component: StarsPage,
 });
 
-const MEDALS = ["🥇", "🥈", "🥉"];
+const MEDALS = ["١", "٢", "٣"];
 const PODIUM_ORDER = [1, 0, 2]; // الثاني يسارًا، الأول منتصفًا، الثالث يمينًا (RTL)
 
 function studentDisplayName(s: { first_name: string; second_name: string | null }) {
@@ -109,6 +112,7 @@ function StarsPage() {
   const query = useQuery({ queryKey: ["public-stars"], queryFn: fetchStars, refetchInterval: 30000 });
   const [copied, setCopied] = useState(false);
   const [studentSearch, setStudentSearch] = useState("");
+  const [primarySearch, setPrimarySearch] = useState("");
 
   const top3 = useMemo(() => (query.data?.students ?? []).slice(0, 3), [query.data]);
   const rest = useMemo(() => (query.data?.students ?? []).slice(3), [query.data]);
@@ -122,6 +126,20 @@ function StarsPage() {
       .slice(0, 20);
   }, [query.data, studentSearch]);
   const totalStudents = query.data?.all_students.length ?? 0;
+  const primaryLeaders = useMemo(
+    () => (query.data?.primary_students ?? []).filter((student) => student.points > 0).slice(0, 30),
+    [query.data],
+  );
+  const primaryTop3 = primaryLeaders.slice(0, 3);
+  const primaryRest = primaryLeaders.slice(3);
+  const searchedPrimaryStudents = useMemo(() => {
+    const term = normalizeArabic(primarySearch);
+    if (!term) return [];
+    return (query.data?.primary_students ?? [])
+      .filter((student) => normalizeArabic(student.full_name ?? studentDisplayName(student)).includes(term))
+      .slice(0, 20);
+  }, [query.data, primarySearch]);
+  const totalPrimaryStudents = query.data?.primary_students.length ?? 0;
 
   const copyLink = async () => {
     const url = window.location.href.split(/[?#]/)[0] ?? window.location.href;
@@ -323,6 +341,97 @@ function StarsPage() {
                       </li>
                     ))}
                   </ul>
+                </div>
+              </section>
+            )}
+
+            {primaryLeaders.length > 0 && (
+              <section aria-labelledby="primary-stars-title" className="border-y border-emerald-200 bg-emerald-50/70 py-8 sm:py-10">
+                <div className="mx-auto max-w-4xl px-3 sm:px-6">
+                  <div className="text-center">
+                    <h2 id="primary-stars-title" className="flex items-center justify-center gap-2 text-xl font-black text-emerald-800 sm:text-2xl">
+                      <Sparkles className="size-6 text-amber-500" /> نجوم الصفوف الأولية
+                    </h2>
+                    <p className="mt-1 text-xs text-muted-foreground sm:text-sm">متصدرو الصف الأول والثاني والثالث بترتيب مستقل</p>
+                  </div>
+
+                  <div className="mx-auto mt-5 max-w-2xl">
+                    <div className="relative">
+                      <Search className="pointer-events-none absolute right-3.5 top-1/2 size-5 -translate-y-1/2 text-muted-foreground" />
+                      <Input
+                        value={primarySearch}
+                        onChange={(event) => setPrimarySearch(event.target.value)}
+                        placeholder="ابحث عن طالب في الصفوف الأولية..."
+                        aria-label="البحث في نجوم الصفوف الأولية"
+                        className="h-12 bg-card pr-11 text-base shadow-sm"
+                      />
+                    </div>
+
+                    {primarySearch.trim() && searchedPrimaryStudents.length > 0 && (
+                      <div className="mt-3 overflow-hidden rounded-lg border bg-card shadow-sm" aria-live="polite">
+                        <ul className="divide-y divide-border/60">
+                          {searchedPrimaryStudents.map((student, index) => (
+                            <li key={student.student_id ?? `${student.full_name}-primary-${index}`} className="flex flex-wrap items-center gap-3 px-4 py-3 sm:flex-nowrap">
+                              <span className="grid size-10 shrink-0 place-items-center rounded-full bg-amber-100 font-black text-amber-800">{student.rank}</span>
+                              <div className="min-w-0 flex-1">
+                                <p className="break-words font-bold">{studentDisplayName(student)}</p>
+                                <p className="text-xs text-muted-foreground">{classLabel(student.grade_name, student.class_name)}</p>
+                              </div>
+                              <div className="mr-[3.25rem] flex w-full items-center justify-between gap-3 sm:mr-0 sm:w-auto sm:flex-col sm:items-end">
+                                <p className="text-sm font-black text-emerald-700">المركز {student.rank} من {student.total_students ?? totalPrimaryStudents}</p>
+                                <p className="text-xs text-muted-foreground">{student.points} نقطة</p>
+                              </div>
+                            </li>
+                          ))}
+                        </ul>
+                      </div>
+                    )}
+
+                    {primarySearch.trim() && searchedPrimaryStudents.length === 0 && (
+                      <div className="mt-3 rounded-lg border border-dashed bg-card px-4 py-5 text-center text-sm text-muted-foreground" aria-live="polite">
+                        لم يُعثر على طالب بهذا الاسم ضمن الصفوف الأولية
+                      </div>
+                    )}
+                  </div>
+
+                  {!primarySearch.trim() && (
+                    <>
+                      <div className="mt-7 grid grid-cols-3 items-end gap-2 sm:gap-4">
+                        {PODIUM_ORDER.map((idx) => {
+                          const student = primaryTop3[idx];
+                          if (!student) return <div key={idx} />;
+                          const first = idx === 0;
+                          return (
+                            <div key={student.student_id ?? `${student.rank}-${idx}`} className={`rounded-lg border bg-card text-center shadow-sm ${first ? "border-amber-300 p-4 sm:p-6" : "border-border p-3 sm:p-5"}`}>
+                              <div className={`mx-auto grid place-items-center rounded-full ${first ? "size-14 bg-amber-100 text-3xl sm:size-20 sm:text-4xl" : "size-11 bg-secondary text-2xl sm:size-16 sm:text-3xl"}`}>{MEDALS[idx]}</div>
+                              <p className={`mt-2 break-words font-black leading-snug ${first ? "text-base sm:text-xl" : "text-sm sm:text-lg"}`}>{studentDisplayName(student)}</p>
+                              <p className="mt-0.5 break-words text-[.7rem] text-muted-foreground sm:text-xs">{classLabel(student.grade_name, student.class_name)}</p>
+                              <p className={`mt-2 font-black text-emerald-700 ${first ? "text-2xl sm:text-4xl" : "text-xl sm:text-3xl"}`}>{student.points}</p>
+                              <p className="text-[.65rem] text-muted-foreground sm:text-xs">نقطة</p>
+                              <span className="mt-2 inline-block rounded-full bg-amber-100 px-3 py-1 text-[.65rem] font-bold text-amber-800 sm:text-xs">المركز {student.rank}</span>
+                            </div>
+                          );
+                        })}
+                      </div>
+
+                      {primaryRest.length > 0 && (
+                        <div className="mt-5 overflow-hidden rounded-lg border bg-card shadow-sm">
+                          <ul className="divide-y divide-border/60">
+                            {primaryRest.map((student, index) => (
+                              <li key={student.student_id ?? `${student.rank}-primary-list-${index}`} className="flex items-center gap-3 px-4 py-3">
+                                <span className="grid size-9 shrink-0 place-items-center rounded-full bg-emerald-100 text-sm font-black text-emerald-700">{student.rank}</span>
+                                <div className="min-w-0 flex-1">
+                                  <p className="break-words text-sm font-bold sm:text-base">{studentDisplayName(student)}</p>
+                                  <p className="text-[.7rem] text-muted-foreground sm:text-xs">{classLabel(student.grade_name, student.class_name)}</p>
+                                </div>
+                                <span className="shrink-0 rounded-full bg-amber-100 px-3 py-1 text-sm font-black text-amber-800">{student.points} نقطة</span>
+                              </li>
+                            ))}
+                          </ul>
+                        </div>
+                      )}
+                    </>
+                  )}
                 </div>
               </section>
             )}
