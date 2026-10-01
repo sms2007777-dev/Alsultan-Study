@@ -107,7 +107,7 @@ ${rows.map((row) => `- ${row.name}: ${row.score} من ${maxScore} (${row.percent
         comment: typeof item["comment"] === "string" ? item["comment"] : "",
         interventions: toList(item["interventions"]),
       };
-    });
+    }).filter((item): item is ExamAnalysisStudent => Boolean(item));
 
     return {
       summary: typeof parsed["summary"] === "string" ? parsed["summary"] : "",
