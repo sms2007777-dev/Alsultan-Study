@@ -55,7 +55,7 @@ function RecordExam({ userId, schoolId, canSeeAll }: { userId: string; schoolId:
       title: `درجات ${title.trim()}`,
       subtitle: `${selectedSubject?.[1] ?? "—"} — ${grade} / ${selectedClass?.name ?? "—"} — ${date}`,
       headers: ["م", "اسم الطالب", "رقم الطالب", "الدرجة", "النقاط"],
-      rows: rows.map((student, index) => [index + 1, student.full_name, student.student_number, `${scores[student.id]} من ${maxScore}`, `${Math.round(((scores[student.id] ?? 0) * 20) / maxScore)} من 20`]),
+      rows: rows.map((student, index) => [index + 1, student.full_name, student.student_number, scores[student.id] ?? 0, Math.round(((scores[student.id] ?? 0) * 20) / maxScore)]),
       summary: [`عدد الطلاب المرصودة درجاتهم: ${rows.length}`, `متوسط الدرجات: ${average} من ${maxScore}`],
       orientation: "portrait",
     });
@@ -106,7 +106,7 @@ function ExamLog({ userId, canSeeAll }: { userId: string; canSeeAll: boolean }) 
   const rows = useMemo(() => all.filter((row) => (grade === "all" || row.gradeName === grade) && (classId === "all" || row.classId === classId) && (subjectId === "all" || row.subjectId === subjectId) && (!title.trim() || row.title.includes(title.trim())) && (!student.trim() || row.studentName.includes(student.trim()) || row.studentNumber.includes(student.trim()))), [all, grade, classId, subjectId, title, student]);
   const headers = ["التاريخ", "المادة", "الاختبار", "الطالب", "رقم الطالب", "الصف", "الفصل", "الدرجة", "النقاط من 20", "المعلم", "وقت الإدخال", "آخر تعديل", "تعديل"];
   const exportRow = (row: ExamRecord): (string | number | ReactNode)[] => [row.date, row.subjectName, row.title, row.studentName, row.studentNumber, row.gradeName, row.className, `${row.score} من ${row.maxScore}`, row.points, row.teacherName, new Date(row.createdAt).toLocaleString("ar-SA"), new Date(row.updatedAt).toLocaleString("ar-SA"), <Button key={row.id} size="sm" variant="outline" onClick={() => { setEditing(row); setEditScore(row.score); }}>تعديل</Button>];
-  const reportRows = (row: ExamRecord): (string | number)[] => [row.date, row.subjectName, row.title, row.studentName, row.studentNumber, row.gradeName, row.className, `${row.score} من ${row.maxScore}`, row.points, row.teacherName, new Date(row.createdAt).toLocaleString("ar-SA"), new Date(row.updatedAt).toLocaleString("ar-SA")];
+  const reportRows = (row: ExamRecord): (string | number)[] => [row.date, row.subjectName, row.title, row.studentName, row.studentNumber, row.gradeName, row.className, row.score, row.points, row.teacherName, new Date(row.createdAt).toLocaleString("ar-SA"), new Date(row.updatedAt).toLocaleString("ar-SA")];
   const avg = rows.length ? (rows.reduce((sum, row) => sum + row.points, 0) / rows.length).toFixed(1) : "—";
   const report = { title: "تقرير درجات الاختبارات", subtitle: `${from} إلى ${to}`, headers: headers.slice(0, -1), rows: rows.map(reportRows), summary: [`عدد الدرجات: ${rows.length}`, `عدد الطلاب: ${new Set(rows.map((row) => row.studentId)).size}`, `متوسط النقاط: ${avg} من 20`, `أعلى نقاط: ${rows.length ? `${Math.max(...rows.map((row) => row.points))} من 20` : "—"}`, `أدنى نقاط: ${rows.length ? `${Math.min(...rows.map((row) => row.points))} من 20` : "—"}`], orientation: "landscape" as const };
   async function saveEdit() {
