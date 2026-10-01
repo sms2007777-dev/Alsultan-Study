@@ -8,3 +8,5 @@
 > Commits you push to the connected branch sync back to Lovable and show up in
 > the editor, so keep the branch in a working state.
 <!-- LOVABLE:END -->
+
+- Keep installability manifest-only unless offline support is explicitly requested, because preview-safe home-screen installation does not require a service worker.
