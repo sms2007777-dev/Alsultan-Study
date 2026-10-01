@@ -20,9 +20,10 @@ export function ExamsView({ userId, schoolId, canSeeAll }: { userId?: string; sc
   if (!userId || !schoolId) return <Loading />;
   return <Module title="الاختبارات" subtitle="رصد درجات الاختبارات من 20 وربطها مباشرة بنقاط الطلاب">
     <Tabs defaultValue="record" dir="rtl">
-      <TabsList className="flex-wrap"><TabsTrigger value="record">رصد الدرجات</TabsTrigger><TabsTrigger value="log">سجل الاختبارات</TabsTrigger></TabsList>
+      <TabsList className="flex-wrap"><TabsTrigger value="record">رصد الدرجات</TabsTrigger><TabsTrigger value="log">سجل الاختبارات</TabsTrigger><TabsTrigger value="analyze">تحليل الدرجات</TabsTrigger></TabsList>
       <TabsContent value="record"><RecordExam userId={userId} schoolId={schoolId} canSeeAll={canSeeAll} /></TabsContent>
       <TabsContent value="log"><ExamLog userId={userId} canSeeAll={canSeeAll} /></TabsContent>
+      <TabsContent value="analyze"><ExamAnalysis userId={userId} canSeeAll={canSeeAll} /></TabsContent>
     </Tabs>
   </Module>;
 }
