@@ -21,6 +21,7 @@ type StarStudent = {
   class_name: string | null;
   behavior_points: number;
   badge_points: number;
+  exam_points: number;
   points: number;
   rank: number;
   total_students?: number;
@@ -235,7 +236,7 @@ function StarsPage() {
           </div>
           <h1 className="text-3xl font-black sm:text-4xl">نجوم السلوك الإيجابي</h1>
           <p className="mx-auto mt-3 max-w-xl text-sm leading-7 text-emerald-50 sm:text-base">
-            لوحة الشرف لطلابنا وفصولنا المتألقة — النقاط تجمع السلوك الإيجابي والشارات، وتُحدَّث تلقائيًا من سجلات المدرسة لحظة بلحظة.
+            لوحة الشرف لطلابنا وفصولنا المتألقة — النقاط تجمع السلوك الإيجابي والشارات والاختبارات، وتُحدَّث تلقائيًا من سجلات المدرسة لحظة بلحظة.
           </p>
           <div className="mt-6 flex flex-wrap items-center justify-center gap-3">
             <button
@@ -366,7 +367,7 @@ function StarsPage() {
                         {s.points}
                       </p>
                       <p className="text-[.65rem] text-muted-foreground sm:text-xs">نقطة</p>
-                      <p className="mt-1 text-[.65rem] text-muted-foreground sm:text-[.7rem]">سلوك {s.behavior_points} · شارات {s.badge_points}</p>
+                      <p className="mt-1 text-[.65rem] text-muted-foreground sm:text-[.7rem]">سلوك {s.behavior_points} · شارات {s.badge_points} · اختبارات {s.exam_points}</p>
                       <span className={`mt-2 inline-block rounded-full px-3 py-1 text-[.65rem] font-bold sm:text-xs ${first ? "bg-amber-100 text-amber-800" : "bg-secondary text-secondary-foreground"}`}>
                         المركز {s.rank}
                       </span>
