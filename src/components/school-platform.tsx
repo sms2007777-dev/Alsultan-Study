@@ -37,6 +37,7 @@ import { TeacherWorkspace } from "@/components/teacher-workspace";
 import { MotivationBoardView } from "@/components/motivation-board";
 import { BadgesView } from "@/components/badges-view";
 import { TeacherActivityView } from "@/components/teacher-activity-view";
+import { getTeacherActivityData } from "@/lib/teacher-activity";
 import { LeaderboardView } from "@/components/leaderboard-view";
 import { DetailedReportsView } from "@/components/reports-view";
 import { MyReportsView } from "@/components/my-reports";
@@ -397,13 +398,12 @@ function Dashboard({ data, onAction, navigate, userId, role }: { data: Awaited<R
     ["لدى الموجه الطلابي", data?.cases.filter((c) => ["with_counselor", "follow_up", "awaiting_guardian"].includes(c.status)).length ?? 0, UserRoundCheck, "إحالات إرشادية", "cases"],
     ["الحالات المغلقة", data?.cases.filter((c) => c.status === "closed").length ?? 0, CheckCircle2, "مكتملة ومعتمدة", "cases"],
   ] as const;
-  const adminIds=data?.adminIds??new Set<string>();
-  const actorIds=new Set([...(data?.attendance.map(r=>r.recorded_by)??[]),...(data?.lateness.map(r=>r.recorded_by)??[]),...(data?.positives.map(r=>r.awarded_by)??[]),...(data?.violations.map(r=>r.reported_by)??[])].filter((id):id is string=>!!id&&!adminIds.has(id)));
-  // المخالفات والإحالات لا تدخل في احتساب التفاعل والترتيب — تظهر كأرقام للمتابعة فقط
-  const activity=[...actorIds].map(id=>({id,name:data?.profiles.find(p=>p.id===id)?.full_name??"مستخدم",count:(data?.attendance.filter(r=>r.recorded_by===id).length??0)+(data?.lateness.filter(r=>r.recorded_by===id).length??0)+(data?.positives.filter(r=>r.awarded_by===id).length??0),points:data?.positives.filter(r=>r.awarded_by===id).reduce((sum,r)=>sum+r.points,0)??0})).sort((a,b)=>b.count-a.count);
-  const totalOps=activity.reduce((sum,a)=>sum+a.count,0)||1;
+  const teacherActivity=useQuery({queryKey:["teacher-activity"],queryFn:getTeacherActivityData,refetchInterval:60_000,refetchOnWindowFocus:true});
+  // يستخدم الملخص المصدر نفسه لتقرير فعالية المعلم حتى يتطابق الترتيب في الموضعين.
+  const activity=(teacherActivity.data?.rows??[]).map(row=>({id:row.id,name:row.name,count:row.total,points:row.positivePoints,monthly:row.monthly}));
+  const totalOps=teacherActivity.data?.grandTotal||1;
   const monthPrefix=today.slice(0,7);
-  const monthOps=(id:string)=>(data?.attendance.filter(r=>r.recorded_by===id&&String(r.attendance_date).startsWith(monthPrefix)).length??0)+(data?.lateness.filter(r=>r.recorded_by===id&&String(r.late_date).startsWith(monthPrefix)).length??0)+(data?.positives.filter(r=>r.awarded_by===id&&String(r.awarded_at??"").startsWith(monthPrefix)).length??0);
+  const monthOps=(id:string)=>activity.find(row=>row.id===id)?.monthly.find(row=>row.month===monthPrefix)?.total??0;
   const repeatedStudents=(data?.students??[]).map(student=>({id:student.id,name:student.full_name,count:(data?.cases.filter(c=>c.student_id===student.id).length??0)})).filter(s=>s.count>0).sort((a,b)=>b.count-a.count).slice(0,5);
   const badgeBoard=useQuery({queryKey:["dashboard-badges"],queryFn:getBadgeData,refetchInterval:60_000,refetchOnWindowFocus:true});
   const studentMeta=(id:string)=>{const s=data?.students.find(x=>x.id===id);return{name:s?.full_name??"طالب",cls:className(data,s?.class_id??null)};};
@@ -423,7 +423,7 @@ function Dashboard({ data, onAction, navigate, userId, role }: { data: Awaited<R
     <section className="app-panel p-5"><div className="mb-4"><h3 className="font-black">إجراءات سريعة</h3><p className="mt-1 text-xs text-muted-foreground">الوصول المباشر إلى أكثر العمليات استخدامًا</p></div><div className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-5">{actionKinds.map((a) => <Button key={a.id} variant="outline" className="app-action-card group" onClick={() => onAction(a.id)}><span className="app-icon-tile size-10 transition-transform duration-200 group-hover:scale-105"><a.icon className="size-5" /></span><span className="w-full text-sm">{a.label}</span></Button>)}</div></section>
     <section className="app-panel p-5">
       <div className="mb-4 flex flex-wrap items-end justify-between gap-3">
-        <div><h3 className="font-black">أكثر المعلمين تفاعلاً</h3><p className="mt-1 text-xs text-muted-foreground">{role==="teacher"?"ترتيب تنافسي حسب العمليات المسجلة، ومكانك بينهم":"نسبة التفاعل من إجمالي العمليات المسجلة (غياب وتأخر وسلوك إيجابي واستئذان)"}</p></div>
+        <div><h3 className="font-black">أكثر المعلمين تفاعلاً</h3><p className="mt-1 text-xs text-muted-foreground">{role==="teacher"?"ترتيب تنافسي حسب العمليات المسجلة، ومكانك بينهم":"نسبة التفاعل من إجمالي العمليات المسجلة (غياب وتأخر واستئذان وسلوك إيجابي ومشاركة صفية)"}</p></div>
         {role!=="teacher"&&<div className="flex flex-wrap gap-2"><Button size="sm" variant="outline" onClick={()=>navigate("teacher-activity")}>تقرير فعالية المعلم</Button><Button size="sm" variant="ghost" onClick={()=>navigate("leaderboard")}>لوحة المتصدرين</Button></div>}
       </div>
       <div className="grid auto-rows-fr gap-3 sm:grid-cols-2 xl:grid-cols-3">{activity.slice(0,6).map((a,i)=>{const share=Math.round((a.count/totalOps)*1000)/10;const month=monthOps(a.id);const me=a.id===userId;return <button type="button" key={a.id} onClick={()=>navigate(role==="teacher"?"leaderboard":"teacher-activity")} className={`h-full rounded-lg border p-4 text-right transition hover:bg-muted ${me?"border-primary/50 bg-primary/5":"border-border/60 bg-muted/60 hover:border-primary/30"}`}>
