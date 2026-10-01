@@ -142,14 +142,6 @@ function StarsPage() {
       .slice(0, 20);
   }, [query.data, primarySearch]);
   const totalPrimaryStudents = query.data?.primary_students.length ?? 0;
-  const upperLeaders = useMemo(
-    () => (query.data?.all_students ?? [])
-      .filter((student) => (student.grade_level ?? 0) >= 4 && (student.grade_level ?? 0) <= 6 && student.points > 0)
-      .map((student, index) => ({ ...student, rank: index + 1 }))
-      .slice(0, 10),
-    [query.data],
-  );
-
   const copyLink = async () => {
     const url = window.location.href.split(/[?#]/)[0] ?? window.location.href;
     try {

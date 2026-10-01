@@ -260,7 +260,7 @@ export function SchoolPlatform() {
           {section === "violations" && <ViolationsView userId={profile?.id} roles={roles} canManage={roles.includes("main_admin") || roles.includes("principal")} />}
           {section === "vice-inbox" && <ViceInboxView userId={profile?.id} />}
           {section === "boards" && <BoardsView canSeeViolations={!roles.includes("student") || roles.length > 1} />}
-          {section === "motivation" && <MotivationWithDiscipline />}
+          {section === "motivation" && <MotivationWithDiscipline roles={roles} />}
           {section === "badges" && <BadgesView userId={profile?.id} roles={roles} />}
           {section === "leaderboard" && <LeaderboardView userId={profile?.id} roles={roles} />}
           {section === "cases" && <ReferralsView {...(profile?.id ? { userId: profile.id } : {})} {...(role ? { role } : {})} roles={roles} />}
@@ -291,7 +291,7 @@ export function SchoolPlatform() {
 }
 
 /** لوحة التحفيز مع لوحة الانضباط والمخالفات كتبويبات داخلها */
-function MotivationWithDiscipline() {
+function MotivationWithDiscipline({ roles }: { roles: string[] }) {
   return <Tabs defaultValue="motivation" className="space-y-4">
     <TabsList className="flex w-full flex-wrap gap-1">
       <TabsTrigger value="motivation" className="flex-1">لوحة التحفيز</TabsTrigger>
