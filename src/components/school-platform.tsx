@@ -302,7 +302,7 @@ function MotivationWithDiscipline() {
     <TabsContent value="motivation"><MotivationBoardView /></TabsContent>
     <TabsContent value="discipline"><DisciplineView /></TabsContent>
     <TabsContent value="violations"><ViolationCountsBoard /></TabsContent>
-    <TabsContent value="stars"><SchoolStarsBoard /></TabsContent>
+    <TabsContent value="stars"><SchoolStarsBoard canPrintCertificates={roles.some((role) => ["main_admin", "principal"].includes(role))} /></TabsContent>
   </Tabs>;
 }
 

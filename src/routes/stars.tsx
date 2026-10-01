@@ -1,7 +1,7 @@
 import { useMemo, useState } from "react";
 import { createFileRoute } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
-import { Award, Check, Copy, Medal, Printer, RefreshCw, Search, ShieldCheck, Sparkles, Star, Trophy, Users } from "lucide-react";
+import { Award, Check, Copy, Medal, RefreshCw, Search, ShieldCheck, Sparkles, Star, Trophy, Users } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -108,56 +108,6 @@ function classLabel(grade: string | null, cls: string | null) {
   if (!cls) return "—";
   if (grade && !cls.includes(grade)) return `${grade} / ${cls}`;
   return cls;
-}
-
-function escapeHtml(value: string | number | null | undefined) {
-  return String(value ?? "")
-    .replaceAll("&", "&amp;")
-    .replaceAll("<", "&lt;")
-    .replaceAll(">", "&gt;")
-    .replaceAll('"', "&quot;")
-    .replaceAll("'", "&#039;");
-}
-
-function printCertificates(students: StarStudent[], groupLabel: string) {
-  if (students.length === 0) return;
-  const printWindow = window.open("", "_blank");
-  if (!printWindow) return;
-  printWindow.opener = null;
-  const issuedOn = new Intl.DateTimeFormat("ar-SA", { dateStyle: "long" }).format(new Date());
-  const certificates = students.slice(0, 10).map((student) => `
-    <article class="certificate">
-      <div class="corner corner-one"></div><div class="corner corner-two"></div>
-      <div class="inner">
-        <img class="logo" src="${window.location.origin}/icons/pwa-512.png" alt="شعار منصة السلطان الذكية" />
-        <p class="school">مدرسة طارق بن زياد الابتدائية</p>
-        <p class="platform">منصة السلطان الذكية</p>
-        <h1>شهادة شكر وتقدير</h1>
-        <div class="ornament"><span></span><b>✦</b><span></span></div>
-        <p class="intro">تتشرف إدارة المدرسة بتكريم الطالب</p>
-        <h2>${escapeHtml(studentDisplayName(student))}</h2>
-        <p class="class-name">${escapeHtml(classLabel(student.grade_name, student.class_name))}</p>
-        <p class="copy">لتفوقه ضمن <strong>${escapeHtml(groupLabel)}</strong>، وحصوله على المركز
-          <strong>${escapeHtml(student.rank)}</strong> برصيد <strong>${escapeHtml(student.points)} نقطة</strong>،<br />
-          تقديرًا لسلوكه الإيجابي وتميّزه، مع أطيب الأمنيات له بدوام النجاح والتألق.</p>
-        <div class="footer-row">
-          <div><span>تاريخ الإصدار</span><strong>${escapeHtml(issuedOn)}</strong></div>
-          <div class="seal"><b>نجم</b><small>${escapeHtml(groupLabel.replace("نجوم ", ""))}</small></div>
-          <div><span>وكيل المدرسة</span><strong>سلطان الخيبري</strong></div>
-        </div>
-      </div>
-    </article>`).join("");
-
-  printWindow.document.write(`<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8" />
-    <title>شهادات تكريم ${escapeHtml(groupLabel)}</title>
-    <style>
-      @page{size:A4 landscape;margin:0}*{box-sizing:border-box}body{margin:0;background:#e9efeb;color:#17211c;font-family:"Tahoma","Arial",sans-serif}
-      .toolbar{position:sticky;top:0;z-index:5;display:flex;align-items:center;justify-content:center;gap:14px;padding:12px;background:#163e31;color:#fff}.toolbar button{border:0;border-radius:7px;background:#d6a836;color:#18241d;padding:10px 24px;font:700 15px Tahoma;cursor:pointer}.toolbar span{font-size:13px}
-      .certificate{position:relative;width:297mm;height:210mm;margin:14px auto;background:#fff;overflow:hidden;break-after:page;page-break-after:always;padding:12mm}.certificate:last-child{break-after:auto;page-break-after:auto}.inner{height:100%;border:2px solid #b98a24;outline:7px double #184f3d;outline-offset:-12px;padding:13mm 21mm;text-align:center;position:relative;background:linear-gradient(135deg,#fff 0%,#fbf8ee 48%,#fff 100%)}
-      .corner{position:absolute;width:74mm;height:74mm;border:18px solid rgba(24,79,61,.08);transform:rotate(45deg);z-index:1}.corner-one{right:-45mm;top:-45mm}.corner-two{left:-45mm;bottom:-45mm}.logo{width:31mm;height:31mm;object-fit:contain}.school{margin:3mm 0 0;color:#174f3d;font-size:17px;font-weight:800}.platform{margin:1mm 0;color:#9b751e;font-size:12px;font-weight:700}h1{margin:5mm 0 1mm;color:#174f3d;font-size:34px} .ornament{display:flex;align-items:center;justify-content:center;gap:4mm;color:#b98a24}.ornament span{width:35mm;border-top:1px solid #b98a24}.ornament b{font-size:19px}.intro{margin:5mm 0 2mm;font-size:17px;color:#4d5b53}h2{margin:0;color:#9b751e;font-size:31px;border-bottom:1px solid #d6bf86;display:inline-block;min-width:105mm;padding:0 8mm 2mm}.class-name{margin:2mm 0 4mm;color:#355248;font-size:15px;font-weight:700}.copy{margin:0 auto;max-width:205mm;line-height:2;font-size:16px}.copy strong{color:#174f3d}.footer-row{position:absolute;right:20mm;left:20mm;bottom:14mm;display:grid;grid-template-columns:1fr auto 1fr;align-items:end;gap:16mm}.footer-row>div:not(.seal){display:flex;flex-direction:column;gap:2mm;border-top:1px solid #b98a24;padding-top:3mm}.footer-row span{font-size:12px;color:#66736c}.footer-row strong{font-size:15px}.seal{width:24mm;height:24mm;border:2px solid #b98a24;border-radius:50%;display:grid;place-content:center;color:#174f3d}.seal b{font-size:15px}.seal small{font-size:8px;color:#9b751e}
-      @media print{body{background:#fff}.toolbar{display:none}.certificate{margin:0}}
-    </style></head><body><div class="toolbar"><button onclick="window.print()">طباعة الشهادات</button><span>${students.slice(0, 10).length} شهادات — كل شهادة في صفحة مستقلة</span></div>${certificates}</body></html>`);
-  printWindow.document.close();
 }
 
 function StarsPage() {
@@ -412,16 +362,6 @@ function StarsPage() {
                       <Sparkles className="size-6 text-amber-500" /> نجوم الصفوف الأولية
                     </h2>
                     <p className="mt-1 text-xs text-muted-foreground sm:text-sm">متصدرو الصف الأول والثاني والثالث بترتيب مستقل</p>
-                    <div className="mt-4 flex flex-wrap justify-center gap-2">
-                      <Button variant="outline" onClick={() => printCertificates(primaryLeaders.slice(0, 10), "نجوم الصفوف الأولية")}>
-                        <Printer /> شهادات أول 10 في الصفوف الأولية
-                      </Button>
-                      {upperLeaders.length > 0 && (
-                        <Button variant="outline" onClick={() => printCertificates(upperLeaders, "نجوم الصفوف العليا")}>
-                          <Printer /> شهادات أول 10 في الصفوف العليا
-                        </Button>
-                      )}
-                    </div>
                   </div>
 
                   <div className="mx-auto mt-5 max-w-2xl">
