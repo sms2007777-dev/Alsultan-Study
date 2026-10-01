@@ -83,7 +83,7 @@ export const Route = createFileRoute("/stars")({
   component: StarsPage,
 });
 
-const MEDALS = ["🥇", "🥈", "🥉"];
+const MEDALS = ["١", "٢", "٣"];
 const PODIUM_ORDER = [1, 0, 2]; // الثاني يسارًا، الأول منتصفًا، الثالث يمينًا (RTL)
 
 function studentDisplayName(s: { first_name: string; second_name: string | null }) {
