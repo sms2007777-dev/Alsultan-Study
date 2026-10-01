@@ -521,7 +521,7 @@ export async function getMotivationBoard() {
     supabase.from("classes").select("id,name,grades(name)"),
     supabase.from("positive_behaviors").select("student_id,points,category,occurred_on,awarded_by,attachment_path").eq("is_cancelled", false),
     supabase.from("behavior_violations").select("student_id,deduction_points").eq("is_cancelled", false),
-    supabase.from("exam_scores").select("student_id,score,created_at,exams(exam_date)"),
+    supabase.from("exam_scores").select("student_id,score,points,created_at,exams(exam_date,max_score)"),
     supabase.from("motivation_settings").select("*").limit(1).maybeSingle(),
   ]);
   const error = [students, classes, positives, violations, exams, settings].find((r) => r.error)?.error;
@@ -782,7 +782,7 @@ export async function getStudentProfile(studentId: string) {
     supabase.from("lateness").select("id,late_date,minutes_late,late_type,period_number,reason,excused,deduction_points").eq("is_cancelled", false).eq("student_id", studentId).order("late_date", { ascending: false }),
     supabase.from("positive_behaviors").select("id,category,description,points,awarded_at,occurred_on,period_number,attachment_path,encouragement_message").eq("is_cancelled", false).eq("student_id", studentId).order("awarded_at", { ascending: false }),
     supabase.from("behavior_violations").select("id,category,severity,status,occurred_at,violation_degree,deduction_points,occurrence").eq("is_cancelled", false).eq("student_id", studentId).order("occurred_at", { ascending: false }),
-    supabase.from("exam_scores").select("id,score,created_at,exams(title,exam_date,subjects(name))").eq("student_id", studentId).order("created_at", { ascending: false }),
+    supabase.from("exam_scores").select("id,score,points,created_at,exams(title,exam_date,max_score,subjects(name))").eq("student_id", studentId).order("created_at", { ascending: false }),
     supabase.from("cases").select("id,title,status,priority,case_type,created_at,resolved_at,final_action").eq("student_id", studentId).order("created_at", { ascending: false }),
     supabase.from("case_actions").select("id,case_id,action_type,notes,guidance_action,guardian_contact,treatment_plan,created_at,profiles!case_actions_actor_id_fkey(full_name),cases!inner(student_id)").eq("cases.student_id", studentId).order("created_at", { ascending: false }),
   ]);
@@ -807,13 +807,13 @@ export async function getStudentRanking(studentId: string, classId: string | nul
     supabase.from("students").select("id,class_id").eq("status", "active"),
     supabase.from("positive_behaviors").select("student_id,points").eq("is_cancelled", false),
     supabase.from("behavior_violations").select("student_id,deduction_points").eq("is_cancelled", false),
-    supabase.from("exam_scores").select("student_id,score"),
+    supabase.from("exam_scores").select("student_id,score,points"),
   ]);
   const error = [students, positives, violations, exams].find((r) => r.error)?.error;
   if (error) throw error;
   const totals = (students.data ?? []).map((s) => {
     const points = (positives.data ?? []).filter((p) => p.student_id === s.id).reduce((sum, p) => sum + p.points, 0);
-    const examPoints = (exams.data ?? []).filter((exam) => exam.student_id === s.id).reduce((sum, exam) => sum + exam.score, 0);
+    const examPoints = (exams.data ?? []).filter((exam) => exam.student_id === s.id).reduce((sum, exam) => sum + exam.points, 0);
     const deduction = (violations.data ?? []).filter((v) => v.student_id === s.id).reduce((sum, v) => sum + (v.deduction_points ?? 0), 0);
     return { id: s.id, class_id: s.class_id, points: points + examPoints, examPoints, net: points + examPoints - deduction, deduction };
   });
