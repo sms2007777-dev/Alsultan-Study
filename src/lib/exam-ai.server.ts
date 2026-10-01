@@ -93,5 +93,6 @@ export async function streamResponsesText(input: string, options?: { runId?: str
   });
   if (!response.ok) throw new Error(await readErrorBody(response));
   const text = await accumulateStreamedText(response);
-  return { text: text.trim(), runId: gateway.getRunId() };
+  const runId = gateway.getRunId();
+  return { text: text.trim(), ...(runId ? { runId } : {}) };
 }

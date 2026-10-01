@@ -26,7 +26,7 @@ const analyzeInput = z.object({ examId: z.string().min(1) });
 function extractJson(raw: string): Record<string, unknown> | null {
   let candidate = raw.trim();
   const fenced = candidate.match(/```(?:json)?\s*([\s\S]*?)```/);
-  if (fenced) candidate = fenced[1].trim();
+  if (fenced?.[1]) candidate = fenced[1].trim();
   const start = candidate.indexOf("{");
   const end = candidate.lastIndexOf("}");
   if (start === -1 || end <= start) return null;
@@ -91,8 +91,10 @@ ${rows.map((row) => `- ${row.name}: ${row.score} من ${maxScore} (${row.percent
 
     const toList = (value: unknown): string[] => Array.isArray(value) ? value.filter((item): item is string => typeof item === "string" && item.trim().length > 0) : [];
     const byName = new Map(rows.map((row) => [row.name, row]));
-    const needsSupport = toList(parsed["needsSupport"]).map((raw): ExamAnalysisStudent => {
-      const item = (raw ?? {}) as Record<string, unknown>;
+    const rawSupport = Array.isArray(parsed["needsSupport"]) ? parsed["needsSupport"] : [];
+    const needsSupport = rawSupport.map((raw): ExamAnalysisStudent | null => {
+      if (!raw || typeof raw !== "object") return null;
+      const item = raw as Record<string, unknown>;
       const name = typeof item["name"] === "string" ? item["name"] : "طالب";
       const known = byName.get(name);
       const percent = typeof item["percent"] === "number" ? item["percent"] : known?.percent ?? 0;
