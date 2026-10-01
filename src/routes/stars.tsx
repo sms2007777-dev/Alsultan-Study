@@ -1,8 +1,9 @@
 import { useMemo, useState } from "react";
 import { createFileRoute } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
-import { Award, Check, Copy, Medal, RefreshCw, ShieldCheck, Sparkles, Star, Trophy, Users } from "lucide-react";
+import { Award, Check, Copy, Medal, RefreshCw, Search, ShieldCheck, Sparkles, Star, Trophy, Users } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
+import { Input } from "@/components/ui/input";
 
 /**
  * شاشة عرض عامة مستقلة «نجوم السلوك الإيجابي» — للعرض والمشاركة فقط.
@@ -10,6 +11,8 @@ import { supabase } from "@/integrations/supabase/client";
  */
 
 type StarStudent = {
+  student_id?: string;
+  full_name?: string;
   first_name: string;
   second_name: string | null;
   grade_name: string | null;
@@ -18,6 +21,7 @@ type StarStudent = {
   badge_points: number;
   points: number;
   rank: number;
+  total_students?: number;
 };
 
 type StarClass = {
@@ -42,6 +46,7 @@ type DisciplineStar = {
 
 type StarsPayload = {
   students: StarStudent[];
+  all_students: StarStudent[];
   classes: StarClass[];
   discipline: DisciplineStar[];
   generated_at: string;
@@ -53,6 +58,7 @@ async function fetchStars(): Promise<StarsPayload> {
   const payload = data as StarsPayload | null;
   return {
     students: payload?.students ?? [],
+    all_students: payload?.all_students ?? [],
     classes: payload?.classes ?? [],
     discipline: payload?.discipline ?? [],
     generated_at: payload?.generated_at ?? new Date().toISOString(),
@@ -78,7 +84,19 @@ const MEDALS = ["🥇", "🥈", "🥉"];
 const PODIUM_ORDER = [1, 0, 2]; // الثاني يسارًا، الأول منتصفًا، الثالث يمينًا (RTL)
 
 function studentDisplayName(s: { first_name: string; second_name: string | null }) {
+  if ("full_name" in s && typeof s.full_name === "string" && s.full_name.trim()) return s.full_name;
   return [s.first_name, s.second_name].filter(Boolean).join(" ");
+}
+
+function normalizeArabic(value: string) {
+  return value
+    .trim()
+    .toLocaleLowerCase("ar")
+    .replace(/[أإآ]/g, "ا")
+    .replace(/ى/g, "ي")
+    .replace(/ة/g, "ه")
+    .replace(/[\u064B-\u065F\u0670]/g, "")
+    .replace(/\s+/g, " ");
 }
 
 function classLabel(grade: string | null, cls: string | null) {
@@ -90,11 +108,20 @@ function classLabel(grade: string | null, cls: string | null) {
 function StarsPage() {
   const query = useQuery({ queryKey: ["public-stars"], queryFn: fetchStars, refetchInterval: 30000 });
   const [copied, setCopied] = useState(false);
+  const [studentSearch, setStudentSearch] = useState("");
 
   const top3 = useMemo(() => (query.data?.students ?? []).slice(0, 3), [query.data]);
   const rest = useMemo(() => (query.data?.students ?? []).slice(3), [query.data]);
   const classes = useMemo(() => query.data?.classes ?? [], [query.data]);
   const discipline = useMemo(() => query.data?.discipline ?? [], [query.data]);
+  const searchedStudents = useMemo(() => {
+    const term = normalizeArabic(studentSearch);
+    if (!term) return [];
+    return (query.data?.all_students ?? [])
+      .filter((student) => normalizeArabic(student.full_name ?? studentDisplayName(student)).includes(term))
+      .slice(0, 20);
+  }, [query.data, studentSearch]);
+  const totalStudents = query.data?.all_students.length ?? 0;
 
   const copyLink = async () => {
     const url = window.location.href.split(/[?#]/)[0] ?? window.location.href;
@@ -182,6 +209,57 @@ function StarsPage() {
 
         {query.data && query.data.students.length > 0 && (
           <>
+            <section aria-labelledby="student-rank-search-title">
+              <div className="mb-4 text-center">
+                <h2 id="student-rank-search-title" className="flex items-center justify-center gap-2 text-xl font-black sm:text-2xl">
+                  <Search className="size-5 text-emerald-600 sm:size-6" /> ابحث عن ترتيبك
+                </h2>
+                <p className="mt-1 text-xs text-muted-foreground sm:text-sm">ابحث باسم الطالب لمعرفة مركزه من إجمالي طلاب المدرسة</p>
+              </div>
+              <div className="mx-auto max-w-2xl">
+                <div className="relative">
+                  <Search className="pointer-events-none absolute right-3.5 top-1/2 size-5 -translate-y-1/2 text-muted-foreground" />
+                  <Input
+                    value={studentSearch}
+                    onChange={(event) => setStudentSearch(event.target.value)}
+                    placeholder="اكتب اسم الطالب..."
+                    aria-label="البحث عن طالب في نجوم المدرسة"
+                    className="h-12 bg-card pr-11 text-base shadow-sm"
+                  />
+                </div>
+
+                {studentSearch.trim() && searchedStudents.length > 0 && (
+                  <div className="mt-3 overflow-hidden rounded-lg border bg-card shadow-sm" aria-live="polite">
+                    <ul className="divide-y divide-border/60">
+                      {searchedStudents.map((student, index) => (
+                        <li key={student.student_id ?? `${student.full_name}-${index}`} className="flex flex-wrap items-center gap-3 px-4 py-3 sm:flex-nowrap">
+                          <span className="grid size-10 shrink-0 place-items-center rounded-full bg-emerald-100 font-black text-emerald-700">
+                            {student.rank}
+                          </span>
+                          <div className="min-w-0 flex-1">
+                            <p className="break-words font-bold">{studentDisplayName(student)}</p>
+                            <p className="text-xs text-muted-foreground">{classLabel(student.grade_name, student.class_name)}</p>
+                          </div>
+                          <div className="mr-[3.25rem] flex w-full items-center justify-between gap-3 sm:mr-0 sm:w-auto sm:flex-col sm:items-end">
+                            <p className="text-sm font-black text-emerald-700">
+                              المركز {student.rank} من {student.total_students ?? totalStudents}
+                            </p>
+                            <p className="text-xs text-muted-foreground">{student.points} نقطة</p>
+                          </div>
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                )}
+
+                {studentSearch.trim() && searchedStudents.length === 0 && (
+                  <div className="mt-3 rounded-lg border border-dashed bg-card px-4 py-5 text-center text-sm text-muted-foreground" aria-live="polite">
+                    لم يُعثر على طالب بهذا الاسم
+                  </div>
+                )}
+              </div>
+            </section>
+
             {/* منصة التتويج */}
             <section aria-label="المراكز الثلاثة الأولى">
               <h2 className="mb-5 flex items-center justify-center gap-2 text-xl font-black sm:text-2xl">
