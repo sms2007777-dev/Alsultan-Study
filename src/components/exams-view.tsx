@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { ClipboardPenLine, FileDown, Printer, RotateCcw, Save } from "lucide-react";
+import { BrainCircuit, ClipboardPenLine, FileDown, Printer, RotateCcw, Save, Sparkles } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -12,6 +12,7 @@ import { DataTable, Empty, Loading, Module, SearchField } from "@/components/sha
 import { getStudentsForClass } from "@/lib/school-data";
 import { sortByArabicName } from "@/lib/people-data";
 import { getExamForEntry, getExamOptions, getExamRecords, saveExamScores, updateExamScore, deleteExamScore, type ExamRecord } from "@/lib/exams-data";
+import { analyzeExamWithAI, type ExamAnalysisResult } from "@/lib/exam-analysis.functions";
 import { downloadOfficialReport, printOfficialReport } from "@/lib/official-pdf";
 
 const localDate = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; };
