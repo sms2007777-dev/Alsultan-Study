@@ -121,6 +121,17 @@ function ExamLog({ userId, canSeeAll }: { userId: string; canSeeAll: boolean }) 
     } catch (error) { toast.error((error as Error).message || "تعذر تعديل الدرجة"); }
     finally { setUpdating(false); }
   }
+  async function confirmDelete() {
+    if (!deleting) return;
+    setRemoving(true);
+    try {
+      await deleteExamScore({ scoreId: deleting.id, examId: deleting.examId });
+      await qc.invalidateQueries({ queryKey: ["exam-records"] });
+      for (const key of [["exam-entry"], ["badges-data"], ["motivation-board"], ["school-stars"], ["public-stars"], ["student-profile"]]) qc.invalidateQueries({ queryKey: key });
+      toast.success("تم حذف الدرجة وخصم نقاطها من سجل الطالب"); setDeleting(null);
+    } catch (error) { toast.error((error as Error).message || "تعذر حذف الدرجة"); }
+    finally { setRemoving(false); }
+  }
   if (query.isLoading) return <Loading />;
   return <div className="mt-4 space-y-5">
     <div className="grid gap-3 md:grid-cols-3 xl:grid-cols-7"><div><Label>من تاريخ</Label><Input className="mt-2" type="date" value={from} onChange={(e) => setFrom(e.target.value)} /></div><div><Label>إلى تاريخ</Label><Input className="mt-2" type="date" value={to} onChange={(e) => setTo(e.target.value)} /></div><div><Label>الصف</Label><Select value={grade} onValueChange={(v) => { setGrade(v); setClassId("all"); }}><SelectTrigger className="mt-2"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="all">كل الصفوف</SelectItem>{grades.map((item) => <SelectItem key={item} value={item}>{item}</SelectItem>)}</SelectContent></Select></div><div><Label>الفصل</Label><Select value={classId} onValueChange={setClassId}><SelectTrigger className="mt-2"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="all">كل الفصول</SelectItem>{classes.map(([id, name]) => <SelectItem key={id} value={id}>{name}</SelectItem>)}</SelectContent></Select></div><div><Label>المادة</Label><Select value={subjectId} onValueChange={setSubjectId}><SelectTrigger className="mt-2"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="all">كل المواد</SelectItem>{subjects.map(([id, name]) => <SelectItem key={id} value={id}>{name}</SelectItem>)}</SelectContent></Select></div><div><Label>اسم الاختبار</Label><SearchField className="mt-2" value={title} onChange={setTitle} placeholder="اسم الاختبار" /></div><div><Label>الطالب</Label><SearchField className="mt-2" value={student} onChange={setStudent} placeholder="الاسم أو الرقم" /></div></div>
