@@ -120,8 +120,9 @@ function escapeHtml(value: string | number | null | undefined) {
 
 function printPrimaryCertificates(students: StarStudent[]) {
   if (students.length === 0) return;
-  const printWindow = window.open("", "_blank", "noopener,noreferrer");
+  const printWindow = window.open("", "_blank");
   if (!printWindow) return;
+  printWindow.opener = null;
   const issuedOn = new Intl.DateTimeFormat("ar-SA", { dateStyle: "long" }).format(new Date());
   const certificates = students.slice(0, 10).map((student) => `
     <article class="certificate">
