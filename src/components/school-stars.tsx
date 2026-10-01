@@ -1,12 +1,13 @@
 import { useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { Award, Check, Copy, Sparkles, Star, Users } from "lucide-react";
+import { Award, Check, Copy, Printer, Sparkles, Star, Users } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Progress } from "@/components/ui/progress";
 import { DataTable, Empty, Loading, Module, SearchField } from "@/components/shared-ui";
 import { getBadgeData } from "@/lib/badges-data";
 import { logicalPeriodAbsences, type AttendanceAnalyticsRow } from "@/lib/attendance-analytics";
+import { printStarCertificates } from "@/lib/star-certificates";
 
 /** زر نسخ رابط شاشة العرض العامة /stars لمشاركتها مع أولياء الأمور */
 function CopyPublicStarsLink() {
@@ -33,7 +34,7 @@ function CopyPublicStarsLink() {
 }
 
 /** نجوم المدرسة: ترتيب الطلاب بمجموع نقاط السلوك الإيجابي + نقاط الشارات */
-export function SchoolStarsBoard() {
+export function SchoolStarsBoard({ canPrintCertificates = false }: { canPrintCertificates?: boolean }) {
   const query = useQuery({ queryKey: ["school-stars"], queryFn: getBadgeData, refetchInterval: 60000 });
   const [search, setSearch] = useState("");
 
@@ -56,8 +57,10 @@ export function SchoolStarsBoard() {
       const violationDeducted = deductOn ? (data.violations ?? []).filter((v) => v.student_id === s.id).reduce((sum, v) => sum + (v.deduction_points ?? 0), 0) : 0;
       const absenceDeducted = deductOn ? periodAbsences.filter((a) => a.student_id === s.id).reduce((sum, a) => sum + ((a.deduction_points ?? 0) || 1), 0) : 0;
       const deducted = violationDeducted + absenceDeducted;
+      const studentClass = data.classes.find((item) => item.id === s.class_id);
+      const gradeName = studentClass?.grades?.name ?? "";
       return {
-        id: s.id, name: s.full_name, className: className(s.class_id),
+        id: s.id, name: s.full_name, className: className(s.class_id), gradeName,
         behavior, badgePoints, examPoints, badges: awards.length, deducted, total: behavior + badgePoints + examPoints - deducted,
       };
     }).filter((r) => r.total > 0).sort((a, b) => b.total - a.total || b.badges - a.badges);
@@ -75,8 +78,24 @@ export function SchoolStarsBoard() {
 
   const term = search.trim();
   const filtered = term ? stats.rows.filter((r) => r.name.includes(term) || r.className.includes(term)) : stats.rows;
+  const certificateRows = (gradeWords: string[]) => stats.rows
+    .filter((row) => gradeWords.some((grade) => row.gradeName.includes(grade)))
+    .slice(0, 10)
+    .map((row, index) => ({ name: row.name, className: row.className, points: row.total, rank: index + 1 }));
+  const primaryCertificates = certificateRows(["الأول", "الثاني", "الثالث"]);
+  const upperCertificates = certificateRows(["الرابع", "الخامس", "السادس"]);
 
-  return <Module title="نجوم المدرسة" subtitle="ترتيب الطلاب بمجموع نقاط السلوك الإيجابي والشارات والاختبارات" actions={<CopyPublicStarsLink />}>
+  const actions = <>
+    <CopyPublicStarsLink />
+    {canPrintCertificates && primaryCertificates.length > 0 && <Button type="button" variant="outline" size="sm" onClick={() => printStarCertificates(primaryCertificates, "نجوم الصفوف الأولية")}>
+      <Printer className="size-4" /> شهادات أول 10 في الصفوف الأولية
+    </Button>}
+    {canPrintCertificates && upperCertificates.length > 0 && <Button type="button" variant="outline" size="sm" onClick={() => printStarCertificates(upperCertificates, "نجوم الصفوف العليا")}>
+      <Printer className="size-4" /> شهادات أول 10 في الصفوف العليا
+    </Button>}
+  </>;
+
+  return <Module title="نجوم المدرسة" subtitle="ترتيب الطلاب بمجموع نقاط السلوك الإيجابي والشارات والاختبارات" actions={actions}>
     <div className="space-y-6">
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         {([["إجمالي النقاط", stats.totalPoints, Sparkles], ["عدد النجوم", stats.stars, Star], ["الشارات الممنوحة", stats.totalBadges, Award], ["الطلاب المسجلون", query.data?.students.length ?? 0, Users]] as const).map(([label, value, Icon]) => (
