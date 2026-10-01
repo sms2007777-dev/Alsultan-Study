@@ -132,7 +132,7 @@ export async function buildOfficialReport(options: OfficialReportOptions) {
       doc.text("التوقيع: ..............................", centerX, top + 20, { align: "center" });
     };
     column(columnCenter.rightSide, "وكيل المدرسة", letterhead.vicePrincipalName);
-    column(columnCenter.leftSide, "مدير المنصة", letterhead.principalName);
+    column(columnCenter.leftSide, "مدير المدرسة", letterhead.principalName);
   }
 
   const pages = doc.getNumberOfPages();
