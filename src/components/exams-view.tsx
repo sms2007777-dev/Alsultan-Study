@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { BrainCircuit, ClipboardPenLine, FileDown, Printer, RotateCcw, Save, Sparkles } from "lucide-react";
+import { BrainCircuit, ClipboardPenLine, FileDown, Printer, RotateCcw, Save, Sparkles, Trash2 } from "lucide-react";
+import { printExamAnalysis } from "@/lib/exam-analysis-print";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -11,7 +12,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { DataTable, Empty, Loading, Module, SearchField } from "@/components/shared-ui";
 import { getStudentsForClass } from "@/lib/school-data";
 import { sortByArabicName } from "@/lib/people-data";
-import { getExamForEntry, getExamOptions, getExamRecords, saveExamScores, updateExamScore, deleteExamScore, type ExamRecord } from "@/lib/exams-data";
+import { getExamForEntry, getExamOptions, getExamRecords, saveExamScores, updateExamScore, deleteExamScore, deleteExamScores, type ExamRecord } from "@/lib/exams-data";
 import { analyzeExamWithAI, type ExamAnalysisResult } from "@/lib/exam-analysis.functions";
 import { downloadOfficialReport, printOfficialReport } from "@/lib/official-pdf";
 
@@ -101,12 +102,16 @@ function ExamLog({ userId, canSeeAll }: { userId: string; canSeeAll: boolean }) 
   const [grade, setGrade] = useState("all"); const [classId, setClassId] = useState("all"); const [subjectId, setSubjectId] = useState("all"); const [title, setTitle] = useState(""); const [student, setStudent] = useState("");
   const [editing, setEditing] = useState<ExamRecord | null>(null); const [editScore, setEditScore] = useState(1); const [updating, setUpdating] = useState(false);
   const [deleting, setDeleting] = useState<ExamRecord | null>(null); const [removing, setRemoving] = useState(false);
+  const [selectedIds, setSelectedIds] = useState<string[]>([]); const [bulkTarget, setBulkTarget] = useState<ExamRecord[] | null>(null);
   const query = useQuery({ queryKey: ["exam-records", userId, canSeeAll, from, to], queryFn: () => getExamRecords({ teacherId: userId, all: canSeeAll, from, to }) });
   const all = query.data ?? [];
   const grades = [...new Set(all.map((row) => row.gradeName))];
   const classes = [...new Map(all.filter((row) => grade === "all" || row.gradeName === grade).map((row) => [row.classId, row.className])).entries()];
   const subjects = [...new Map(all.map((row) => [row.subjectId, row.subjectName])).entries()];
   const rows = useMemo(() => all.filter((row) => (grade === "all" || row.gradeName === grade) && (classId === "all" || row.classId === classId) && (subjectId === "all" || row.subjectId === subjectId) && (!title.trim() || row.title.includes(title.trim())) && (!student.trim() || row.studentName.includes(student.trim()) || row.studentNumber.includes(student.trim()))), [all, grade, classId, subjectId, title, student]);
+  const shown = rows.slice(0, 500);
+  const allShownSelected = shown.length > 0 && shown.every((r) => selectedIds.includes(r.id));
+  useEffect(() => { setSelectedIds((prev) => prev.filter((id) => rows.some((r) => r.id === id))); }, [rows]);
   const headers = ["التاريخ", "المادة", "الاختبار", "الطالب", "رقم الطالب", "الصف", "الفصل", "الدرجة", "النقاط من 20", "المعلم", "وقت الإدخال", "آخر تعديل", "إجراءات"];
   const exportRow = (row: ExamRecord): (string | number | ReactNode)[] => [row.date, row.subjectName, row.title, row.studentName, row.studentNumber, row.gradeName, row.className, `${row.score} من ${row.maxScore}`, row.points, row.teacherName, new Date(row.createdAt).toLocaleString("ar-SA"), new Date(row.updatedAt).toLocaleString("ar-SA"), <div key={row.id} className="flex gap-1"><Button size="sm" variant="outline" onClick={() => { setEditing(row); setEditScore(row.score); }}>تعديل</Button><Button size="sm" variant="destructive" onClick={() => setDeleting(row)}>حذف</Button></div>];
   const reportRows = (row: ExamRecord): (string | number)[] => [row.date, row.subjectName, row.title, row.studentName, row.studentNumber, row.gradeName, row.className, row.score, row.points, row.teacherName, new Date(row.createdAt).toLocaleString("ar-SA"), new Date(row.updatedAt).toLocaleString("ar-SA")];
@@ -132,6 +137,17 @@ function ExamLog({ userId, canSeeAll }: { userId: string; canSeeAll: boolean }) 
       for (const key of [["exam-entry"], ["badges-data"], ["motivation-board"], ["school-stars"], ["public-stars"], ["student-profile"]]) qc.invalidateQueries({ queryKey: key });
       toast.success("تم حذف الدرجة وخصم نقاطها من سجل الطالب"); setDeleting(null);
     } catch (error) { toast.error((error as Error).message || "تعذر حذف الدرجة"); }
+    finally { setRemoving(false); }
+  }
+  async function confirmBulkDelete() {
+    if (!bulkTarget?.length) return;
+    setRemoving(true);
+    try {
+      await deleteExamScores(bulkTarget.map((r) => ({ scoreId: r.id, examId: r.examId })));
+      await qc.invalidateQueries({ queryKey: ["exam-records"] });
+      for (const key of [["exam-entry"], ["badges-data"], ["motivation-board"], ["school-stars"], ["public-stars"], ["student-profile"]]) qc.invalidateQueries({ queryKey: key });
+      toast.success(`تم حذف ${bulkTarget.length} درجة وخصم نقاطها`); setBulkTarget(null); setSelectedIds([]);
+    } catch (error) { toast.error((error as Error).message || "تعذر الحذف"); }
     finally { setRemoving(false); }
   }
   if (query.isLoading) return <Loading />;
@@ -190,6 +206,7 @@ function ExamAnalysis({ userId, canSeeAll }: { userId: string; canSeeAll: boolea
     </div>
     {error && <Empty title="تعذر إكمال التحليل" subtitle={error} />}
     {result && <div className="space-y-5">
+      {selected && <div className="flex justify-end"><Button variant="outline" onClick={() => printExamAnalysis(selected, result).catch((e) => toast.error((e as Error).message))}><Printer /> طباعة التحليل</Button></div>}
       <div className="rounded-lg border bg-card p-4"><h3 className="mb-2 flex items-center gap-2 font-black"><Sparkles /> خلاصة التحليل</h3><p className="text-sm leading-7">{result.summary}</p></div>
       {(result.strengths.length > 0 || result.weaknesses.length > 0) && <div className="grid gap-3 md:grid-cols-2">
         {result.strengths.length > 0 && <div className="rounded-lg border bg-card p-4"><h3 className="mb-2 font-black text-emerald-700 dark:text-emerald-400">نقاط القوة</h3><ul className="list-disc space-y-1 pe-5 text-sm">{result.strengths.map((item, index) => <li key={index}>{item}</li>)}</ul></div>}
