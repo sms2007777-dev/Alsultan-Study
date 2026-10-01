@@ -40,7 +40,7 @@ export function TeacherActivityPanel({ embedded = false }: { embedded?: boolean 
     const scoped = month === "all" ? source : source.map((row) => {
       const m = row.monthly.find((x) => x.month === month);
       return { ...row, attendance: m?.attendance ?? 0, lateness: m?.lateness ?? 0, permits: m?.permits ?? 0, positives: m?.positives ?? 0, participation: m?.participation ?? 0, violations: m?.violations ?? 0, cases: m?.cases ?? 0, casesDone: m?.followUps ?? 0, total: m?.total ?? 0 };
-    }).filter((row) => row.total > 0);
+    }).filter((row) => row.total > 0 || row.violations > 0 || row.cases > 0 || row.casesDone > 0);
     const grand = scoped.reduce((sum, r) => sum + r.total, 0) || 1;
     return scoped
       .map((row) => ({ ...row, share: Math.round((row.total / grand) * 1000) / 10 }))
