@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { ClipboardPenLine, FileDown, Printer, RotateCcw, Save } from "lucide-react";
 import { toast } from "sonner";
@@ -105,7 +105,7 @@ function ExamLog({ userId, canSeeAll }: { userId: string; canSeeAll: boolean }) 
   const subjects = [...new Map(all.map((row) => [row.subjectId, row.subjectName])).entries()];
   const rows = useMemo(() => all.filter((row) => (grade === "all" || row.gradeName === grade) && (classId === "all" || row.classId === classId) && (subjectId === "all" || row.subjectId === subjectId) && (!title.trim() || row.title.includes(title.trim())) && (!student.trim() || row.studentName.includes(student.trim()) || row.studentNumber.includes(student.trim()))), [all, grade, classId, subjectId, title, student]);
   const headers = ["التاريخ", "المادة", "الاختبار", "الطالب", "رقم الطالب", "الصف", "الفصل", "الدرجة", "النقاط من 20", "المعلم", "وقت الإدخال", "آخر تعديل", "تعديل"];
-  const exportRow = (row: ExamRecord): (string | number | React.ReactNode)[] => [row.date, row.subjectName, row.title, row.studentName, row.studentNumber, row.gradeName, row.className, `${row.score} من ${row.maxScore}`, row.points, row.teacherName, new Date(row.createdAt).toLocaleString("ar-SA"), new Date(row.updatedAt).toLocaleString("ar-SA"), <Button key={row.id} size="sm" variant="outline" onClick={() => { setEditing(row); setEditScore(row.score); }}>تعديل</Button>];
+  const exportRow = (row: ExamRecord): (string | number | ReactNode)[] => [row.date, row.subjectName, row.title, row.studentName, row.studentNumber, row.gradeName, row.className, `${row.score} من ${row.maxScore}`, row.points, row.teacherName, new Date(row.createdAt).toLocaleString("ar-SA"), new Date(row.updatedAt).toLocaleString("ar-SA"), <Button key={row.id} size="sm" variant="outline" onClick={() => { setEditing(row); setEditScore(row.score); }}>تعديل</Button>];
   const reportRows = (row: ExamRecord): (string | number)[] => [row.date, row.subjectName, row.title, row.studentName, row.studentNumber, row.gradeName, row.className, `${row.score} من ${row.maxScore}`, row.points, row.teacherName, new Date(row.createdAt).toLocaleString("ar-SA"), new Date(row.updatedAt).toLocaleString("ar-SA")];
   const avg = rows.length ? (rows.reduce((sum, row) => sum + row.points, 0) / rows.length).toFixed(1) : "—";
   const report = { title: "تقرير درجات الاختبارات", subtitle: `${from} إلى ${to}`, headers: headers.slice(0, -1), rows: rows.map(reportRows), summary: [`عدد الدرجات: ${rows.length}`, `عدد الطلاب: ${new Set(rows.map((row) => row.studentId)).size}`, `متوسط النقاط: ${avg} من 20`, `أعلى نقاط: ${rows.length ? `${Math.max(...rows.map((row) => row.points))} من 20` : "—"}`, `أدنى نقاط: ${rows.length ? `${Math.min(...rows.map((row) => row.points))} من 20` : "—"}`], orientation: "landscape" as const };
