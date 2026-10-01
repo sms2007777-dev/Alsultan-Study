@@ -1,8 +1,9 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { ClipboardPenLine, FileDown, Printer, RotateCcw, Save } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
+import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -10,12 +11,10 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { DataTable, Empty, Loading, Module, SearchField } from "@/components/shared-ui";
 import { getStudentsForClass } from "@/lib/school-data";
 import { sortByArabicName } from "@/lib/people-data";
-import { getExamForEntry, getExamOptions, getExamRecords, saveExamScores, type ExamRecord } from "@/lib/exams-data";
+import { getExamForEntry, getExamOptions, getExamRecords, saveExamScores, updateExamScore, type ExamRecord } from "@/lib/exams-data";
 import { downloadOfficialReport, printOfficialReport } from "@/lib/official-pdf";
 
 const localDate = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; };
-const scoreOptions = Array.from({ length: 20 }, (_, index) => index + 1);
-
 export function ExamsView({ userId, schoolId, canSeeAll }: { userId?: string; schoolId?: string | null; canSeeAll: boolean }) {
   if (!userId || !schoolId) return <Loading />;
   return <Module title="الاختبارات" subtitle="رصد درجات الاختبارات من 20 وربطها مباشرة بنقاط الطلاب">
@@ -30,7 +29,7 @@ export function ExamsView({ userId, schoolId, canSeeAll }: { userId?: string; sc
 function RecordExam({ userId, schoolId, canSeeAll }: { userId: string; schoolId: string; canSeeAll: boolean }) {
   const qc = useQueryClient();
   const [grade, setGrade] = useState(""); const [classId, setClassId] = useState(""); const [subjectId, setSubjectId] = useState("");
-  const [title, setTitle] = useState(""); const [date, setDate] = useState(localDate()); const [search, setSearch] = useState("");
+  const [title, setTitle] = useState(""); const [date, setDate] = useState(localDate()); const [maxScore, setMaxScore] = useState<10 | 15 | 20>(20); const [search, setSearch] = useState("");
   const [scores, setScores] = useState<Record<string, number | null>>({}); const [saving, setSaving] = useState(false);
   const optionsQuery = useQuery({ queryKey: ["exam-options", userId, canSeeAll], queryFn: () => getExamOptions(userId, canSeeAll) });
   const options = optionsQuery.data ?? [];
@@ -40,7 +39,7 @@ function RecordExam({ userId, schoolId, canSeeAll }: { userId: string; schoolId:
   const studentsQuery = useQuery({ queryKey: ["exam-students", classId], queryFn: () => getStudentsForClass(classId), enabled: Boolean(classId) });
   const existing = useQuery({ queryKey: ["exam-entry", userId, subjectId, classId, title.trim(), date], queryFn: () => getExamForEntry({ teacherId: userId, subjectId, classId, title: title.trim(), date }), enabled: Boolean(subjectId && classId && title.trim() && date) });
   const students = useMemo(() => sortByArabicName(studentsQuery.data ?? []), [studentsQuery.data]);
-  useEffect(() => { const values: Record<string, number | null> = {}; for (const row of existing.data?.scores ?? []) values[row.student_id] = row.score; setScores(values); }, [existing.data]);
+  useEffect(() => { const values: Record<string, number | null> = {}; for (const row of existing.data?.scores ?? []) values[row.student_id] = row.score; setScores(values); if (existing.data?.maxScore && [10, 15, 20].includes(existing.data.maxScore)) setMaxScore(existing.data.maxScore as 10 | 15 | 20); }, [existing.data]);
   const filtered = useMemo(() => students.filter((student) => !search.trim() || student.full_name.includes(search.trim()) || student.student_number.includes(search.trim())), [students, search]);
   const recorded = Object.values(scores).filter((score) => score !== null && score !== undefined);
   const ready = Boolean(classId && subjectId && title.trim() && date);
@@ -55,9 +54,9 @@ function RecordExam({ userId, schoolId, canSeeAll }: { userId: string; schoolId:
     printOfficialReport({
       title: `درجات ${title.trim()}`,
       subtitle: `${selectedSubject?.[1] ?? "—"} — ${grade} / ${selectedClass?.name ?? "—"} — ${date}`,
-      headers: ["م", "اسم الطالب", "رقم الطالب", "الدرجة"],
-      rows: rows.map((student, index) => [index + 1, student.full_name, student.student_number, `${scores[student.id]} من 20`]),
-      summary: [`عدد الطلاب المرصودة درجاتهم: ${rows.length}`, `متوسط الدرجات: ${average} من 20`],
+      headers: ["م", "اسم الطالب", "رقم الطالب", "الدرجة", "النقاط"],
+      rows: rows.map((student, index) => [index + 1, student.full_name, student.student_number, `${scores[student.id]} من ${maxScore}`, `${Math.round(((scores[student.id] ?? 0) * 20) / maxScore)} من 20`]),
+      summary: [`عدد الطلاب المرصودة درجاتهم: ${rows.length}`, `متوسط الدرجات: ${average} من ${maxScore}`],
       orientation: "portrait",
     });
   }
@@ -67,7 +66,7 @@ function RecordExam({ userId, schoolId, canSeeAll }: { userId: string; schoolId:
     if (!recorded.length) { toast.error("ارصد درجة طالب واحد على الأقل"); return; }
     setSaving(true);
     try {
-      const result = await saveExamScores({ schoolId, teacherId: userId, subjectId, classId, title, date, entries: students.map((student) => ({ studentId: student.id, score: scores[student.id] ?? null })) });
+      const result = await saveExamScores({ schoolId, teacherId: userId, subjectId, classId, title, date, maxScore, entries: students.map((student) => ({ studentId: student.id, score: scores[student.id] ?? null })) });
       toast.success(`تم حفظ ${result.count} درجة وربطها بالنقاط`);
       for (const key of [["exam-entry"], ["exam-records"], ["badges-data"], ["motivation-board"], ["school-stars"], ["public-stars"], ["student-profile"]]) qc.invalidateQueries({ queryKey: key });
     } catch (error) { toast.error((error as Error).message || "تعذر حفظ الدرجات"); }
@@ -77,40 +76,56 @@ function RecordExam({ userId, schoolId, canSeeAll }: { userId: string; schoolId:
   if (optionsQuery.isLoading) return <Loading />;
   if (!options.length) return <Empty title="لا توجد مواد وفصول مسندة" subtitle="يجب إسناد المادة والفصل للمعلم قبل رصد الاختبارات." />;
   return <div className="mt-4 space-y-5">
-    <div className="grid gap-3 md:grid-cols-3 xl:grid-cols-5">
+    <div className="grid gap-3 md:grid-cols-3 xl:grid-cols-6">
       <div><Label>الصف</Label><Select value={grade} onValueChange={(value) => { setGrade(value); setClassId(""); setSubjectId(""); }}><SelectTrigger className="mt-2"><SelectValue placeholder="اختر الصف" /></SelectTrigger><SelectContent>{grades.map((item) => <SelectItem key={item} value={item}>{item}</SelectItem>)}</SelectContent></Select></div>
       <div><Label>الفصل</Label><Select value={classId} onValueChange={(value) => { setClassId(value); setSubjectId(""); }}><SelectTrigger className="mt-2"><SelectValue placeholder="اختر الفصل" /></SelectTrigger><SelectContent>{classOptions.map((item) => <SelectItem key={item.id} value={item.id}>{item.name}</SelectItem>)}</SelectContent></Select></div>
       <div><Label>المادة</Label><Select value={subjectId} onValueChange={setSubjectId}><SelectTrigger className="mt-2"><SelectValue placeholder="اختر المادة" /></SelectTrigger><SelectContent>{subjectOptions.map(([id, name]) => <SelectItem key={id} value={id}>{name}</SelectItem>)}</SelectContent></Select></div>
       <div><Label>اسم الاختبار</Label><Input className="mt-2" value={title} onChange={(event) => setTitle(event.target.value)} placeholder="مثال: اختبار الوحدة الأولى" maxLength={160} /></div>
+      <div><Label>الدرجة العظمى</Label><Select value={String(maxScore)} onValueChange={(value) => { const next = Number(value) as 10 | 15 | 20; setMaxScore(next); setScores((previous) => Object.fromEntries(Object.entries(previous).map(([id, score]) => [id, score !== null && score > next ? next : score]))); }}><SelectTrigger className="mt-2"><SelectValue /></SelectTrigger><SelectContent>{[10, 15, 20].map((value) => <SelectItem key={value} value={String(value)}>{value} درجات</SelectItem>)}</SelectContent></Select></div>
       <div><Label>تاريخ الاختبار</Label><Input className="mt-2" type="date" value={date} onChange={(event) => setDate(event.target.value)} /></div>
     </div>
     {!classId ? <Empty title="اختر الصف ثم الفصل" subtitle="بعدها اختر المادة واكتب اسم الاختبار لتظهر قائمة الطلاب." /> : <>
-      <div className="flex flex-wrap items-end gap-2"><SearchField className="min-w-52 flex-1" value={search} onChange={setSearch} placeholder="ابحث باسم الطالب أو رقمه" /><Button variant="outline" onClick={() => setScores(Object.fromEntries(students.map((student) => [student.id, 20])))}><ClipboardPenLine /> إعطاء الجميع 20 من 20</Button><Button variant="ghost" onClick={() => setScores({})}><RotateCcw /> مسح الدرجات</Button><Button onClick={save} disabled={saving}><Save /> {saving ? "جارٍ الحفظ…" : "حفظ الدرجات"}</Button><Button variant="outline" onClick={printCurrentScores} disabled={saving}><Printer /> طباعة</Button></div>
+      <div className="flex flex-wrap items-end gap-2"><SearchField className="min-w-52 flex-1" value={search} onChange={setSearch} placeholder="ابحث باسم الطالب أو رقمه" /><Button variant="outline" onClick={() => setScores(Object.fromEntries(students.map((student) => [student.id, maxScore])))}><ClipboardPenLine /> إعطاء الجميع {maxScore} من {maxScore}</Button><Button variant="ghost" onClick={() => setScores({})}><RotateCcw /> مسح الدرجات</Button><Button onClick={save} disabled={saving}><Save /> {saving ? "جارٍ الحفظ…" : "حفظ الدرجات"}</Button><Button variant="outline" onClick={printCurrentScores} disabled={saving}><Printer /> طباعة</Button></div>
       <div className="grid grid-cols-2 gap-3 md:grid-cols-4">{[["عدد الطلاب", students.length], ["تم الرصد", recorded.length], ["المتبقي", students.length - recorded.length], ["متوسط الدرجات", recorded.length ? (recorded.reduce((sum, score) => sum + score, 0) / recorded.length).toFixed(1) : "—"]].map(([label, value]) => <div key={label} className="rounded-lg border bg-card p-3 text-center"><p className="text-xs text-muted-foreground">{label}</p><p className="mt-1 text-xl font-black">{value}</p></div>)}</div>
-      <div className="space-y-2">{filtered.map((student, index) => <div key={student.id} className="flex items-center gap-3 rounded-lg border bg-card p-3"><span className="grid size-8 shrink-0 place-items-center rounded-md bg-muted text-sm font-bold">{index + 1}</span><div className="min-w-0 flex-1"><p className="truncate font-semibold">{student.full_name}</p><p className="text-xs text-muted-foreground">{student.student_number}</p></div><Select value={scores[student.id]?.toString() ?? "none"} onValueChange={(value) => setScores((previous) => ({ ...previous, [student.id]: value === "none" ? null : Number(value) }))}><SelectTrigger className="w-32 font-black"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="none">—</SelectItem>{scoreOptions.map((score) => <SelectItem key={score} value={String(score)}>{score} من 20</SelectItem>)}</SelectContent></Select></div>)}</div>
+      <div className="space-y-2">{filtered.map((student, index) => <div key={student.id} className="flex items-center gap-3 rounded-lg border bg-card p-3"><span className="grid size-8 shrink-0 place-items-center rounded-md bg-muted text-sm font-bold">{index + 1}</span><div className="min-w-0 flex-1"><p className="truncate font-semibold">{student.full_name}</p><p className="text-xs text-muted-foreground">{student.student_number}</p></div><Select value={scores[student.id]?.toString() ?? "none"} onValueChange={(value) => setScores((previous) => ({ ...previous, [student.id]: value === "none" ? null : Number(value) }))}><SelectTrigger className="w-32 font-black"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="none">—</SelectItem>{Array.from({ length: maxScore }, (_, score) => score + 1).map((score) => <SelectItem key={score} value={String(score)}>{score} من {maxScore}</SelectItem>)}</SelectContent></Select></div>)}</div>
       <div className="flex gap-2"><Button className="flex-1" size="lg" onClick={save} disabled={saving}><Save /> {saving ? "جارٍ الحفظ…" : "حفظ درجات الاختبار وإضافة النقاط"}</Button><Button size="lg" variant="outline" onClick={printCurrentScores} disabled={saving}><Printer /> طباعة</Button></div>
     </>}
   </div>;
 }
 
 function ExamLog({ userId, canSeeAll }: { userId: string; canSeeAll: boolean }) {
+  const qc = useQueryClient();
   const [from, setFrom] = useState(localDate().slice(0, 8) + "01"); const [to, setTo] = useState(localDate());
   const [grade, setGrade] = useState("all"); const [classId, setClassId] = useState("all"); const [subjectId, setSubjectId] = useState("all"); const [title, setTitle] = useState(""); const [student, setStudent] = useState("");
+  const [editing, setEditing] = useState<ExamRecord | null>(null); const [editScore, setEditScore] = useState(1); const [updating, setUpdating] = useState(false);
   const query = useQuery({ queryKey: ["exam-records", userId, canSeeAll, from, to], queryFn: () => getExamRecords({ teacherId: userId, all: canSeeAll, from, to }) });
   const all = query.data ?? [];
   const grades = [...new Set(all.map((row) => row.gradeName))];
   const classes = [...new Map(all.filter((row) => grade === "all" || row.gradeName === grade).map((row) => [row.classId, row.className])).entries()];
   const subjects = [...new Map(all.map((row) => [row.subjectId, row.subjectName])).entries()];
   const rows = useMemo(() => all.filter((row) => (grade === "all" || row.gradeName === grade) && (classId === "all" || row.classId === classId) && (subjectId === "all" || row.subjectId === subjectId) && (!title.trim() || row.title.includes(title.trim())) && (!student.trim() || row.studentName.includes(student.trim()) || row.studentNumber.includes(student.trim()))), [all, grade, classId, subjectId, title, student]);
-  const headers = ["التاريخ", "المادة", "الاختبار", "الطالب", "رقم الطالب", "الصف", "الفصل", "الدرجة", "النقاط", "المعلم", "وقت الإدخال", "آخر تعديل"];
-  const exportRow = (row: ExamRecord): (string | number)[] => [row.date, row.subjectName, row.title, row.studentName, row.studentNumber, row.gradeName, row.className, `${row.score} من 20`, row.score, row.teacherName, new Date(row.createdAt).toLocaleString("ar-SA"), new Date(row.updatedAt).toLocaleString("ar-SA")];
-  const avg = rows.length ? (rows.reduce((sum, row) => sum + row.score, 0) / rows.length).toFixed(1) : "—";
-  const report = { title: "تقرير درجات الاختبارات", subtitle: `${from} إلى ${to}`, headers, rows: rows.map(exportRow), summary: [`عدد الدرجات: ${rows.length}`, `عدد الطلاب: ${new Set(rows.map((row) => row.studentId)).size}`, `المتوسط: ${avg} من 20`, `أعلى درجة: ${rows.length ? `${Math.max(...rows.map((row) => row.score))} من 20` : "—"}`, `أدنى درجة: ${rows.length ? `${Math.min(...rows.map((row) => row.score))} من 20` : "—"}`], orientation: "landscape" as const };
+  const headers = ["التاريخ", "المادة", "الاختبار", "الطالب", "رقم الطالب", "الصف", "الفصل", "الدرجة", "النقاط من 20", "المعلم", "وقت الإدخال", "آخر تعديل", "تعديل"];
+  const exportRow = (row: ExamRecord): (string | number | ReactNode)[] => [row.date, row.subjectName, row.title, row.studentName, row.studentNumber, row.gradeName, row.className, `${row.score} من ${row.maxScore}`, row.points, row.teacherName, new Date(row.createdAt).toLocaleString("ar-SA"), new Date(row.updatedAt).toLocaleString("ar-SA"), <Button key={row.id} size="sm" variant="outline" onClick={() => { setEditing(row); setEditScore(row.score); }}>تعديل</Button>];
+  const reportRows = (row: ExamRecord): (string | number)[] => [row.date, row.subjectName, row.title, row.studentName, row.studentNumber, row.gradeName, row.className, `${row.score} من ${row.maxScore}`, row.points, row.teacherName, new Date(row.createdAt).toLocaleString("ar-SA"), new Date(row.updatedAt).toLocaleString("ar-SA")];
+  const avg = rows.length ? (rows.reduce((sum, row) => sum + row.points, 0) / rows.length).toFixed(1) : "—";
+  const report = { title: "تقرير درجات الاختبارات", subtitle: `${from} إلى ${to}`, headers: headers.slice(0, -1), rows: rows.map(reportRows), summary: [`عدد الدرجات: ${rows.length}`, `عدد الطلاب: ${new Set(rows.map((row) => row.studentId)).size}`, `متوسط النقاط: ${avg} من 20`, `أعلى نقاط: ${rows.length ? `${Math.max(...rows.map((row) => row.points))} من 20` : "—"}`, `أدنى نقاط: ${rows.length ? `${Math.min(...rows.map((row) => row.points))} من 20` : "—"}`], orientation: "landscape" as const };
+  async function saveEdit() {
+    if (!editing) return;
+    setUpdating(true);
+    try {
+      await updateExamScore({ scoreId: editing.id, score: editScore, maxScore: editing.maxScore, userId });
+      await qc.invalidateQueries({ queryKey: ["exam-records"] });
+      for (const key of [["exam-entry"], ["badges-data"], ["motivation-board"], ["school-stars"], ["public-stars"], ["student-profile"]]) qc.invalidateQueries({ queryKey: key });
+      toast.success("تم تعديل الدرجة وتحديث النقاط"); setEditing(null);
+    } catch (error) { toast.error((error as Error).message || "تعذر تعديل الدرجة"); }
+    finally { setUpdating(false); }
+  }
   if (query.isLoading) return <Loading />;
   return <div className="mt-4 space-y-5">
     <div className="grid gap-3 md:grid-cols-3 xl:grid-cols-7"><div><Label>من تاريخ</Label><Input className="mt-2" type="date" value={from} onChange={(e) => setFrom(e.target.value)} /></div><div><Label>إلى تاريخ</Label><Input className="mt-2" type="date" value={to} onChange={(e) => setTo(e.target.value)} /></div><div><Label>الصف</Label><Select value={grade} onValueChange={(v) => { setGrade(v); setClassId("all"); }}><SelectTrigger className="mt-2"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="all">كل الصفوف</SelectItem>{grades.map((item) => <SelectItem key={item} value={item}>{item}</SelectItem>)}</SelectContent></Select></div><div><Label>الفصل</Label><Select value={classId} onValueChange={setClassId}><SelectTrigger className="mt-2"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="all">كل الفصول</SelectItem>{classes.map(([id, name]) => <SelectItem key={id} value={id}>{name}</SelectItem>)}</SelectContent></Select></div><div><Label>المادة</Label><Select value={subjectId} onValueChange={setSubjectId}><SelectTrigger className="mt-2"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="all">كل المواد</SelectItem>{subjects.map(([id, name]) => <SelectItem key={id} value={id}>{name}</SelectItem>)}</SelectContent></Select></div><div><Label>اسم الاختبار</Label><SearchField className="mt-2" value={title} onChange={setTitle} placeholder="اسم الاختبار" /></div><div><Label>الطالب</Label><SearchField className="mt-2" value={student} onChange={setStudent} placeholder="الاسم أو الرقم" /></div></div>
     <div className="flex flex-wrap gap-2"><Button variant="outline" onClick={() => rows.length ? downloadOfficialReport(report) : toast.error("لا توجد نتائج للطباعة")}><FileDown /> تنزيل PDF</Button><Button variant="outline" onClick={() => rows.length ? printOfficialReport(report) : toast.error("لا توجد نتائج للطباعة")}><Printer /> طباعة منظمة</Button><Button variant="ghost" onClick={() => { setGrade("all"); setClassId("all"); setSubjectId("all"); setTitle(""); setStudent(""); setFrom(localDate().slice(0, 8) + "01"); setTo(localDate()); }}><RotateCcw /> مسح الفلاتر</Button></div>
-    <div className="grid grid-cols-2 gap-3 md:grid-cols-4">{[["عدد الدرجات", rows.length], ["عدد الطلاب", new Set(rows.map((row) => row.studentId)).size], ["متوسط الدرجة", avg], ["إجمالي النقاط", rows.reduce((sum, row) => sum + row.score, 0)]].map(([label, value]) => <div key={label} className="rounded-lg border bg-card p-3 text-center"><p className="text-xs text-muted-foreground">{label}</p><p className="mt-1 text-xl font-black">{value}</p></div>)}</div>
+    <div className="grid grid-cols-2 gap-3 md:grid-cols-4">{[["عدد الدرجات", rows.length], ["عدد الطلاب", new Set(rows.map((row) => row.studentId)).size], ["متوسط النقاط من 20", avg], ["إجمالي النقاط", rows.reduce((sum, row) => sum + row.points, 0)]].map(([label, value]) => <div key={label} className="rounded-lg border bg-card p-3 text-center"><p className="text-xs text-muted-foreground">{label}</p><p className="mt-1 text-xl font-black">{value}</p></div>)}</div>
     {!rows.length ? <Empty title="لا توجد درجات مطابقة" subtitle="غيّر عوامل التصفية أو ابدأ برصد اختبار جديد." /> : <DataTable headers={headers} rows={rows.slice(0, 500).map(exportRow)} />}
+    <Dialog open={Boolean(editing)} onOpenChange={(open) => { if (!open) setEditing(null); }}><DialogContent dir="rtl"><DialogHeader><DialogTitle>تعديل درجة {editing?.studentName}</DialogTitle></DialogHeader>{editing && <div className="space-y-3"><p className="text-sm text-muted-foreground">{editing.title} — الدرجة من {editing.maxScore}</p><Label>الدرجة الجديدة</Label><Select value={String(editScore)} onValueChange={(value) => setEditScore(Number(value))}><SelectTrigger><SelectValue /></SelectTrigger><SelectContent>{Array.from({ length: editing.maxScore }, (_, score) => score + 1).map((score) => <SelectItem key={score} value={String(score)}>{score} من {editing.maxScore}</SelectItem>)}</SelectContent></Select></div>}<DialogFooter><Button variant="outline" onClick={() => setEditing(null)}>إلغاء</Button><Button onClick={saveEdit} disabled={updating}><Save />{updating ? "جارٍ الحفظ…" : "حفظ التعديل"}</Button></DialogFooter></DialogContent></Dialog>
   </div>;
 }

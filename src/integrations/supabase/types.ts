@@ -968,6 +968,7 @@ export type Database = {
           created_at: string
           exam_id: string
           id: string
+          points: number
           recorded_by: string
           score: number
           student_id: string
@@ -978,6 +979,7 @@ export type Database = {
           created_at?: string
           exam_id: string
           id?: string
+          points?: number
           recorded_by: string
           score: number
           student_id: string
@@ -988,6 +990,7 @@ export type Database = {
           created_at?: string
           exam_id?: string
           id?: string
+          points?: number
           recorded_by?: string
           score?: number
           student_id?: string

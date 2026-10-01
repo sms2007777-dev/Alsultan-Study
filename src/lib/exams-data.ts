@@ -17,6 +17,8 @@ export type ExamRecord = {
   studentName: string;
   studentNumber: string;
   score: number;
+  maxScore: number;
+  points: number;
   teacherName: string;
   createdAt: string;
   updatedAt: string;
@@ -50,21 +52,23 @@ export async function getExamOptions(userId: string, canSeeAll: boolean) {
 }
 
 export async function getExamForEntry(input: { teacherId: string; subjectId: string; classId: string; title: string; date: string }) {
-  const { data: exam, error } = await supabase.from("exams").select("id").eq("teacher_id", input.teacherId).eq("subject_id", input.subjectId).eq("class_id", input.classId).eq("title", input.title.trim()).eq("exam_date", input.date).maybeSingle();
+  const { data: exam, error } = await supabase.from("exams").select("id,max_score").eq("teacher_id", input.teacherId).eq("subject_id", input.subjectId).eq("class_id", input.classId).eq("title", input.title.trim()).eq("exam_date", input.date).maybeSingle();
   if (error) throw error;
-  if (!exam) return { examId: null, scores: [] as { student_id: string; score: number }[] };
+  if (!exam) return { examId: null, maxScore: null, scores: [] as { student_id: string; score: number }[] };
   const scores = await supabase.from("exam_scores").select("student_id,score").eq("exam_id", exam.id);
   if (scores.error) throw scores.error;
-  return { examId: exam.id, scores: scores.data ?? [] };
+  return { examId: exam.id, maxScore: exam.max_score, scores: scores.data ?? [] };
 }
 
 export async function saveExamScores(input: {
-  schoolId: string; teacherId: string; subjectId: string; classId: string; title: string; date: string;
+  schoolId: string; teacherId: string; subjectId: string; classId: string; title: string; date: string; maxScore: 10 | 15 | 20;
   entries: { studentId: string; score: number | null }[];
 }) {
   const title = input.title.trim();
   if (!title) throw new Error("اسم الاختبار مطلوب");
-  const examPayload = { school_id: input.schoolId, teacher_id: input.teacherId, subject_id: input.subjectId, class_id: input.classId, title, exam_date: input.date, max_score: 20 };
+  if (![10, 15, 20].includes(input.maxScore)) throw new Error("الدرجة العظمى يجب أن تكون 10 أو 15 أو 20");
+  if (input.entries.some((entry) => entry.score !== null && (!Number.isInteger(entry.score) || entry.score < 1 || entry.score > input.maxScore))) throw new Error(`كل درجة يجب أن تكون من 1 إلى ${input.maxScore}`);
+  const examPayload = { school_id: input.schoolId, teacher_id: input.teacherId, subject_id: input.subjectId, class_id: input.classId, title, exam_date: input.date, max_score: input.maxScore };
   const examResult = await supabase.from("exams").upsert(examPayload, { onConflict: "teacher_id,subject_id,class_id,title,exam_date" }).select("id").single();
   if (examResult.error) throw examResult.error;
   const examId = examResult.data.id;
@@ -84,9 +88,17 @@ export async function saveExamScores(input: {
   return { examId, count: scored.length };
 }
 
+export async function updateExamScore(input: { scoreId: string; score: number; maxScore: number; userId: string }) {
+  if (!input.scoreId || !input.userId) throw new Error("بيانات التعديل غير مكتملة");
+  if (![10, 15, 20].includes(input.maxScore)) throw new Error("الدرجة العظمى غير صحيحة");
+  if (!Number.isInteger(input.score) || input.score < 1 || input.score > input.maxScore) throw new Error(`الدرجة يجب أن تكون من 1 إلى ${input.maxScore}`);
+  const { error } = await supabase.from("exam_scores").update({ score: input.score, updated_by: input.userId }).eq("id", input.scoreId);
+  if (error) throw error;
+}
+
 export async function getExamRecords(input: { teacherId: string; all: boolean; from?: string; to?: string }) {
   const { data, error } = await fetchAllRows((from, to) => {
-    let query = supabase.from("exam_scores").select("id,score,created_at,updated_at,student_id,students(full_name,student_number),exams!inner(id,title,exam_date,subject_id,class_id,teacher_id,subjects(name),classes(name,grades(name)),profiles!exams_teacher_id_fkey(full_name))").order("created_at", { ascending: false });
+    let query = supabase.from("exam_scores").select("id,score,points,created_at,updated_at,student_id,students(full_name,student_number),exams!inner(id,title,exam_date,max_score,subject_id,class_id,teacher_id,subjects(name),classes(name,grades(name)),profiles!exams_teacher_id_fkey(full_name))").order("created_at", { ascending: false });
     if (!input.all) query = query.eq("exams.teacher_id", input.teacherId);
     if (input.from) query = query.gte("exams.exam_date", input.from);
     if (input.to) query = query.lte("exams.exam_date", input.to);
@@ -98,6 +110,6 @@ export async function getExamRecords(input: { teacherId: string; all: boolean; f
     subjectId: row.exams.subject_id, subjectName: row.exams.subjects?.name ?? "—",
     classId: row.exams.class_id, className: row.exams.classes?.name ?? "—", gradeName: row.exams.classes?.grades?.name ?? "—",
     studentId: row.student_id, studentName: row.students?.full_name ?? "طالب", studentNumber: row.students?.student_number ?? "",
-    score: row.score, teacherName: row.exams.profiles?.full_name ?? "—", createdAt: row.created_at, updatedAt: row.updated_at,
+    score: row.score, maxScore: row.exams.max_score, points: row.points, teacherName: row.exams.profiles?.full_name ?? "—", createdAt: row.created_at, updatedAt: row.updated_at,
   }));
 }

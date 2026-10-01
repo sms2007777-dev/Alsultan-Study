@@ -53,7 +53,7 @@ export function SchoolStarsBoard({ canPrintCertificates = false }: { canPrintCer
       const behavior = data.positives.filter((p) => p.student_id === s.id).reduce((sum, p) => sum + (p.points ?? 0), 0);
       const awards = data.awards.filter((a) => a.student_id === s.id && a.status !== "revoked");
       const badgePoints = awards.reduce((sum, a) => sum + (a.points_granted ?? 0), 0);
-      const examPoints = (data.exams ?? []).filter((exam) => exam.student_id === s.id).reduce((sum, exam) => sum + exam.score, 0);
+      const examPoints = (data.exams ?? []).filter((exam) => exam.student_id === s.id).reduce((sum, exam) => sum + exam.points, 0);
       const violationDeducted = deductOn ? (data.violations ?? []).filter((v) => v.student_id === s.id).reduce((sum, v) => sum + (v.deduction_points ?? 0), 0) : 0;
       const absenceDeducted = deductOn ? periodAbsences.filter((a) => a.student_id === s.id).reduce((sum, a) => sum + ((a.deduction_points ?? 0) || 1), 0) : 0;
       const deducted = violationDeducted + absenceDeducted;

@@ -96,7 +96,7 @@ export function StudentProfileView() {
       classLate: lateness.filter((r) => r.late_type === "class").length,
       minutes: lateness.reduce((s, r) => s + r.minutes_late, 0),
       points: positives.reduce((s, r) => s + r.points, 0),
-      examPoints: exams.reduce((s, r) => s + r.score, 0),
+      examPoints: exams.reduce((s, r) => s + r.points, 0),
       absenceDeduction, latenessDeduction, violationDeduction,
       deductions: absenceDeduction + latenessDeduction + violationDeduction,
     };
@@ -123,7 +123,7 @@ export function StudentProfileView() {
       ...view.positives.map((r) => ["", r.awarded_at.slice(0, 10), r.category, r.points]),
       [],
       ["الاختبارات", "التاريخ", "المادة", "الاختبار", "الدرجة والنقاط"],
-      ...view.exams.map((r) => ["", r.exams?.exam_date ?? r.created_at.slice(0, 10), r.exams?.subjects?.name ?? "—", r.exams?.title ?? "—", r.score]),
+      ...view.exams.map((r) => ["", r.exams?.exam_date ?? r.created_at.slice(0, 10), r.exams?.subjects?.name ?? "—", r.exams?.title ?? "—", `${r.score} من ${r.exams?.max_score ?? 20} (${r.points} نقطة)`]),
       [],
       ["المخالفات", "التاريخ", "المخالفة", "الدرجة", "الحسم"],
       ...view.violations.map((r) => ["", r.occurred_at.slice(0, 10), r.category, r.violation_degree ?? "", r.deduction_points ?? 0]),
