@@ -96,6 +96,18 @@ export async function updateExamScore(input: { scoreId: string; score: number; m
   if (error) throw error;
 }
 
+export async function deleteExamScore(input: { scoreId: string; examId: string }) {
+  if (!input.scoreId || !input.examId) throw new Error("بيانات الحذف غير مكتملة");
+  const { error } = await supabase.from("exam_scores").delete().eq("id", input.scoreId);
+  if (error) throw error;
+  const remaining = await supabase.from("exam_scores").select("id").eq("exam_id", input.examId);
+  if (remaining.error) throw remaining.error;
+  if (!(remaining.data ?? []).length) {
+    const removed = await supabase.from("exams").delete().eq("id", input.examId);
+    if (removed.error) throw removed.error;
+  }
+}
+
 export async function getExamRecords(input: { teacherId: string; all: boolean; from?: string; to?: string }) {
   const { data, error } = await fetchAllRows((from, to) => {
     let query = supabase.from("exam_scores").select("id,score,points,created_at,updated_at,student_id,students(full_name,student_number),exams!inner(id,title,exam_date,max_score,subject_id,class_id,teacher_id,subjects(name),classes(name,grades(name)),profiles!exams_teacher_id_fkey(full_name))").order("created_at", { ascending: false });
