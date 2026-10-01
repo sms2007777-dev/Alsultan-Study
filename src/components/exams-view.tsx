@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { ClipboardPenLine, FileDown, Printer, RotateCcw, Save } from "lucide-react";
+import { BrainCircuit, ClipboardPenLine, FileDown, Printer, RotateCcw, Save, Sparkles } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -12,6 +12,7 @@ import { DataTable, Empty, Loading, Module, SearchField } from "@/components/sha
 import { getStudentsForClass } from "@/lib/school-data";
 import { sortByArabicName } from "@/lib/people-data";
 import { getExamForEntry, getExamOptions, getExamRecords, saveExamScores, updateExamScore, deleteExamScore, type ExamRecord } from "@/lib/exams-data";
+import { analyzeExamWithAI, type ExamAnalysisResult } from "@/lib/exam-analysis.functions";
 import { downloadOfficialReport, printOfficialReport } from "@/lib/official-pdf";
 
 const localDate = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; };
@@ -19,9 +20,10 @@ export function ExamsView({ userId, schoolId, canSeeAll }: { userId?: string; sc
   if (!userId || !schoolId) return <Loading />;
   return <Module title="الاختبارات" subtitle="رصد درجات الاختبارات من 20 وربطها مباشرة بنقاط الطلاب">
     <Tabs defaultValue="record" dir="rtl">
-      <TabsList className="flex-wrap"><TabsTrigger value="record">رصد الدرجات</TabsTrigger><TabsTrigger value="log">سجل الاختبارات</TabsTrigger></TabsList>
+      <TabsList className="flex-wrap"><TabsTrigger value="record">رصد الدرجات</TabsTrigger><TabsTrigger value="log">سجل الاختبارات</TabsTrigger><TabsTrigger value="analyze">تحليل الدرجات</TabsTrigger></TabsList>
       <TabsContent value="record"><RecordExam userId={userId} schoolId={schoolId} canSeeAll={canSeeAll} /></TabsContent>
       <TabsContent value="log"><ExamLog userId={userId} canSeeAll={canSeeAll} /></TabsContent>
+      <TabsContent value="analyze"><ExamAnalysis userId={userId} canSeeAll={canSeeAll} /></TabsContent>
     </Tabs>
   </Module>;
 }
@@ -140,5 +142,79 @@ function ExamLog({ userId, canSeeAll }: { userId: string; canSeeAll: boolean }) 
     {!rows.length ? <Empty title="لا توجد درجات مطابقة" subtitle="غيّر عوامل التصفية أو ابدأ برصد اختبار جديد." /> : <DataTable headers={headers} rows={rows.slice(0, 500).map(exportRow)} />}
     <Dialog open={Boolean(editing)} onOpenChange={(open) => { if (!open) setEditing(null); }}><DialogContent dir="rtl"><DialogHeader><DialogTitle>تعديل درجة {editing?.studentName}</DialogTitle></DialogHeader>{editing && <div className="space-y-3"><p className="text-sm text-muted-foreground">{editing.title} — الدرجة من {editing.maxScore}</p><Label>الدرجة الجديدة</Label><Select value={String(editScore)} onValueChange={(value) => setEditScore(Number(value))}><SelectTrigger><SelectValue /></SelectTrigger><SelectContent>{Array.from({ length: editing.maxScore }, (_, score) => score + 1).map((score) => <SelectItem key={score} value={String(score)}>{score} من {editing.maxScore}</SelectItem>)}</SelectContent></Select></div>}<DialogFooter><Button variant="outline" onClick={() => setEditing(null)}>إلغاء</Button><Button onClick={saveEdit} disabled={updating}><Save />{updating ? "جارٍ الحفظ…" : "حفظ التعديل"}</Button></DialogFooter></DialogContent></Dialog>
     <Dialog open={Boolean(deleting)} onOpenChange={(open) => { if (!open) setDeleting(null); }}><DialogContent dir="rtl" className="max-w-md"><DialogHeader><DialogTitle>حذف درجة الاختبار</DialogTitle></DialogHeader>{deleting && <div className="space-y-2 text-sm"><p>هل تريد حذف درجة الطالب <span className="font-bold">{deleting.studentName}</span> في اختبار «{deleting.title}»؟</p><p className="text-muted-foreground">سيتم خصم {deleting.points} نقاط من سجل الطالب ولا يمكن الرجوع بعد الحذف. إذا كانت آخر درجة في الاختبار سيُحذف الاختبار بالكامل.</p></div>}<DialogFooter><Button variant="outline" onClick={() => setDeleting(null)}>إلغاء</Button><Button variant="destructive" onClick={confirmDelete} disabled={removing}>{removing ? "جارٍ الحذف…" : "حذف نهائي"}</Button></DialogFooter></DialogContent></Dialog>
+  </div>;
+}
+
+type AnalysisExamOption = { id: string; title: string; subjectName: string; gradeName: string; className: string; date: string; maxScore: number; count: number };
+
+function ExamAnalysis({ userId, canSeeAll }: { userId: string; canSeeAll: boolean }) {
+  const recordsQuery = useQuery({ queryKey: ["exam-records", userId, canSeeAll, "", ""], queryFn: () => getExamRecords({ teacherId: userId, all: canSeeAll }) });
+  const records = recordsQuery.data ?? [];
+  const exams = useMemo<AnalysisExamOption[]>(() => {
+    const map = new Map<string, AnalysisExamOption>();
+    for (const row of records) {
+      if (map.has(row.examId)) { map.get(row.examId)!.count += 1; continue; }
+      map.set(row.examId, { id: row.examId, title: row.title, subjectName: row.subjectName, gradeName: row.gradeName, className: row.className, date: row.date, maxScore: row.maxScore, count: 1 });
+    }
+    return [...map.values()].sort((a, b) => b.date.localeCompare(a.date) || a.title.localeCompare(b.title, "ar"));
+  }, [records]);
+  const [examId, setExamId] = useState("");
+  const [analyzing, setAnalyzing] = useState(false);
+  const [result, setResult] = useState<ExamAnalysisResult | null>(null);
+  const [error, setError] = useState("");
+  const selected = exams.find((item) => item.id === examId) ?? null;
+  const urgent = result?.needsSupport.filter((item) => item.percent < 50) ?? [];
+  const support = result?.needsSupport.filter((item) => item.percent >= 50) ?? [];
+
+  async function run() {
+    if (!examId) { toast.error("اختر اختبارًا أولًا"); return; }
+    setAnalyzing(true); setError(""); setResult(null);
+    try {
+      const res = await analyzeExamWithAI({ data: { examId } });
+      setResult(res);
+    } catch (e) { setError((e as Error).message || "تعذر تنفيذ التحليل، أعد المحاولة"); }
+    finally { setAnalyzing(false); }
+  }
+
+  if (recordsQuery.isLoading) return <Loading />;
+  if (!exams.length) return <Empty title="لا توجد اختبارات محفوظة" subtitle="ارصد درجات اختبار أولًا من تبويب رصد الدرجات ثم عد للتحليل." />;
+  return <div className="mt-4 space-y-5">
+    <div className="rounded-lg border bg-card p-4 space-y-3">
+      <div className="grid gap-3 md:grid-cols-3">
+        <div><Label>اختر الاختبار</Label><Select value={examId} onValueChange={(value) => { setExamId(value); setResult(null); setError(""); }}><SelectTrigger className="mt-2"><SelectValue placeholder="اختر الاختبار" /></SelectTrigger><SelectContent>{exams.map((item) => <SelectItem key={item.id} value={item.id}>{item.date} — {item.subjectName} — {item.title} ({item.gradeName}/{item.className})</SelectItem>)}</SelectContent></Select></div>
+        <div className="flex items-end gap-2">
+          <Button onClick={run} disabled={analyzing} className="flex-1">{analyzing ? <><Sparkles className="animate-pulse" /> جارٍ التحليل…</> : <><BrainCircuit /> تحليل بالذكاء الاصطناعي</>}</Button>
+        </div>
+      </div>
+      {selected && <p className="text-xs text-muted-foreground">سيُحلل {selected.count} درجة مسجلة في هذا الاختبار، ويُقترح تدخل مناسب لكل طالب أقل من 70%.</p>}
+    </div>
+    {error && <Empty title="تعذر إكمال التحليل" subtitle={error} />}
+    {result && <div className="space-y-5">
+      <div className="rounded-lg border bg-card p-4"><h3 className="mb-2 flex items-center gap-2 font-black"><Sparkles /> خلاصة التحليل</h3><p className="text-sm leading-7">{result.summary}</p></div>
+      {(result.strengths.length > 0 || result.weaknesses.length > 0) && <div className="grid gap-3 md:grid-cols-2">
+        {result.strengths.length > 0 && <div className="rounded-lg border bg-card p-4"><h3 className="mb-2 font-black text-emerald-700 dark:text-emerald-400">نقاط القوة</h3><ul className="list-disc space-y-1 pe-5 text-sm">{result.strengths.map((item, index) => <li key={index}>{item}</li>)}</ul></div>}
+        {result.weaknesses.length > 0 && <div className="rounded-lg border bg-card p-4"><h3 className="mb-2 font-black text-destructive">نقاط الضعف</h3><ul className="list-disc space-y-1 pe-5 text-sm">{result.weaknesses.map((item, index) => <li key={index}>{item}</li>)}</ul></div>}
+      </div>}
+      {result.needsSupport.length > 0 && <div className="space-y-3">
+        <h3 className="font-black">الطلاب المحتاجون للدعم ({result.needsSupport.length})</h3>
+        {urgent.length > 0 && <div className="space-y-2"><h4 className="text-sm font-bold text-destructive">دعم عاجل (أقل من 50%)</h4>{urgent.map((item, index) => <StudentSupportCard key={`u${index}`} item={item} />)}</div>}
+        {support.length > 0 && <div className="space-y-2"><h4 className="text-sm font-bold text-amber-700 dark:text-amber-400">يحتاج دعمًا (50% إلى أقل من 70%)</h4>{support.map((item, index) => <StudentSupportCard key={`s${index}`} item={item} />)}</div>}
+      </div>}
+      {result.generalInterventions.length > 0 && <div className="rounded-lg border bg-card p-4"><h3 className="mb-2 font-black">تدخلات عامة مقترحة للفصل</h3><ul className="list-disc space-y-1 pe-5 text-sm">{result.generalInterventions.map((item, index) => <li key={index}>{item}</li>)}</ul></div>}
+      <p className="text-xs text-muted-foreground">اقتراح تحليلية تسترشد بها في خطتك العلاجية، والقرار النهائي للمعلم.</p>
+    </div>}
+    {!result && !error && !analyzing && <Empty title="جاهز للتحليل" subtitle="اختر اختبارًا ثم اضغط «تحليل بالذكاء الاصطناعي» ليتم تحديد الطلاب المحتاجين للدعم واقتراح التدخلات." />}
+  </div>;
+}
+
+function StudentSupportCard({ item }: { item: ExamAnalysisResult["needsSupport"][number] }) {
+  return <div className="rounded-lg border bg-card p-4 space-y-2">
+    <div className="flex flex-wrap items-center gap-2">
+      <span className="font-bold">{item.name}</span>
+      <span className="rounded-md bg-muted px-2 py-0.5 text-xs font-bold">{item.score} من {item.maxScore} ({item.percent}%)</span>
+      <span className="rounded-md bg-destructive/10 px-2 py-0.5 text-xs font-bold text-destructive">{item.level}</span>
+    </div>
+    {item.comment && <p className="text-sm text-muted-foreground">{item.comment}</p>}
+    {item.interventions.length > 0 && <div><p className="mb-1 text-sm font-bold">التدخلات المقترحة:</p><ul className="list-disc space-y-1 pe-5 text-sm">{item.interventions.map((entry, index) => <li key={index}>{entry}</li>)}</ul></div>}
   </div>;
 }
