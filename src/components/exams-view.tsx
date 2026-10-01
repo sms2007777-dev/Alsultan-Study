@@ -11,7 +11,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { DataTable, Empty, Loading, Module, SearchField } from "@/components/shared-ui";
 import { getStudentsForClass } from "@/lib/school-data";
 import { sortByArabicName } from "@/lib/people-data";
-import { getExamForEntry, getExamOptions, getExamRecords, saveExamScores, updateExamScore, type ExamRecord } from "@/lib/exams-data";
+import { getExamForEntry, getExamOptions, getExamRecords, saveExamScores, updateExamScore, deleteExamScore, type ExamRecord } from "@/lib/exams-data";
 import { downloadOfficialReport, printOfficialReport } from "@/lib/official-pdf";
 
 const localDate = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; };
@@ -98,14 +98,15 @@ function ExamLog({ userId, canSeeAll }: { userId: string; canSeeAll: boolean }) 
   const [from, setFrom] = useState(localDate().slice(0, 8) + "01"); const [to, setTo] = useState(localDate());
   const [grade, setGrade] = useState("all"); const [classId, setClassId] = useState("all"); const [subjectId, setSubjectId] = useState("all"); const [title, setTitle] = useState(""); const [student, setStudent] = useState("");
   const [editing, setEditing] = useState<ExamRecord | null>(null); const [editScore, setEditScore] = useState(1); const [updating, setUpdating] = useState(false);
+  const [deleting, setDeleting] = useState<ExamRecord | null>(null); const [removing, setRemoving] = useState(false);
   const query = useQuery({ queryKey: ["exam-records", userId, canSeeAll, from, to], queryFn: () => getExamRecords({ teacherId: userId, all: canSeeAll, from, to }) });
   const all = query.data ?? [];
   const grades = [...new Set(all.map((row) => row.gradeName))];
   const classes = [...new Map(all.filter((row) => grade === "all" || row.gradeName === grade).map((row) => [row.classId, row.className])).entries()];
   const subjects = [...new Map(all.map((row) => [row.subjectId, row.subjectName])).entries()];
   const rows = useMemo(() => all.filter((row) => (grade === "all" || row.gradeName === grade) && (classId === "all" || row.classId === classId) && (subjectId === "all" || row.subjectId === subjectId) && (!title.trim() || row.title.includes(title.trim())) && (!student.trim() || row.studentName.includes(student.trim()) || row.studentNumber.includes(student.trim()))), [all, grade, classId, subjectId, title, student]);
-  const headers = ["التاريخ", "المادة", "الاختبار", "الطالب", "رقم الطالب", "الصف", "الفصل", "الدرجة", "النقاط من 20", "المعلم", "وقت الإدخال", "آخر تعديل", "تعديل"];
-  const exportRow = (row: ExamRecord): (string | number | ReactNode)[] => [row.date, row.subjectName, row.title, row.studentName, row.studentNumber, row.gradeName, row.className, `${row.score} من ${row.maxScore}`, row.points, row.teacherName, new Date(row.createdAt).toLocaleString("ar-SA"), new Date(row.updatedAt).toLocaleString("ar-SA"), <Button key={row.id} size="sm" variant="outline" onClick={() => { setEditing(row); setEditScore(row.score); }}>تعديل</Button>];
+  const headers = ["التاريخ", "المادة", "الاختبار", "الطالب", "رقم الطالب", "الصف", "الفصل", "الدرجة", "النقاط من 20", "المعلم", "وقت الإدخال", "آخر تعديل", "إجراءات"];
+  const exportRow = (row: ExamRecord): (string | number | ReactNode)[] => [row.date, row.subjectName, row.title, row.studentName, row.studentNumber, row.gradeName, row.className, `${row.score} من ${row.maxScore}`, row.points, row.teacherName, new Date(row.createdAt).toLocaleString("ar-SA"), new Date(row.updatedAt).toLocaleString("ar-SA"), <div key={row.id} className="flex gap-1"><Button size="sm" variant="outline" onClick={() => { setEditing(row); setEditScore(row.score); }}>تعديل</Button><Button size="sm" variant="destructive" onClick={() => setDeleting(row)}>حذف</Button></div>];
   const reportRows = (row: ExamRecord): (string | number)[] => [row.date, row.subjectName, row.title, row.studentName, row.studentNumber, row.gradeName, row.className, row.score, row.points, row.teacherName, new Date(row.createdAt).toLocaleString("ar-SA"), new Date(row.updatedAt).toLocaleString("ar-SA")];
   const avg = rows.length ? (rows.reduce((sum, row) => sum + row.points, 0) / rows.length).toFixed(1) : "—";
   const report = { title: "تقرير درجات الاختبارات", subtitle: `${from} إلى ${to}`, headers: headers.slice(0, -1), rows: rows.map(reportRows), summary: [`عدد الدرجات: ${rows.length}`, `عدد الطلاب: ${new Set(rows.map((row) => row.studentId)).size}`, `متوسط النقاط: ${avg} من 20`, `أعلى نقاط: ${rows.length ? `${Math.max(...rows.map((row) => row.points))} من 20` : "—"}`, `أدنى نقاط: ${rows.length ? `${Math.min(...rows.map((row) => row.points))} من 20` : "—"}`], orientation: "landscape" as const };
@@ -120,6 +121,17 @@ function ExamLog({ userId, canSeeAll }: { userId: string; canSeeAll: boolean }) 
     } catch (error) { toast.error((error as Error).message || "تعذر تعديل الدرجة"); }
     finally { setUpdating(false); }
   }
+  async function confirmDelete() {
+    if (!deleting) return;
+    setRemoving(true);
+    try {
+      await deleteExamScore({ scoreId: deleting.id, examId: deleting.examId });
+      await qc.invalidateQueries({ queryKey: ["exam-records"] });
+      for (const key of [["exam-entry"], ["badges-data"], ["motivation-board"], ["school-stars"], ["public-stars"], ["student-profile"]]) qc.invalidateQueries({ queryKey: key });
+      toast.success("تم حذف الدرجة وخصم نقاطها من سجل الطالب"); setDeleting(null);
+    } catch (error) { toast.error((error as Error).message || "تعذر حذف الدرجة"); }
+    finally { setRemoving(false); }
+  }
   if (query.isLoading) return <Loading />;
   return <div className="mt-4 space-y-5">
     <div className="grid gap-3 md:grid-cols-3 xl:grid-cols-7"><div><Label>من تاريخ</Label><Input className="mt-2" type="date" value={from} onChange={(e) => setFrom(e.target.value)} /></div><div><Label>إلى تاريخ</Label><Input className="mt-2" type="date" value={to} onChange={(e) => setTo(e.target.value)} /></div><div><Label>الصف</Label><Select value={grade} onValueChange={(v) => { setGrade(v); setClassId("all"); }}><SelectTrigger className="mt-2"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="all">كل الصفوف</SelectItem>{grades.map((item) => <SelectItem key={item} value={item}>{item}</SelectItem>)}</SelectContent></Select></div><div><Label>الفصل</Label><Select value={classId} onValueChange={setClassId}><SelectTrigger className="mt-2"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="all">كل الفصول</SelectItem>{classes.map(([id, name]) => <SelectItem key={id} value={id}>{name}</SelectItem>)}</SelectContent></Select></div><div><Label>المادة</Label><Select value={subjectId} onValueChange={setSubjectId}><SelectTrigger className="mt-2"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="all">كل المواد</SelectItem>{subjects.map(([id, name]) => <SelectItem key={id} value={id}>{name}</SelectItem>)}</SelectContent></Select></div><div><Label>اسم الاختبار</Label><SearchField className="mt-2" value={title} onChange={setTitle} placeholder="اسم الاختبار" /></div><div><Label>الطالب</Label><SearchField className="mt-2" value={student} onChange={setStudent} placeholder="الاسم أو الرقم" /></div></div>
@@ -127,5 +139,6 @@ function ExamLog({ userId, canSeeAll }: { userId: string; canSeeAll: boolean }) 
     <div className="grid grid-cols-2 gap-3 md:grid-cols-4">{[["عدد الدرجات", rows.length], ["عدد الطلاب", new Set(rows.map((row) => row.studentId)).size], ["متوسط النقاط من 20", avg], ["إجمالي النقاط", rows.reduce((sum, row) => sum + row.points, 0)]].map(([label, value]) => <div key={label} className="rounded-lg border bg-card p-3 text-center"><p className="text-xs text-muted-foreground">{label}</p><p className="mt-1 text-xl font-black">{value}</p></div>)}</div>
     {!rows.length ? <Empty title="لا توجد درجات مطابقة" subtitle="غيّر عوامل التصفية أو ابدأ برصد اختبار جديد." /> : <DataTable headers={headers} rows={rows.slice(0, 500).map(exportRow)} />}
     <Dialog open={Boolean(editing)} onOpenChange={(open) => { if (!open) setEditing(null); }}><DialogContent dir="rtl"><DialogHeader><DialogTitle>تعديل درجة {editing?.studentName}</DialogTitle></DialogHeader>{editing && <div className="space-y-3"><p className="text-sm text-muted-foreground">{editing.title} — الدرجة من {editing.maxScore}</p><Label>الدرجة الجديدة</Label><Select value={String(editScore)} onValueChange={(value) => setEditScore(Number(value))}><SelectTrigger><SelectValue /></SelectTrigger><SelectContent>{Array.from({ length: editing.maxScore }, (_, score) => score + 1).map((score) => <SelectItem key={score} value={String(score)}>{score} من {editing.maxScore}</SelectItem>)}</SelectContent></Select></div>}<DialogFooter><Button variant="outline" onClick={() => setEditing(null)}>إلغاء</Button><Button onClick={saveEdit} disabled={updating}><Save />{updating ? "جارٍ الحفظ…" : "حفظ التعديل"}</Button></DialogFooter></DialogContent></Dialog>
+    <Dialog open={Boolean(deleting)} onOpenChange={(open) => { if (!open) setDeleting(null); }}><DialogContent dir="rtl" className="max-w-md"><DialogHeader><DialogTitle>حذف درجة الاختبار</DialogTitle></DialogHeader>{deleting && <div className="space-y-2 text-sm"><p>هل تريد حذف درجة الطالب <span className="font-bold">{deleting.studentName}</span> في اختبار «{deleting.title}»؟</p><p className="text-muted-foreground">سيتم خصم {deleting.points} نقاط من سجل الطالب ولا يمكن الرجوع بعد الحذف. إذا كانت آخر درجة في الاختبار سيُحذف الاختبار بالكامل.</p></div>}<DialogFooter><Button variant="outline" onClick={() => setDeleting(null)}>إلغاء</Button><Button variant="destructive" onClick={confirmDelete} disabled={removing}>{removing ? "جارٍ الحذف…" : "حذف نهائي"}</Button></DialogFooter></DialogContent></Dialog>
   </div>;
 }
