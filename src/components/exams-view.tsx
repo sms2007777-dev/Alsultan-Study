@@ -16,18 +16,18 @@ import { downloadOfficialReport, printOfficialReport } from "@/lib/official-pdf"
 const localDate = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; };
 const scoreOptions = Array.from({ length: 20 }, (_, index) => index + 1);
 
-export function ExamsView({ userId, schoolId, canSeeAll, teacherName }: { userId?: string; schoolId?: string | null; canSeeAll: boolean; teacherName?: string }) {
+export function ExamsView({ userId, schoolId, canSeeAll }: { userId?: string; schoolId?: string | null; canSeeAll: boolean }) {
   if (!userId || !schoolId) return <Loading />;
   return <Module title="الاختبارات" subtitle="رصد درجات الاختبارات من ٢٠ وربطها مباشرة بنقاط الطلاب">
     <Tabs defaultValue="record" dir="rtl">
       <TabsList className="flex-wrap"><TabsTrigger value="record">رصد الدرجات</TabsTrigger><TabsTrigger value="log">سجل الاختبارات</TabsTrigger></TabsList>
-      <TabsContent value="record"><RecordExam userId={userId} schoolId={schoolId} canSeeAll={canSeeAll} teacherName={teacherName} /></TabsContent>
+      <TabsContent value="record"><RecordExam userId={userId} schoolId={schoolId} canSeeAll={canSeeAll} /></TabsContent>
       <TabsContent value="log"><ExamLog userId={userId} canSeeAll={canSeeAll} /></TabsContent>
     </Tabs>
   </Module>;
 }
 
-function RecordExam({ userId, schoolId, canSeeAll, teacherName }: { userId: string; schoolId: string; canSeeAll: boolean; teacherName?: string }) {
+function RecordExam({ userId, schoolId, canSeeAll }: { userId: string; schoolId: string; canSeeAll: boolean }) {
   const qc = useQueryClient();
   const [grade, setGrade] = useState(""); const [classId, setClassId] = useState(""); const [subjectId, setSubjectId] = useState("");
   const [title, setTitle] = useState(""); const [date, setDate] = useState(localDate()); const [search, setSearch] = useState("");

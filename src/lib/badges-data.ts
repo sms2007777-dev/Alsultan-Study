@@ -121,7 +121,7 @@ export async function revokeBadge(id: string, reason: string) {
 
 export async function getBadgeData() {
   const periodAbsencesQuery = fetchAllRows((from, to) => supabase.from("attendance").select("id,student_id,attendance_date,period_number,deduction_points,status,absence_type").eq("is_cancelled", false).eq("absence_type", "period").neq("status", "present").range(from, to));
-  const [students, classes, awards, profiles, badges, rules, positives, violations, settings, periodAbsences, holidays] = await Promise.all([
+  const [students, classes, awards, profiles, badges, rules, positives, violations, exams, settings, periodAbsences, holidays] = await Promise.all([
     supabase.from("students").select("id,full_name,student_number,class_id").eq("status", "active").order("full_name"),
     supabase.from("classes").select("id,name,grade_id,grades(name)"),
     supabase.from("student_badges").select("*").order("awarded_at", { ascending: false }),
@@ -130,11 +130,12 @@ export async function getBadgeData() {
     supabase.from("badge_automatic_rules").select("*").order("threshold_points"),
     supabase.from("positive_behaviors").select("id,student_id,points,category,description,occurred_on,awarded_at,awarded_by,is_cancelled").eq("is_cancelled", false).order("awarded_at", { ascending: false }),
     supabase.from("behavior_violations").select("id,student_id,category,deduction_points,occurred_at").eq("is_cancelled", false).order("occurred_at", { ascending: false }),
+    supabase.from("exam_scores").select("id,student_id,score,created_at,exams(exam_date,title,subjects(name))").order("created_at", { ascending: false }),
     supabase.from("motivation_settings").select("*").limit(1).maybeSingle(),
     periodAbsencesQuery,
     supabase.from("school_holidays").select("holiday_date"),
   ]);
-  const error = [students, classes, awards, profiles, badges, rules, positives, violations, settings, periodAbsences, holidays].find((r) => r.error)?.error;
+  const error = [students, classes, awards, profiles, badges, rules, positives, violations, exams, settings, periodAbsences, holidays].find((r) => r.error)?.error;
   if (error) throw error;
   const holidayDates = new Set((holidays.data ?? []).map((holiday) => holiday.holiday_date));
   return {
@@ -142,6 +143,7 @@ export async function getBadgeData() {
     awards: (awards.data ?? []) as StudentBadgeRow[], profiles: profiles.data ?? [],
     badges: (badges.data ?? []) as BadgeRow[], rules: rules.data ?? [],
     positives: (positives.data ?? []) as PositiveRow[],
+    exams: exams.data ?? [],
     violations: (violations.data ?? []).filter((row) => !holidayDates.has(row.occurred_at.slice(0, 10))),
     periodAbsences: (periodAbsences.data ?? []).filter((row) => !holidayDates.has(row.attendance_date)),
     deductViolations: settings.data?.deduct_violations_from_points ?? true,

@@ -9,7 +9,7 @@ import {
   Activity, AlertTriangle, ArrowRight, Award, Bell, BookOpenCheck, CheckCircle2, ChevronLeft, ClipboardCheck,
   Clock3, FileDown, FileSpreadsheet, FolderKanban, GraduationCap, Inbox, Menu, MessageCircle,
   Moon, Plus, Settings, ShieldCheck, Sparkles, Sun, Upload, UserRoundCheck, Users, Download, ImagePlus, Trash2, PartyPopper,
-  Undo2, Trophy, Medal, Hand,
+  Undo2, Trophy, Medal, Hand, ClipboardPenLine,
 } from "lucide-react";
 
 import { toast } from "sonner";
@@ -42,6 +42,7 @@ import { LeaderboardView } from "@/components/leaderboard-view";
 import { DetailedReportsView } from "@/components/reports-view";
 import { MyReportsView } from "@/components/my-reports";
 import { ParticipationView } from "@/components/participation-view";
+import { ExamsView } from "@/components/exams-view";
 import { TanafasView } from "@/components/tanafas-view";
 import { AlertsView } from "@/components/alerts-view";
 import { NotificationBody } from "@/components/notification-body";
@@ -61,7 +62,7 @@ import { logicalFullDayAbsences, logicalPeriodAbsences } from "@/lib/attendance-
 import officialLogoAsset from "@/assets/sultan-smart-official-logo.png.asset.json";
 import { downloadOfficialReport } from "@/lib/official-pdf";
 
-type Section = "dashboard" | "teacher" | "teacher-activity" | "vice-inbox" | "students" | "teachers" | "staff" | "classes" | "alerts" | "attendance" | "permits" | "participation" | "tanafas" | "positive" | "violations" | "boards" | "motivation" | "badges" | "leaderboard" | "cases" | "communications" | "directorate" | "reports" | "my-reports" | "student-file" | "rules" | "settings" | "audit" | "cancelled";
+type Section = "dashboard" | "teacher" | "teacher-activity" | "vice-inbox" | "students" | "teachers" | "staff" | "classes" | "alerts" | "attendance" | "permits" | "participation" | "exams" | "tanafas" | "positive" | "violations" | "boards" | "motivation" | "badges" | "leaderboard" | "cases" | "communications" | "directorate" | "reports" | "my-reports" | "student-file" | "rules" | "settings" | "audit" | "cancelled";
 const navigation = [
   { id: "dashboard" as const, label: "نظرة عامة", icon: Activity },
   { id: "alerts" as const, label: "التنبيهات", icon: Bell },
@@ -81,6 +82,7 @@ const navigation = [
   { id: "teacher" as const, label: "صفحة المعلم", icon: UserRoundCheck },
   { id: "vice-inbox" as const, label: "وكيل شؤون الطلاب", icon: Inbox },
   { id: "participation" as const, label: "المشاركة الصفية", icon: Hand },
+  { id: "exams" as const, label: "الاختبارات", icon: ClipboardPenLine },
   { id: "tanafas" as const, label: "تنافس", icon: Trophy },
   { id: "positive" as const, label: "السلوكيات الإيجابية", icon: Sparkles },
   { id: "cases" as const, label: "الحالات والإحالات", icon: FolderKanban },
@@ -141,11 +143,11 @@ export function SchoolPlatform() {
   }, []);
   useEffect(() => {
     const refresh = () => {
-      for (const key of [["dashboard"], ["referrals"], ["notifications"], ["my-notifications"], ["school-alerts"], ["discipline-source"], ["boards"], ["motivation-board"], ["badges-data"], ["dashboard-badges"], ["reports-data"], ["directorate"], ["attendance-records"], ["lateness-records"], ["positive-records"], ["violation-records"], ["permits"], ["student-profile"], ["student-list"], ["cancelled-records"], ["my-records"], ["participation-records"], ["participation-today"], ["participation-day"], ["tanafas"]]) {
+      for (const key of [["dashboard"], ["referrals"], ["notifications"], ["my-notifications"], ["school-alerts"], ["discipline-source"], ["boards"], ["motivation-board"], ["badges-data"], ["dashboard-badges"], ["reports-data"], ["directorate"], ["attendance-records"], ["lateness-records"], ["positive-records"], ["violation-records"], ["permits"], ["student-profile"], ["student-list"], ["cancelled-records"], ["my-records"], ["participation-records"], ["participation-today"], ["participation-day"], ["exam-entry"], ["exam-records"], ["school-stars"], ["public-stars"], ["tanafas"]]) {
         queryClient.invalidateQueries({ queryKey: key });
       }
     };
-    const tables = ["tanafas_achievements", "class_participation", "notifications", "cases", "case_actions", "attendance", "lateness", "positive_behaviors", "behavior_violations", "student_permits", "students"];
+    const tables = ["tanafas_achievements", "class_participation", "exams", "exam_scores", "notifications", "cases", "case_actions", "attendance", "lateness", "positive_behaviors", "behavior_violations", "student_permits", "students"];
     let channel = supabase.channel("school-live");
     for (const table of tables) channel = channel.on("postgres_changes", { event: "*", schema: "public", table }, refresh);
     channel.subscribe();
@@ -264,6 +266,7 @@ export function SchoolPlatform() {
           {section === "cases" && <ReferralsView {...(profile?.id ? { userId: profile.id } : {})} {...(role ? { role } : {})} roles={roles} />}
           {section === "permits" && <PermitsView userId={profile?.id} />}
           {section === "participation" && <ParticipationView userId={profile?.id} canSeeAll={roles.some((r) => ["main_admin","principal"].includes(r))} teacherName={profile?.full_name} />}
+          {section === "exams" && <ExamsView userId={profile?.id} schoolId={profile?.school_id} canSeeAll={roles.some((r) => ["main_admin","principal"].includes(r))} />}
           {section === "tanafas" && (canTanafas
             ? <TanafasView userId={profile?.id} roles={roles} />
             : <Empty title="تنافس غير متاح" subtitle="برنامج تنافس مخصص للمعلمين المسندين للصف الثالث أو السادس." />)}
@@ -322,9 +325,9 @@ function Sidebar({ schoolName, profileName, role, roleCode, roles, canTanafas = 
     if(item.id==="vice-inbox")return ["vice_principal","main_admin","principal"].includes(code);
     if(item.id==="rules")return code!=="student";
     if(item.id==="teacher-activity")return ["main_admin","principal","vice_principal","counselor","activity_leader","teacher","administrative_staff"].includes(code);
-    if(code==="teacher")return ["dashboard","teacher","attendance","participation","positive","violations","boards","motivation","badges","leaderboard","cases","reports","student-file","rules","tanafas"].includes(item.id);
+    if(code==="teacher")return ["dashboard","teacher","attendance","participation","exams","positive","violations","boards","motivation","badges","leaderboard","cases","reports","student-file","rules","tanafas"].includes(item.id);
     if(item.id==="alerts")return code==="main_admin"||code==="principal";
-    if(item.id==="participation")return code==="main_admin"||code==="principal";
+    if(item.id==="participation"||item.id==="exams")return code==="main_admin"||code==="principal";
     if(item.id==="audit"||item.id==="cancelled")return code==="main_admin"||code==="principal";
     if(item.id==="settings"||item.id==="staff"||item.id==="teachers")return code==="main_admin";
     return true;

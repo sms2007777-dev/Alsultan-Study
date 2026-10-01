@@ -35,7 +35,7 @@ export function StudentFileDialog({ studentId, onClose }: { studentId: string | 
                 ["أيام الغياب", absenceDays.length],
                 ["مرات التأخر", data.lateness.length],
                 ["المخالفات", data.violations.length],
-                ["نقاط السلوك الإيجابي", data.positives.reduce((s, r) => s + r.points, 0)],
+                ["نقاط التحفيز", data.positives.reduce((s, r) => s + r.points, 0) + data.exams.reduce((s, r) => s + r.score, 0)],
               ] as [string, number][]).map(([label, value]) => (
                 <div key={label} className="rounded-lg border bg-muted/50 p-3 text-center">
                   <p className="text-[11px] text-muted-foreground">{label}</p>

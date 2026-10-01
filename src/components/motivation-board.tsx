@@ -23,12 +23,15 @@ export function useMotivationStats() {
   const stats = useMemo(() => {
     if (!data) return null;
     const pointsOf = (studentId: string) => data.positives.filter((p) => p.student_id === studentId).reduce((s, p) => s + p.points, 0);
+    const examPointsOf = (studentId: string) => data.exams.filter((exam) => exam.student_id === studentId).reduce((sum, exam) => sum + exam.score, 0);
     const deductionOf = (studentId: string) => data.violations.filter((v) => v.student_id === studentId).reduce((s, v) => s + (v.deduction_points ?? 0), 0);
 
     const students = data.students.map((s) => {
-      const points = pointsOf(s.id);
+      const behaviorPoints = pointsOf(s.id);
+      const examPoints = examPointsOf(s.id);
+      const points = behaviorPoints + examPoints;
       const deduction = deductionOf(s.id);
-      return { id: s.id, name: s.full_name, class_id: s.class_id, points, deduction, net: points - deduction, entries: data.positives.filter((p) => p.student_id === s.id).length };
+      return { id: s.id, name: s.full_name, class_id: s.class_id, points, behaviorPoints, examPoints, deduction, net: points - deduction, entries: data.positives.filter((p) => p.student_id === s.id).length };
     });
     const ranked = [...students].filter((s) => s.points > 0).sort((a, b) => b.net - a.net || b.points - a.points);
 
@@ -48,10 +51,11 @@ export function useMotivationStats() {
     const weekStart = daysAgo(7);
     const weekly = new Map<string, number>();
     for (const p of data.positives) if (p.occurred_on >= weekStart) weekly.set(p.student_id, (weekly.get(p.student_id) ?? 0) + p.points);
+    for (const exam of data.exams) if ((exam.exams?.exam_date ?? exam.created_at).slice(0, 10) >= weekStart) weekly.set(exam.student_id, (weekly.get(exam.student_id) ?? 0) + exam.score);
     const starId = [...weekly.entries()].sort((a, b) => b[1] - a[1])[0];
     const star = starId ? { ...students.find((s) => s.id === starId[0]), weekPoints: starId[1] } : null;
 
-    const totalPoints = data.positives.reduce((s, p) => s + p.points, 0);
+    const totalPoints = data.positives.reduce((s, p) => s + p.points, 0) + data.exams.reduce((sum, exam) => sum + exam.score, 0);
     const participants = students.filter((s) => s.points > 0).length;
     return {
       students, ranked, classes, star,

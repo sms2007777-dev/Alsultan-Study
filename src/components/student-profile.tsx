@@ -77,6 +77,7 @@ export function StudentProfileView() {
     const lateness = data.lateness.filter((r) => inTerm(r.late_date, term));
     const positives = data.positives.filter((r) => inTerm(r.awarded_at.slice(0, 10), term));
     const violations = data.violations.filter((r) => inTerm(r.occurred_at.slice(0, 10), term));
+    const exams = data.exams.filter((r) => inTerm(r.exams?.exam_date ?? r.created_at.slice(0, 10), term));
     const absenceRows = attendance.filter((r) => r.status !== "present");
     const absenceDays = logicalAbsenceDays(absenceRows);
     const fullDayAbsences = logicalFullDayAbsences(absenceRows);
@@ -85,7 +86,7 @@ export function StudentProfileView() {
     const latenessDeduction = lateness.reduce((s, r) => s + (r.deduction_points ?? 0), 0);
     const violationDeduction = violations.reduce((s, r) => s + (r.deduction_points ?? 0), 0);
     return {
-      attendance, lateness, positives, violations,
+      attendance, lateness, positives, violations, exams,
       absences: absenceDays.length,
       excusedAbsences: absenceDays.filter((r) => r.status === "excused").length,
       unexcusedAbsences: absenceDays.filter((r) => r.status === "absent").length,
@@ -95,6 +96,7 @@ export function StudentProfileView() {
       classLate: lateness.filter((r) => r.late_type === "class").length,
       minutes: lateness.reduce((s, r) => s + r.minutes_late, 0),
       points: positives.reduce((s, r) => s + r.points, 0),
+      examPoints: exams.reduce((s, r) => s + r.score, 0),
       absenceDeduction, latenessDeduction, violationDeduction,
       deductions: absenceDeduction + latenessDeduction + violationDeduction,
     };
@@ -119,6 +121,9 @@ export function StudentProfileView() {
       [],
       ["السلوك الإيجابي", "التاريخ", "السلوك", "النقاط"],
       ...view.positives.map((r) => ["", r.awarded_at.slice(0, 10), r.category, r.points]),
+      [],
+      ["الاختبارات", "التاريخ", "المادة", "الاختبار", "الدرجة والنقاط"],
+      ...view.exams.map((r) => ["", r.exams?.exam_date ?? r.created_at.slice(0, 10), r.exams?.subjects?.name ?? "—", r.exams?.title ?? "—", r.score]),
       [],
       ["المخالفات", "التاريخ", "المخالفة", "الدرجة", "الحسم"],
       ...view.violations.map((r) => ["", r.occurred_at.slice(0, 10), r.category, r.violation_degree ?? "", r.deduction_points ?? 0]),
@@ -147,6 +152,7 @@ export function StudentProfileView() {
       ["مرات التأخر", String(view?.lateness.length ?? 0)],
       ["دقائق التأخر", String(view?.minutes ?? 0)],
       ["نقاط السلوك الإيجابي", String(view?.points ?? 0)],
+      ["نقاط الاختبارات", String(view?.examPoints ?? 0)],
       ["عدد المخالفات", String(view?.violations.length ?? 0)],
       ["مجموع درجات الحسم", String(view?.deductions ?? 0)],
       ],
@@ -166,7 +172,7 @@ export function StudentProfileView() {
     {studentId && profile.isLoading && <Loading />}
     {studentId && view && <div className="space-y-6">
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-        {([["إجمالي الغياب بعذر", view.excusedAbsences], ["إجمالي الغياب بدون عذر", view.unexcusedAbsences], ["إجمالي أيام الغياب الفعلية", view.absences], ["غياب اليوم الكامل", view.fullDayAbsences], ["إجمالي الحصص الغائب عنها", view.periodAbsences], ["إجمالي مرات التأخر", view.lateness.length], ["التأخر عن الطابور", view.morningLate], ["التأخر عن الحصص", view.classLate], ["إجمالي مدة التأخر", duration(view.minutes)], ["حسم الغياب", view.absenceDeduction], ["حسم التأخر", view.latenessDeduction], ["حسم المخالفات", view.violationDeduction], ["إجمالي الحسم الكلي", view.deductions], ["نقاط السلوك الإيجابي", view.points], ["عدد المخالفات", view.violations.length], ["الإحالات المفتوحة", data!.cases.filter(c => !["resolved", "closed"].includes(c.status)).length], ["الإحالات المغلقة", data!.cases.filter(c => c.status === "closed").length]] as [string, string | number][]).map(([label, value]) => (
+        {([["إجمالي الغياب بعذر", view.excusedAbsences], ["إجمالي الغياب بدون عذر", view.unexcusedAbsences], ["إجمالي أيام الغياب الفعلية", view.absences], ["غياب اليوم الكامل", view.fullDayAbsences], ["إجمالي الحصص الغائب عنها", view.periodAbsences], ["إجمالي مرات التأخر", view.lateness.length], ["التأخر عن الطابور", view.morningLate], ["التأخر عن الحصص", view.classLate], ["إجمالي مدة التأخر", duration(view.minutes)], ["حسم الغياب", view.absenceDeduction], ["حسم التأخر", view.latenessDeduction], ["حسم المخالفات", view.violationDeduction], ["إجمالي الحسم الكلي", view.deductions], ["نقاط السلوك الإيجابي", view.points], ["نقاط الاختبارات", view.examPoints], ["عدد المخالفات", view.violations.length], ["الإحالات المفتوحة", data!.cases.filter(c => !["resolved", "closed"].includes(c.status)).length], ["الإحالات المغلقة", data!.cases.filter(c => c.status === "closed").length]] as [string, string | number][]).map(([label, value]) => (
           <div key={label} className="rounded-lg border bg-card p-4"><p className="text-sm text-muted-foreground">{label}</p><p className="mt-1 text-2xl font-bold">{value}</p></div>
         ))}
       </div>

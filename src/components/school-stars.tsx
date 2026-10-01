@@ -52,12 +52,13 @@ export function SchoolStarsBoard() {
       const behavior = data.positives.filter((p) => p.student_id === s.id).reduce((sum, p) => sum + (p.points ?? 0), 0);
       const awards = data.awards.filter((a) => a.student_id === s.id && a.status !== "revoked");
       const badgePoints = awards.reduce((sum, a) => sum + (a.points_granted ?? 0), 0);
+      const examPoints = (data.exams ?? []).filter((exam) => exam.student_id === s.id).reduce((sum, exam) => sum + exam.score, 0);
       const violationDeducted = deductOn ? (data.violations ?? []).filter((v) => v.student_id === s.id).reduce((sum, v) => sum + (v.deduction_points ?? 0), 0) : 0;
       const absenceDeducted = deductOn ? periodAbsences.filter((a) => a.student_id === s.id).reduce((sum, a) => sum + ((a.deduction_points ?? 0) || 1), 0) : 0;
       const deducted = violationDeducted + absenceDeducted;
       return {
         id: s.id, name: s.full_name, className: className(s.class_id),
-        behavior, badgePoints, badges: awards.length, deducted, total: behavior + badgePoints - deducted,
+        behavior, badgePoints, examPoints, badges: awards.length, deducted, total: behavior + badgePoints + examPoints - deducted,
       };
     }).filter((r) => r.total > 0).sort((a, b) => b.total - a.total || b.badges - a.badges);
     return {
@@ -75,7 +76,7 @@ export function SchoolStarsBoard() {
   const term = search.trim();
   const filtered = term ? stats.rows.filter((r) => r.name.includes(term) || r.className.includes(term)) : stats.rows;
 
-  return <Module title="نجوم المدرسة" subtitle="ترتيب الطلاب بمجموع نقاط السلوك الإيجابي ونقاط الشارات" actions={<CopyPublicStarsLink />}>
+  return <Module title="نجوم المدرسة" subtitle="ترتيب الطلاب بمجموع نقاط السلوك الإيجابي والشارات والاختبارات" actions={<CopyPublicStarsLink />}>
     <div className="space-y-6">
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         {([["إجمالي النقاط", stats.totalPoints, Sparkles], ["عدد النجوم", stats.stars, Star], ["الشارات الممنوحة", stats.totalBadges, Award], ["الطلاب المسجلون", query.data?.students.length ?? 0, Users]] as const).map(([label, value, Icon]) => (
@@ -94,20 +95,21 @@ export function SchoolStarsBoard() {
           <p className="mt-3 text-lg font-black break-words leading-snug">{s.name}</p>
           <p className="text-xs text-muted-foreground break-words">{s.className}</p>
           <p className="mt-2 text-3xl font-black text-primary">{s.total}</p>
-          <p className="text-xs text-muted-foreground">سلوك {s.behavior} · شارات {s.badgePoints}</p>
+          <p className="text-xs text-muted-foreground">سلوك {s.behavior} · شارات {s.badgePoints} · اختبارات {s.examPoints}</p>
         </div>)}
       </div>}
 
       <SearchField className="max-w-sm" value={search} onChange={setSearch} placeholder="ابحث باسم الطالب أو الفصل" />
 
       <DataTable
-        headers={["#", "الطالب", "الفصل", "نقاط السلوك الإيجابي", "نقاط الشارات", "عدد الشارات", "المحسوم", "المجموع", "التقدم"]}
+        headers={["#", "الطالب", "الفصل", "نقاط السلوك الإيجابي", "نقاط الشارات", "نقاط الاختبارات", "عدد الشارات", "المحسوم", "المجموع", "التقدم"]}
         rows={filtered.map((s, i) => [
           i + 1,
           <span key="n" className="break-words text-[.85rem] font-semibold leading-snug">{s.name}</span>,
           <span key="c" className="break-words text-[.8rem] leading-snug">{s.className}</span>,
           s.behavior,
           s.badgePoints,
+          s.examPoints,
           <Badge key="b" variant="secondary">{s.badges}</Badge>,
           <span key="d" className="text-destructive">{s.deducted ? `- ${s.deducted}` : "—"}</span>,
           <span key="t" className="font-black text-primary">{s.total}</span>,
