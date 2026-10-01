@@ -48,7 +48,7 @@ export function LeaderboardView({ userId, roles }: { userId?: string | undefined
       const lastPositive = minePositive[0];
       const badgePoints = mine.reduce((sum, a) => sum + a.points_granted, 0);
       const positivePoints = minePositive.reduce((sum, p) => sum + (p.points ?? 0), 0);
-      const examPoints = exams.filter((e) => e.student_id === s.id).reduce((sum, e) => sum + e.score, 0);
+      const examPoints = exams.filter((e) => e.student_id === s.id).reduce((sum, e) => sum + e.points, 0);
       const violationDeducted = deductOn ? violations.filter((v) => v.student_id === s.id).reduce((sum, v) => sum + (v.deduction_points ?? 0), 0) : 0;
       const myAbsences = periodAbsences.filter((a) => a.student_id === s.id);
       const absenceDeducted = deductOn ? myAbsences.reduce((sum, a) => sum + ((a.deduction_points ?? 0) || 1), 0) : 0;
@@ -82,7 +82,7 @@ export function LeaderboardView({ userId, roles }: { userId?: string | undefined
     return {
       awards, positives, students, byPoints, byBadges, classes, badgeCounts, teachers, timeline,
       totalDeducted: students.reduce((sum, s) => sum + s.deducted, 0),
-      totalPoints: awards.reduce((sum, a) => sum + a.points_granted, 0) + positives.reduce((sum, p) => sum + (p.points ?? 0), 0) + exams.reduce((sum, e) => sum + e.score, 0) - students.reduce((sum, s) => sum + s.deducted, 0),
+      totalPoints: awards.reduce((sum, a) => sum + a.points_granted, 0) + positives.reduce((sum, p) => sum + (p.points ?? 0), 0) + exams.reduce((sum, e) => sum + e.points, 0) - students.reduce((sum, s) => sum + s.deducted, 0),
       activeStudents: new Set([...awards.map((a) => a.student_id), ...positives.map((p) => p.student_id), ...exams.map((e) => e.student_id)]).size,
       revoked: data.awards.filter((a) => a.status === "revoked"),
     };
