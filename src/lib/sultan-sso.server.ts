@@ -83,10 +83,10 @@ export async function exchangeAndGetIdentity(doc: Discovery, client: { client_id
   if (tok.id_token) {
     const claims = decodeJwtPayload(tok.id_token);
     if (claims) {
-      if (claims.iss !== ISSUER) throw new Error("issuer_mismatch");
-      if (claims.nonce && claims.nonce !== nonce) throw new Error("nonce_mismatch");
-      email = typeof claims.email === "string" ? claims.email : null;
-      name = typeof claims.name === "string" ? claims.name : null;
+      if (claims["iss"] !== ISSUER) throw new Error("issuer_mismatch");
+      if (claims["nonce"] && claims["nonce"] !== nonce) throw new Error("nonce_mismatch");
+      email = typeof claims["email"] === "string" ? claims["email"] : null;
+      name = typeof claims["name"] === "string" ? claims["name"] : null;
     }
   }
   if ((!email || !name) && tok.access_token && doc.userinfo_endpoint) {
