@@ -2019,6 +2019,30 @@ export type Database = {
         }
         Relationships: []
       }
+      sso_oauth_clients: {
+        Row: {
+          client_id: string
+          client_secret: string | null
+          created_at: string
+          provider: string
+          redirect_uri: string
+        }
+        Insert: {
+          client_id: string
+          client_secret?: string | null
+          created_at?: string
+          provider?: string
+          redirect_uri: string
+        }
+        Update: {
+          client_id?: string
+          client_secret?: string | null
+          created_at?: string
+          provider?: string
+          redirect_uri?: string
+        }
+        Relationships: []
+      }
       staff_class_assignments: {
         Row: {
           class_id: string
