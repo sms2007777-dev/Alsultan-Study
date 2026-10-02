@@ -11,8 +11,11 @@
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as AuthenticatedRouteRouteImport } from './routes/_authenticated/route'
+import { Route as LoginRouteImport } from './routes/login'
 import { Route as StarsRouteImport } from './routes/stars'
 import { Route as AuthenticatedDashboardRouteImport } from './routes/_authenticated/dashboard'
+import { Route as ApiPublicSsoSultanCallbackRouteImport } from './routes/api/public/sso/sultan/callback'
+import { Route as ApiPublicSsoSultanStartRouteImport } from './routes/api/public/sso/sultan/start'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -21,6 +24,11 @@ const IndexRoute = IndexRouteImport.update({
 } as any)
 const AuthenticatedRouteRoute = AuthenticatedRouteRouteImport.update({
   id: '/_authenticated',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const LoginRoute = LoginRouteImport.update({
+  id: '/login',
+  path: '/login',
   getParentRoute: () => rootRouteImport,
 } as any)
 const StarsRoute = StarsRouteImport.update({
@@ -33,41 +41,79 @@ const AuthenticatedDashboardRoute = AuthenticatedDashboardRouteImport.update({
   path: '/dashboard',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
+const ApiPublicSsoSultanCallbackRoute =
+  ApiPublicSsoSultanCallbackRouteImport.update({
+    id: '/api/public/sso/sultan/callback',
+    path: '/api/public/sso/sultan/callback',
+    getParentRoute: () => rootRouteImport,
+  } as any)
+const ApiPublicSsoSultanStartRoute = ApiPublicSsoSultanStartRouteImport.update({
+  id: '/api/public/sso/sultan/start',
+  path: '/api/public/sso/sultan/start',
+  getParentRoute: () => rootRouteImport,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
+  '/login': typeof LoginRoute
   '/stars': typeof StarsRoute
   '/dashboard': typeof AuthenticatedDashboardRoute
+  '/api/public/sso/sultan/callback': typeof ApiPublicSsoSultanCallbackRoute
+  '/api/public/sso/sultan/start': typeof ApiPublicSsoSultanStartRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
+  '/login': typeof LoginRoute
   '/stars': typeof StarsRoute
   '/dashboard': typeof AuthenticatedDashboardRoute
+  '/api/public/sso/sultan/callback': typeof ApiPublicSsoSultanCallbackRoute
+  '/api/public/sso/sultan/start': typeof ApiPublicSsoSultanStartRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
   '/_authenticated': typeof AuthenticatedRouteRouteWithChildren
+  '/login': typeof LoginRoute
   '/stars': typeof StarsRoute
   '/_authenticated/dashboard': typeof AuthenticatedDashboardRoute
+  '/api/public/sso/sultan/callback': typeof ApiPublicSsoSultanCallbackRoute
+  '/api/public/sso/sultan/start': typeof ApiPublicSsoSultanStartRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths: '/' | '/stars' | '/dashboard'
+  fullPaths:
+    | '/'
+    | '/login'
+    | '/stars'
+    | '/dashboard'
+    | '/api/public/sso/sultan/callback'
+    | '/api/public/sso/sultan/start'
   fileRoutesByTo: FileRoutesByTo
-  to: '/' | '/stars' | '/dashboard'
+  to:
+    | '/'
+    | '/login'
+    | '/stars'
+    | '/dashboard'
+    | '/api/public/sso/sultan/callback'
+    | '/api/public/sso/sultan/start'
   id:
     | '__root__'
     | '/'
     | '/_authenticated'
+    | '/login'
     | '/stars'
     | '/_authenticated/dashboard'
+    | '/api/public/sso/sultan/callback'
+    | '/api/public/sso/sultan/start'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   AuthenticatedRouteRoute: typeof AuthenticatedRouteRouteWithChildren
+  LoginRoute: typeof LoginRoute
   StarsRoute: typeof StarsRoute
+  ApiPublicSsoSultanCallbackRoute: typeof ApiPublicSsoSultanCallbackRoute
+  ApiPublicSsoSultanStartRoute: typeof ApiPublicSsoSultanStartRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -86,6 +132,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedRouteRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/login': {
+      id: '/login'
+      path: '/login'
+      fullPath: '/login'
+      preLoaderRoute: typeof LoginRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/stars': {
       id: '/stars'
       path: '/stars'
@@ -99,6 +152,20 @@ declare module '@tanstack/react-router' {
       fullPath: '/dashboard'
       preLoaderRoute: typeof AuthenticatedDashboardRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/api/public/sso/sultan/callback': {
+      id: '/api/public/sso/sultan/callback'
+      path: '/api/public/sso/sultan/callback'
+      fullPath: '/api/public/sso/sultan/callback'
+      preLoaderRoute: typeof ApiPublicSsoSultanCallbackRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/public/sso/sultan/start': {
+      id: '/api/public/sso/sultan/start'
+      path: '/api/public/sso/sultan/start'
+      fullPath: '/api/public/sso/sultan/start'
+      preLoaderRoute: typeof ApiPublicSsoSultanStartRouteImport
+      parentRoute: typeof rootRouteImport
     }
   }
 }
@@ -117,7 +184,10 @@ const AuthenticatedRouteRouteWithChildren =
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   AuthenticatedRouteRoute: AuthenticatedRouteRouteWithChildren,
+  LoginRoute: LoginRoute,
   StarsRoute: StarsRoute,
+  ApiPublicSsoSultanCallbackRoute: ApiPublicSsoSultanCallbackRoute,
+  ApiPublicSsoSultanStartRoute: ApiPublicSsoSultanStartRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

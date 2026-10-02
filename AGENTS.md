@@ -12,3 +12,4 @@
 - Keep installability manifest-only unless offline support is explicitly requested, because preview-safe home-screen installation does not require a service worker.
 - Store student permit departure time separately from the permit date so reports can display the school's local time without timezone conversion.
 - Store exams separately from per-student scores, and derive motivation points from scores so edits adjust totals without duplication.
+- External Sultan SSO runs fully server-side (start/callback routes under /api/public/sso/sultan, DCR clients cached per redirect URI in sso_oauth_clients, one-time HttpOnly cookie consumed by finishSultanSso) so no provider token ever reaches the browser.

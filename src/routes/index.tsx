@@ -155,6 +155,9 @@ function Index() {
 
         {error && <p className="mt-4 rounded-md bg-destructive/10 p-3 text-sm text-destructive">{error}</p>}
 
+        <div className="my-5 flex items-center gap-3 text-xs text-muted-foreground"><span className="h-px flex-1 bg-border"/>أو<span className="h-px flex-1 bg-border"/></div>
+        <Button type="button" variant="outline" className="h-11 w-full" disabled={busy} onClick={()=>{ window.location.href = "/api/public/sso/sultan/start"; }}><ShieldCheck /> الدخول بحساب منصة السلطان الذكية</Button>
+
         <div className="mt-7 space-y-2 border-t border-border/70 pt-5 text-sm">
           <button type="button" className="text-primary" onClick={()=>{setMode(mode==="otp"?"password":"otp");setError("");setNotice("");setStep("email");setCode("")}}>
             {mode==="otp"?"الدخول بالبريد وكلمة المرور":"نسيت كلمة المرور؟ الدخول برمز يصل إلى بريدك"}
