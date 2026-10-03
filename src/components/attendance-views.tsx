@@ -26,6 +26,7 @@ import {
 } from "@/lib/school-data";
 import { logicalAbsenceDays, logicalAbsenceDeduction, logicalFullDayAbsences, logicalPeriodAbsences } from "@/lib/attendance-analytics";
 import { RepeatedAbsenceTab } from "@/components/repeated-absence-view";
+import { DailyAbsenceCountTab } from "@/components/daily-absence-count";
 import { confirmAction } from "@/components/ui/confirm-dialog";
 import { downloadOfficialReport } from "@/lib/official-pdf";
 
@@ -212,6 +213,7 @@ export function AttendanceModule({ userId, role }: { userId?: string | undefined
           <TabsTrigger className="shrink-0 whitespace-nowrap text-xs sm:text-sm" value="absence"><CalendarDays className="me-1 size-4" /> الغياب</TabsTrigger>
           <TabsTrigger className="shrink-0 whitespace-nowrap text-xs sm:text-sm" value="periods">غياب الحصص</TabsTrigger>
           <TabsTrigger className="shrink-0 whitespace-nowrap text-xs sm:text-sm" value="daily">الغياب اليومي للفصول</TabsTrigger>
+          <TabsTrigger className="shrink-0 whitespace-nowrap text-xs sm:text-sm" value="daily-count">إحصائية الغياب اليومي</TabsTrigger>
           <TabsTrigger className="shrink-0 whitespace-nowrap text-xs sm:text-sm" value="no-absence"><ShieldCheck className="me-1 size-4" /> طلاب بدون غياب</TabsTrigger>
           {canSeeRepeated && <TabsTrigger className="shrink-0 whitespace-nowrap text-xs sm:text-sm" value="repeated">متكررو الغياب</TabsTrigger>}
           <TabsTrigger className="shrink-0 whitespace-nowrap text-xs sm:text-sm" value="late"><Clock3 className="me-1 size-4" /> التأخر</TabsTrigger>
@@ -239,6 +241,10 @@ export function AttendanceModule({ userId, role }: { userId?: string | undefined
 
       <TabsContent value="daily">
         <DailyAbsenceBoard records={attendance.data ?? []} loading={attendance.isLoading} />
+      </TabsContent>
+
+      <TabsContent value="daily-count">
+        <DailyAbsenceCountTab records={attendance.data ?? []} loading={attendance.isLoading} />
       </TabsContent>
 
       <TabsContent value="no-absence">
