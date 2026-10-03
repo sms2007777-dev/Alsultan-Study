@@ -318,6 +318,11 @@ function ReportsHub({ userId, roles, teacherName }: { userId?: string | undefine
 }
 
 function Sidebar({ schoolName, profileName, role, roleCode, roles, canTanafas = true, section, setSection, signOut }: { schoolName?: string | undefined; profileName: string | undefined; role: string; roleCode: string | undefined; roles?: string[]; canTanafas?: boolean; section: Section; setSection: (s: Section) => void; signOut: () => void }) {
+  const [sultanEmail, setSultanEmail] = useState<string | null>(null);
+  useEffect(() => {
+    supabase.auth.getUser().then(({ data }) => setSultanEmail(data.user?.email ?? null)).catch(() => undefined);
+  }, []);
+  const sultanReturnHref = `https://sultan-vision-platform.lovable.app/return?email=${encodeURIComponent(sultanEmail ?? "")}`;
   const codes = roles && roles.length ? roles : roleCode ? [roleCode] : [];
   const allowed=(code:string,item:typeof navigation[number])=>{
     if(code==="student")return ["dashboard","boards","motivation","leaderboard","tanafas"].includes(item.id);
