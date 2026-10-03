@@ -374,7 +374,7 @@ function Sidebar({ schoolName, profileName, role, roleCode, roles, canTanafas = 
       {rest.map((item) => <NavButton key={item.id} item={item} />)}
       {bottomOrder.map((id) => { const item = byId.get(id); return item ? <NavButton key={id} item={item} /> : null; })}
     </nav>
-    <div className="mt-auto border-t border-sidebar-border pt-4"><div className="mb-3 rounded-xl bg-sidebar-accent/55 px-3 py-2.5"><p className="truncate text-sm font-bold text-sidebar-foreground">{profileName ?? "المستخدم"}</p><p className="mt-0.5 text-xs text-sidebar-foreground/55">{role}</p></div><Button asChild className="mb-2 w-full"><a href="https://sultan-vision-platform.lovable.app/dashboard" target="_blank" rel="noopener noreferrer">العودة إلى منصة السلطان الذكية</a></Button><Button variant="ghost" className="w-full border border-sidebar-border text-sidebar-foreground/75 hover:bg-sidebar-accent hover:text-sidebar-foreground" onClick={signOut}>تسجيل الخروج</Button></div>
+    <div className="mt-auto border-t border-sidebar-border pt-4"><div className="mb-3 rounded-xl bg-sidebar-accent/55 px-3 py-2.5"><p className="truncate text-sm font-bold text-sidebar-foreground">{profileName ?? "المستخدم"}</p><p className="mt-0.5 text-xs text-sidebar-foreground/55">{role}</p></div><Button asChild className="mb-2 w-full"><a href={sultanReturnHref} target="_blank" rel="noopener noreferrer">العودة إلى منصة السلطان الذكية</a></Button><Button variant="ghost" className="w-full border border-sidebar-border text-sidebar-foreground/75 hover:bg-sidebar-accent hover:text-sidebar-foreground" onClick={signOut}>تسجيل الخروج</Button></div>
   </div>;
 }
 
