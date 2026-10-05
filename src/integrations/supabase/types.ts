@@ -777,6 +777,45 @@ export type Database = {
           },
         ]
       }
+      class_attendance_observations: {
+        Row: {
+          attendance_date: string
+          class_id: string
+          id: string
+          recorded_at: string
+          recorded_by: string
+        }
+        Insert: {
+          attendance_date?: string
+          class_id: string
+          id?: string
+          recorded_at?: string
+          recorded_by: string
+        }
+        Update: {
+          attendance_date?: string
+          class_id?: string
+          id?: string
+          recorded_at?: string
+          recorded_by?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "class_attendance_observations_class_id_fkey"
+            columns: ["class_id"]
+            isOneToOne: false
+            referencedRelation: "classes"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "class_attendance_observations_recorded_by_fkey"
+            columns: ["recorded_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       class_participation: {
         Row: {
           class_id: string

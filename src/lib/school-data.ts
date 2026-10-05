@@ -247,6 +247,27 @@ export async function saveAttendance(input: AttendanceInput) {
   if (error) throw error;
 }
 
+export async function listClassAttendanceObservations() {
+  const { data, error } = await fetchAllRows((from, to) => supabase
+    .from("class_attendance_observations")
+    .select("id,class_id,attendance_date,recorded_by,recorded_at,recorder:profiles!class_attendance_observations_recorded_by_fkey(full_name)")
+    .order("attendance_date", { ascending: false })
+    .range(from, to));
+  if (error) throw error;
+  return data;
+}
+
+export type ClassAttendanceObservation = Awaited<ReturnType<typeof listClassAttendanceObservations>>[number];
+
+export async function markClassAttendanceObserved(input: { classId: string; date: string; userId: string }) {
+  const { error } = await supabase.from("class_attendance_observations").upsert({
+    class_id: input.classId,
+    attendance_date: input.date,
+    recorded_by: input.userId,
+  }, { onConflict: "class_id,attendance_date", ignoreDuplicates: true });
+  if (error) throw error;
+}
+
 export type LatenessInput = {
   studentId: string; classId: string; minutes: number; reason?: string; userId: string;
   date?: string; lateType?: "morning" | "class"; periodNumber?: number | null; excused?: boolean; deduction?: number;

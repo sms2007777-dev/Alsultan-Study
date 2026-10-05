@@ -13,3 +13,4 @@
 - Store student permit departure time separately from the permit date so reports can display the school's local time without timezone conversion.
 - Store exams separately from per-student scores, and derive motivation points from scores so edits adjust totals without duplication.
 - External Sultan SSO runs fully server-side (start/callback routes under /api/public/sso/sultan, DCR clients cached per redirect URI in sso_oauth_clients, one-time HttpOnly cookie consumed by finishSultanSso) so no provider token ever reaches the browser.
+- Store daily class attendance completion separately from student absence rows so “no absence” and “not observed” remain distinguishable without fake records.

@@ -1,7 +1,7 @@
 import { notifyError, notifySuccess } from "@/lib/action-feedback";
 import { useEffect, useMemo, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { CalendarDays, Clock3, FileDown, FileSpreadsheet, Paperclip, Pencil, Plus, Printer, Repeat2, Search, ShieldCheck, Users } from "lucide-react";
+import { CalendarDays, CheckCircle2, Clock3, FileDown, FileSpreadsheet, Paperclip, Pencil, Plus, Printer, Repeat2, Search, ShieldCheck, Users } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -20,6 +20,7 @@ import { nonSchoolDayLabel } from "@/lib/school-calendar";
 import { getStudentList, getClassList } from "@/lib/people-data";
 import {
   listAttendanceRecords, listLatenessRecords, saveAttendance, saveLateness,
+  listClassAttendanceObservations, markClassAttendanceObserved,
   updateAttendanceRecord, updateLatenessRecord,
   findDuplicateLateness, uploadExcuseFile, getExcuseUrl, resolveCurrentUserId, gradeOrderOf,
   type AttendanceRecord, type LatenessRecord,
@@ -66,6 +67,7 @@ export function AttendanceModule({ userId, role }: { userId?: string | undefined
   const students = useQuery({ queryKey: ["student-list"], queryFn: getStudentList });
   const classes = useQuery({ queryKey: ["class-list"], queryFn: getClassList });
   const attendance = useQuery({ queryKey: ["attendance-records"], queryFn: listAttendanceRecords });
+  const observations = useQuery({ queryKey: ["class-attendance-observations"], queryFn: listClassAttendanceObservations });
   const lateness = useQuery({ queryKey: ["lateness-records"], queryFn: listLatenessRecords });
   const calendar = useSchoolCalendar();
   const holidayMap = useMemo(() => new Map((calendar.data?.holidays ?? []).map((holiday) => [holiday.holiday_date, holiday.label])), [calendar.data?.holidays]);
@@ -136,6 +138,7 @@ export function AttendanceModule({ userId, role }: { userId?: string | undefined
 
   const refresh = () => {
     queryClient.invalidateQueries({ queryKey: ["attendance-records"] });
+    queryClient.invalidateQueries({ queryKey: ["class-attendance-observations"] });
     queryClient.invalidateQueries({ queryKey: ["lateness-records"] });
     queryClient.invalidateQueries({ queryKey: ["dashboard"] });
     queryClient.invalidateQueries({ queryKey: ["student-profile"] });
@@ -222,7 +225,7 @@ export function AttendanceModule({ userId, role }: { userId?: string | undefined
       </div>
 
       <TabsContent value="quick">
-        <QuickTab classes={classes.data ?? []} students={students.data ?? []} grades={grades} userId={userId} onSaved={refresh} attendance={attendance.data ?? []} lateness={lateness.data ?? []} holidayMap={holidayMap} />
+        <QuickTab classes={classes.data ?? []} students={students.data ?? []} grades={grades} userId={userId} onSaved={refresh} attendance={attendance.data ?? []} lateness={lateness.data ?? []} observations={observations.data ?? []} holidayMap={holidayMap} />
       </TabsContent>
 
       <TabsContent value="absence">
@@ -240,7 +243,7 @@ export function AttendanceModule({ userId, role }: { userId?: string | undefined
       </TabsContent>
 
       <TabsContent value="daily">
-        <DailyAbsenceBoard records={attendance.data ?? []} loading={attendance.isLoading} />
+        <DailyAbsenceBoard records={attendance.data ?? []} observations={observations.data ?? []} loading={attendance.isLoading || observations.isLoading} />
       </TabsContent>
 
       <TabsContent value="daily-count">
@@ -539,7 +542,7 @@ function Stat({ label, value }: { label: string; value: string | number }) {
 }
 
 /** رصد سريع: اختيار عدة طلاب وتسجيل الغياب أو التأخر لهم دفعة واحدة */
-function QuickTab({ classes, students, grades, userId, onSaved, attendance, lateness, holidayMap }: {
+function QuickTab({ classes, students, grades, userId, onSaved, attendance, lateness, observations, holidayMap }: {
   classes: Awaited<ReturnType<typeof getClassList>>;
   students: Awaited<ReturnType<typeof getStudentList>>;
   grades: { id: string; name: string }[];
@@ -547,6 +550,7 @@ function QuickTab({ classes, students, grades, userId, onSaved, attendance, late
   onSaved: () => void;
   attendance: AttendanceRecord[];
   lateness: LatenessRecord[];
+  observations: Awaited<ReturnType<typeof listClassAttendanceObservations>>;
   holidayMap: Map<string, string>;
 }) {
   const [gradeId, setGradeId] = useState("");
@@ -563,6 +567,7 @@ function QuickTab({ classes, students, grades, userId, onSaved, attendance, late
   const [selected, setSelected] = useState<string[]>([]);
   const [busy, setBusy] = useState(false);
   const [confirming, setConfirming] = useState(false);
+  const [markingNoAbsence, setMarkingNoAbsence] = useState(false);
   // حالة حفظ كل طالب: جارٍ الحفظ / تم الحفظ / تعذر الحفظ مع سببه
   type SaveState = { state: "saving" | "saved" | "failed"; message?: string };
   const [saveStatus, setSaveStatus] = useState<Map<string, SaveState>>(new Map());
@@ -572,6 +577,7 @@ function QuickTab({ classes, students, grades, userId, onSaved, attendance, late
 
   const classOptions = classes.filter((c) => !gradeId || c.grade_id === gradeId);
   const classStudents = students.filter((s) => s.class_id === classId && s.status === "active");
+  const classObserved = observations.some((r) => r.class_id === classId && r.attendance_date === date);
   const toggle = (id: string) => setSelected((prev) => prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]);
 
   // السجلات المحفوظة مسبقًا لهذا الفصل والتاريخ — يراها جميع المعلمين وتمنع تكرار الإدخال
@@ -665,6 +671,34 @@ function QuickTab({ classes, students, grades, userId, onSaved, attendance, late
     if (failedIds.length) notifyError(`تعذر حفظ ${failedIds.length} سجل — بقيت محددة لإعادة المحاولة`, failures[0], () => { void submit(failedIds); });
   }
 
+  async function markNoAbsence() {
+    if (!classId) { toast.error("اختر الصف والفصل"); return; }
+    if (nonSchoolDayLabel(holidayMap, date)) { toast.error(`لا يمكن الرصد في يوم غير دراسي: ${nonSchoolDayLabel(holidayMap, date)}`); return; }
+    const fullDayAbsences = attendance.filter((r) => !r.is_cancelled && r.class_id === classId && r.attendance_date === date && r.status !== "present" && (r.absence_type ?? "full_day") === "full_day");
+    if (fullDayAbsences.length) { toast.error("يوجد غياب مسجل لهذا الفصل في التاريخ المحدد"); return; }
+    const ok = await confirmAction({
+      title: "اعتماد عدم وجود غياب؟",
+      description: `سيتم اعتماد عدم وجود غياب في ${classOptions.find((c) => c.id === classId)?.name ?? "الفصل"} بتاريخ ${date}.`,
+      confirmLabel: "اعتماد لا يوجد غياب",
+    });
+    if (!ok) return;
+    const actorId = await resolveCurrentUserId(userId);
+    if (!actorId) { toast.error("انتهت الجلسة، سجّل الدخول مرة أخرى"); return; }
+    setMarkingNoAbsence(true);
+    try {
+      await markClassAttendanceObserved({ classId, date, userId: actorId });
+      notifySuccess("تم اعتماد عدم وجود غياب", [
+        { label: "الفصل", value: classOptions.find((c) => c.id === classId)?.name },
+        { label: "التاريخ", value: date },
+      ]);
+      onSaved();
+    } catch (error) {
+      notifyError("تعذر اعتماد عدم وجود غياب", error instanceof Error ? error.message : undefined);
+    } finally {
+      setMarkingNoAbsence(false);
+    }
+  }
+
   return <div className="space-y-5">
     <div className="grid gap-3 rounded-lg border bg-card p-4 sm:grid-cols-2 lg:grid-cols-4">
       <div><Label>الصف</Label><Select value={gradeId} onValueChange={(v) => { setGradeId(v); setClassId(""); setSelected([]); }}><SelectTrigger className="mt-2"><SelectValue placeholder="اختر الصف" /></SelectTrigger><SelectContent>{grades.map((g) => <SelectItem key={g.id} value={g.id}>{g.name}</SelectItem>)}</SelectContent></Select></div>
@@ -732,7 +766,12 @@ function QuickTab({ classes, students, grades, userId, onSaved, attendance, late
           <p className="text-xs text-muted-foreground">بقيت محددة دون فقدان البيانات — أعد المحاولة الآن.</p>
           <Button size="sm" variant="destructive" disabled={busy} onClick={() => void submit(failedIds)}>{busy ? "جارٍ إعادة المحاولة..." : `إعادة محاولة الحفظ (${failedIds.length})`}</Button>
         </div>; })()}
-      <Button className="w-full sm:w-auto" onClick={() => setConfirming(true)} disabled={busy || selected.length === 0}>{busy ? "جارٍ الحفظ..." : `تأكيد ${kind === "absence" ? "الغياب" : "التأخر"} للمحددين (${selected.length})`}</Button>
+      <div className="flex flex-col gap-2 sm:flex-row">
+        <Button className="w-full sm:w-auto" onClick={() => setConfirming(true)} disabled={busy || selected.length === 0}>{busy ? "جارٍ الحفظ..." : `تأكيد ${kind === "absence" ? "الغياب" : "التأخر"} للمحددين (${selected.length})`}</Button>
+        {kind === "absence" && <Button className="w-full sm:w-auto" variant="outline" onClick={() => void markNoAbsence()} disabled={busy || markingNoAbsence || classObserved || selected.length > 0}>
+          <CheckCircle2 className="size-4" />{classObserved ? "تم رصد الفصل" : markingNoAbsence ? "جارٍ الاعتماد..." : "لا يوجد غياب"}
+        </Button>}
+      </div>
 
       <Dialog open={confirming} onOpenChange={(open) => { if (!busy) setConfirming(open); }}>
         <DialogContent dir="rtl">

@@ -12,7 +12,7 @@ import { BulkDeleteBar, RecordActions } from "@/components/record-actions";
 import { getStaffDirectory, getClassList, getSchoolContext, getStudentList } from "@/lib/people-data";
 import { roleLabels, gradeOrderOf } from "@/lib/school-data";
 import { downloadOfficialReport } from "@/lib/official-pdf";
-import type { AttendanceRecord } from "@/lib/school-data";
+import type { AttendanceRecord, ClassAttendanceObservation } from "@/lib/school-data";
 import { logicalAbsenceDays, logicalFullDayAbsences, logicalPeriodAbsences } from "@/lib/attendance-analytics";
 
 const periodLabels: Record<number, string> = { 1: "الحصة الأولى", 2: "الحصة الثانية", 3: "الحصة الثالثة", 4: "الحصة الرابعة", 5: "الحصة الخامسة", 6: "الحصة السادسة", 7: "الحصة السابعة" };
@@ -153,7 +153,7 @@ export function PeriodAbsenceTab({ records, loading, policy }: { records: Attend
   </div>;
 }
 
-export function DailyAbsenceBoard({ records, loading }: { records: AttendanceRecord[]; loading: boolean }) {
+export function DailyAbsenceBoard({ records, observations, loading }: { records: AttendanceRecord[]; observations: ClassAttendanceObservation[]; loading: boolean }) {
   const { classes, context, recorder } = useLookups();
   const [date, setDate] = useState(() => new Date().toISOString().slice(0, 10));
   const [gradeId, setGradeId] = useState("all");
@@ -173,6 +173,8 @@ export function DailyAbsenceBoard({ records, loading }: { records: AttendanceRec
     const mine = dayRecords.filter((r) => r.class_id === c.id);
     const fullDay = logicalFullDayAbsences(mine);
     const periodsMissed = logicalPeriodAbsences(mine);
+    const observation = observations.find((r) => r.class_id === c.id && r.attendance_date === date);
+    const observed = mine.length > 0 || Boolean(observation);
     const recorders = [...new Set(mine.map((r) => recorder(r.recorded_by).name).filter((n) => n && n !== "—"))].join("، ") || "—";
     return {
       id: c.id,
@@ -183,19 +185,24 @@ export function DailyAbsenceBoard({ records, loading }: { records: AttendanceRec
       names: fullDay.map((r) => r.students?.full_name ?? "—").sort((a, b) => a.localeCompare(b, "ar")),
       periodsText: [...new Set(periodsMissed.map((r) => r.period_number).filter(Boolean))].sort((a, b) => (a ?? 0) - (b ?? 0)).map((p) => periodLabels[p as number] ?? `الحصة ${p}`).join("، ") || "—",
       recorders,
+      observed,
+      observationRecorder: observation?.recorder?.full_name ?? "—",
     };
   });
   const noAbsenceText = "لا يوجد غياب";
+  const notObservedText = "لم يتم الرصد";
+  const statusText = (row: (typeof board)[number]) => row.names.length ? row.names.join("، ") : row.observed ? noAbsenceText : notObservedText;
+  const recorderText = (row: (typeof board)[number]) => row.recorders !== "—" ? row.recorders : row.observationRecorder;
 
   const headers = ["الصف", "الفصل", "غياب يوم كامل", "أسماء الغائبين", "سجلات غياب الحصص", "الحصص المفقودة", "المعلم المُدخل"];
-  const exportRows = board.map((c) => [c.grade, c.name, c.fullDay.length, c.names.join("، ") || noAbsenceText, c.periodsMissed.length, c.periodsText, c.recorders] as (string | number)[]);
+  const exportRows = board.map((c) => [c.grade, c.name, c.fullDay.length, statusText(c), c.periodsMissed.length, c.periodsText, recorderText(c)] as (string | number)[]);
   const summary = `التاريخ: ${date} · غياب يوم كامل: ${board.reduce((s, c) => s + c.fullDay.length, 0)} · غياب حصص: ${board.reduce((s, c) => s + c.periodsMissed.length, 0)}`;
 
   async function pdf() {
     const pdfRows = board.flatMap((c) => {
       const sortedNames = [...c.names].sort((a, b) => a.localeCompare(b, "ar"));
       if (!sortedNames.length) {
-        return [[c.grade, c.name, 0, noAbsenceText, c.periodsMissed.length, c.periodsText, c.recorders] as (string | number)[]];
+         return [[c.grade, c.name, 0, c.observed ? noAbsenceText : notObservedText, c.periodsMissed.length, c.periodsText, recorderText(c)] as (string | number)[]];
       }
       return sortedNames.map((studentName, index) => [
         c.grade,
@@ -204,7 +211,7 @@ export function DailyAbsenceBoard({ records, loading }: { records: AttendanceRec
         studentName,
         index === 0 ? c.periodsMissed.length : "—",
         index === 0 ? c.periodsText : "—",
-        index === 0 ? c.recorders : "—",
+         index === 0 ? recorderText(c) : "—",
       ] as (string | number)[]);
     });
     await downloadOfficialReport({
@@ -239,18 +246,18 @@ export function DailyAbsenceBoard({ records, loading }: { records: AttendanceRec
         <div key="s" className="flex max-w-md flex-wrap gap-1.5">
           {c.names.length
             ? c.names.map((n, i) => <span key={i} className="rounded-md border bg-muted px-2.5 py-1 text-xs leading-5 text-foreground/80 transition-colors hover:bg-accent">{n}</span>)
-            : <span className="rounded-md border border-success/40 bg-success/10 px-2.5 py-1 text-xs font-bold leading-5 text-success">{noAbsenceText}</span>}
+             : <span className={c.observed ? "rounded-md border border-success/40 bg-success/10 px-2.5 py-1 text-xs font-bold leading-5 text-success" : "rounded-md border border-warning/40 bg-warning/10 px-2.5 py-1 text-xs font-bold leading-5 text-warning-foreground"}>{c.observed ? noAbsenceText : notObservedText}</span>}
         </div>,
         c.periodsMissed.length,
         <span key="p" className="text-xs text-muted-foreground">{c.periodsText}</span>,
-        <span key="rec" className="text-xs text-muted-foreground">{c.recorders}</span>,
+         <span key="rec" className="text-xs text-muted-foreground">{recorderText(c)}</span>,
       ])} />
     </div>
     <div className="grid gap-3 md:hidden">
       {board.map((c) => <div key={c.id} className="rounded-xl border bg-card p-4">
         <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3">
           <p className="min-w-0 truncate font-black">{c.grade} / {c.name}</p>
-          <Badge className="shrink-0" variant={c.fullDay.length ? "destructive" : "secondary"}>{c.fullDay.length ? `${c.fullDay.length} غياب` : noAbsenceText}</Badge>
+           <Badge className="shrink-0" variant={c.fullDay.length ? "destructive" : "secondary"}>{c.fullDay.length ? `${c.fullDay.length} غياب` : c.observed ? noAbsenceText : notObservedText}</Badge>
         </div>
         {c.names.length > 0 && <div className="mt-3">
           <p className="mb-2 text-xs font-bold text-muted-foreground">الغائبون:</p>
@@ -259,7 +266,7 @@ export function DailyAbsenceBoard({ records, loading }: { records: AttendanceRec
           </div>
         </div>}
         <p className="mt-2 break-words text-xs leading-6 text-muted-foreground">سجلات غياب الحصص: {c.periodsMissed.length} — {c.periodsText}</p>
-        <p className="mt-1 break-words text-xs leading-6 text-muted-foreground">المعلم المُدخل: <span className="font-medium text-foreground/80">{c.recorders}</span></p>
+         <p className="mt-1 break-words text-xs leading-6 text-muted-foreground">المعلم المُدخل: <span className="font-medium text-foreground/80">{recorderText(c)}</span></p>
       </div>)}
     </div>
     {!board.length && <p className="mt-4 text-sm text-muted-foreground">لا توجد فصول مطابقة للفلاتر المحددة.</p>}
