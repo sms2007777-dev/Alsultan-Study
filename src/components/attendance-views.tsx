@@ -711,7 +711,7 @@ function QuickTab({ classes, students, grades, userId, onSaved, attendance, late
         : <div><Label>نوع التأخر</Label><Select value={lateType} onValueChange={(v) => setLateType(v as "morning" | "class")}><SelectTrigger className="mt-2"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="morning">تأخر عن الطابور</SelectItem><SelectItem value="class">تأخر عن حصة</SelectItem></SelectContent></Select></div>}
       {((kind === "absence" && absenceType === "period") || (kind === "late" && lateType === "class")) &&
         <div><Label>الحصة</Label><Select value={String(period)} onValueChange={(v) => setPeriod(Number(v))}><SelectTrigger className="mt-2"><SelectValue /></SelectTrigger><SelectContent>{periods.map((p) => <SelectItem key={p} value={String(p)}>{periodLabels[p]}</SelectItem>)}</SelectContent></Select></div>}
-      {kind === "late" && <div><Label>مدة التأخر (دقيقة)</Label><Input className="mt-2" type="number" min={1} max={480} value={minutes} onChange={(e) => setMinutes(Number(e.target.value))} /></div>}
+      {kind === "late" && <div><Label>مدة التأخر (دقيقة)</Label><LateMinutesPicker value={minutes} onChange={setMinutes} /></div>}
       <div><Label>درجة الحسم</Label><Input className="mt-2" type="number" min={0} max={100} value={deduction} onChange={(e) => setDeduction(Number(e.target.value))} /></div>
       <div className="sm:col-span-2 lg:col-span-4"><Label>ملاحظات (تُطبق على جميع المحددين)</Label><Textarea className="mt-2" value={notes} onChange={(e) => setNotes(e.target.value)} /></div>
     </div>
@@ -1022,8 +1022,7 @@ function RecordDialog({ kind, form, setForm, onClose, grades, classes, students,
           <div><Label>رقم الحصة</Label><Select value={String(form.period)} onValueChange={(v) => set("period", Number(v))}><SelectTrigger className="mt-2"><SelectValue /></SelectTrigger><SelectContent>{periodOptions.map((p) => <SelectItem key={p} value={String(p)}>{periodLabels[p]}</SelectItem>)}</SelectContent></Select></div>}
 
         {kind === "late" && <>
-          <div><Label>عدد الساعات</Label><Input className="mt-2" type="number" min={0} max={10} value={form.hours} onChange={(e) => set("hours", Number(e.target.value))} /></div>
-          <div><Label>عدد الدقائق</Label><Input className="mt-2" type="number" min={0} max={59} value={form.minutes} onChange={(e) => set("minutes", Number(e.target.value))} /></div>
+          <div className="sm:col-span-2"><Label>مدة التأخر</Label><LateMinutesPicker value={form.hours * 60 + form.minutes || 1} max={600} onChange={(v) => { set("hours", Math.floor(v / 60)); set("minutes", v % 60); }} /></div>
         </>}
 
         <div><Label>درجة الخصم</Label><Input className="mt-2" type="number" min={0} step="0.5" value={form.deduction} onChange={(e) => set("deduction", Number(e.target.value))} /></div>
@@ -1037,4 +1036,18 @@ function RecordDialog({ kind, form, setForm, onClose, grades, classes, students,
       </DialogFooter>
     </DialogContent>
   </Dialog>;
+}
+
+function LateMinutesPicker({ value, onChange, max = 480 }: { value: number; onChange: (v: number) => void; max?: number }) {
+  const clamp = (v: number) => Math.max(1, Math.min(max, v));
+  return <div className="mt-2 space-y-2">
+    <div className="flex items-center gap-2">
+      <Button type="button" variant="outline" size="icon" onClick={() => onChange(clamp(value - 1))} aria-label="إنقاص دقيقة">−</Button>
+      <div className="flex min-w-24 flex-1 items-center justify-center gap-1 rounded-md border bg-muted/40 py-2 text-lg font-bold"><Clock3 className="size-4" />{value} دقيقة</div>
+      <Button type="button" variant="outline" size="icon" onClick={() => onChange(clamp(value + 1))} aria-label="زيادة دقيقة">+</Button>
+    </div>
+    <div className="flex flex-wrap gap-1">
+      {[5, 10, 15, 20, 30, 45, 60].map((m) => <Button key={m} type="button" size="sm" variant={value === m ? "default" : "outline"} onClick={() => onChange(m)}>{m}</Button>)}
+    </div>
+  </div>;
 }
