@@ -8,6 +8,13 @@
       "when": 1791179102249,
       "tag": "0000_create_class_attendance_observations",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1791369610500,
+      "tag": "0001_create_follow_up_records",
+      "breakpoints": true
     }
   ]
 }
