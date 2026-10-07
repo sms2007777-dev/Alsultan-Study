@@ -15,7 +15,7 @@ export type OfficialReportOptions = {
 
 let fontLoaded: string | null = null;
 
-async function loadArabicFont(doc: jsPDF) {
+export async function loadArabicFont(doc: jsPDF) {
   if (!fontLoaded) {
     const bytes = new Uint8Array(await (await fetch("/fonts/NotoNaskhArabic-Regular.ttf")).arrayBuffer());
     let binary = "";
