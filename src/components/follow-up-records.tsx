@@ -149,10 +149,16 @@ export function FollowUpRecordsView({ userId, schoolId }: { userId?: string; sch
       return document;
     }, (document, scale) => autoTable(document, {
       head, body, startY: top, margin: { top, right: 10, left: 10, bottom: 16 }, showHead: "everyPage", rowPageBreak: "avoid",
-      styles: { font: "Tajawal", fontSize: fs * scale, halign: "center", valign: "middle", cellPadding: 1.6 * scale, lineColor: [150, 165, 185], lineWidth: 0.2, minCellHeight: 7 * scale, overflow: "linebreak" },
+      styles: { font: "Tajawal", fontSize: fs * scale, halign: "center", valign: "middle", cellPadding: 0.8 * scale, lineColor: [150, 165, 185], lineWidth: 0.2, minCellHeight: 6 * scale, overflow: "linebreak" },
       headStyles: { font: "Tajawal", fillColor: [30, 64, 124], textColor: 255, halign: "center" },
       alternateRowStyles: { fillColor: [244, 247, 252] },
-      columnStyles: { [total - 1]: { cellWidth: 9 } },
+      columnStyles: { [total - 1]: { cellWidth: 9 }, [total - 2]: { cellWidth: total > 6 ? 55 : 60 } },
+      didParseCell: (data) => {
+        if (data.section === "body" && data.column.index === total - 2) {
+          data.cell.styles.fontSize = 12 * scale;
+          data.cell.styles.halign = "right";
+        }
+      },
       didDrawPage: () => header(document),
     }));
     const w = doc.internal.pageSize.getWidth(); const h = doc.internal.pageSize.getHeight();
@@ -249,7 +255,7 @@ export function FollowUpRecordsView({ userId, schoolId }: { userId?: string; sch
             <tbody>
               {layout.rows.map((r, ri) => <tr key={ri}>
                 <td className="border p-1 text-center font-bold">{ri + 1}</td>
-                {r.map((v, ci) => <td key={ci} className="border p-0"><input className="w-full min-w-20 bg-transparent px-2 py-1.5 outline-none focus:bg-accent/40" value={v} onChange={(e) => setCell(ri, ci, e.target.value)} /></td>)}
+                {r.map((v, ci) => <td key={ci} className="border p-0"><input className={`w-full bg-transparent px-2 py-1.5 outline-none focus:bg-accent/40 ${ci === 0 ? "min-w-56 text-base font-medium" : "min-w-20"}`} value={v} onChange={(e) => setCell(ri, ci, e.target.value)} /></td>)}
                 <td className="p-0"><Button size="icon" variant="ghost" onClick={() => removeRow(ri)}><X className="size-4" /></Button></td>
               </tr>)}
             </tbody>
