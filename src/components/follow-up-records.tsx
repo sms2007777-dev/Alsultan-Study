@@ -155,7 +155,7 @@ export function FollowUpRecordsView({ userId, schoolId }: { userId?: string; sch
     });
     const pages = doc.getNumberOfPages();
     for (let p = 1; p <= pages; p++) { doc.setPage(p); doc.setFontSize(9); doc.text(`صفحة ${p} من ${pages}`, w / 2, h - 7, { align: "center" }); }
-    if (mode === "download") return doc.save(`${m.title || "سجل متابعة"}.pdf`);
+    if (mode === "download") { doc.save(`${m.title || "سجل متابعة"}.pdf`); return; }
     if (mode === "print") doc.autoPrint();
     window.open(doc.output("bloburl") as unknown as string, "_blank", "noopener");
   }
