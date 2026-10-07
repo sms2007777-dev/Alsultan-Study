@@ -11,7 +11,7 @@ export async function fitFollowUpPrint(
     drawTable(document, scale);
     const pages = document.getNumberOfPages();
     if (pages <= 2) return document;
-    scale *= Math.min(0.85, 1.7 / pages);
+    scale *= 0.9;
   }
   throw new Error("تعذر ضبط السجل في ورقتين؛ قلل النصوص الطويلة داخل الخلايا ثم أعد المحاولة");
 }
