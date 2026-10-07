@@ -68,10 +68,10 @@ export function RandomWheelView() {
     <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_280px]">
       <div className="flex flex-col items-center gap-5">
         <div className="relative size-[min(80vw,460px)]">
-          <div className="absolute start-1/2 top-[-6px] z-10 -translate-x-1/2 rtl:translate-x-1/2 border-x-[14px] border-t-[26px] border-x-transparent border-t-foreground" />
+          <div className="absolute left-1/2 top-[-6px] z-10 -translate-x-1/2 border-x-[14px] border-t-[26px] border-x-transparent border-t-foreground" />
           <div className="size-full rounded-full border-8 border-card shadow-[var(--shadow-card)]" style={{ background: gradient, transform: `rotate(${rotation}deg)`, transition: spinning ? "transform 5s cubic-bezier(0.17,0.67,0.12,0.99)" : "none" }}>
             {n <= 40 && names.map((s, i) => (
-              <div key={s.id} className="absolute start-0 top-0 size-full" style={{ transform: `rotate(${i * seg + seg / 2}deg)` }}>
+              <div key={s.id} className="absolute left-0 top-0 size-full" style={{ transform: `rotate(${i * seg + seg / 2}deg)` }}>
                 <span className="absolute left-1/2 top-3 max-w-[40%] -translate-x-1/2 truncate text-[11px] font-bold text-foreground [writing-mode:vertical-rl]">{s.full_name.split(" ").slice(0, 2).join(" ")}</span>
               </div>
             ))}
