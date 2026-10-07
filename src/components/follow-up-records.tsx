@@ -109,7 +109,7 @@ export function FollowUpRecordsView({ userId, schoolId }: { userId?: string; sch
   }
 
   async function remove(rec: RecordRow) {
-    if (!(await confirmAction({ title: "حذف السجل", description: `سيتم حذف «${rec.title}» نهائيًا. هل أنت متأكد؟`, confirmText: "حذف" } as never))) return;
+    if (!(await confirmAction({ title: "حذف السجل", description: `سيتم حذف «${rec.title}» نهائيًا. هل أنت متأكد؟`, confirmLabel: "حذف", destructive: true }))) return;
     const { error } = await supabase.from("follow_up_records").delete().eq("id", rec.id);
     if (error) return notifyError("تعذر حذف السجل");
     notifySuccess("تم حذف السجل"); void qc.invalidateQueries({ queryKey: ["follow-up-records"] });
