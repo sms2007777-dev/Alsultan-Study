@@ -13,6 +13,7 @@ import { gradeOrderOf } from "@/lib/school-data";
 import { loadArabicFont } from "@/lib/official-pdf";
 import { loadLetterheadForReports } from "@/lib/letterhead";
 import { notifyError, notifySuccess } from "@/lib/action-feedback";
+import { fitFollowUpPrint } from "@/lib/follow-up-print";
 
 type Group = { label: string; span: number };
 type Layout = { columns: string[]; groups: Group[]; rows: string[][] };
@@ -118,15 +119,14 @@ export function FollowUpRecordsView({ userId, schoolId }: { userId?: string; sch
   const meta = () => ({ title, grade: nameOf.grade(gradeId || null), cls: nameOf.cls(classId || null), subj: nameOf.subj(subjectId || null) });
 
   async function exportPdf(mode: "download" | "preview" | "print") {
+    try {
     const { jsPDF } = await import("jspdf");
     const autoTable = (await import("jspdf-autotable")).default;
     const lh = await loadLetterheadForReports();
     const total = layout.columns.length + 1;
-    const doc = new jsPDF({ orientation: total > 6 ? "landscape" : "portrait", unit: "mm", format: "a4" });
-    await loadArabicFont(doc);
-    const w = doc.internal.pageSize.getWidth(); const h = doc.internal.pageSize.getHeight();
     const m = meta();
-    const header = () => {
+    const header = (doc: InstanceType<typeof jsPDF>) => {
+      const w = doc.internal.pageSize.getWidth();
       doc.setFont("Tajawal"); doc.setTextColor(20, 20, 20); doc.setFontSize(10);
       let y = 10;
       if (lh.logoData) { const lw = Math.min(14 * (lh.logoData.ratio || 1), 40); try { doc.addImage(lh.logoData.data, lh.logoData.format, (w - lw) / 2, 6, lw, 14); } catch { /* ignore */ } y = 24; }
@@ -139,25 +139,31 @@ export function FollowUpRecordsView({ userId, schoolId }: { userId?: string; sch
     };
     const top = lh.logoData ? 52 : 38;
     const rev = <T,>(a: T[]) => [...a].reverse();
-    const hasGroups = layout.groups.length > 0;
     const head: { content: string; colSpan?: number; rowSpan?: number }[][] = [];
-    if (hasGroups) head.push(rev([{ content: "م", rowSpan: 2 }, ...topCells(layout).map((c) => ({ content: c.label, colSpan: c.span }))]));
-    head.push(rev([...(hasGroups ? [] : [{ content: "م" }]), ...layout.columns.map((c) => ({ content: c }))]));
+    head.push(rev([{ content: "م" }, ...topCells(layout).map((c) => ({ content: c.label, colSpan: c.span }))]));
     const body = (layout.rows.length ? layout.rows : [layout.columns.map(() => "")]).map((r, i) => rev([String(i + 1), ...r]));
     const fs = total > 14 ? 6 : total > 10 ? 7 : total > 6 ? 8 : 9;
-    autoTable(doc, {
+    const doc = await fitFollowUpPrint(async () => {
+      const document = new jsPDF({ orientation: total > 6 ? "landscape" : "portrait", unit: "mm", format: "a4" });
+      await loadArabicFont(document);
+      return document;
+    }, (document, scale) => autoTable(document, {
       head, body, startY: top, margin: { top, right: 10, left: 10, bottom: 16 }, showHead: "everyPage", rowPageBreak: "avoid",
-      styles: { font: "Tajawal", fontSize: fs, halign: "center", valign: "middle", cellPadding: 1.6, lineColor: [150, 165, 185], lineWidth: 0.2, minCellHeight: 7, overflow: "linebreak" },
+      styles: { font: "Tajawal", fontSize: fs * scale, halign: "center", valign: "middle", cellPadding: 1.6 * scale, lineColor: [150, 165, 185], lineWidth: 0.2, minCellHeight: 7 * scale, overflow: "linebreak" },
       headStyles: { font: "Tajawal", fillColor: [30, 64, 124], textColor: 255, halign: "center" },
       alternateRowStyles: { fillColor: [244, 247, 252] },
       columnStyles: { [total - 1]: { cellWidth: 9 } },
-      didDrawPage: header,
-    });
+      didDrawPage: () => header(document),
+    }));
+    const w = doc.internal.pageSize.getWidth(); const h = doc.internal.pageSize.getHeight();
     const pages = doc.getNumberOfPages();
-    for (let p = 1; p <= pages; p++) { doc.setPage(p); doc.setFontSize(9); doc.text(`صفحة ${p} من ${pages}`, w / 2, h - 7, { align: "center" }); }
+    for (let p = 1; p <= pages; p++) { doc.setPage(p); doc.setFont("Tajawal", "normal"); doc.setTextColor(20, 20, 20); doc.setFontSize(9); doc.text(`صفحة ${p} من ${pages}`, w / 2, h - 7, { align: "center" }); }
     if (mode === "download") { doc.save(`${m.title || "سجل متابعة"}.pdf`); return; }
     if (mode === "print") doc.autoPrint();
     window.open(doc.output("bloburl") as unknown as string, "_blank", "noopener");
+    } catch (error) {
+      notifyError(error instanceof Error ? error.message : "تعذر تجهيز طباعة السجل");
+    }
   }
 
   useEffect(() => { if (gradeId && classId && !gradeClasses.some((c) => c.id === classId)) setClassId(""); }, [gradeId]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -234,13 +240,9 @@ export function FollowUpRecordsView({ userId, schoolId }: { userId?: string; sch
         <div className="overflow-x-auto" dir="rtl">
           <table className="w-full border-collapse text-sm">
             <thead>
-              {layout.groups.length > 0 && <tr>
-                <th rowSpan={2} className="w-10 border bg-primary p-2 text-primary-foreground">م</th>
-                {tops.map((c, i) => <th key={i} colSpan={c.span} className={`border p-2 ${c.group !== null ? "bg-primary text-primary-foreground" : "bg-muted"}`}>{c.label}</th>)}
-              </tr>}
               <tr>
-                {layout.groups.length === 0 && <th className="w-10 border bg-primary p-2 text-primary-foreground">م</th>}
-                {layout.columns.map((c, i) => <th key={i} className="min-w-24 border bg-secondary p-2">{c}</th>)}
+                <th className="w-10 border bg-primary p-2 text-primary-foreground">م</th>
+                {tops.map((c, i) => <th key={i} colSpan={c.span} className={`border p-2 ${c.group !== null ? "bg-primary text-primary-foreground" : "bg-muted"}`}>{c.label}</th>)}
                 <th className="w-8 border-0" />
               </tr>
             </thead>
