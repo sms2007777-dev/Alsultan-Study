@@ -155,8 +155,15 @@ export function FollowUpRecordsView({ userId, schoolId }: { userId?: string; sch
       columnStyles: { [total - 1]: { cellWidth: 9 }, [total - 2]: { cellWidth: total > 6 ? 55 : 60 } },
       didParseCell: (data) => {
         if (data.section === "body" && data.column.index === total - 2) {
-          data.cell.styles.fontSize = 12 * scale;
+          const name = data.cell.text.join(" ").replace(/\s+/g, " ").trim();
+          document.setFont("Tajawal", "normal");
+          document.setFontSize(12 * scale);
+          const availableWidth = (total > 6 ? 55 : 60) - 1.6 * scale - 1;
+          const textWidth = document.getTextWidth(name);
+          data.cell.text = [name];
+          data.cell.styles.fontSize = 12 * scale * Math.min(1, availableWidth / Math.max(textWidth, 0.01));
           data.cell.styles.halign = "right";
+          data.cell.styles.overflow = "visible";
         }
       },
       didDrawPage: () => header(document),
