@@ -270,7 +270,7 @@ export function SchoolPlatform() {
           {section === "cases" && <ReferralsView {...(profile?.id ? { userId: profile.id } : {})} {...(role ? { role } : {})} roles={roles} />}
           {section === "permits" && <PermitsView userId={profile?.id} />}
           {section === "participation" && <ParticipationView userId={profile?.id} canSeeAll={roles.some((r) => ["main_admin","principal"].includes(r))} teacherName={profile?.full_name} />}
-          {section === "wheel" && <RandomWheelView />}
+          {section === "wheel" && <RandomWheelView userId={profile?.id} />}
           {section === "follow-up" && <FollowUpRecordsView {...(profile?.id ? { userId: profile.id } : {})} {...(profile?.school_id ? { schoolId: profile.school_id } : {})} />}
           {section === "exams" && <ExamsView {...(profile?.id ? { userId: profile.id } : {})} {...(profile?.school_id ? { schoolId: profile.school_id } : {})} canSeeAll={roles.some((r) => ["main_admin","principal"].includes(r))} />}
           {section === "tanafas" && (canTanafas

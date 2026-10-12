@@ -1,24 +1,35 @@
 import { useMemo, useState } from "react";
-import { useQuery } from "@tanstack/react-query";
-import { Dices, RotateCcw } from "lucide-react";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { toast } from "sonner";
+import { Dices, RotateCcw, Sparkles } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Loading, Module } from "@/components/shared-ui";
-import { getStudentList } from "@/lib/people-data";
+import { getStudentList, savePositiveRecord } from "@/lib/people-data";
 import { gradeOrderOf } from "@/lib/school-data";
+
+/** تاريخ اليوم بتوقيت الجهاز المحلي لتجنب إزاحة UTC */
+const today = () => {
+  const d = new Date();
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+};
+const ARABIC_DIGITS = ["٠", "١", "٢", "٣", "٤", "٥", "٦", "٧", "٨", "٩"];
 
 const COLORS = ["var(--primary)", "var(--accent)", "var(--secondary)", "var(--muted)"];
 
-export function RandomWheelView() {
+export function RandomWheelView({ userId }: { userId?: string | undefined }) {
   const students = useQuery({ queryKey: ["student-list"], queryFn: getStudentList });
+  const queryClient = useQueryClient();
   const [gradeId, setGradeId] = useState("all");
   const [classId, setClassId] = useState("all");
   const [rotation, setRotation] = useState(0);
   const [spinning, setSpinning] = useState(false);
-  const [winner, setWinner] = useState<string | null>(null);
+  const [winner, setWinner] = useState<{ id: string; text: string } | null>(null);
   const [exclude, setExclude] = useState(true);
   const [picked, setPicked] = useState<string[]>([]);
+  const [awarding, setAwarding] = useState(false);
+  const [awardedMsg, setAwardedMsg] = useState<string | null>(null);
 
   const active = (students.data ?? []).filter((s) => !s.status || s.status === "active");
   const grades = useMemo(() => {
@@ -34,6 +45,27 @@ export function RandomWheelView() {
   const pool = active.filter((s) => (gradeId === "all" || s.classes?.grade_id === gradeId) && (classId === "all" || s.class_id === classId));
   const names = pool.filter((s) => !exclude || !picked.includes(s.id));
 
+  /** منح نقاط (من ١ إلى ٥) للطالب الذي وقع عليه الاختيار عبر سلوك إيجابي */
+  async function awardWinnerPoints(points: number) {
+    if (!winner || !userId || awarding) return;
+    setAwarding(true);
+    try {
+      await savePositiveRecord({
+        studentId: winner.id, category: "العجلة العشوائية",
+        description: "نقاط اختيار العجلة العشوائية", points,
+        userId, occurredOn: today(),
+      });
+      setAwardedMsg(`تم منح ${ARABIC_DIGITS[points]} ${points === 1 ? "نقطة" : points === 2 ? "نقطتين" : "نقاط"} للطالب المختار.`);
+      await queryClient.invalidateQueries({ queryKey: ["student-list"] });
+      await queryClient.invalidateQueries({ queryKey: ["positive-records"] });
+      await queryClient.invalidateQueries({ queryKey: ["dashboard"] });
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : "تعذر منح النقاط");
+    } finally {
+      setAwarding(false);
+    }
+  }
+
   function spin() {
     if (!names.length || spinning) return;
     const idx = Math.floor(Math.random() * names.length);
@@ -41,11 +73,11 @@ export function RandomWheelView() {
     // المؤشر في الأعلى: نحسب الزاوية لتقع منتصف الشريحة المختارة تحته
     const target = 360 - (idx * seg + seg / 2);
     const next = rotation - (rotation % 360) + 360 * 6 + target;
-    setWinner(null); setSpinning(true); setRotation(next);
+    setWinner(null); setAwardedMsg(null); setSpinning(true); setRotation(next);
     window.setTimeout(() => {
       setSpinning(false);
       const s = names[idx]!;
-      setWinner(`${s.full_name}${s.classes?.name ? ` — ${s.classes.grades?.name ?? ""} ${s.classes.name}` : ""}`);
+      setWinner({ id: s.id, text: `${s.full_name}${s.classes?.name ? ` — ${s.classes.grades?.name ?? ""} ${s.classes.name}` : ""}` });
       setPicked((p) => [...p, s.id]);
     }, 5200);
   }
@@ -79,7 +111,19 @@ export function RandomWheelView() {
           <button type="button" onClick={spin} disabled={!n || spinning} className="absolute left-1/2 top-1/2 grid size-20 -translate-x-1/2 -translate-y-1/2 place-items-center rounded-full bg-primary font-black text-primary-foreground shadow-lg disabled:opacity-60">أدر</button>
         </div>
         <Button size="lg" onClick={spin} disabled={!n || spinning}><Dices className="size-5" />{spinning ? "جارٍ الاختيار..." : "أدر العجلة"}</Button>
-        {winner && <div className="rounded-lg border-2 border-primary bg-card px-6 py-4 text-center"><p className="text-sm text-muted-foreground">الطالب المختار</p><p className="mt-1 text-2xl font-black">{winner}</p></div>}
+        {winner && <div className="w-full max-w-xl rounded-lg border-2 border-primary bg-card px-6 py-4 text-center"><p className="text-sm text-muted-foreground">الطالب المختار</p><p className="mt-1 text-2xl font-black">{winner.text}</p>
+          {userId && <div className="mt-4 border-t pt-3">
+            <p className="text-sm font-bold">منح نقاط للطالب المختار (١ إلى ٥)</p>
+            <div className="mt-2 flex flex-wrap items-center justify-center gap-2">
+              {[1, 2, 3, 4, 5].map((p) => (
+                <Button key={p} size="sm" disabled={awarding} onClick={() => awardWinnerPoints(p)}>
+                  <Sparkles className="size-4" />منح {ARABIC_DIGITS[p]} {p === 1 ? "نقطة" : p === 2 ? "نقطتين" : "نقاط"}
+                </Button>
+              ))}
+            </div>
+            {awardedMsg && <p className="mt-2 text-sm font-bold text-primary">{awardedMsg}</p>}
+          </div>}
+        </div>}
         {!n && <p className="text-muted-foreground">لا يوجد طلاب متاحون في هذا الاختيار.</p>}
       </div>
       <div className="rounded-lg border bg-card p-4">
