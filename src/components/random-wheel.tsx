@@ -6,7 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Loading, Module } from "@/components/shared-ui";
-import { getStudentList } from "@/lib/people-data";
+import { getStudentList, savePositiveRecord } from "@/lib/people-data";
 import { gradeOrderOf } from "@/lib/school-data";
 
 /** تاريخ اليوم بتوقيت الجهاز المحلي لتجنب إزاحة UTC */
@@ -18,7 +18,7 @@ const ARABIC_DIGITS = ["٠", "١", "٢", "٣", "٤", "٥", "٦", "٧", "٨", "٩
 
 const COLORS = ["var(--primary)", "var(--accent)", "var(--secondary)", "var(--muted)"];
 
-export function RandomWheelView({ userId }: { userId?: string }) {
+export function RandomWheelView({ userId }: { userId?: string | undefined }) {
   const students = useQuery({ queryKey: ["student-list"], queryFn: getStudentList });
   const queryClient = useQueryClient();
   const [gradeId, setGradeId] = useState("all");
