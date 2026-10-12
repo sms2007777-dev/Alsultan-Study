@@ -45,6 +45,27 @@ export function RandomWheelView({ userId }: { userId?: string }) {
   const pool = active.filter((s) => (gradeId === "all" || s.classes?.grade_id === gradeId) && (classId === "all" || s.class_id === classId));
   const names = pool.filter((s) => !exclude || !picked.includes(s.id));
 
+  /** منح نقاط (من ١ إلى ٥) للطالب الذي وقع عليه الاختيار عبر سلوك إيجابي */
+  async function awardWinnerPoints(points: number) {
+    if (!winner || !userId || awarding) return;
+    setAwarding(true);
+    try {
+      await savePositiveRecord({
+        studentId: winner.id, category: "العجلة العشوائية",
+        description: "نقاط اختيار العجلة العشوائية", points,
+        userId, occurredOn: today(),
+      });
+      setAwardedMsg(`تم منح ${ARABIC_DIGITS[points]} ${points === 1 ? "نقطة" : points === 2 ? "نقطتين" : "نقاط"} للطالب المختار.`);
+      await queryClient.invalidateQueries({ queryKey: ["student-list"] });
+      await queryClient.invalidateQueries({ queryKey: ["positive-records"] });
+      await queryClient.invalidateQueries({ queryKey: ["dashboard"] });
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : "تعذر منح النقاط");
+    } finally {
+      setAwarding(false);
+    }
+  }
+
   function spin() {
     if (!names.length || spinning) return;
     const idx = Math.floor(Math.random() * names.length);
@@ -52,11 +73,11 @@ export function RandomWheelView({ userId }: { userId?: string }) {
     // المؤشر في الأعلى: نحسب الزاوية لتقع منتصف الشريحة المختارة تحته
     const target = 360 - (idx * seg + seg / 2);
     const next = rotation - (rotation % 360) + 360 * 6 + target;
-    setWinner(null); setSpinning(true); setRotation(next);
+    setWinner(null); setAwardedMsg(null); setSpinning(true); setRotation(next);
     window.setTimeout(() => {
       setSpinning(false);
       const s = names[idx]!;
-      setWinner(`${s.full_name}${s.classes?.name ? ` — ${s.classes.grades?.name ?? ""} ${s.classes.name}` : ""}`);
+      setWinner({ id: s.id, text: `${s.full_name}${s.classes?.name ? ` — ${s.classes.grades?.name ?? ""} ${s.classes.name}` : ""}` });
       setPicked((p) => [...p, s.id]);
     }, 5200);
   }
