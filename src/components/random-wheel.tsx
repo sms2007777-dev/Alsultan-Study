@@ -15,7 +15,6 @@ const today = () => {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 };
 const ARABIC_DIGITS = ["٠", "١", "٢", "٣", "٤", "٥", "٦", "٧", "٨", "٩"];
-
 const COLORS = ["var(--primary)", "var(--accent)", "var(--secondary)", "var(--muted)"];
 
 export function RandomWheelView({ userId }: { userId?: string | undefined }) {
@@ -45,7 +44,7 @@ export function RandomWheelView({ userId }: { userId?: string | undefined }) {
   const pool = active.filter((s) => (gradeId === "all" || s.classes?.grade_id === gradeId) && (classId === "all" || s.class_id === classId));
   const names = pool.filter((s) => !exclude || !picked.includes(s.id));
 
-  /** منح نقاط (من ١ إلى ٥) للطالب الذي وقع عليه الاختيار عبر سلوك إيجابي */
+  /** منح نقاط (من ١ إلى ٥) للطالب الذي وقع عليه الاختيار — تُسجَّل كسلوك إيجابي فتُحتسب ضمن نجوم المدرسة */
   async function awardWinnerPoints(points: number) {
     if (!winner || !userId || awarding) return;
     setAwarding(true);
@@ -55,9 +54,10 @@ export function RandomWheelView({ userId }: { userId?: string | undefined }) {
         description: "نقاط اختيار العجلة العشوائية", points,
         userId, occurredOn: today(),
       });
-      setAwardedMsg(`تم منح ${ARABIC_DIGITS[points]} ${points === 1 ? "نقطة" : points === 2 ? "نقطتين" : "نقاط"} للطالب المختار.`);
+      setAwardedMsg(`تم منح ${ARABIC_DIGITS[points]} ${points === 1 ? "نقطة" : points === 2 ? "نقطتين" : "نقاط"} للطالب المختار وستُحتسب ضمن نجوم المدرسة.`);
       await queryClient.invalidateQueries({ queryKey: ["student-list"] });
       await queryClient.invalidateQueries({ queryKey: ["positive-records"] });
+      await queryClient.invalidateQueries({ queryKey: ["school-stars"] });
       await queryClient.invalidateQueries({ queryKey: ["dashboard"] });
     } catch (e) {
       toast.error(e instanceof Error ? e.message : "تعذر منح النقاط");
@@ -113,7 +113,7 @@ export function RandomWheelView({ userId }: { userId?: string | undefined }) {
         <Button size="lg" onClick={spin} disabled={!n || spinning}><Dices className="size-5" />{spinning ? "جارٍ الاختيار..." : "أدر العجلة"}</Button>
         {winner && <div className="w-full max-w-xl rounded-lg border-2 border-primary bg-card px-6 py-4 text-center"><p className="text-sm text-muted-foreground">الطالب المختار</p><p className="mt-1 text-2xl font-black">{winner.text}</p>
           {userId && <div className="mt-4 border-t pt-3">
-            <p className="text-sm font-bold">منح نقاط للطالب المختار (١ إلى ٥)</p>
+            <p className="text-sm font-bold">منح نقاط للطالب المختار (١ إلى ٥) وتُحتسب ضمن نجوم المدرسة</p>
             <div className="mt-2 flex flex-wrap items-center justify-center gap-2">
               {[1, 2, 3, 4, 5].map((p) => (
                 <Button key={p} size="sm" disabled={awarding} onClick={() => awardWinnerPoints(p)}>
