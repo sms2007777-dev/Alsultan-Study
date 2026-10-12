@@ -111,7 +111,19 @@ export function RandomWheelView({ userId }: { userId?: string }) {
           <button type="button" onClick={spin} disabled={!n || spinning} className="absolute left-1/2 top-1/2 grid size-20 -translate-x-1/2 -translate-y-1/2 place-items-center rounded-full bg-primary font-black text-primary-foreground shadow-lg disabled:opacity-60">أدر</button>
         </div>
         <Button size="lg" onClick={spin} disabled={!n || spinning}><Dices className="size-5" />{spinning ? "جارٍ الاختيار..." : "أدر العجلة"}</Button>
-        {winner && <div className="rounded-lg border-2 border-primary bg-card px-6 py-4 text-center"><p className="text-sm text-muted-foreground">الطالب المختار</p><p className="mt-1 text-2xl font-black">{winner}</p></div>}
+        {winner && <div className="w-full max-w-xl rounded-lg border-2 border-primary bg-card px-6 py-4 text-center"><p className="text-sm text-muted-foreground">الطالب المختار</p><p className="mt-1 text-2xl font-black">{winner.text}</p>
+          {userId && <div className="mt-4 border-t pt-3">
+            <p className="text-sm font-bold">منح نقاط للطالب المختار (١ إلى ٥)</p>
+            <div className="mt-2 flex flex-wrap items-center justify-center gap-2">
+              {[1, 2, 3, 4, 5].map((p) => (
+                <Button key={p} size="sm" disabled={awarding} onClick={() => awardWinnerPoints(p)}>
+                  <Sparkles className="size-4" />منح {ARABIC_DIGITS[p]} {p === 1 ? "نقطة" : p === 2 ? "نقطتين" : "نقاط"}
+                </Button>
+              ))}
+            </div>
+            {awardedMsg && <p className="mt-2 text-sm font-bold text-primary">{awardedMsg}</p>}
+          </div>}
+        </div>}
         {!n && <p className="text-muted-foreground">لا يوجد طلاب متاحون في هذا الاختيار.</p>}
       </div>
       <div className="rounded-lg border bg-card p-4">
