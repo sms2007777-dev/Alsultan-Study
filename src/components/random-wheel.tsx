@@ -18,15 +18,18 @@ const ARABIC_DIGITS = ["٠", "١", "٢", "٣", "٤", "٥", "٦", "٧", "٨", "٩
 
 const COLORS = ["var(--primary)", "var(--accent)", "var(--secondary)", "var(--muted)"];
 
-export function RandomWheelView() {
+export function RandomWheelView({ userId }: { userId?: string }) {
   const students = useQuery({ queryKey: ["student-list"], queryFn: getStudentList });
+  const queryClient = useQueryClient();
   const [gradeId, setGradeId] = useState("all");
   const [classId, setClassId] = useState("all");
   const [rotation, setRotation] = useState(0);
   const [spinning, setSpinning] = useState(false);
-  const [winner, setWinner] = useState<string | null>(null);
+  const [winner, setWinner] = useState<{ id: string; text: string } | null>(null);
   const [exclude, setExclude] = useState(true);
   const [picked, setPicked] = useState<string[]>([]);
+  const [awarding, setAwarding] = useState(false);
+  const [awardedMsg, setAwardedMsg] = useState<string | null>(null);
 
   const active = (students.data ?? []).filter((s) => !s.status || s.status === "active");
   const grades = useMemo(() => {
