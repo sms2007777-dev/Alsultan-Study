@@ -19,6 +19,16 @@ export function notifySuccess(message: string, summary?: ActionSummary) {
   });
 }
 
+/** استخراج سبب الخطأ بلغة مفهومة من أي نوع خطأ (بما فيها أخطاء قاعدة البيانات) */
+export function errorReason(e: unknown): string | undefined {
+  const msg = (e as { message?: unknown } | null)?.message;
+  if (typeof msg !== "string" || !msg.trim()) return undefined;
+  if (/row-level security/i.test(msg)) return "ليست لديك صلاحية التسجيل لهذا الطالب — يجب أن يكون الفصل مسندًا لحسابك أو أن تكون من الإدارة.";
+  if (/Failed to fetch|NetworkError|Load failed/i.test(msg)) return "تعذر الاتصال بالخادم، تحقق من الإنترنت ثم أعد المحاولة.";
+  if (/Importing a module script failed|dynamically imported module/i.test(msg)) return "تم تحديث المنصة، أعد تحميل الصفحة ثم حاول مرة أخرى.";
+  return msg;
+}
+
 export function notifyError(message?: string, detail?: string, retry?: () => void | Promise<void>) {
   toast.error(`⚠ ${message || "تعذر حفظ العملية"}`, {
     description: detail || "لم يتم حفظ البيانات، يرجى المحاولة مرة أخرى.",

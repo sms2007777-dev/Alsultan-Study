@@ -1,4 +1,4 @@
-import { notifyError, notifySuccess } from "@/lib/action-feedback";
+import { errorReason, notifyError, notifySuccess } from "@/lib/action-feedback";
 import { useMemo, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Paperclip, Pencil, Plus, Sparkles, Trash2, TrendingUp } from "lucide-react";
@@ -158,7 +158,7 @@ export function PositiveModule({ userId, canManage = false, roles = [] }: { user
       qc.invalidateQueries({ queryKey: ["positive-records"] });
       qc.invalidateQueries({ queryKey: ["dashboard"] });
       qc.invalidateQueries({ queryKey: ["boards"] });
-    } catch (error) { notifyError("تعذر حفظ الرصد السريع", error instanceof Error ? error.message : undefined, () => { void saveQuick(); }); }
+    } catch (error) { notifyError("تعذر حفظ الرصد السريع", errorReason(error), () => { void saveQuick(); }); }
     setQuickSaving(false);
   }
 
@@ -210,7 +210,7 @@ export function PositiveModule({ userId, canManage = false, roles = [] }: { user
       qc.invalidateQueries({ queryKey: ["positive-records"] });
       qc.invalidateQueries({ queryKey: ["dashboard"] });
       qc.invalidateQueries({ queryKey: ["boards"] });
-    } catch (error) { notifyError("تعذر حفظ العملية", error instanceof Error ? error.message : undefined, () => { void save(); }); }
+    } catch (error) { notifyError("تعذر حفظ العملية", errorReason(error), () => { void save(); }); }
     setSaving(false);
   }
 
