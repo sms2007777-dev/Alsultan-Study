@@ -134,7 +134,11 @@ function RecordDialog({ entry, classId, userId, types, close, onSaved }: {
       if (entry.kind === "referral") await addCase({ studentId: entry.studentId, title: category || "إحالة طالب", reason: category || "إحالة طالب", description: notes, referrerAction: notes, priority: severity, userId, caseType, occurredAt: new Date(occurredAt).toISOString() });
       notifySuccess("تم حفظ السجل");
       onSaved();
-    } catch { toast.error("تعذر حفظ السجل"); } finally { setBusy(false); }
+    } catch (e) {
+      const msg = (e as { message?: string })?.message ?? "";
+      const reason = /row-level security/i.test(msg) ? "ليست لديك صلاحية التسجيل لهذا الطالب (تأكد من إسناد الفصل لحسابك)." : msg;
+      toast.error("تعذر حفظ السجل", { description: reason || undefined });
+    } finally { setBusy(false); }
   }
 
   return <Dialog open onOpenChange={close}><DialogContent dir="rtl"><DialogHeader><DialogTitle>{titles[entry.kind]} — {entry.name}</DialogTitle></DialogHeader>
