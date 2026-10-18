@@ -154,7 +154,7 @@ export function InitiativesView({ userId, schoolId }: { userId?: string; schoolI
     const r = results.data;
     const rows = r.rows.map((x) => `<tr><td>${x.label}</td><td>${x.before}</td><td>${x.after}</td><td>${x.rb.toFixed(2)}</td><td>${x.ra.toFixed(2)}</td><td style="color:${x.flat ? "#555" : x.improved ? "#15803d" : "#b91c1c"}">${x.noBase ? "لا يوجد أساس" : `${x.change > 0 ? "+" : ""}${x.change.toFixed(1)}%`}</td><td>${x.flat ? "ثابت" : x.improved ? "تحسن" : "تراجع"}</td></tr>`).join("");
     const bars = r.rows.map((x) => { const mx = Math.max(x.rb, x.ra, 0.0001); return `<div class="bar"><b>${x.label}</b><div><span style="width:${(x.rb / mx) * 100}%;background:#94a3b8"></span></div><div><span style="width:${(x.ra / mx) * 100}%;background:#0f766e"></span></div></div>`; }).join("");
-    const wa = (k: "absence" | "positive") => [weekdayAvg(r.daysBefore, k), weekdayAvg(r.daysAfter, k)];
+    const wa = (k: "absence" | "positive") => [weekdayAvg(r.daysBefore, k), weekdayAvg(r.daysAfter, k)] as const;
     const [ab, aa] = wa("absence"), [pb, pa] = wa("positive");
     const wdTable = `<h3 style="font-size:14px;margin-top:20px">مقارنة أيام الأسبوع (متوسط يومي)</h3><table><tr><th>اليوم</th><th>الغياب قبل</th><th>الغياب بعد</th><th>السلوك الإيجابي قبل</th><th>السلوك الإيجابي بعد</th></tr>${DAY_NAMES.map((n, i) => `<tr><td>${n}</td><td>${ab[i].toFixed(1)}</td><td>${aa[i].toFixed(1)}</td><td>${pb[i].toFixed(1)}</td><td>${pa[i].toFixed(1)}</td></tr>`).join("")}</table>`;
     const dayRows = (ds: typeof r.daysBefore) => ds.map((d) => `<tr><td>${DAY_NAMES[d.wd]}</td><td>${d.date}</td><td>${d.absence}</td><td>${d.positive}</td></tr>`).join("");
