@@ -14,7 +14,7 @@ const db = supabase as any;
 const localToday = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; };
 const DOMAINS: Record<string, string> = { positive: "السلوك الإيجابي", discipline: "الانضباط", tanafas: "تنافس" };
 
-type Initiative = { id: string; title: string; description: string | null; domain: string; class_id: string | null; base_start: string; base_end: string; eval_start: string; eval_end: string | null; target_percent: number | null; created_at: string; updated_at?: string; created_by: string };
+type Initiative = { id: string; title: string; description: string | null; domain: string; class_id: string | null; class_ids?: string[] | null; stage_ids?: string[] | null; base_start: string; base_end: string; eval_start: string; eval_end: string | null; target_percent: number | null; created_at: string; updated_at?: string; created_by: string };
 type Metric = { key: string; label: string; better: "up" | "down" };
 const METRICS: Metric[] = [
   { key: "absence", label: "الغياب", better: "down" },
@@ -50,7 +50,15 @@ async function periodCounts(from: string, to: string, studentIds: string[] | nul
 async function computeResults(ini: Initiative) {
   const evalEnd = ini.eval_end ?? localToday();
   let ids: string[] | null = null;
-  if (ini.class_id) { const { data } = await db.from("students").select("id").eq("class_id", ini.class_id); ids = (data ?? []).map((s: any) => s.id); }
+  const classIds = ini.class_ids?.length ? ini.class_ids : ini.class_id ? [ini.class_id] : [];
+  const stageIds = ini.stage_ids ?? [];
+  if (classIds.length) { const { data } = await db.from("students").select("id").in("class_id", classIds); ids = (data ?? []).map((s: any) => s.id); }
+  else if (stageIds.length) {
+    const { data: cls } = await db.from("classes").select("id").in("grades.stage_id", stageIds);
+    const cids = (cls ?? []).map((c: any) => c.id);
+    if (cids.length) { const { data } = await db.from("students").select("id").in("class_id", cids); ids = (data ?? []).map((s: any) => s.id); }
+    else ids = [];
+  }
   const minD = ini.base_start < ini.eval_start ? ini.base_start : ini.eval_start;
   const { data: hol } = await db.from("school_holidays").select("holiday_date").gte("holiday_date", minD).lte("holiday_date", evalEnd);
   const holidays: string[] = (hol ?? []).map((h: any) => h.holiday_date);
@@ -67,24 +75,32 @@ async function computeResults(ini: Initiative) {
   return { rows, dBefore, dAfter, evalEnd };
 }
 
-const emptyForm = { title: "", description: "", domain: "positive", class_id: "all", base_start: "", base_end: "", eval_start: "", eval_end: "", ongoing: true, target_percent: "" };
+const emptyForm = { title: "", description: "", domain: "positive", scope_mode: "all", class_ids: [] as string[], stage_ids: [] as string[], base_start: "", base_end: "", eval_start: "", eval_end: "", ongoing: true, target_percent: "" };
 
 export function InitiativesView({ userId, schoolId }: { userId?: string; schoolId?: string }) {
   const qc = useQueryClient();
   const list = useQuery({ queryKey: ["initiatives"], queryFn: async () => { const { data, error } = await db.from("initiatives").select("*").order("eval_start", { ascending: false }); if (error) throw error; return data as Initiative[]; } });
   const classes = useQuery({ queryKey: ["initiative-classes"], queryFn: async () => { const { data } = await db.from("classes").select("id,name,grades(name,level_number)"); return (data ?? []).sort((a: any, b: any) => (a.grades?.level_number ?? 0) - (b.grades?.level_number ?? 0) || a.name.localeCompare(b.name, "ar")); } });
+  const stages = useQuery({ queryKey: ["initiative-stages"], queryFn: async () => { const { data } = await db.from("school_stages").select("id,name").order("order_index"); return data ?? []; } });
   const [selected, setSelected] = useState<string | null>(null);
   const [form, setForm] = useState<typeof emptyForm | null>(null);
   const [editId, setEditId] = useState<string | null>(null);
   const current = useMemo(() => (list.data ?? []).find((i) => i.id === (selected ?? list.data?.[0]?.id)) ?? null, [list.data, selected]);
   const results = useQuery({ queryKey: ["initiative-results", current?.id, current?.updated_at ?? current?.created_at], enabled: !!current, queryFn: () => computeResults(current!) });
-  const className = (id: string | null) => { if (!id) return "جميع الفصول"; const c = (classes.data ?? []).find((x: any) => x.id === id); return c ? `${c.grades?.name ?? ""} / ${c.name}` : "—"; };
+  const scopeName = (i: Initiative) => {
+    const cids = i.class_ids?.length ? i.class_ids : i.class_id ? [i.class_id] : [];
+    if (cids.length) return cids.map((id) => { const c = (classes.data ?? []).find((x: any) => x.id === id); return c ? `${c.grades?.name ?? ""} / ${c.name}` : "—"; }).join("، ");
+    if (i.stage_ids?.length) return `المراحل: ${i.stage_ids.map((id) => (stages.data ?? []).find((s: any) => s.id === id)?.name ?? "—").join("، ")}`;
+    return "جميع الفصول";
+  };
 
   async function save(): Promise<void> {
     if (!form || !userId || !schoolId) return undefined;
     if (!form.title.trim() || !form.base_start || !form.base_end || !form.eval_start) { toast.error("أكمل الاسم وتواريخ الفترتين"); return; }
     if (form.base_end < form.base_start || (!form.ongoing && form.eval_end && form.eval_end < form.eval_start)) { toast.error("تاريخ النهاية قبل البداية"); return; }
-    const row = { title: form.title.trim(), description: form.description || null, domain: form.domain, class_id: form.class_id === "all" ? null : form.class_id, base_start: form.base_start, base_end: form.base_end, eval_start: form.eval_start, eval_end: form.ongoing ? null : form.eval_end || null, target_percent: form.target_percent ? Number(form.target_percent) : null };
+    if (form.scope_mode === "classes" && !form.class_ids.length) { toast.error("اختر فصلًا واحدًا على الأقل"); return; }
+    if (form.scope_mode === "stages" && !form.stage_ids.length) { toast.error("اختر مرحلة واحدة على الأقل"); return; }
+    const row = { title: form.title.trim(), description: form.description || null, domain: form.domain, class_id: null, class_ids: form.scope_mode === "classes" ? form.class_ids : null, stage_ids: form.scope_mode === "stages" ? form.stage_ids : null, base_start: form.base_start, base_end: form.base_end, eval_start: form.eval_start, eval_end: form.ongoing ? null : form.eval_end || null, target_percent: form.target_percent ? Number(form.target_percent) : null };
     const res = editId ? await db.from("initiatives").update(row).eq("id", editId).select().single() : await db.from("initiatives").insert({ ...row, school_id: schoolId, created_by: userId }).select().single();
     if (res.error) { toast.error("تعذر حفظ المبادرة"); return; }
     toast.success("حُفظت المبادرة"); setForm(null); setEditId(null); setSelected(res.data.id);
@@ -98,7 +114,7 @@ export function InitiativesView({ userId, schoolId }: { userId?: string; schoolI
   }
   function startEdit(i: Initiative) {
     setEditId(i.id);
-    setForm({ title: i.title, description: i.description ?? "", domain: i.domain, class_id: i.class_id ?? "all", base_start: i.base_start, base_end: i.base_end, eval_start: i.eval_start, eval_end: i.eval_end ?? "", ongoing: !i.eval_end, target_percent: i.target_percent?.toString() ?? "" });
+    setForm({ title: i.title, description: i.description ?? "", domain: i.domain, scope_mode: i.class_ids?.length ? "classes" : i.stage_ids?.length ? "stages" : i.class_id ? "classes" : "all", class_ids: i.class_ids ?? (i.class_id ? [i.class_id] : []), stage_ids: i.stage_ids ?? [], base_start: i.base_start, base_end: i.base_end, eval_start: i.eval_start, eval_end: i.eval_end ?? "", ongoing: !i.eval_end, target_percent: i.target_percent?.toString() ?? "" });
   }
 
   const focusKeys = current?.domain === "discipline" ? ["absence", "late", "violations"] : current?.domain === "tanafas" ? ["tanafas"] : ["positive", "badges", "violations"];
@@ -115,7 +131,7 @@ export function InitiativesView({ userId, schoolId }: { userId?: string; schoolI
     const rows = r.rows.map((x) => `<tr><td>${x.label}</td><td>${x.before}</td><td>${x.after}</td><td>${x.rb.toFixed(2)}</td><td>${x.ra.toFixed(2)}</td><td style="color:${x.flat ? "#555" : x.improved ? "#15803d" : "#b91c1c"}">${x.change > 0 ? "+" : ""}${x.change.toFixed(1)}%</td><td>${x.flat ? "ثابت" : x.improved ? "تحسن" : "تراجع"}</td></tr>`).join("");
     const bars = r.rows.map((x) => { const mx = Math.max(x.rb, x.ra, 0.0001); return `<div class="bar"><b>${x.label}</b><div><span style="width:${(x.rb / mx) * 100}%;background:#94a3b8"></span></div><div><span style="width:${(x.ra / mx) * 100}%;background:#0f766e"></span></div></div>`; }).join("");
     const w = window.open("", "_blank"); if (!w) return;
-    w.document.write(`<html dir="rtl"><head><title>${current.title}</title><style>body{font-family:Tahoma,Arial;padding:24px;color:#111}h1{font-size:20px;margin:0}table{width:100%;border-collapse:collapse;margin-top:14px;font-size:12px}td,th{border:1px solid #999;padding:6px;text-align:center}th{background:#e2e8f0}.meta{font-size:12px;margin:8px 0;line-height:1.8}.bar{display:grid;grid-template-columns:110px 1fr 1fr;gap:8px;align-items:center;font-size:12px;margin:6px 0}.bar div{background:#f1f5f9;height:14px}.bar span{display:block;height:14px}@page{size:A4;margin:12mm}</style></head><body><h1>تقرير أثر مبادرة: ${current.title}</h1><div class="meta">المجال: ${DOMAINS[current.domain]} — النطاق: ${className(current.class_id)}<br/>فترة الأساس: ${current.base_start} إلى ${current.base_end} (${r.dBefore} يوم دراسي) — فترة التقييم: ${current.eval_start} إلى ${r.evalEnd} (${r.dAfter} يوم دراسي)${current.description ? `<br/>${current.description}` : ""}${goal ? `<br/>الهدف: ${current.target_percent}% — المتحقق: ${goal.achieved.toFixed(1)}%` : ""}</div><table><tr><th>المؤشر</th><th>قبل</th><th>بعد</th><th>متوسط يومي قبل</th><th>متوسط يومي بعد</th><th>التغير</th><th>الحالة</th></tr>${rows}</table><h3 style="font-size:14px;margin-top:20px">المقارنة البيانية (رمادي: قبل — أخضر: بعد)</h3>${bars}<p style="font-size:11px;color:#555;margin-top:16px">المقارنة على أساس المتوسط اليومي لأيام الدوام (الأحد–الخميس) مع استبعاد الإجازات والسجلات الملغاة.</p><script>onload=()=>print()</script></body></html>`);
+    w.document.write(`<html dir="rtl"><head><title>${current.title}</title><style>body{font-family:Tahoma,Arial;padding:24px;color:#111}h1{font-size:20px;margin:0}table{width:100%;border-collapse:collapse;margin-top:14px;font-size:12px}td,th{border:1px solid #999;padding:6px;text-align:center}th{background:#e2e8f0}.meta{font-size:12px;margin:8px 0;line-height:1.8}.bar{display:grid;grid-template-columns:110px 1fr 1fr;gap:8px;align-items:center;font-size:12px;margin:6px 0}.bar div{background:#f1f5f9;height:14px}.bar span{display:block;height:14px}@page{size:A4;margin:12mm}</style></head><body><h1>تقرير أثر مبادرة: ${current.title}</h1><div class="meta">المجال: ${DOMAINS[current.domain]} — النطاق: ${scopeName(current)}<br/>فترة الأساس: ${current.base_start} إلى ${current.base_end} (${r.dBefore} يوم دراسي) — فترة التقييم: ${current.eval_start} إلى ${r.evalEnd} (${r.dAfter} يوم دراسي)${current.description ? `<br/>${current.description}` : ""}${goal ? `<br/>الهدف: ${current.target_percent}% — المتحقق: ${goal.achieved.toFixed(1)}%` : ""}</div><table><tr><th>المؤشر</th><th>قبل</th><th>بعد</th><th>متوسط يومي قبل</th><th>متوسط يومي بعد</th><th>التغير</th><th>الحالة</th></tr>${rows}</table><h3 style="font-size:14px;margin-top:20px">المقارنة البيانية (رمادي: قبل — أخضر: بعد)</h3>${bars}<p style="font-size:11px;color:#555;margin-top:16px">المقارنة على أساس المتوسط اليومي لأيام الدوام (الأحد–الخميس) مع استبعاد الإجازات والسجلات الملغاة.</p><script>onload=()=>print()</script></body></html>`);
     w.document.close();
   }
 
@@ -127,7 +143,13 @@ export function InitiativesView({ userId, schoolId }: { userId?: string; schoolI
           <div className="md:col-span-2"><Label>اسم المبادرة</Label><Input value={form.title} onChange={(e) => set("title", e.target.value)} /></div>
           <div className="md:col-span-2"><Label>الوصف</Label><Textarea value={form.description} onChange={(e) => set("description", e.target.value)} /></div>
           <div><Label>المجال</Label><Select value={form.domain} onValueChange={(v) => set("domain", v)}><SelectTrigger><SelectValue /></SelectTrigger><SelectContent>{Object.entries(DOMAINS).map(([k, v]) => <SelectItem key={k} value={k}>{v}</SelectItem>)}</SelectContent></Select></div>
-          <div><Label>النطاق</Label><Select value={form.class_id} onValueChange={(v) => set("class_id", v)}><SelectTrigger><SelectValue /></SelectTrigger><SelectContent><SelectItem value="all">جميع الفصول</SelectItem>{(classes.data ?? []).map((c: any) => <SelectItem key={c.id} value={c.id}>{c.grades?.name} / {c.name}</SelectItem>)}</SelectContent></Select></div>
+          <div><Label>نطاق التنفيذ</Label><Select value={form.scope_mode} onValueChange={(v) => set("scope_mode", v)}><SelectTrigger><SelectValue /></SelectTrigger><SelectContent><SelectItem value="all">جميع الفصول</SelectItem><SelectItem value="classes">فصول محددة</SelectItem><SelectItem value="stages">مراحل محددة</SelectItem></SelectContent></Select></div>
+          {form.scope_mode === "classes" && (
+            <div className="md:col-span-2"><Label>اختر الفصول</Label><div className="flex flex-wrap gap-2">{(classes.data ?? []).map((c: any) => { const on = form.class_ids.includes(c.id); return <button key={c.id} type="button" onClick={() => set("class_ids", on ? form.class_ids.filter((x) => x !== c.id) : [...form.class_ids, c.id])} className={`rounded-full border px-3 py-1 text-sm transition ${on ? "border-primary bg-primary/10 font-bold" : "bg-card hover:bg-muted"}`}>{c.grades?.name} / {c.name}</button>; })}</div></div>
+          )}
+          {form.scope_mode === "stages" && (
+            <div className="md:col-span-2"><Label>اختر المراحل</Label><div className="flex flex-wrap gap-2">{(stages.data ?? []).map((s: any) => { const on = form.stage_ids.includes(s.id); return <button key={s.id} type="button" onClick={() => set("stage_ids", on ? form.stage_ids.filter((x) => x !== s.id) : [...form.stage_ids, s.id])} className={`rounded-full border px-3 py-1 text-sm transition ${on ? "border-primary bg-primary/10 font-bold" : "bg-card hover:bg-muted"}`}>{s.name}</button>; })}</div></div>
+          )}
           <div><Label>بداية فترة الأساس (قبل)</Label><Input type="date" value={form.base_start} onChange={(e) => set("base_start", e.target.value)} /></div>
           <div><Label>نهاية فترة الأساس</Label><Input type="date" value={form.base_end} onChange={(e) => set("base_end", e.target.value)} /></div>
           <div><Label>بداية التنفيذ (بعد)</Label><Input type="date" value={form.eval_start} onChange={(e) => set("eval_start", e.target.value)} /></div>
@@ -142,7 +164,7 @@ export function InitiativesView({ userId, schoolId }: { userId?: string; schoolI
           {(list.data ?? []).map((i) => (
             <button key={i.id} onClick={() => setSelected(i.id)} className={`w-full rounded-xl border p-3 text-right transition ${current?.id === i.id ? "border-primary bg-primary/5" : "bg-card hover:bg-muted"}`}>
               <div className="font-bold">{i.title}</div>
-              <div className="text-xs text-muted-foreground">{DOMAINS[i.domain]} — {className(i.class_id)}</div>
+              <div className="text-xs text-muted-foreground">{DOMAINS[i.domain]} — {scopeName(i)}</div>
               <div className="text-xs text-muted-foreground">{i.eval_start} ← {i.eval_end ?? "حتى اليوم"}</div>
             </button>
           ))}

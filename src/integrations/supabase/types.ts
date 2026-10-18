@@ -1253,6 +1253,7 @@ export type Database = {
           base_end: string
           base_start: string
           class_id: string | null
+          class_ids: string[] | null
           created_at: string
           created_by: string
           description: string | null
@@ -1261,6 +1262,7 @@ export type Database = {
           eval_start: string
           id: string
           school_id: string
+          stage_ids: string[] | null
           target_percent: number | null
           title: string
           updated_at: string
@@ -1269,6 +1271,7 @@ export type Database = {
           base_end: string
           base_start: string
           class_id?: string | null
+          class_ids?: string[] | null
           created_at?: string
           created_by: string
           description?: string | null
@@ -1277,6 +1280,7 @@ export type Database = {
           eval_start: string
           id?: string
           school_id: string
+          stage_ids?: string[] | null
           target_percent?: number | null
           title: string
           updated_at?: string
@@ -1285,6 +1289,7 @@ export type Database = {
           base_end?: string
           base_start?: string
           class_id?: string | null
+          class_ids?: string[] | null
           created_at?: string
           created_by?: string
           description?: string | null
@@ -1293,6 +1298,7 @@ export type Database = {
           eval_start?: string
           id?: string
           school_id?: string
+          stage_ids?: string[] | null
           target_percent?: number | null
           title?: string
           updated_at?: string
