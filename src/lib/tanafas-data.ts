@@ -576,6 +576,7 @@ export function computeTanafas(data: TanafasData, filters: TanafasFilters = {}) 
     students,
     classes,
     perIndicator,
+    indicatorStatus,
     perSubject,
     perTeacher,
     achievements,
