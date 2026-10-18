@@ -651,6 +651,7 @@ function ManageTab({ data, userId }: { data: TanafasData; userId: string | undef
 /** المحتوى المحفوظ في قاعدة البيانات مع التعديل والحذف */
 function ContentManager({ data, userId, onSaved }: { data: TanafasData; userId: string | undefined; onSaved: () => void }) {
   const [editing, setEditing] = useState<SavedOutcome | null>(null);
+  const [search, setSearch] = useState("");
 
   const saved = useMemo<SavedOutcome[]>(() => data.outcomes.map((outcome) => {
     const subject = data.subjects.find((row) => row.id === outcome.subject_id);
@@ -695,10 +696,13 @@ function ContentManager({ data, userId, onSaved }: { data: TanafasData; userId: 
       onSaved={() => { setEditing(null); onSaved(); }}
     />
     <section className="rounded-lg border bg-card p-4">
-      <h3 className="mb-3 font-bold">المحتوى المحفوظ في قاعدة البيانات ({saved.length})</h3>
+      <h3 className="mb-3 font-bold">المحتوى المحفوظ في قاعدة البيانات ({filtered.length} من {saved.length})</h3>
+      {saved.length > 0 && <div className="relative mb-3"><Search className="absolute right-3 top-2.5 size-4 text-muted-foreground" /><Input className="pr-9" placeholder="بحث عن ناتج التعلم أو المؤشر أو الصف أو المادة" value={search} onChange={(e) => setSearch(e.target.value)} /></div>}
       {saved.length === 0
         ? <p className="text-sm text-muted-foreground">لا يوجد محتوى محفوظ بعد — أضف أول ناتج تعلم من النموذج أعلاه.</p>
-        : <div className="space-y-2">{saved.map((row) => <div key={row.id} className="rounded-md border p-3">
+        : filtered.length === 0
+          ? <p className="text-sm text-muted-foreground">لا توجد نتائج مطابقة للبحث.</p>
+          : <div className="space-y-2">{filtered.map((row) => <div key={row.id} className="rounded-md border p-3">
             <div className="flex flex-wrap items-start justify-between gap-2">
               <div className="min-w-0 flex-1">
                 <p className="text-xs text-muted-foreground">🎓 {row.gradeName} ← 📚 {row.subjectName} ← 📂 {row.subdomainName || "—"}</p>
