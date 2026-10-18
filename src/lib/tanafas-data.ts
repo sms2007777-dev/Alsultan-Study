@@ -517,9 +517,15 @@ export function computeTanafas(data: TanafasData, filters: TanafasFilters = {}) 
 
   const perIndicator = scopedIndicators.map((indicator) => {
     const outcome = outcomeById.get(indicator.outcome_id);
-    const count = achievements.filter((a) => a.indicator_id === indicator.id).length;
+    const rows = achievements.filter((a) => a.indicator_id === indicator.id);
+    const count = rows.length;
+    const recordedPoints = rows.reduce((sum, a) => sum + a.points, 0);
+    const covered = new Set(rows.map((a) => a.student_id)).size;
     const grade = data.grades.find((g) => g.id === outcome?.grade_id);
     const subject = data.subjects.find((s) => s.id === outcome?.subject_id);
+    const rate = students.length ? Math.round((covered / students.length) * 100) : 0;
+    // حالة المؤشر: منجز بالكامل (رُصد لجميع الطلاب) / يحتاج متابعة (رُصد لأقل من النصف) / لم يُرصد
+    const status: "done" | "follow" | "none" = count === 0 ? "none" : students.length > 0 && covered >= students.length ? "done" : "follow";
     return {
       id: indicator.id,
       title: indicator.title,
@@ -528,9 +534,18 @@ export function computeTanafas(data: TanafasData, filters: TanafasFilters = {}) 
       subject: subject?.name ?? "",
       grade: grade?.name ?? "",
       count,
-      rate: students.length ? Math.round((count / students.length) * 100) : 0,
+      covered,
+      recordedPoints,
+      rate,
+      status,
     };
   }).sort((a, b) => b.count - a.count);
+
+  const indicatorStatus = {
+    done: perIndicator.filter((i) => i.status === "done"),
+    follow: perIndicator.filter((i) => i.status === "follow"),
+    none: perIndicator.filter((i) => i.status === "none"),
+  };
 
   const perSubject = data.subjects.map((subject) => {
     const points = students.reduce((sum, s) => sum + (s.bySubject[subject.id] ?? 0), 0);
@@ -561,6 +576,7 @@ export function computeTanafas(data: TanafasData, filters: TanafasFilters = {}) 
     students,
     classes,
     perIndicator,
+    indicatorStatus,
     perSubject,
     perTeacher,
     achievements,
