@@ -181,7 +181,7 @@ function RecordTab({ data, computed, userId }: { data: TanafasData; computed: Ta
     .filter((d) => d.is_active && (!subjectId || d.subject_id === subjectId) && (!gradeId || eligibleSubdomainIds.has(d.id)))
     .sort((a, b) => a.order_index - b.order_index);
   const outcomes = data.outcomes
-    .filter((o) => o.is_active && (!gradeId || !o.grade_id || o.grade_id === gradeId) && (!subdomainId || o.subdomain_id === subdomainId) && (!term || o.title.toLowerCase().includes(term)))
+    .filter((o) => o.is_active && (!gradeId || !o.grade_id || o.grade_id === gradeId) && (!subdomainId || o.subdomain_id === subdomainId) && (!term || o.title.toLowerCase().includes(term) || data.indicators.some((i) => i.outcome_id === o.id && i.title.toLowerCase().includes(term))))
     .sort((a, b) => a.order_index - b.order_index);
   const indicators = data.indicators
     .filter((i) => i.is_active && i.outcome_id === outcomeId)
@@ -305,7 +305,7 @@ function RecordTab({ data, computed, userId }: { data: TanafasData; computed: Ta
         <div className="sm:col-span-2"><Label>🎯 ناتج التعلم</Label><Select value={outcomeId} onValueChange={(v) => { setOutcomeId(v); setIndicatorId(""); }}><SelectTrigger className={triggerWrap}><SelectValue placeholder="اختر الناتج" /></SelectTrigger><SelectContent className="max-w-[min(92vw,42rem)]">{outcomes.map((o) => <SelectItem key={o.id} value={o.id} className={itemWrap}>{o.title}</SelectItem>)}</SelectContent></Select></div>
         <div className="sm:col-span-2"><Label>🔢 المؤشر (رصد كل مؤشر على حدة)</Label><Select value={indicatorId || "all"} disabled={!outcomeId} onValueChange={(v) => { setIndicatorId(v === "all" ? "" : v); setManualPoints(v === "all" ? 5 : indicators.find((i) => i.id === v)?.points || 5); }}><SelectTrigger className={triggerWrap}><SelectValue placeholder="اختر المؤشر" /></SelectTrigger><SelectContent className="max-w-[min(92vw,42rem)]"><SelectItem value="all" className={itemWrap}>كل مؤشرات الناتج ({indicators.length})</SelectItem>{indicators.map((i, idx) => <SelectItem key={i.id} value={i.id} className={itemWrap}>{idx + 1}. {i.title} — ⭐ {i.points}</SelectItem>)}</SelectContent></Select></div>
         <div><Label>🏫 الفصل</Label><Select value={classId} onValueChange={setClassId}><SelectTrigger className={triggerWrap}><SelectValue placeholder="اختر الفصل" /></SelectTrigger><SelectContent>{classes.length ? classes.map(([id, name]) => <SelectItem key={id} value={id} className={itemWrap}>{name}</SelectItem>) : <div className="p-2 text-xs text-muted-foreground">لا توجد فصول مسجلة</div>}</SelectContent></Select></div>
-        <div className="sm:col-span-2 lg:col-span-3"><Label>بحث سريع في نواتج التعلم</Label><div className="relative"><Search className="absolute right-3 top-2.5 size-4 text-muted-foreground" /><Input className="pr-9" placeholder="اكتب جزءًا من ناتج التعلم" value={contentSearch} onChange={(e) => setContentSearch(e.target.value)} /></div></div>
+        <div className="sm:col-span-2 lg:col-span-3"><Label>بحث سريع في نواتج التعلم والمؤشرات</Label><div className="relative"><Search className="absolute right-3 top-2.5 size-4 text-muted-foreground" /><Input className="pr-9" placeholder="اكتب جزءًا من ناتج التعلم أو المؤشر" value={contentSearch} onChange={(e) => setContentSearch(e.target.value)} /></div></div>
       </div>
       {outcomeId && <div className="mt-3 rounded-lg border bg-muted/40 p-3">
         <p className="mb-2 text-xs font-bold text-muted-foreground">🔢 مؤشرات هذا الناتج ({indicators.length}) — اضغط على المؤشر لرصده وحده</p>
