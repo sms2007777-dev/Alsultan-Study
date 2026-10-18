@@ -72,6 +72,7 @@ function OverviewPanel({ data, computed, canDelete }: { data: TanafasData; compu
   const qc = useQueryClient();
   const topStudents = computed.students.filter((s) => s.points > 0).slice(0, 5);
   const topClasses = computed.classes.filter((c) => c.points > 0).slice(0, 5);
+  const topTeachers = computed.perTeacher.slice(0, 6);
 
   /** حذف كل نقاط طالب أو فصل */
   async function clearPoints(kind: "student" | "class", id: string, name: string) {
@@ -124,6 +125,16 @@ function OverviewPanel({ data, computed, canDelete }: { data: TanafasData; compu
         </li>)}</ol> : <p className="text-sm text-muted-foreground">لا توجد فصول لها نقاط بعد.</p>}
       </section>
     </div>
+    <section className="mt-4 rounded-xl border bg-card p-4">
+      <h3 className="mb-3 font-bold">👩‍🏫 المعلمون الأعلى رصدًا للنقاط</h3>
+      {topTeachers.length ? <ol className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">{topTeachers.map((t, i) => <li key={t.id} className="flex items-center justify-between gap-2 rounded-lg border p-3">
+        <div className="min-w-0">
+          <p className="break-words font-bold leading-relaxed">{medals[i] ?? `${i + 1}.`} {t.name}</p>
+          <p className="text-xs text-muted-foreground">{t.records} سجل رصد · {t.students} طالبًا</p>
+        </div>
+        <span className="shrink-0 text-lg font-black text-primary">{t.points}</span>
+      </li>)}</ol> : <p className="text-sm text-muted-foreground">لا توجد عمليات رصد بعد.</p>}
+    </section>
   </div>;
 }
 
@@ -575,6 +586,7 @@ function AnalysisTab({ computed }: { computed: TanafasComputed }) {
       <Panel title="🤝 طلاب يحتاجون دعمًا" headers={["الطالب", "الفصل", "النقاط"]} rows={needSupport.map((s) => [s.name, s.className, s.points])} />
       <Panel title="🏫 الفصول الأعلى أداءً" headers={["الفصل", "النقاط", "المتوسط"]} rows={computed.classes.slice(0, 5).map((c) => [c.name, c.points, c.average])} />
       <Panel title="🚧 فصول تحتاج تدخلًا" headers={["الفصل", "النقاط", "المتوسط"]} rows={weakClasses.map((c) => [c.name, c.points, c.average])} />
+      <Panel title="👩‍🏫 المعلمون الأعلى رصدًا للنقاط" headers={["المركز", "المعلم", "النقاط", "سجلات", "طلاب"]} rows={computed.perTeacher.slice(0, 10).map((t, i) => [i + 1, t.name, t.points, t.records, t.students])} />
     </div>
   </div>;
 }
@@ -588,6 +600,7 @@ function ReportsTab({ data, computed, canManage }: { data: TanafasData; computed
   const reports = useMemo(() => ({
     students: { title: "تقرير إنجاز الطلاب في تنافس", headers: ["الطالب", "الصف / الفصل", "المؤشرات", "النقاط", "المستوى"], rows: computed.students.map((s) => [s.name, [s.gradeName, s.className].filter(Boolean).join(" / "), s.achieved, s.points, levelFor(s.points, data.settings.levels).name]) },
     classes: { title: "تقرير إنجاز الفصول في تنافس", headers: ["الفصل", "الطلاب", "المشاركون", "المؤشرات", "المتوسط", "النقاط"], rows: computed.classes.map((c) => [c.name, c.members, c.participants, c.achieved, c.average, c.points]) },
+    teachers: { title: "تقرير المعلمين حسب النقاط المرصودة في تنافس", headers: ["المركز", "المعلم", "النقاط", "سجلات الرصد", "الطلاب"], rows: computed.perTeacher.map((t, i) => [i + 1, t.name, t.points, t.records, t.students]) },
     subjects: { title: "تقرير المواد في تنافس", headers: ["المادة", "المؤشرات المنجزة", "النقاط"], rows: computed.perSubject.map((s) => [s.name, s.count, s.points]) },
     indicators: { title: "تقرير المؤشرات في تنافس", headers: ["المؤشر", "ناتج التعلم", "المادة", "الصف", "منجزون", "النسبة"], rows: computed.perIndicator.map((i) => [i.title, i.outcome, i.subject, i.grade, i.count, `${i.rate}%`]) },
     support: { title: "تقرير الطلاب الذين يحتاجون دعمًا", headers: ["الطالب", "الصف / الفصل", "النقاط"], rows: computed.students.filter((s) => s.points === 0).map((s) => [s.name, [s.gradeName, s.className].filter(Boolean).join(" / "), s.points]) },
