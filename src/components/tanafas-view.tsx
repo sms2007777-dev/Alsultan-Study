@@ -672,6 +672,15 @@ function ContentManager({ data, userId, onSaved }: { data: TanafasData; userId: 
       points: indicators[0]?.points ?? 5,
     };
   }), [data]);
+  const term = search.trim().toLowerCase();
+  const filtered = useMemo(() => saved.filter((row) =>
+    !term ||
+    row.title.toLowerCase().includes(term) ||
+    row.gradeName.toLowerCase().includes(term) ||
+    row.subjectName.toLowerCase().includes(term) ||
+    row.subdomainName.toLowerCase().includes(term) ||
+    row.indicators.some((i) => i.title.toLowerCase().includes(term))
+  ), [saved, term]);
 
   async function removeOutcome(row: SavedOutcome) {
     const used = data.achievements.filter((a) => row.indicators.some((i) => i.id === a.indicator_id)).length;
