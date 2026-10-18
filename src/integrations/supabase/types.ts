@@ -1248,6 +1248,79 @@ export type Database = {
           },
         ]
       }
+      initiatives: {
+        Row: {
+          base_end: string
+          base_start: string
+          class_id: string | null
+          created_at: string
+          created_by: string
+          description: string | null
+          domain: string
+          eval_end: string | null
+          eval_start: string
+          id: string
+          school_id: string
+          target_percent: number | null
+          title: string
+          updated_at: string
+        }
+        Insert: {
+          base_end: string
+          base_start: string
+          class_id?: string | null
+          created_at?: string
+          created_by: string
+          description?: string | null
+          domain?: string
+          eval_end?: string | null
+          eval_start: string
+          id?: string
+          school_id: string
+          target_percent?: number | null
+          title: string
+          updated_at?: string
+        }
+        Update: {
+          base_end?: string
+          base_start?: string
+          class_id?: string | null
+          created_at?: string
+          created_by?: string
+          description?: string | null
+          domain?: string
+          eval_end?: string | null
+          eval_start?: string
+          id?: string
+          school_id?: string
+          target_percent?: number | null
+          title?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "initiatives_class_id_fkey"
+            columns: ["class_id"]
+            isOneToOne: false
+            referencedRelation: "classes"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "initiatives_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "initiatives_school_id_fkey"
+            columns: ["school_id"]
+            isOneToOne: false
+            referencedRelation: "schools"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       lateness: {
         Row: {
           attachment_path: string | null
