@@ -14,7 +14,7 @@ const db = supabase as any;
 const localToday = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; };
 const DOMAINS: Record<string, string> = { positive: "السلوك الإيجابي", discipline: "الانضباط", tanafas: "تنافس" };
 
-type Initiative = { id: string; title: string; description: string | null; domain: string; class_id: string | null; base_start: string; base_end: string; eval_start: string; eval_end: string | null; target_percent: number | null; created_at: string; created_by: string };
+type Initiative = { id: string; title: string; description: string | null; domain: string; class_id: string | null; base_start: string; base_end: string; eval_start: string; eval_end: string | null; target_percent: number | null; created_at: string; updated_at?: string; created_by: string };
 type Metric = { key: string; label: string; better: "up" | "down" };
 const METRICS: Metric[] = [
   { key: "absence", label: "الغياب", better: "down" },
@@ -80,20 +80,20 @@ export function InitiativesView({ userId, schoolId }: { userId?: string; schoolI
   const results = useQuery({ queryKey: ["initiative-results", current?.id, current?.updated_at ?? current?.created_at], enabled: !!current, queryFn: () => computeResults(current!) });
   const className = (id: string | null) => { if (!id) return "جميع الفصول"; const c = (classes.data ?? []).find((x: any) => x.id === id); return c ? `${c.grades?.name ?? ""} / ${c.name}` : "—"; };
 
-  async function save() {
-    if (!form || !userId || !schoolId) return;
-    if (!form.title.trim() || !form.base_start || !form.base_end || !form.eval_start) return toast.error("أكمل الاسم وتواريخ الفترتين");
-    if (form.base_end < form.base_start || (!form.ongoing && form.eval_end && form.eval_end < form.eval_start)) return toast.error("تاريخ النهاية قبل البداية");
+  async function save(): Promise<void> {
+    if (!form || !userId || !schoolId) return undefined;
+    if (!form.title.trim() || !form.base_start || !form.base_end || !form.eval_start) { toast.error("أكمل الاسم وتواريخ الفترتين"); return; }
+    if (form.base_end < form.base_start || (!form.ongoing && form.eval_end && form.eval_end < form.eval_start)) { toast.error("تاريخ النهاية قبل البداية"); return; }
     const row = { title: form.title.trim(), description: form.description || null, domain: form.domain, class_id: form.class_id === "all" ? null : form.class_id, base_start: form.base_start, base_end: form.base_end, eval_start: form.eval_start, eval_end: form.ongoing ? null : form.eval_end || null, target_percent: form.target_percent ? Number(form.target_percent) : null };
     const res = editId ? await db.from("initiatives").update(row).eq("id", editId).select().single() : await db.from("initiatives").insert({ ...row, school_id: schoolId, created_by: userId }).select().single();
-    if (res.error) return toast.error("تعذر حفظ المبادرة");
+    if (res.error) { toast.error("تعذر حفظ المبادرة"); return; }
     toast.success("حُفظت المبادرة"); setForm(null); setEditId(null); setSelected(res.data.id);
     qc.invalidateQueries({ queryKey: ["initiatives"] }); qc.invalidateQueries({ queryKey: ["initiative-results"] });
   }
-  async function remove(i: Initiative) {
+  async function remove(i: Initiative): Promise<void> {
     if (!confirm(`حذف المبادرة «${i.title}»؟`)) return;
     const { error } = await db.from("initiatives").delete().eq("id", i.id);
-    if (error) return toast.error("تعذر الحذف");
+    if (error) { toast.error("تعذر الحذف"); return; }
     toast.success("حُذفت المبادرة"); setSelected(null); qc.invalidateQueries({ queryKey: ["initiatives"] });
   }
   function startEdit(i: Initiative) {
