@@ -588,6 +588,9 @@ function AnalysisTab({ computed }: { computed: TanafasComputed }) {
       <Panel title="🏫 الفصول الأعلى أداءً" headers={["الفصل", "النقاط", "المتوسط"]} rows={computed.classes.slice(0, 5).map((c) => [c.name, c.points, c.average])} />
       <Panel title="🚧 فصول تحتاج تدخلًا" headers={["الفصل", "النقاط", "المتوسط"]} rows={weakClasses.map((c) => [c.name, c.points, c.average])} />
       <Panel title="👩‍🏫 المعلمون الأعلى رصدًا للنقاط" headers={["المركز", "المعلم", "النقاط", "سجلات", "طلاب"]} rows={computed.perTeacher.slice(0, 10).map((t, i) => [i + 1, t.name, t.points, t.records, t.students])} />
+      <Panel title="⚠️ مؤشرات تحتاج متابعة (قلة الرصد)" headers={["المؤشر", "المادة", "مرصود لـ", "النسبة"]} rows={computed.indicatorStatus.follow.slice(0, 10).map((i) => [i.title, i.subject, `${i.covered} من ${computed.totals.students}`, `${i.rate}%`])} />
+      <Panel title="🔴 مؤشرات لم تُرصد إطلاقًا" headers={["المؤشر", "ناتج التعلم", "المادة", "الصف"]} rows={computed.indicatorStatus.none.slice(0, 10).map((i) => [i.title, i.outcome, i.subject, i.grade])} />
+      <Panel title="✅ مؤشرات منجزة بالكامل" headers={["المؤشر", "المادة", "النقاط المرصودة"]} rows={computed.indicatorStatus.done.slice(0, 10).map((i) => [i.title, i.subject, i.recordedPoints])} />
     </div>
   </div>;
 }
