@@ -447,6 +447,8 @@ export type StudentStat = {
 };
 
 export type ClassStat = { id: string; name: string; points: number; achieved: number; members: number; participants: number; average: number; top: string };
+/** إحصاء رصْد المعلم: مجموع النقاط التي رصدها وعدد السجلات والطلاب المغطَّين */
+export type TeacherStat = { id: string; name: string; points: number; records: number; students: number };
 
 /** تحويل بيانات البرنامج إلى إحصائيات جاهزة للعرض */
 export function computeTanafas(data: TanafasData, filters: TanafasFilters = {}) {
@@ -536,6 +538,21 @@ export function computeTanafas(data: TanafasData, filters: TanafasFilters = {}) 
     return { id: subject.id, name: subject.name, icon: subject.icon, points, count };
   }).sort((a, b) => b.points - a.points);
 
+  // ترتيب المعلمين: الأعلى رصدًا للنقاط أولًا، ثم الأكثر سجلات، ثم الاسم
+  const teacherMap = new Map<string, { name: string; points: number; records: number; students: Set<string> }>();
+  for (const a of achievements) {
+    const key = a.teacher_id || a.teacher_name || "—";
+    const row = teacherMap.get(key) ?? { name: a.teacher_name || "—", points: 0, records: 0, students: new Set<string>() };
+    row.points += a.points;
+    row.records += 1;
+    row.students.add(a.student_id);
+    if (!row.name || row.name === "—") row.name = a.teacher_name || row.name;
+    teacherMap.set(key, row);
+  }
+  const perTeacher = [...teacherMap.entries()]
+    .map(([id, t]) => ({ id, name: t.name, points: t.points, records: t.records, students: t.students.size }))
+    .sort((a, b) => b.points - a.points || b.records - a.records || a.name.localeCompare(b.name, "ar"));
+
   const participants = students.filter((s) => s.points > 0).length;
   const totalPoints = students.reduce((sum, s) => sum + s.points, 0);
   const possible = students.length * scopedIndicators.length;
@@ -545,6 +562,7 @@ export function computeTanafas(data: TanafasData, filters: TanafasFilters = {}) 
     classes,
     perIndicator,
     perSubject,
+    perTeacher,
     achievements,
     scopedIndicators,
     totals: {
