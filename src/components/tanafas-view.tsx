@@ -579,6 +579,7 @@ function AnalysisTab({ computed }: { computed: TanafasComputed }) {
   const weakClasses = [...computed.classes].reverse().slice(0, 5);
   return <div className="mt-4 space-y-5">
     <Stats items={[["نسبة المشاركة", `${computed.totals.participationRate}%`], ["نسبة إنجاز المؤشرات", `${computed.totals.completionRate}%`], ["إجمالي المؤشرات", computed.totals.indicators], ["يحتاجون دعمًا", computed.students.filter((s) => s.points === 0).length]]} />
+    <Stats items={[["✅ مؤشرات منجزة بالكامل", computed.indicatorStatus.done.length], ["⚠️ مؤشرات تحتاج متابعة", computed.indicatorStatus.follow.length], ["🔴 مؤشرات لم تُرصد", computed.indicatorStatus.none.length]]} />
     <div className="grid gap-5 lg:grid-cols-2">
       <Panel title="📈 المؤشرات الأعلى إتقانًا" headers={["المؤشر", "المادة", "منجزون", "النسبة"]} rows={best.map((i) => [i.title, i.subject, i.count, `${i.rate}%`])} />
       <Panel title="📉 المؤشرات الأقل إتقانًا" headers={["المؤشر", "المادة", "منجزون", "النسبة"]} rows={weakest.map((i) => [i.title, i.subject, i.count, `${i.rate}%`])} />
@@ -603,6 +604,11 @@ function ReportsTab({ data, computed, canManage }: { data: TanafasData; computed
     teachers: { title: "تقرير المعلمين حسب النقاط المرصودة في تنافس", headers: ["المركز", "المعلم", "النقاط", "سجلات الرصد", "الطلاب"], rows: computed.perTeacher.map((t, i) => [i + 1, t.name, t.points, t.records, t.students]) },
     subjects: { title: "تقرير المواد في تنافس", headers: ["المادة", "المؤشرات المنجزة", "النقاط"], rows: computed.perSubject.map((s) => [s.name, s.count, s.points]) },
     indicators: { title: "تقرير المؤشرات في تنافس", headers: ["المؤشر", "ناتج التعلم", "المادة", "الصف", "منجزون", "النسبة"], rows: computed.perIndicator.map((i) => [i.title, i.outcome, i.subject, i.grade, i.count, `${i.rate}%`]) },
+    indicatorAnalysis: {
+      title: "تحليل المؤشرات وفق النقاط وحالة الرصد",
+      headers: ["المؤشر", "ناتج التعلم", "المادة", "الصف", "الحالة", "مرصود لـ", "من أصل", "النسبة", "النقاط المرصودة"],
+      rows: computed.perIndicator.map((i) => [i.title, i.outcome, i.subject, i.grade, i.status === "done" ? "✅ منجز بالكامل" : i.status === "follow" ? "⚠️ يحتاج متابعة" : "🔴 لم يُرصد", i.covered, computed.totals.students, `${i.rate}%`, i.recordedPoints]),
+    },
     support: { title: "تقرير الطلاب الذين يحتاجون دعمًا", headers: ["الطالب", "الصف / الفصل", "النقاط"], rows: computed.students.filter((s) => s.points === 0).map((s) => [s.name, [s.gradeName, s.className].filter(Boolean).join(" / "), s.points]) },
     log: { title: "سجل رصد تنافس", headers: ["التاريخ", "الطالب", "المؤشر", "النقاط", "الراصد"], rows: computed.achievements.map((a) => [formatDate(a.achieved_at), data.students.find((s) => s.id === a.student_id)?.full_name ?? "", data.indicators.find((i) => i.id === a.indicator_id)?.title ?? "", a.points, a.teacher_name]) },
   }), [computed, data]);
