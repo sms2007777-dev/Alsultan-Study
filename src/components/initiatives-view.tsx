@@ -1,0 +1,178 @@
+import { useMemo, useState } from "react";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { toast } from "sonner";
+import { ArrowDown, ArrowUp, Minus, Pencil, Plus, Printer, Trash2 } from "lucide-react";
+import { supabase } from "@/integrations/supabase/client";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Textarea } from "@/components/ui/textarea";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Module } from "@/components/shared-ui";
+
+const db = supabase as any;
+const localToday = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; };
+const DOMAINS: Record<string, string> = { positive: "السلوك الإيجابي", discipline: "الانضباط", tanafas: "تنافس" };
+
+type Initiative = { id: string; title: string; description: string | null; domain: string; class_id: string | null; base_start: string; base_end: string; eval_start: string; eval_end: string | null; target_percent: number | null; created_at: string; created_by: string };
+type Metric = { key: string; label: string; better: "up" | "down" };
+const METRICS: Metric[] = [
+  { key: "absence", label: "الغياب", better: "down" },
+  { key: "late", label: "التأخر", better: "down" },
+  { key: "violations", label: "المخالفات", better: "down" },
+  { key: "positive", label: "السلوك الإيجابي", better: "up" },
+  { key: "badges", label: "الشارات", better: "up" },
+  { key: "tanafas", label: "نقاط تنافس", better: "up" },
+];
+
+function schoolDays(from: string, to: string, holidays: Set<string>) {
+  let n = 0; const d = new Date(`${from}T12:00:00`); const end = new Date(`${to}T12:00:00`);
+  while (d <= end) { const k = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; if (d.getDay() <= 4 && !holidays.has(k)) n++; d.setDate(d.getDate() + 1); }
+  return Math.max(n, 1);
+}
+
+async function periodCounts(from: string, to: string, studentIds: string[] | null, holidays: string[]) {
+  const scope = (q: any) => (studentIds ? q.in("student_id", studentIds.length ? studentIds : ["00000000-0000-0000-0000-000000000000"]) : q);
+  const noHol = (q: any, col: string) => (holidays.length ? q.not(col, "in", `(${holidays.join(",")})`) : q);
+  const ts = (d: string, end = false) => `${d}T${end ? "23:59:59" : "00:00:00"}+03:00`;
+  const [a, l, v, p, b, t] = await Promise.all([
+    noHol(scope(db.from("attendance").select("id", { count: "exact", head: true }).eq("status", "absent").eq("is_cancelled", false).gte("attendance_date", from).lte("attendance_date", to)), "attendance_date"),
+    noHol(scope(db.from("lateness").select("id", { count: "exact", head: true }).eq("is_cancelled", false).gte("late_date", from).lte("late_date", to)), "late_date"),
+    scope(db.from("behavior_violations").select("id", { count: "exact", head: true }).eq("is_cancelled", false).gte("occurred_at", ts(from)).lte("occurred_at", ts(to, true))),
+    scope(db.from("positive_behaviors").select("points").eq("is_cancelled", false).gte("occurred_on", from).lte("occurred_on", to)),
+    scope(db.from("student_badges").select("id", { count: "exact", head: true }).neq("status", "revoked").gte("awarded_at", ts(from)).lte("awarded_at", ts(to, true))),
+    scope(db.from("tanafas_achievements").select("points").gte("achieved_at", ts(from)).lte("achieved_at", ts(to, true))),
+  ]);
+  const sum = (r: any) => (r.data ?? []).reduce((s: number, x: any) => s + (x.points ?? 0), 0);
+  return { absence: a.count ?? 0, late: l.count ?? 0, violations: v.count ?? 0, positive: (p.data ?? []).length, positivePoints: sum(p), badges: b.count ?? 0, tanafas: sum(t) } as Record<string, number>;
+}
+
+async function computeResults(ini: Initiative) {
+  const evalEnd = ini.eval_end ?? localToday();
+  let ids: string[] | null = null;
+  if (ini.class_id) { const { data } = await db.from("students").select("id").eq("class_id", ini.class_id); ids = (data ?? []).map((s: any) => s.id); }
+  const minD = ini.base_start < ini.eval_start ? ini.base_start : ini.eval_start;
+  const { data: hol } = await db.from("school_holidays").select("holiday_date").gte("holiday_date", minD).lte("holiday_date", evalEnd);
+  const holidays: string[] = (hol ?? []).map((h: any) => h.holiday_date);
+  const hs = new Set(holidays);
+  const [before, after] = await Promise.all([periodCounts(ini.base_start, ini.base_end, ids, holidays), periodCounts(ini.eval_start, evalEnd, ids, holidays)]);
+  const dBefore = schoolDays(ini.base_start, ini.base_end, hs), dAfter = schoolDays(ini.eval_start, evalEnd, hs);
+  const rows = METRICS.map((m) => {
+    const b = before[m.key] ?? 0, a = after[m.key] ?? 0;
+    const rb = b / dBefore, ra = a / dAfter; // متوسط يومي لعدالة المقارنة بين فترتين مختلفتي الطول
+    const change = rb === 0 ? (ra === 0 ? 0 : 100) : ((ra - rb) / rb) * 100;
+    const improved = m.better === "down" ? change < 0 : change > 0;
+    return { ...m, before: b, after: a, rb, ra, change, improved, flat: Math.abs(change) < 0.5 };
+  });
+  return { rows, dBefore, dAfter, evalEnd };
+}
+
+const emptyForm = { title: "", description: "", domain: "positive", class_id: "all", base_start: "", base_end: "", eval_start: "", eval_end: "", ongoing: true, target_percent: "" };
+
+export function InitiativesView({ userId, schoolId }: { userId?: string; schoolId?: string }) {
+  const qc = useQueryClient();
+  const list = useQuery({ queryKey: ["initiatives"], queryFn: async () => { const { data, error } = await db.from("initiatives").select("*").order("eval_start", { ascending: false }); if (error) throw error; return data as Initiative[]; } });
+  const classes = useQuery({ queryKey: ["initiative-classes"], queryFn: async () => { const { data } = await db.from("classes").select("id,name,grades(name,level_number)"); return (data ?? []).sort((a: any, b: any) => (a.grades?.level_number ?? 0) - (b.grades?.level_number ?? 0) || a.name.localeCompare(b.name, "ar")); } });
+  const [selected, setSelected] = useState<string | null>(null);
+  const [form, setForm] = useState<typeof emptyForm | null>(null);
+  const [editId, setEditId] = useState<string | null>(null);
+  const current = useMemo(() => (list.data ?? []).find((i) => i.id === (selected ?? list.data?.[0]?.id)) ?? null, [list.data, selected]);
+  const results = useQuery({ queryKey: ["initiative-results", current?.id, current?.updated_at ?? current?.created_at], enabled: !!current, queryFn: () => computeResults(current!) });
+  const className = (id: string | null) => { if (!id) return "جميع الفصول"; const c = (classes.data ?? []).find((x: any) => x.id === id); return c ? `${c.grades?.name ?? ""} / ${c.name}` : "—"; };
+
+  async function save() {
+    if (!form || !userId || !schoolId) return;
+    if (!form.title.trim() || !form.base_start || !form.base_end || !form.eval_start) return toast.error("أكمل الاسم وتواريخ الفترتين");
+    if (form.base_end < form.base_start || (!form.ongoing && form.eval_end && form.eval_end < form.eval_start)) return toast.error("تاريخ النهاية قبل البداية");
+    const row = { title: form.title.trim(), description: form.description || null, domain: form.domain, class_id: form.class_id === "all" ? null : form.class_id, base_start: form.base_start, base_end: form.base_end, eval_start: form.eval_start, eval_end: form.ongoing ? null : form.eval_end || null, target_percent: form.target_percent ? Number(form.target_percent) : null };
+    const res = editId ? await db.from("initiatives").update(row).eq("id", editId).select().single() : await db.from("initiatives").insert({ ...row, school_id: schoolId, created_by: userId }).select().single();
+    if (res.error) return toast.error("تعذر حفظ المبادرة");
+    toast.success("حُفظت المبادرة"); setForm(null); setEditId(null); setSelected(res.data.id);
+    qc.invalidateQueries({ queryKey: ["initiatives"] }); qc.invalidateQueries({ queryKey: ["initiative-results"] });
+  }
+  async function remove(i: Initiative) {
+    if (!confirm(`حذف المبادرة «${i.title}»؟`)) return;
+    const { error } = await db.from("initiatives").delete().eq("id", i.id);
+    if (error) return toast.error("تعذر الحذف");
+    toast.success("حُذفت المبادرة"); setSelected(null); qc.invalidateQueries({ queryKey: ["initiatives"] });
+  }
+  function startEdit(i: Initiative) {
+    setEditId(i.id);
+    setForm({ title: i.title, description: i.description ?? "", domain: i.domain, class_id: i.class_id ?? "all", base_start: i.base_start, base_end: i.base_end, eval_start: i.eval_start, eval_end: i.eval_end ?? "", ongoing: !i.eval_end, target_percent: i.target_percent?.toString() ?? "" });
+  }
+
+  const focusKeys = current?.domain === "discipline" ? ["absence", "late", "violations"] : current?.domain === "tanafas" ? ["tanafas"] : ["positive", "badges", "violations"];
+  const goal = (() => {
+    if (!current?.target_percent || !results.data) return null;
+    const main = results.data.rows.find((r) => r.key === focusKeys[0])!;
+    const achieved = main.better === "down" ? -main.change : main.change;
+    return { main, achieved, pct: Math.max(0, Math.min(100, (achieved / current.target_percent) * 100)) };
+  })();
+
+  function print() {
+    if (!current || !results.data) return;
+    const r = results.data;
+    const rows = r.rows.map((x) => `<tr><td>${x.label}</td><td>${x.before}</td><td>${x.after}</td><td>${x.rb.toFixed(2)}</td><td>${x.ra.toFixed(2)}</td><td style="color:${x.flat ? "#555" : x.improved ? "#15803d" : "#b91c1c"}">${x.change > 0 ? "+" : ""}${x.change.toFixed(1)}%</td><td>${x.flat ? "ثابت" : x.improved ? "تحسن" : "تراجع"}</td></tr>`).join("");
+    const bars = r.rows.map((x) => { const mx = Math.max(x.rb, x.ra, 0.0001); return `<div class="bar"><b>${x.label}</b><div><span style="width:${(x.rb / mx) * 100}%;background:#94a3b8"></span></div><div><span style="width:${(x.ra / mx) * 100}%;background:#0f766e"></span></div></div>`; }).join("");
+    const w = window.open("", "_blank"); if (!w) return;
+    w.document.write(`<html dir="rtl"><head><title>${current.title}</title><style>body{font-family:Tahoma,Arial;padding:24px;color:#111}h1{font-size:20px;margin:0}table{width:100%;border-collapse:collapse;margin-top:14px;font-size:12px}td,th{border:1px solid #999;padding:6px;text-align:center}th{background:#e2e8f0}.meta{font-size:12px;margin:8px 0;line-height:1.8}.bar{display:grid;grid-template-columns:110px 1fr 1fr;gap:8px;align-items:center;font-size:12px;margin:6px 0}.bar div{background:#f1f5f9;height:14px}.bar span{display:block;height:14px}@page{size:A4;margin:12mm}</style></head><body><h1>تقرير أثر مبادرة: ${current.title}</h1><div class="meta">المجال: ${DOMAINS[current.domain]} — النطاق: ${className(current.class_id)}<br/>فترة الأساس: ${current.base_start} إلى ${current.base_end} (${r.dBefore} يوم دراسي) — فترة التقييم: ${current.eval_start} إلى ${r.evalEnd} (${r.dAfter} يوم دراسي)${current.description ? `<br/>${current.description}` : ""}${goal ? `<br/>الهدف: ${current.target_percent}% — المتحقق: ${goal.achieved.toFixed(1)}%` : ""}</div><table><tr><th>المؤشر</th><th>قبل</th><th>بعد</th><th>متوسط يومي قبل</th><th>متوسط يومي بعد</th><th>التغير</th><th>الحالة</th></tr>${rows}</table><h3 style="font-size:14px;margin-top:20px">المقارنة البيانية (رمادي: قبل — أخضر: بعد)</h3>${bars}<p style="font-size:11px;color:#555;margin-top:16px">المقارنة على أساس المتوسط اليومي لأيام الدوام (الأحد–الخميس) مع استبعاد الإجازات والسجلات الملغاة.</p><script>onload=()=>print()</script></body></html>`);
+    w.document.close();
+  }
+
+  const set = (k: string, v: any) => setForm((f) => (f ? { ...f, [k]: v } : f));
+  return (
+    <Module title="المبادرات" subtitle="قِس أثر مبادراتك بمقارنة الأرقام قبل التنفيذ وبعده تلقائيًا من الإدخالات اليومية" actions={<Button onClick={() => { setEditId(null); setForm({ ...emptyForm, eval_start: localToday() }); }}><Plus className="size-4" /> مبادرة جديدة</Button>}>
+      {form && (
+        <div className="mb-6 grid gap-3 rounded-xl border bg-card p-4 md:grid-cols-2">
+          <div className="md:col-span-2"><Label>اسم المبادرة</Label><Input value={form.title} onChange={(e) => set("title", e.target.value)} /></div>
+          <div className="md:col-span-2"><Label>الوصف</Label><Textarea value={form.description} onChange={(e) => set("description", e.target.value)} /></div>
+          <div><Label>المجال</Label><Select value={form.domain} onValueChange={(v) => set("domain", v)}><SelectTrigger><SelectValue /></SelectTrigger><SelectContent>{Object.entries(DOMAINS).map(([k, v]) => <SelectItem key={k} value={k}>{v}</SelectItem>)}</SelectContent></Select></div>
+          <div><Label>النطاق</Label><Select value={form.class_id} onValueChange={(v) => set("class_id", v)}><SelectTrigger><SelectValue /></SelectTrigger><SelectContent><SelectItem value="all">جميع الفصول</SelectItem>{(classes.data ?? []).map((c: any) => <SelectItem key={c.id} value={c.id}>{c.grades?.name} / {c.name}</SelectItem>)}</SelectContent></Select></div>
+          <div><Label>بداية فترة الأساس (قبل)</Label><Input type="date" value={form.base_start} onChange={(e) => set("base_start", e.target.value)} /></div>
+          <div><Label>نهاية فترة الأساس</Label><Input type="date" value={form.base_end} onChange={(e) => set("base_end", e.target.value)} /></div>
+          <div><Label>بداية التنفيذ (بعد)</Label><Input type="date" value={form.eval_start} onChange={(e) => set("eval_start", e.target.value)} /></div>
+          <div><Label>نهاية التقييم</Label><div className="flex items-center gap-2"><Input type="date" disabled={form.ongoing} value={form.eval_end} onChange={(e) => set("eval_end", e.target.value)} /><label className="flex shrink-0 items-center gap-1 text-sm"><input type="checkbox" checked={form.ongoing} onChange={(e) => set("ongoing", e.target.checked)} /> حتى اليوم</label></div></div>
+          <div><Label>الهدف (نسبة تحسن %) — اختياري</Label><Input type="number" min={1} max={100} value={form.target_percent} onChange={(e) => set("target_percent", e.target.value)} /></div>
+          <div className="flex items-end gap-2"><Button onClick={save}>حفظ</Button><Button variant="outline" onClick={() => { setForm(null); setEditId(null); }}>إلغاء</Button></div>
+        </div>
+      )}
+      <div className="grid gap-5 lg:grid-cols-[280px_minmax(0,1fr)]">
+        <div className="space-y-2">
+          {(list.data ?? []).length === 0 && <p className="rounded-xl border p-4 text-sm text-muted-foreground">لا توجد مبادرات بعد.</p>}
+          {(list.data ?? []).map((i) => (
+            <button key={i.id} onClick={() => setSelected(i.id)} className={`w-full rounded-xl border p-3 text-right transition ${current?.id === i.id ? "border-primary bg-primary/5" : "bg-card hover:bg-muted"}`}>
+              <div className="font-bold">{i.title}</div>
+              <div className="text-xs text-muted-foreground">{DOMAINS[i.domain]} — {className(i.class_id)}</div>
+              <div className="text-xs text-muted-foreground">{i.eval_start} ← {i.eval_end ?? "حتى اليوم"}</div>
+            </button>
+          ))}
+        </div>
+        {current && (
+          <div className="min-w-0 space-y-4">
+            <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border bg-card p-4">
+              <div><h3 className="text-lg font-black">{current.title}</h3><p className="text-xs text-muted-foreground">الأساس: {current.base_start} – {current.base_end} ({results.data?.dBefore ?? "…"} يوم) • التقييم: {current.eval_start} – {current.eval_end ?? "اليوم"} ({results.data?.dAfter ?? "…"} يوم)</p></div>
+              <div className="flex gap-2"><Button size="sm" variant="outline" onClick={print} disabled={!results.data}><Printer className="size-4" /> طباعة / PDF</Button>{(current.created_by === userId) && <><Button size="sm" variant="outline" onClick={() => startEdit(current)}><Pencil className="size-4" /></Button><Button size="sm" variant="outline" onClick={() => remove(current)}><Trash2 className="size-4" /></Button></>}</div>
+            </div>
+            {results.isLoading && <p className="text-sm text-muted-foreground">جارٍ حساب الأثر...</p>}
+            {results.data && (<>
+              {goal && (
+                <div className="rounded-xl border bg-card p-4"><div className="mb-2 flex justify-between text-sm"><span>تحقيق الهدف ({goal.main.label}): {current.target_percent}%</span><b>{goal.achieved.toFixed(1)}%</b></div><div className="h-3 rounded-full bg-muted"><div className="h-3 rounded-full bg-primary" style={{ width: `${goal.pct}%` }} /></div></div>
+              )}
+              <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+                {results.data.rows.map((x) => (
+                  <div key={x.key} className={`rounded-xl border bg-card p-4 ${focusKeys.includes(x.key) ? "ring-1 ring-primary/40" : ""}`}>
+                    <div className="flex items-center justify-between"><span className="font-bold">{x.label}</span>
+                      <span className={`flex items-center gap-1 text-sm font-bold ${x.flat ? "text-muted-foreground" : x.improved ? "text-primary" : "text-destructive"}`}>{x.flat ? <Minus className="size-4" /> : x.change > 0 ? <ArrowUp className="size-4" /> : <ArrowDown className="size-4" />}{Math.abs(x.change).toFixed(1)}%</span></div>
+                    <div className="mt-2 flex justify-between text-sm"><span className="text-muted-foreground">قبل: <b className="text-foreground">{x.before}</b></span><span className="text-muted-foreground">بعد: <b className="text-foreground">{x.after}</b></span></div>
+                    <div className="mt-3 space-y-1">{[["قبل", x.rb, "bg-muted-foreground/40"], ["بعد", x.ra, "bg-primary"]].map(([l, v, c]) => { const mx = Math.max(x.rb, x.ra, 0.0001); return <div key={l as string} className="flex items-center gap-2 text-xs"><span className="w-7">{l}</span><div className="h-2.5 flex-1 rounded bg-muted"><div className={`h-2.5 rounded ${c}`} style={{ width: `${((v as number) / mx) * 100}%` }} /></div><span className="w-10 text-left">{(v as number).toFixed(2)}</span></div>; })}</div>
+                  </div>
+                ))}
+              </div>
+              <p className="text-xs text-muted-foreground">النسب محسوبة على المتوسط اليومي لأيام الدوام (الأحد–الخميس) مع استبعاد الإجازات والسجلات الملغاة، لتكون المقارنة عادلة بين فترتين مختلفتي الطول.</p>
+            </>)}
+          </div>
+        )}
+      </div>
+    </Module>
+  );
+}
