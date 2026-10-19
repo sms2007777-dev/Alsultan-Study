@@ -105,7 +105,7 @@ function analysisLines(r: Results, focusKeys: string[]): string[] {
   const lines: string[] = [];
   const word = (x: Row) => (x.better === "down" ? (x.ra < x.rb ? "انخفضت" : x.ra > x.rb ? "ارتفعت" : "استقرت") : x.ra > x.rb ? "ارتفعت" : x.ra < x.rb ? "انخفضت" : "استقرت");
   for (const x of r.rows.filter((x) => focusKeys.includes(x.key))) {
-    lines.push(`${word(x)} ${x.hint.replace("نسبة", "نسبة")} من ${x.rb.toFixed(1)}٪ إلى ${x.ra.toFixed(1)}٪ — ${x.status === "flat" ? "دون تغير يُذكر" : `${STATUS_TEXT[x.status]} بنسبة ${Math.abs(x.imp).toFixed(1)}٪`}.`);
+    lines.push(`${word(x)} نسبة ${x.label} من ${x.rb.toFixed(1)}٪ إلى ${x.ra.toFixed(1)}٪ — ${x.status === "flat" ? "دون تغير يُذكر" : `${STATUS_TEXT[x.status]} بنسبة ${Math.abs(x.imp).toFixed(1)}٪`}.`);
   }
   const imp = r.rows.filter((x) => x.status === "improved"), dec = r.rows.filter((x) => x.status === "declined");
   lines.push(`تحسنت ${imp.length} مؤشرات من أصل ${r.rows.length}${imp.length ? ` (${imp.map((x) => x.label).join("، ")})` : ""}${dec.length ? `، وتراجعت ${dec.length} (${dec.map((x) => x.label).join("، ")})` : ""}.`);
