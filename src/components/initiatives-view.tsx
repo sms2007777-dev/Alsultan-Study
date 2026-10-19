@@ -89,7 +89,7 @@ async function computeResults(ini: Initiative) {
   const hs = new Set<string>((hol ?? []).map((h: any) => h.holiday_date));
   const [before, after] = await Promise.all([periodData(ini.base_start, ini.base_end, ids, hs), periodData(ini.eval_start, evalEnd, ids, hs)]);
   const rows = METRICS.map((m) => {
-    const b = before.values[m.key], a = after.values[m.key];
+    const z = { count: 0, rate: 0 }; const b = before.values[m.key] ?? z, a = after.values[m.key] ?? z;
     const imp = improvementPct(b.rate, a.rate, m.better);
     return { ...m, before: b.count, after: a.count, rb: b.rate, ra: a.rate, diff: a.rate - b.rate, imp, status: statusOf(imp) };
   });
@@ -112,12 +112,12 @@ function analysisLines(r: Results, focusKeys: string[]): string[] {
   const best = [...r.rows].sort((a, b) => b.imp - a.imp)[0];
   if (best && best.imp >= 1) lines.push(`أكبر تحسن كان في ${best.label} بنسبة ${best.imp.toFixed(1)}٪.`);
   const wb = weekdayAvg(r.daysBefore, "absence"), wa = weekdayAvg(r.daysAfter, "absence");
-  const deltas = DAY_NAMES.map((n, i) => ({ n, b: wb[i], a: wa[i] })).filter((d) => d.a !== null && d.b !== null) as { n: string; b: number; a: number }[];
+  const deltas = DAY_NAMES.map((n, i) => ({ n, b: wb[i] ?? null, a: wa[i] ?? null })).filter((d) => d.a !== null && d.b !== null) as { n: string; b: number; a: number }[];
   if (deltas.length) {
     const worst = [...deltas].sort((a, b) => b.a - a.a)[0];
     const most = [...deltas].sort((a, b) => (a.a - a.b) - (b.a - b.b))[0];
-    lines.push(`أعلى يوم غيابًا بعد التنفيذ: ${worst.n} (${worst.a.toFixed(1)}٪ من الطلاب).`);
-    if (most.a < most.b) lines.push(`أكثر يوم تحسن فيه الغياب: ${most.n} (من ${most.b.toFixed(1)}٪ إلى ${most.a.toFixed(1)}٪).`);
+    if (worst) lines.push(`أعلى يوم غيابًا بعد التنفيذ: ${worst.n} (${worst.a.toFixed(1)}٪ من الطلاب).`);
+    if (most && most.a < most.b) lines.push(`أكثر يوم تحسن فيه الغياب: ${most.n} (من ${most.b.toFixed(1)}٪ إلى ${most.a.toFixed(1)}٪).`);
   }
   const overall = imp.length > dec.length ? "أثر إيجابي للمبادرة بشكل عام." : dec.length > imp.length ? "المؤشرات تحتاج إلى مراجعة خطة المبادرة." : "الأثر متوازن ويحتاج إلى مزيد من المتابعة.";
   lines.push(`الخلاصة: ${overall}`);
@@ -187,7 +187,7 @@ export function InitiativesView({ userId, schoolId }: { userId?: string; schoolI
     const cnt = { improved: r.rows.filter((x) => x.status === "improved").length, flat: r.rows.filter((x) => x.status === "flat").length, declined: r.rows.filter((x) => x.status === "declined").length };
     const pie = `<div class="dn"><b>توزيع المؤشرات</b>${pieSvg([{ value: cnt.improved, color: C.improved }, { value: cnt.flat, color: C.flat }, { value: cnt.declined, color: C.declined }], 110)}<div style="font-size:11px"><span style="color:${C.improved}">■</span> تحسن ${cnt.improved} &nbsp; <span style="color:${C.flat}">■</span> ثابت ${cnt.flat} &nbsp; <span style="color:${C.declined}">■</span> تراجع ${cnt.declined}</div></div>`;
     const analysis = analysisLines(r, focusKeys).map((l) => `<li>${l}</li>`).join("");
-    const wd = (k: "absence" | "positive") => { const b = weekdayAvg(r.daysBefore, k), a = weekdayAvg(r.daysAfter, k); return DAY_NAMES.map((n, i) => ({ n, b: b[i], a: a[i] })); };
+    const wd = (k: "absence" | "positive") => { const b = weekdayAvg(r.daysBefore, k), a = weekdayAvg(r.daysAfter, k); return DAY_NAMES.map((n, i) => ({ n, b: b[i] ?? null, a: a[i] ?? null })); };
     const f = (v: number | null, pct: boolean) => (v === null ? "—" : `${v.toFixed(1)}${pct ? "%" : ""}`);
     const wdRows = (k: "absence" | "positive") => wd(k).map((d) => { const st = d.a === null || d.b === null ? "—" : Math.abs(d.a - d.b) < 0.05 ? "ثابت" : (k === "absence" ? d.a < d.b : d.a > d.b) ? "تحسن" : "تراجع"; return `<td>${f(d.b, k === "absence")}</td><td>${f(d.a, k === "absence")}</td><td style="color:${st === "تحسن" ? C.improved : st === "تراجع" ? C.declined : "#555"}">${st}</td>`; });
     const ab = wdRows("absence"), pb = wdRows("positive");
@@ -283,7 +283,7 @@ function DailyCompare({ before, after }: { before: Day[]; after: Day[] }) {
   const mx = Math.max(...wb.map((v) => v ?? 0), ...wa.map((v) => v ?? 0), 0.0001);
   const fmt = (v: number | null) => (v === null ? "—" : `${v.toFixed(1)}${isAbs ? "%" : ""}`);
   const rows = DAY_NAMES.map((n, i) => {
-    const b = wb[i], a = wa[i];
+    const b = wb[i] ?? null, a = wa[i] ?? null;
     const st = a === null || b === null ? null : Math.abs(a - b) < 0.05 ? "flat" : (isAbs ? a < b : a > b) ? "improved" : "declined";
     return { n, b, a, st: st as "improved" | "declined" | "flat" | null };
   });
