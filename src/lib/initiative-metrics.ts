@@ -31,6 +31,18 @@ export function dailyStudentRate(rows: { student_id: string; date: string }[], s
   return ratePct(new Set(rows.map((r) => `${r.student_id}|${r.date}`)).size, students * days);
 }
 
+/** Exclusions affect only violations, including their denominator, never other metrics. */
+export function violationSummary(rows: { student_id: string; date: string }[], days: string[], students: number, excluded: string[] = []) {
+  const allowed = new Set(days.filter((d) => !excluded.includes(d)));
+  const kept = rows.filter((r) => allowed.has(r.date));
+  return { count: kept.length, rate: dailyStudentRate(kept, students, allowed.size), days: allowed.size, daily: days.map((date) => ({ date, count: rows.filter((r) => r.date === date).length, excluded: !allowed.has(date) })) };
+}
+
+/** Compare recording volume by daily average, bounded without truncating either average. */
+export function violationRecordImprovement(before: number, after: number) {
+  return Math.max(before, after) > 0 ? ((before - after) / Math.max(before, after)) * 100 : 0;
+}
+
 export function pairComparisonDays<T extends { date: string }>(before: T[], after: T[]) {
   return Array.from({ length: Math.max(before.length, after.length) }, (_, i) => ({ before: before[i] ?? null, after: after[i] ?? null }));
 }

@@ -4,6 +4,7 @@ import { toast } from "sonner";
 import { ArrowDown, ArrowUp, Minus, Pencil, Plus, Printer, Trash2, FileBarChart2 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
+import { Switch } from "@/components/ui/switch";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
@@ -14,13 +15,13 @@ import { buildInitiativeReport, printInitiativeReport } from "@/lib/initiative-r
 import { Module } from "@/components/shared-ui";
 import { fetchAllRows } from "@/lib/fetch-all";
 import { logicalFullDayAbsences } from "@/lib/attendance-analytics";
-import { automaticBaseline, dailyStudentRate, pairComparisonDays, donutSvg, improvementPct, pieSvg, ratePct, statusOf, type Better } from "@/lib/initiative-metrics";
+import { automaticBaseline, dailyStudentRate, pairComparisonDays, donutSvg, improvementPct, pieSvg, ratePct, statusOf, violationSummary, violationRecordImprovement, type Better } from "@/lib/initiative-metrics";
 
 const db = supabase as any;
 const localToday = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; };
 const DOMAINS: Record<string, string> = { positive: "السلوك الإيجابي", discipline: "الانضباط", tanafas: "تنافس" };
 
-type Initiative = { id: string; title: string; description: string | null; domain: string; class_id: string | null; class_ids?: string[] | null; stage_ids?: string[] | null; base_start: string; base_end: string; eval_start: string; eval_end: string | null; target_percent: number | null; excluded_dates?: string[] | null; created_at: string; updated_at?: string; created_by: string };
+type Initiative = { include_violations?: boolean; violation_count_mode?: "students" | "records"; violation_excluded_dates?: string[]; id: string; title: string; description: string | null; domain: string; class_id: string | null; class_ids?: string[] | null; stage_ids?: string[] | null; base_start: string; base_end: string; eval_start: string; eval_end: string | null; target_percent: number | null; excluded_dates?: string[] | null; created_at: string; updated_at?: string; created_by: string };
 type Metric = { key: string; label: string; better: Better; hint: string };
 const METRICS: Metric[] = [
   { key: "absence", label: "الغياب", better: "down", hint: "نسبة أيام غياب الطلاب من إجمالي أيام الدوام" },
@@ -44,9 +45,9 @@ function weekdayAvg(days: Day[], key: "absence" | "positive") {
 }
 
 type Day = { date: string; wd: number; absence: number; absenceCount: number; positive: number };
-type PeriodData = { values: Record<string, { count: number; rate: number }>; days: Day[]; schoolDays: number };
+type PeriodData = { values: Record<string, { count: number; rate: number }>; days: Day[]; schoolDays: number; violations: ReturnType<typeof violationSummary> };
 
-async function periodData(from: string, to: string, ids: Set<string>, holidays: Set<string>): Promise<PeriodData> {
+async function periodData(from: string, to: string, ids: Set<string>, holidays: Set<string>, violationExcluded: string[] = []): Promise<PeriodData> {
   const allDays = dayList(from, to, holidays); let daySet = new Set(allDays); const N = ids.size;
   const ts = (d: string, end = false) => `${d}T${end ? "23:59:59" : "00:00:00"}+03:00`;
   const [att, late, vio, pos, bad, tan] = await Promise.all([
@@ -64,12 +65,13 @@ async function periodData(from: string, to: string, ids: Set<string>, holidays: 
   const days = allDays.filter((d) => absenceDays.has(d)); daySet = new Set(days);
   const lateKeys = new Set((late.data as any[]).filter((r) => inScope(r, "late_date")).map((r) => `${r.student_id}|${r.late_date}`));
   const studentsOf = (rows: any[], col: string) => { const f = rows.filter((r) => inScope(r, col)); return { count: f.length, rate: dailyStudentRate(f.map((r) => ({ student_id: r.student_id, date: localDay(r[col]) })), N, days.length) }; };
-  const v = studentsOf(vio.data as any[], "occurred_at"), p = studentsOf(pos.data as any[], "occurred_on"), bd = studentsOf(bad.data as any[], "awarded_at"), t = studentsOf(tan.data as any[], "achieved_at");
+  const v = violationSummary((vio.data as any[]).filter((r) => ids.has(r.student_id)).map((r) => ({ student_id: r.student_id, date: localDay(r.occurred_at) })), days, N, violationExcluded);
+  const p = studentsOf(pos.data as any[], "occurred_on"), bd = studentsOf(bad.data as any[], "awarded_at"), t = studentsOf(tan.data as any[], "achieved_at");
   const possible = N * days.length;
   const absByDay: Record<string, number> = {}; absences.forEach((r) => { absByDay[r.attendance_date] = (absByDay[r.attendance_date] ?? 0) + 1; });
   const posByDay: Record<string, number> = {}; (pos.data as any[]).filter((r) => inScope(r, "occurred_on")).forEach((r) => { posByDay[r.occurred_on] = (posByDay[r.occurred_on] ?? 0) + 1; });
   return {
-    schoolDays: days.length,
+    schoolDays: days.length, violations: v,
     values: {
       absence: { count: absences.length, rate: ratePct(absences.length, possible) },
       late: { count: lateKeys.size, rate: ratePct(lateKeys.size, possible) },
@@ -94,13 +96,17 @@ async function computeResults(ini: Initiative) {
   if (holidayError) throw holidayError;
   const hs = new Set<string>([...(hol ?? []).map((h: any) => h.holiday_date), ...(ini.excluded_dates ?? [])]);
   const { baseStart, baseEnd } = automaticBaseline(ini.eval_start, evalEnd, hs);
-  const [before, after] = await Promise.all([periodData(baseStart, baseEnd, ids, hs), periodData(ini.eval_start, evalEnd, ids, hs)]);
-  const rows = METRICS.map((m) => {
+  const [before, after] = await Promise.all([periodData(baseStart, baseEnd, ids, hs, ini.violation_excluded_dates), periodData(ini.eval_start, evalEnd, ids, hs, ini.violation_excluded_dates)]);
+  const rows = METRICS.filter((m) => m.key !== "violations" || ini.include_violations !== false).map((m) => {
     const z = { count: 0, rate: 0 }; const b = before.values[m.key] ?? z, a = after.values[m.key] ?? z;
-    const imp = improvementPct(b.rate, a.rate, m.better);
-    return { ...m, before: b.count, after: a.count, rb: b.rate, ra: a.rate, diff: a.rate - b.rate, imp, status: before.schoolDays && after.schoolDays && ids.size ? statusOf(imp) : "unknown" as const };
+    const db = m.key === "violations" ? before.violations.days : before.schoolDays;
+    const da = m.key === "violations" ? after.violations.days : after.schoolDays;
+    const recordMode = m.key === "violations" && ini.violation_count_mode === "records";
+    const avgBefore = db ? b.count / db : 0, avgAfter = da ? a.count / da : 0;
+    const imp = recordMode ? violationRecordImprovement(avgBefore, avgAfter) : improvementPct(b.rate, a.rate, m.better);
+    return { ...m, dBefore: db, dAfter: da, recordMode, avgBefore, avgAfter, before: b.count, after: a.count, rb: b.rate, ra: a.rate, diff: a.rate - b.rate, imp, status: db && da && ids.size ? statusOf(imp) : "unknown" as const };
   });
-  return { rows, baseStart, baseEnd, excluded: [...(ini.excluded_dates ?? [])].sort(), students: ids.size, dBefore: before.schoolDays, dAfter: after.schoolDays, evalEnd, daysBefore: before.days, daysAfter: after.days };
+  return { rows, violationsIncluded: ini.include_violations !== false, violationMode: ini.violation_count_mode ?? "students", violationExcluded: ini.violation_excluded_dates ?? [], violationDaysBefore: before.violations.daily, violationDaysAfter: after.violations.daily, baseStart, baseEnd, excluded: [...(ini.excluded_dates ?? [])].sort(), students: ids.size, dBefore: before.schoolDays, dAfter: after.schoolDays, evalEnd, daysBefore: before.days, daysAfter: after.days };
 }
 type Results = Awaited<ReturnType<typeof computeResults>>;
 type Row = Results["rows"][number];
@@ -112,6 +118,8 @@ function analysisLines(r: Results, focusKeys: string[]): string[] {
   if (!r.dBefore || !r.dAfter || !r.students) return ["لا توجد بيانات كافية للمقارنة بين الفترة السابقة والتنفيذ؛ لا تُحسب نسبة التحسن حتى تتوفر أيام مرصودة في الفترتين."];
   const word = (x: Row) => (x.better === "down" ? (x.ra < x.rb ? "انخفضت" : x.ra > x.rb ? "ارتفعت" : "استقرت") : x.ra > x.rb ? "ارتفعت" : x.ra < x.rb ? "انخفضت" : "استقرت");
   for (const x of r.rows.filter((x) => focusKeys.includes(x.key))) {
+    if (x.key === "violations" && x.status === "unknown") { lines.push("المخالفات: لا توجد أيام كافية للمقارنة بعد الاستبعاد."); continue; }
+    if (x.recordMode) { lines.push(`متوسط إدخالات المخالفات يوميًا: قبل ${x.avgBefore.toFixed(1)} وبعد ${x.avgAfter.toFixed(1)} — ${STATUS_TEXT[x.status]} (${Math.abs(x.imp).toFixed(1)}٪). يعكس حجم رصد المعلمين ولا يثبت وحده تغير السلوك.`); continue; }
     lines.push(`${word(x)} نسبة ${x.label} من ${x.rb.toFixed(1)}٪ إلى ${x.ra.toFixed(1)}٪ — ${x.status === "flat" ? "دون تغير يُذكر" : `${STATUS_TEXT[x.status]} بنسبة ${Math.abs(x.imp).toFixed(1)}٪`}.`);
   }
   const imp = r.rows.filter((x) => x.status === "improved"), dec = r.rows.filter((x) => x.status === "declined");
@@ -146,11 +154,12 @@ export function InitiativesView({ userId, schoolId }: { userId?: string; schoolI
   const [reportOpen, setReportOpen] = useState(false);
   const [detailedReport, setDetailedReport] = useState(true);
   const [printing, setPrinting] = useState(false);
+  const [updatingViolations, setUpdatingViolations] = useState(false);
   const [selected, setSelected] = useState<string | null>(null);
   const [form, setForm] = useState<typeof emptyForm | null>(null);
   const [editId, setEditId] = useState<string | null>(null);
   const current = useMemo(() => (list.data ?? []).find((i) => i.id === (selected ?? list.data?.[0]?.id)) ?? null, [list.data, selected]);
-  const results = useQuery({ queryKey: ["initiative-results", current?.id, localToday(), "automatic-v2", current?.updated_at ?? current?.created_at, current?.base_start, current?.base_end, current?.eval_start, current?.eval_end, (current?.class_ids ?? []).join(), (current?.stage_ids ?? []).join(), (current?.excluded_dates ?? []).join()], enabled: !!current, queryFn: () => { if (!current) throw new Error("اختر مبادرة"); return computeResults(current); }, refetchInterval: 60000 });
+  const results = useQuery({ queryKey: ["initiative-results", current?.id, localToday(), "automatic-v2", current?.updated_at ?? current?.created_at, current?.base_start, current?.base_end, current?.eval_start, current?.eval_end, (current?.class_ids ?? []).join(), (current?.stage_ids ?? []).join(), (current?.excluded_dates ?? []).join(), current?.include_violations, current?.violation_count_mode, (current?.violation_excluded_dates ?? []).join()], enabled: !!current, queryFn: () => { if (!current) throw new Error("اختر مبادرة"); return computeResults(current); }, refetchInterval: 60000 });
   const scopeName = (i: Initiative) => {
     const cids = i.class_ids?.length ? i.class_ids : i.class_id ? [i.class_id] : [];
     if (cids.length) return cids.map((id) => { const c = (classes.data ?? []).find((x: any) => x.id === id); return c ? `${c.grades?.name ?? ""} / ${c.name}` : "—"; }).join("، ");
@@ -178,6 +187,24 @@ export function InitiativesView({ userId, schoolId }: { userId?: string; schoolI
     const { error } = await db.from("initiatives").update({ excluded_dates: [...ex].sort() }).eq("id", current.id);
     if (error) { toast.error("تعذر تحديث الأيام"); return; }
     qc.invalidateQueries({ queryKey: ["initiatives"] });
+  }
+  async function updateViolations(patch: Partial<Pick<Initiative, "include_violations" | "violation_count_mode" | "violation_excluded_dates">>) {
+    if (!current || current.created_by !== userId || updatingViolations) return;
+    setUpdatingViolations(true);
+    try {
+      const { error } = await db.from("initiatives").update(patch).eq("id", current.id);
+      if (error) throw error;
+      await qc.invalidateQueries({ queryKey: ["initiatives"] });
+      await qc.invalidateQueries({ queryKey: ["initiative-results"] });
+      toast.success("حُفظ احتساب المخالفات");
+    } catch { toast.error("تعذر حفظ احتساب المخالفات"); }
+    finally { setUpdatingViolations(false); }
+  }
+  function toggleViolationDay(date: string) {
+    if (!current) return;
+    const dates = new Set(current.violation_excluded_dates ?? []);
+    dates.has(date) ? dates.delete(date) : dates.add(date);
+    void updateViolations({ violation_excluded_dates: [...dates].sort() });
   }
   async function remove(i: Initiative): Promise<void> {
     if (!confirm(`حذف المبادرة «${i.title}»؟`)) return;
@@ -253,6 +280,11 @@ export function InitiativesView({ userId, schoolId }: { userId?: string; schoolI
               <div><h3 className="text-lg font-black">{current.title}</h3><p className="text-xs text-muted-foreground">الفترة السابقة تلقائيًا: {results.data?.baseStart ?? "…"} – {results.data?.baseEnd ?? "…"} ({results.data?.dBefore ?? "…"} يوم) • التقييم: {current.eval_start} – {current.eval_end ?? "اليوم"} ({results.data?.dAfter ?? "…"} يوم)</p></div>
               <div className="flex gap-2"><Button size="sm" variant="outline" onClick={() => void print()} disabled={!results.data || printing || letterhead.isLoading}><Printer className="size-4" /> {printing ? "تجهيز الطباعة…" : "طباعة / PDF"}</Button><Button size="sm" variant="outline" disabled={!results.data} onClick={() => setReportOpen(true)}><FileBarChart2 className="size-4" /> التقرير الإحصائي</Button>{(current.created_by === userId) && <><Button size="sm" variant="outline" onClick={() => startEdit(current)}><Pencil className="size-4" /></Button><Button size="sm" variant="outline" onClick={() => remove(current)}><Trash2 className="size-4" /></Button></>}</div>
             </div>
+            <section className="space-y-3 border-y py-4" aria-label="احتساب المخالفات">
+              <div className="flex flex-wrap items-center justify-between gap-3"><Label htmlFor="include-violations" className="font-bold">احتساب المخالفات في المبادرة</Label><Switch id="include-violations" checked={current.include_violations !== false} disabled={current.created_by !== userId || updatingViolations} onCheckedChange={(v) => void updateViolations({ include_violations: v })} /></div>
+              {current.include_violations !== false && <><Label>طريقة احتساب المخالفات</Label><Select value={current.violation_count_mode ?? "students"} disabled={current.created_by !== userId || updatingViolations} onValueChange={(v: "students" | "records") => void updateViolations({ violation_count_mode: v })}><SelectTrigger aria-label="طريقة احتساب المخالفات"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="students">نسبة الطلاب — دون تكرار الطالب في اليوم</SelectItem><SelectItem value="records">عدد إدخالات المعلمين — مقارنة المتوسط اليومي</SelectItem></SelectContent></Select></>}
+              <p className="text-xs text-muted-foreground">أعداد المخالفات تتأثر بكثافة رصد المعلمين؛ الاستبعاد يخص المخالفات فقط ولا يحذف سجلاتها الأصلية.</p>
+            </section>
             {results.isError && <p className="text-sm text-destructive">تعذر تحميل إحصاءات المبادرة. <Button size="sm" variant="outline" onClick={() => void results.refetch()}>إعادة المحاولة</Button></p>}
             {results.isLoading && <p className="text-sm text-muted-foreground">جارٍ حساب الأثر...</p>}
             {results.data && (() => { const r = results.data; const cnt = { improved: r.rows.filter((x) => x.status === "improved").length, flat: r.rows.filter((x) => x.status === "flat").length, declined: r.rows.filter((x) => x.status === "declined").length }; return (<>
@@ -270,11 +302,12 @@ export function InitiativesView({ userId, schoolId }: { userId?: string; schoolI
                     <div className="flex items-center justify-between gap-2"><span className="font-bold">{x.label}</span>
                       <span className={`flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-bold ${(x.status === "flat" || x.status === "unknown") ? "bg-muted text-muted-foreground" : x.status === "improved" ? "bg-success/15 text-success" : "bg-destructive/15 text-destructive"}`}>{(x.status === "flat" || x.status === "unknown") ? <Minus className="size-3.5" /> : x.status === "improved" ? <ArrowUp className="size-3.5" /> : <ArrowDown className="size-3.5" />}{STATUS_TEXT[x.status]}{x.status !== "flat" && x.status !== "unknown" && ` ${Math.abs(x.imp).toFixed(1)}%`}</span></div>
                     <p className="mt-1 text-xs text-muted-foreground">{x.hint}</p>
-                    <div className="mt-2 flex justify-around text-foreground"><Svg html={donutSvg(x.rb, "var(--muted-foreground)", "var(--muted)", "قبل", 92)} /><Svg className="text-primary" html={donutSvg(x.ra, "var(--primary)", "var(--muted)", "بعد", 92)} /></div>
-                    <div className="mt-2 flex justify-between text-xs text-muted-foreground"><span>العدد قبل: <b className="text-foreground">{x.before}</b></span><span>الفرق: <b className="text-foreground">{x.diff > 0 ? "+" : ""}{x.diff.toFixed(1)} نقطة</b></span><span>العدد بعد: <b className="text-foreground">{x.after}</b></span></div>
+                    {x.recordMode ? <div className="my-4 grid grid-cols-2 gap-3 text-center"><div><p className="text-xs text-muted-foreground">متوسط الإدخالات قبل</p><b className="text-xl">{x.avgBefore.toFixed(1)}</b></div><div><p className="text-xs text-muted-foreground">متوسط الإدخالات بعد</p><b className="text-xl">{x.avgAfter.toFixed(1)}</b></div></div> : <div className="mt-2 flex justify-around text-foreground"><Svg html={donutSvg(x.rb, "var(--muted-foreground)", "var(--muted)", "قبل", 92)} /><Svg className="text-primary" html={donutSvg(x.ra, "var(--primary)", "var(--muted)", "بعد", 92)} /></div>}
+                    <div className="mt-2 flex justify-between text-xs text-muted-foreground"><span>العدد قبل: <b className="text-foreground">{x.before}</b></span><span>{x.recordMode ? "إدخالات المعلمين" : `الفرق: ${x.diff.toFixed(1)} نقطة`}</span><span>العدد بعد: <b className="text-foreground">{x.after}</b></span></div>
                   </div>
                 ))}
               </div>
+              {r.violationsIncluded && <section className="space-y-3 border-y py-4"><h4 className="font-bold">أيام المخالفات — قبل وبعد</h4><div className="grid gap-4 md:grid-cols-2">{([["قبل", r.violationDaysBefore], ["بعد", r.violationDaysAfter]] as const).map(([label, days]) => <div key={label} className="min-w-0"><h5 className="mb-2 font-bold">{label}</h5><div className="max-h-72 overflow-y-auto">{days.map((d) => <div key={d.date} className="flex flex-wrap items-center justify-between gap-2 border-b py-2 text-sm"><span>{d.date}</span><span>{d.count} إدخالات</span><span>{d.excluded ? "مستبعد" : "محتسب"}</span>{current.created_by === userId && <Button size="sm" variant="outline" disabled={updatingViolations} onClick={() => toggleViolationDay(d.date)}>{d.excluded ? "إرجاع اليوم" : "استبعاد اليوم"}</Button>}</div>)}{!days.length && <p className="text-sm text-muted-foreground">لا توجد أيام مؤهلة</p>}</div></div>)}</div><div className="flex flex-wrap gap-2"><span className="text-sm font-bold">الأيام المستبعدة من المخالفات فقط:</span>{r.violationExcluded.length === 0 ? <span className="text-sm">لا يوجد</span> : r.violationExcluded.map((date) => <Button key={date} size="sm" variant="outline" disabled={current.created_by !== userId || updatingViolations} onClick={() => toggleViolationDay(date)}>{date} — إرجاع</Button>)}</div></section>}
               <DailyCompare before={r.daysBefore} after={r.daysAfter} excluded={r.excluded} onToggle={current.created_by === userId ? toggleDay : undefined} />
               <p className="text-xs text-muted-foreground">جميع النسب من 100٪ ومحسوبة على {r.students} طالبًا في النطاق. «نسبة التحسن» تقيس ما تحقق من التحسن الممكن ولا تتجاوز 100٪. الدوام الأحد–الخميس مع استبعاد الإجازات والسجلات الملغاة والأيام التي غيابها صفر أو لم تُرصد.</p>
             </>); })()}
