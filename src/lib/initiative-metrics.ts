@@ -1,6 +1,13 @@
 /** حسابات المبادرات: كل النسب محصورة بين 0 و100 حتى تكون مفهومة وقابلة للمقارنة. */
 export type Better = "up" | "down";
 
+export function initiativeMetricKeys(domain: string, includeViolations = true): string[] {
+  if (domain === "positive") return ["positive"];
+  if (domain === "tanafas") return ["tanafas"];
+  if (domain === "discipline") return includeViolations ? ["absence", "late", "violations"] : ["absence", "late"];
+  return [];
+}
+
 export const clampPct = (v: number) => Math.max(0, Math.min(100, Number.isFinite(v) ? v : 0));
 
 /** نسبة من إجمالي (0–100). */

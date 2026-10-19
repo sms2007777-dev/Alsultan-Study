@@ -1,7 +1,20 @@
 import { describe, expect, it } from "vitest";
-import { automaticBaseline, dailyStudentRate, improvementPct, pairComparisonDays, violationSummary, violationRecordImprovement } from "./initiative-metrics";
+import { automaticBaseline, dailyStudentRate, improvementPct, pairComparisonDays, violationSummary, violationRecordImprovement, initiativeMetricKeys } from "./initiative-metrics";
 
 describe("automatic initiative comparison", () => {
+  it("limits positive initiatives to positive behavior only", () => {
+    expect(initiativeMetricKeys("positive")).toEqual(["positive"]);
+  });
+  it("limits discipline to attendance, lateness and violations", () => {
+    expect(initiativeMetricKeys("discipline")).toEqual(["absence", "late", "violations"]);
+  });
+  it("keeps disabling violations scoped to discipline", () => {
+    expect(initiativeMetricKeys("discipline", false)).toEqual(["absence", "late"]);
+    expect(initiativeMetricKeys("positive", false)).toEqual(["positive"]);
+  });
+  it("keeps tanafas separate from every other domain", () => {
+    expect(initiativeMetricKeys("tanafas")).toEqual(["tanafas"]);
+  });
   it("excludes violation dates from both count and denominator without mutating records", () => {
     const rows = [{ student_id: "a", date: "2026-10-11" }, { student_id: "b", date: "2026-10-12" }];
     expect(violationSummary(rows, ["2026-10-11", "2026-10-12"], 2, ["2026-10-12"])).toMatchObject({ count: 1, rate: 50, days: 1 });
