@@ -1,13 +1,16 @@
 import { useMemo, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
-import { ArrowDown, ArrowUp, Minus, Pencil, Plus, Printer, Trash2 } from "lucide-react";
+import { ArrowDown, ArrowUp, Minus, Pencil, Plus, Printer, Trash2, FileBarChart2 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
+import { getLetterhead, emptyLetterhead } from "@/lib/letterhead";
+import { buildInitiativeReport, printInitiativeReport } from "@/lib/initiative-report";
 import { Module } from "@/components/shared-ui";
 import { fetchAllRows } from "@/lib/fetch-all";
 import { logicalFullDayAbsences } from "@/lib/attendance-analytics";
@@ -103,7 +106,6 @@ type Results = Awaited<ReturnType<typeof computeResults>>;
 type Row = Results["rows"][number];
 
 const STATUS_TEXT = { improved: "تحسن", declined: "تراجع", flat: "ثابت", unknown: "لا توجد مقارنة" } as const;
-const PRINT_COLORS = { before: "#94a3b8", after: "#0f766e", track: "#e5e7eb", improved: "#15803d", declined: "#b91c1c", flat: "#94a3b8", unknown: "#94a3b8" };
 
 function analysisLines(r: Results, focusKeys: string[]): string[] {
   const lines: string[] = [];
@@ -140,6 +142,10 @@ export function InitiativesView({ userId, schoolId }: { userId?: string; schoolI
   const list = useQuery({ queryKey: ["initiatives"], queryFn: async () => { const { data, error } = await db.from("initiatives").select("*").order("eval_start", { ascending: false }); if (error) throw error; return data as Initiative[]; } });
   const classes = useQuery({ queryKey: ["initiative-classes"], queryFn: async () => { const { data } = await db.from("classes").select("id,name,grades(name,level_number)"); return (data ?? []).sort((a: any, b: any) => (a.grades?.level_number ?? 0) - (b.grades?.level_number ?? 0) || a.name.localeCompare(b.name, "ar")); } });
   const stages = useQuery({ queryKey: ["initiative-stages"], queryFn: async () => { const { data } = await db.from("school_stages").select("id,name").order("order_index"); return data ?? []; } });
+  const letterhead = useQuery({ queryKey: ["report-letterhead"], queryFn: getLetterhead });
+  const [reportOpen, setReportOpen] = useState(false);
+  const [detailedReport, setDetailedReport] = useState(true);
+  const [printing, setPrinting] = useState(false);
   const [selected, setSelected] = useState<string | null>(null);
   const [form, setForm] = useState<typeof emptyForm | null>(null);
   const [editId, setEditId] = useState<string | null>(null);
@@ -194,31 +200,18 @@ export function InitiativesView({ userId, schoolId }: { userId?: string; schoolI
     return { main, achieved, target, pct: Math.max(0, Math.min(100, (achieved / target) * 100)), met: achieved >= target };
   })();
 
-  function print() {
-    if (!current || !results.data) return;
-    const r = results.data; const C = PRINT_COLORS;
-    const rows = r.rows.map((x) => `<tr><td><b>${x.label}</b><div class="hint">${x.hint}</div></td><td>${x.before}</td><td>${x.after}</td><td>${x.rb.toFixed(1)}%</td><td>${x.ra.toFixed(1)}%</td><td>${x.diff > 0 ? "+" : ""}${x.diff.toFixed(1)}</td><td style="color:${C[x.status]};font-weight:700">${STATUS_TEXT[x.status]} ${(x.status === "flat" || x.status === "unknown") ? "" : `${Math.abs(x.imp).toFixed(1)}%`}</td></tr>`).join("");
-    const donuts = r.rows.filter((x) => focusKeys.includes(x.key)).map((x) => `<div class="dn"><b>${x.label}</b><div class="pair">${donutSvg(x.rb, C.before, C.track, "قبل", 110)}${donutSvg(x.ra, C.after, C.track, "بعد", 110)}</div><div style="color:${C[x.status]}">${STATUS_TEXT[x.status]} ${(x.status === "flat" || x.status === "unknown") ? "" : `${Math.abs(x.imp).toFixed(1)}%`}</div></div>`).join("");
-    const cnt = { improved: r.rows.filter((x) => x.status === "improved").length, flat: r.rows.filter((x) => x.status === "flat").length, declined: r.rows.filter((x) => x.status === "declined").length };
-    const pie = `<div class="dn"><b>توزيع المؤشرات</b>${pieSvg([{ value: cnt.improved, color: C.improved }, { value: cnt.flat, color: C.flat }, { value: cnt.declined, color: C.declined }], 110)}<div style="font-size:11px"><span style="color:${C.improved}">■</span> تحسن ${cnt.improved} &nbsp; <span style="color:${C.flat}">■</span> ثابت ${cnt.flat} &nbsp; <span style="color:${C.declined}">■</span> تراجع ${cnt.declined}</div></div>`;
-    const analysis = analysisLines(r, focusKeys).map((l) => `<li>${l}</li>`).join("");
-    const wd = (k: "absence" | "positive") => { const b = weekdayAvg(r.daysBefore, k), a = weekdayAvg(r.daysAfter, k); return DAY_NAMES.map((n, i) => ({ n, b: b[i] ?? null, a: a[i] ?? null })); };
-    const f = (v: number | null, pct: boolean) => (v === null ? "—" : `${v.toFixed(1)}${pct ? "%" : ""}`);
-    const wdRows = (k: "absence" | "positive") => wd(k).map((d) => { const st = d.a === null || d.b === null ? "—" : Math.abs(d.a - d.b) < 0.05 ? "ثابت" : (k === "absence" ? d.a < d.b : d.a > d.b) ? "تحسن" : "تراجع"; return `<td>${f(d.b, k === "absence")}</td><td>${f(d.a, k === "absence")}</td><td style="color:${st === "تحسن" ? C.improved : st === "تراجع" ? C.declined : "#555"}">${st}</td>`; });
-    const ab = wdRows("absence"), pb = wdRows("positive");
-    const wdTable = `<h3>المقارنة بين أيام الأسبوع</h3><table><tr><th rowspan="2">اليوم</th><th colspan="3">نسبة الغياب من الطلاب</th><th colspan="3">متوسط السلوك الإيجابي في اليوم</th></tr><tr><th>قبل</th><th>بعد</th><th>الحالة</th><th>قبل</th><th>بعد</th><th>الحالة</th></tr>${DAY_NAMES.map((n, i) => `<tr><td><b>${n}</b></td>${ab[i]}${pb[i]}</tr>`).join("")}</table>`;
-    const dayRows = (ds: Day[]) => ds.map((d) => `<tr><td>${DAY_NAMES[d.wd]}</td><td>${d.date}</td><td>${d.absenceCount} (${d.absence.toFixed(1)}%)</td><td>${d.positive}</td></tr>`).join("");
-    const pairedHtml = `<h3>مقارنة الأيام السابقة بأيام التنفيذ</h3><table><tr><th>اليوم السابق</th><th>الغياب قبل</th><th>السلوك قبل</th><th>يوم التنفيذ</th><th>الغياب بعد</th><th>السلوك بعد</th></tr>${pairComparisonDays(r.daysBefore, r.daysAfter).map((p) => `<tr><td>${p.before?.date ?? "—"}</td><td>${p.before ? p.before.absence.toFixed(1) + "%" : "—"}</td><td>${p.before?.positive ?? "—"}</td><td>${p.after?.date ?? "—"}</td><td>${p.after ? p.after.absence.toFixed(1) + "%" : "—"}</td><td>${p.after?.positive ?? "—"}</td></tr>`).join("")}</table>`;
-    const daysHtml = `<div class="two"><div><h3>الأيام — قبل (الأساس)</h3><table><tr><th>اليوم</th><th>التاريخ</th><th>الغياب</th><th>سلوك إيجابي</th></tr>${dayRows(r.daysBefore)}</table></div><div><h3>الأيام — بعد (التنفيذ)</h3><table><tr><th>اليوم</th><th>التاريخ</th><th>الغياب</th><th>سلوك إيجابي</th></tr>${dayRows(r.daysAfter)}</table></div></div>`;
-    const goalHtml = goal ? `<div class="goal">الهدف: تحسن ${goal.main.label} بنسبة ${goal.target}% — المتحقق: <b>${Math.max(0, goal.achieved).toFixed(1)}%</b> ${goal.met ? "(تحقق الهدف ✓)" : `(نسبة الإنجاز من الهدف ${goal.pct.toFixed(0)}%)`}</div>` : "";
-    const old = document.getElementById("ini-print-frame"); old?.remove();
-    const frame = document.createElement("iframe"); frame.id = "ini-print-frame";
-    frame.style.cssText = "position:fixed;width:0;height:0;border:0;right:0;bottom:0"; document.body.appendChild(frame);
-    const w = frame.contentWindow; if (!w) return;
-    w.document.open();
-    w.document.write(`<html dir="rtl"><head><meta charset="utf-8"><title>${current.title}</title><style>body{font-family:Tahoma,Arial;padding:18px;color:#111}h1{font-size:19px;margin:0 0 4px}h3{font-size:14px;margin:18px 0 6px;border-right:4px solid #0f766e;padding-right:8px}table{width:100%;border-collapse:collapse;font-size:11.5px}td,th{border:1px solid #9ca3af;padding:5px;text-align:center}th{background:#e2e8f0}.hint{font-size:9.5px;color:#555}.meta{font-size:12px;line-height:1.8;background:#f8fafc;border:1px solid #e2e8f0;padding:8px;border-radius:6px}.goal{margin-top:8px;font-size:13px;background:#ecfdf5;border:1px solid #a7f3d0;padding:8px;border-radius:6px}.charts{display:flex;flex-wrap:wrap;gap:12px;justify-content:center}.dn{border:1px solid #e2e8f0;border-radius:8px;padding:8px;text-align:center;font-size:12px}.pair{display:flex;gap:4px}ul{font-size:12.5px;line-height:1.9;margin:0;padding-right:18px}.two{display:grid;grid-template-columns:1fr 1fr;gap:10px}tr{break-inside:avoid}@page{size:A4;margin:10mm}</style></head><body><h1>تقرير أثر مبادرة: ${current.title}</h1><div class="meta">المجال: ${DOMAINS[current.domain]} — النطاق: ${scopeName(current)} (${r.students} طالبًا)<br/>قبل (الفترة السابقة تلقائيًا): ${r.baseStart} إلى ${r.baseEnd} — ${r.dBefore} يوم مرصود<br/>بعد (فترة التنفيذ): ${current.eval_start} إلى ${r.evalEnd} — ${r.dAfter} يوم مرصود${current.description ? `<br/>${current.description}` : ""}</div>${goalHtml}${r.excluded.length ? `<div class="meta" style="margin-top:8px">أيام مستبعدة من الحساب (${r.excluded.length}): ${r.excluded.join("، ")}</div>` : ""}<h3>الرسوم البيانية</h3><div class="charts">${donuts}${pie}</div><h3>التحليل</h3><ul>${analysis}</ul><h3>جدول المؤشرات</h3><table><tr><th>المؤشر</th><th>العدد قبل</th><th>العدد بعد</th><th>النسبة قبل</th><th>النسبة بعد</th><th>الفرق (نقطة)</th><th>نسبة التحسن</th></tr>${rows}</table>${wdTable}${pairedHtml}${daysHtml}<p style="font-size:10.5px;color:#555;margin-top:12px">جميع النسب من 100٪. نسبة التحسن تقيس مقدار ما تحقق من التحسن الممكن ولا تتجاوز 100٪. الدوام الأحد–الخميس مع استبعاد الإجازات والسجلات الملغاة والأيام التي غيابها صفر أو لم تُرصد.</p></body></html>`);
-    w.document.close();
-    setTimeout(() => { w.focus(); w.print(); }, 400);
+  const reportHtml = current && results.data ? buildInitiativeReport({
+    title: current.title, description: current.description, domain: DOMAINS[current.domain] ?? current.domain,
+    scope: scopeName(current), evalStart: current.eval_start, results: results.data, focusKeys,
+    analysis: analysisLines(results.data, focusKeys), goal,
+    letterhead: letterhead.data ?? emptyLetterhead, detailed: detailedReport,
+  }) : "";
+  async function print() {
+    if (!reportHtml || printing) return;
+    setPrinting(true);
+    try { await printInitiativeReport(reportHtml); }
+    catch { toast.error("تعذر فتح الطباعة، حاول مرة أخرى"); }
+    finally { setPrinting(false); }
   }
 
   const set = (k: string, v: any) => setForm((f) => (f ? { ...f, [k]: v } : f));
@@ -258,8 +251,9 @@ export function InitiativesView({ userId, schoolId }: { userId?: string; schoolI
           <div className="min-w-0 space-y-4">
             <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border bg-card p-4">
               <div><h3 className="text-lg font-black">{current.title}</h3><p className="text-xs text-muted-foreground">الفترة السابقة تلقائيًا: {results.data?.baseStart ?? "…"} – {results.data?.baseEnd ?? "…"} ({results.data?.dBefore ?? "…"} يوم) • التقييم: {current.eval_start} – {current.eval_end ?? "اليوم"} ({results.data?.dAfter ?? "…"} يوم)</p></div>
-              <div className="flex gap-2"><Button size="sm" variant="outline" onClick={print} disabled={!results.data}><Printer className="size-4" /> طباعة / PDF</Button>{(current.created_by === userId) && <><Button size="sm" variant="outline" onClick={() => startEdit(current)}><Pencil className="size-4" /></Button><Button size="sm" variant="outline" onClick={() => remove(current)}><Trash2 className="size-4" /></Button></>}</div>
+              <div className="flex gap-2"><Button size="sm" variant="outline" onClick={() => void print()} disabled={!results.data || printing || letterhead.isLoading}><Printer className="size-4" /> {printing ? "تجهيز الطباعة…" : "طباعة / PDF"}</Button><Button size="sm" variant="outline" disabled={!results.data} onClick={() => setReportOpen(true)}><FileBarChart2 className="size-4" /> التقرير الإحصائي</Button>{(current.created_by === userId) && <><Button size="sm" variant="outline" onClick={() => startEdit(current)}><Pencil className="size-4" /></Button><Button size="sm" variant="outline" onClick={() => remove(current)}><Trash2 className="size-4" /></Button></>}</div>
             </div>
+            {results.isError && <p className="text-sm text-destructive">تعذر تحميل إحصاءات المبادرة. <Button size="sm" variant="outline" onClick={() => void results.refetch()}>إعادة المحاولة</Button></p>}
             {results.isLoading && <p className="text-sm text-muted-foreground">جارٍ حساب الأثر...</p>}
             {results.data && (() => { const r = results.data; const cnt = { improved: r.rows.filter((x) => x.status === "improved").length, flat: r.rows.filter((x) => x.status === "flat").length, declined: r.rows.filter((x) => x.status === "declined").length }; return (<>
               {goal && (
@@ -287,6 +281,17 @@ export function InitiativesView({ userId, schoolId }: { userId?: string; schoolI
           </div>
         )}
       </div>
+      <Dialog open={reportOpen} onOpenChange={setReportOpen}>
+        <DialogContent className="max-w-5xl" dir="rtl">
+          <DialogHeader><DialogTitle>التقرير الإحصائي — {current?.title}</DialogTitle><DialogDescription>أعداد ونسب المبادرة قبل التنفيذ وبعده</DialogDescription></DialogHeader>
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="flex gap-2"><Button size="sm" variant={!detailedReport ? "default" : "outline"} onClick={() => setDetailedReport(false)}>ملخص النتائج</Button><Button size="sm" variant={detailedReport ? "default" : "outline"} onClick={() => setDetailedReport(true)}>تقرير تفصيلي</Button></div>
+            <Button onClick={() => void print()} disabled={printing || letterhead.isLoading}><Printer className="size-4" />{printing ? "تجهيز الطباعة…" : "طباعة / حفظ PDF"}</Button>
+          </div>
+          <iframe title="معاينة التقرير الإحصائي" srcDoc={reportHtml} sandbox="allow-same-origin" className="h-[65vh] w-full rounded-lg border bg-card" />
+          <p className="text-xs text-muted-foreground">لحفظ نسخة PDF، اختر «حفظ كملف PDF» من نافذة الطباعة.</p>
+        </DialogContent>
+      </Dialog>
     </Module>
   );
 }
