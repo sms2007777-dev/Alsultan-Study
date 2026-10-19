@@ -1260,6 +1260,7 @@ export type Database = {
           domain: string
           eval_end: string | null
           eval_start: string
+          excluded_dates: string[]
           id: string
           school_id: string
           stage_ids: string[] | null
@@ -1278,6 +1279,7 @@ export type Database = {
           domain?: string
           eval_end?: string | null
           eval_start: string
+          excluded_dates?: string[]
           id?: string
           school_id: string
           stage_ids?: string[] | null
@@ -1296,6 +1298,7 @@ export type Database = {
           domain?: string
           eval_end?: string | null
           eval_start?: string
+          excluded_dates?: string[]
           id?: string
           school_id?: string
           stage_ids?: string[] | null

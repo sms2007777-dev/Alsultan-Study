@@ -43,6 +43,13 @@
       "when": 1792351017546,
       "tag": "0005_create_initiative_scope",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1792386320967,
+      "tag": "0006_initiatives_excluded_dates",
+      "breakpoints": true
     }
   ]
 }
