@@ -284,7 +284,7 @@ export function InitiativesView({ userId, schoolId }: { userId?: string; schoolI
   );
 }
 
-function DailyCompare({ before, after, excluded, onToggle }: { before: Day[]; after: Day[]; excluded: string[]; onToggle?: (date: string) => void }) {
+function DailyCompare({ before, after, excluded, onToggle }: { before: Day[]; after: Day[]; excluded: string[]; onToggle?: ((date: string) => void) | undefined }) {
   const [k, setK] = useState<"absence" | "positive">("absence");
   const isAbs = k === "absence";
   const wb = weekdayAvg(before, k), wa = weekdayAvg(after, k);
