@@ -44,7 +44,7 @@ type Day = { date: string; wd: number; absence: number; absenceCount: number; po
 type PeriodData = { values: Record<string, { count: number; rate: number }>; days: Day[]; schoolDays: number };
 
 async function periodData(from: string, to: string, ids: Set<string>, holidays: Set<string>): Promise<PeriodData> {
-  const days = dayList(from, to, holidays); const daySet = new Set(days); const N = ids.size;
+  const allDays = dayList(from, to, holidays); let daySet = new Set(allDays); const N = ids.size;
   const ts = (d: string, end = false) => `${d}T${end ? "23:59:59" : "00:00:00"}+03:00`;
   const [att, late, vio, pos, bad, tan] = await Promise.all([
     fetchAllRows((a, b) => db.from("attendance").select("student_id,attendance_date,status,absence_type,is_cancelled").neq("status", "present").eq("is_cancelled", false).gte("attendance_date", from).lte("attendance_date", to).range(a, b)),
@@ -56,6 +56,9 @@ async function periodData(from: string, to: string, ids: Set<string>, holidays: 
   ]);
   const inScope = (r: any, col: string) => ids.has(r.student_id) && daySet.has(localDay(r[col]));
   const absences = logicalFullDayAbsences((att.data as any[]).filter((r) => inScope(r, "attendance_date")));
+  // تُحتسب فقط الأيام التي سُجل فيها غياب فعلي (تُستبعد أيام الغياب الصفري وأيام عدم الرصد)
+  const absenceDays = new Set(absences.map((r: any) => r.attendance_date));
+  const days = allDays.filter((d) => absenceDays.has(d)); daySet = new Set(days);
   const lateKeys = new Set((late.data as any[]).filter((r) => inScope(r, "late_date")).map((r) => `${r.student_id}|${r.late_date}`));
   const studentsOf = (rows: any[], col: string) => { const f = rows.filter((r) => inScope(r, col)); return { count: f.length, students: new Set(f.map((r) => r.student_id)).size }; };
   const v = studentsOf(vio.data as any[], "occurred_at"), p = studentsOf(pos.data as any[], "occurred_on"), bd = studentsOf(bad.data as any[], "awarded_at"), t = studentsOf(tan.data as any[], "achieved_at");
