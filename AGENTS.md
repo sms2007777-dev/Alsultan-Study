@@ -18,3 +18,4 @@
 - Derive initiative baseline dates from the preceding equal number of school days, skipping weekends and exclusions, and normalize coverage by observed student-days in shared pure metrics helpers so UI and print compare identical data.
 - Generate initiative preview and print from one escaped HTML report using existing letterhead data; await fonts and images before printing so both outputs remain consistent and complete.
 - Persist violation controls per initiative; use separate violation-only exclusions and eligible-day denominators in shared pure metrics so other indicators and original records stay unchanged.
+- Use one domain-to-metric allowlist for initiative results, analysis, daily comparisons and reports to prevent cross-domain indicators from entering displayed results.
