@@ -15,3 +15,4 @@
 - External Sultan SSO runs fully server-side (start/callback routes under /api/public/sso/sultan, DCR clients cached per redirect URI in sso_oauth_clients, one-time HttpOnly cookie consumed by finishSultanSso) so no provider token ever reaches the browser.
 - Store daily class attendance completion separately from student absence rows so “no absence” and “not observed” remain distinguishable without fake records.
 - Fit follow-up PDF tables by rebuilding at a smaller vector scale until at most two pages, retaining every row and repeating the group header.
+- Derive initiative baseline dates from the execution interval and normalize coverage by observed student-days in shared pure metrics helpers so UI and print compare identical data.

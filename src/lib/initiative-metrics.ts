@@ -8,6 +8,33 @@ export function ratePct(count: number, total: number) {
   return total > 0 ? clampPct((count / total) * 100) : 0;
 }
 
+/** Match execution's school-day count using the immediately preceding school days. */
+export function automaticBaseline(evalStart: string, evalEnd: string, excluded = new Set<string>()) {
+  const start = new Date(`${evalStart}T00:00:00Z`);
+  const end = new Date(`${evalEnd}T00:00:00Z`);
+  if (!Number.isFinite(start.getTime()) || !Number.isFinite(end.getTime()) || end < start) {
+    throw new Error("تأكد من تاريخ بداية التنفيذ ونهاية التقييم");
+  }
+  const isSchoolDay = (d: Date) => d.getUTCDay() <= 4 && !excluded.has(d.toISOString().slice(0, 10));
+  let length = 0;
+  for (const d = new Date(start); d <= end; d.setUTCDate(d.getUTCDate() + 1)) if (isSchoolDay(d)) length++;
+  const baseEnd = new Date(start); baseEnd.setUTCDate(baseEnd.getUTCDate() - 1);
+  while (!isSchoolDay(baseEnd)) baseEnd.setUTCDate(baseEnd.getUTCDate() - 1);
+  const baseStart = new Date(baseEnd);
+  let found = 1;
+  while (found < length) { baseStart.setUTCDate(baseStart.getUTCDate() - 1); if (isSchoolDay(baseStart)) found++; }
+  return { baseStart: baseStart.toISOString().slice(0, 10), baseEnd: baseEnd.toISOString().slice(0, 10) };
+}
+
+/** Daily student coverage, not cumulative reach over unequal observed periods. */
+export function dailyStudentRate(rows: { student_id: string; date: string }[], students: number, days: number) {
+  return ratePct(new Set(rows.map((r) => `${r.student_id}|${r.date}`)).size, students * days);
+}
+
+export function pairComparisonDays<T extends { date: string }>(before: T[], after: T[]) {
+  return Array.from({ length: Math.max(before.length, after.length) }, (_, i) => ({ before: before[i] ?? null, after: after[i] ?? null }));
+}
+
 /**
  * نسبة التحسن بين -100 و+100:
  * - للمؤشرات السلبية (غياب/تأخر/مخالفات): الانخفاض كنسبة من القيمة السابقة، والارتفاع كنسبة من المساحة المتبقية حتى 100.
