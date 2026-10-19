@@ -11,7 +11,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Module } from "@/components/shared-ui";
 import { fetchAllRows } from "@/lib/fetch-all";
 import { logicalFullDayAbsences } from "@/lib/attendance-analytics";
-import { donutSvg, improvementPct, pieSvg, ratePct, statusOf, type Better } from "@/lib/initiative-metrics";
+import { automaticBaseline, dailyStudentRate, pairComparisonDays, donutSvg, improvementPct, pieSvg, ratePct, statusOf, type Better } from "@/lib/initiative-metrics";
 
 const db = supabase as any;
 const localToday = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; };
@@ -22,10 +22,10 @@ type Metric = { key: string; label: string; better: Better; hint: string };
 const METRICS: Metric[] = [
   { key: "absence", label: "الغياب", better: "down", hint: "نسبة أيام غياب الطلاب من إجمالي أيام الدوام" },
   { key: "late", label: "التأخر", better: "down", hint: "نسبة أيام التأخر من إجمالي أيام الدوام" },
-  { key: "violations", label: "المخالفات", better: "down", hint: "نسبة الطلاب الذين سُجلت عليهم مخالفة" },
-  { key: "positive", label: "السلوك الإيجابي", better: "up", hint: "نسبة الطلاب الذين سُجل لهم سلوك إيجابي" },
-  { key: "badges", label: "الشارات", better: "up", hint: "نسبة الطلاب الحاصلين على شارة" },
-  { key: "tanafas", label: "تنافس", better: "up", hint: "نسبة الطلاب المرصود لهم إنجاز في تنافس" },
+  { key: "violations", label: "المخالفات", better: "down", hint: "متوسط النسبة اليومية للطلاب الذين سُجلت عليهم مخالفة" },
+  { key: "positive", label: "السلوك الإيجابي", better: "up", hint: "متوسط النسبة اليومية للطلاب الذين سُجل لهم سلوك إيجابي" },
+  { key: "badges", label: "الشارات", better: "up", hint: "متوسط النسبة اليومية للطلاب الحاصلين على شارة" },
+  { key: "tanafas", label: "تنافس", better: "up", hint: "متوسط النسبة اليومية للطلاب المرصود لهم إنجاز في تنافس" },
 ];
 
 const DAY_NAMES = ["الأحد", "الاثنين", "الثلاثاء", "الأربعاء", "الخميس"];
@@ -60,7 +60,7 @@ async function periodData(from: string, to: string, ids: Set<string>, holidays: 
   const absenceDays = new Set(absences.map((r: any) => r.attendance_date));
   const days = allDays.filter((d) => absenceDays.has(d)); daySet = new Set(days);
   const lateKeys = new Set((late.data as any[]).filter((r) => inScope(r, "late_date")).map((r) => `${r.student_id}|${r.late_date}`));
-  const studentsOf = (rows: any[], col: string) => { const f = rows.filter((r) => inScope(r, col)); return { count: f.length, students: new Set(f.map((r) => r.student_id)).size }; };
+  const studentsOf = (rows: any[], col: string) => { const f = rows.filter((r) => inScope(r, col)); return { count: f.length, rate: dailyStudentRate(f.map((r) => ({ student_id: r.student_id, date: localDay(r[col]) })), N, days.length) }; };
   const v = studentsOf(vio.data as any[], "occurred_at"), p = studentsOf(pos.data as any[], "occurred_on"), bd = studentsOf(bad.data as any[], "awarded_at"), t = studentsOf(tan.data as any[], "achieved_at");
   const possible = N * days.length;
   const absByDay: Record<string, number> = {}; absences.forEach((r) => { absByDay[r.attendance_date] = (absByDay[r.attendance_date] ?? 0) + 1; });
@@ -70,10 +70,10 @@ async function periodData(from: string, to: string, ids: Set<string>, holidays: 
     values: {
       absence: { count: absences.length, rate: ratePct(absences.length, possible) },
       late: { count: lateKeys.size, rate: ratePct(lateKeys.size, possible) },
-      violations: { count: v.count, rate: ratePct(v.students, N) },
-      positive: { count: p.count, rate: ratePct(p.students, N) },
-      badges: { count: bd.count, rate: ratePct(bd.students, N) },
-      tanafas: { count: t.count, rate: ratePct(t.students, N) },
+      violations: { count: v.count, rate: v.rate },
+      positive: { count: p.count, rate: p.rate },
+      badges: { count: bd.count, rate: bd.rate },
+      tanafas: { count: t.count, rate: t.rate },
     },
     days: days.map((d) => ({ date: d, wd: new Date(`${d}T12:00:00`).getDay(), absenceCount: absByDay[d] ?? 0, absence: ratePct(absByDay[d] ?? 0, N), positive: posByDay[d] ?? 0 })),
   };
@@ -81,31 +81,33 @@ async function periodData(from: string, to: string, ids: Set<string>, holidays: 
 
 async function computeResults(ini: Initiative) {
   const evalEnd = ini.eval_end ?? localToday();
+  const { baseStart, baseEnd } = automaticBaseline(ini.eval_start, evalEnd);
   const classIds = ini.class_ids?.length ? ini.class_ids : ini.class_id ? [ini.class_id] : [];
   const stageIds = ini.stage_ids ?? [];
   let cids: string[] | null = classIds.length ? classIds : null;
   if (!cids && stageIds.length) { const { data: cls } = await db.from("classes").select("id,grades!inner(stage_id)").in("grades.stage_id", stageIds); cids = (cls ?? []).map((c: any) => c.id); }
   const st = await fetchAllRows((a, b) => { let q = db.from("students").select("id,class_id").eq("status", "active"); if (cids) q = q.in("class_id", cids.length ? cids : ["00000000-0000-0000-0000-000000000000"]); return q.range(a, b); });
   const ids = new Set<string>((st.data as any[]).map((s) => s.id));
-  const minD = ini.base_start < ini.eval_start ? ini.base_start : ini.eval_start;
+  const minD = baseStart;
   const { data: hol } = await db.from("school_holidays").select("holiday_date").gte("holiday_date", minD).lte("holiday_date", evalEnd);
   const hs = new Set<string>([...(hol ?? []).map((h: any) => h.holiday_date), ...(ini.excluded_dates ?? [])]);
-  const [before, after] = await Promise.all([periodData(ini.base_start, ini.base_end, ids, hs), periodData(ini.eval_start, evalEnd, ids, hs)]);
+  const [before, after] = await Promise.all([periodData(baseStart, baseEnd, ids, hs), periodData(ini.eval_start, evalEnd, ids, hs)]);
   const rows = METRICS.map((m) => {
     const z = { count: 0, rate: 0 }; const b = before.values[m.key] ?? z, a = after.values[m.key] ?? z;
     const imp = improvementPct(b.rate, a.rate, m.better);
-    return { ...m, before: b.count, after: a.count, rb: b.rate, ra: a.rate, diff: a.rate - b.rate, imp, status: statusOf(imp) };
+    return { ...m, before: b.count, after: a.count, rb: b.rate, ra: a.rate, diff: a.rate - b.rate, imp, status: before.schoolDays && after.schoolDays && ids.size ? statusOf(imp) : "unknown" as const };
   });
-  return { rows, excluded: [...(ini.excluded_dates ?? [])].sort(), students: ids.size, dBefore: before.schoolDays, dAfter: after.schoolDays, evalEnd, daysBefore: before.days, daysAfter: after.days };
+  return { rows, baseStart, baseEnd, excluded: [...(ini.excluded_dates ?? [])].sort(), students: ids.size, dBefore: before.schoolDays, dAfter: after.schoolDays, evalEnd, daysBefore: before.days, daysAfter: after.days };
 }
 type Results = Awaited<ReturnType<typeof computeResults>>;
 type Row = Results["rows"][number];
 
-const STATUS_TEXT = { improved: "تحسن", declined: "تراجع", flat: "ثابت" } as const;
-const PRINT_COLORS = { before: "#94a3b8", after: "#0f766e", track: "#e5e7eb", improved: "#15803d", declined: "#b91c1c", flat: "#94a3b8" };
+const STATUS_TEXT = { improved: "تحسن", declined: "تراجع", flat: "ثابت", unknown: "لا توجد مقارنة" } as const;
+const PRINT_COLORS = { before: "#94a3b8", after: "#0f766e", track: "#e5e7eb", improved: "#15803d", declined: "#b91c1c", flat: "#94a3b8", unknown: "#94a3b8" };
 
 function analysisLines(r: Results, focusKeys: string[]): string[] {
   const lines: string[] = [];
+  if (!r.dBefore || !r.dAfter || !r.students) return ["لا توجد بيانات كافية للمقارنة بين الفترة السابقة والتنفيذ؛ لا تُحسب نسبة التحسن حتى تتوفر أيام مرصودة في الفترتين."];
   const word = (x: Row) => (x.better === "down" ? (x.ra < x.rb ? "انخفضت" : x.ra > x.rb ? "ارتفعت" : "استقرت") : x.ra > x.rb ? "ارتفعت" : x.ra < x.rb ? "انخفضت" : "استقرت");
   for (const x of r.rows.filter((x) => focusKeys.includes(x.key))) {
     lines.push(`${word(x)} نسبة ${x.label} من ${x.rb.toFixed(1)}٪ إلى ${x.ra.toFixed(1)}٪ — ${x.status === "flat" ? "دون تغير يُذكر" : `${STATUS_TEXT[x.status]} بنسبة ${Math.abs(x.imp).toFixed(1)}٪`}.`);
@@ -142,7 +144,7 @@ export function InitiativesView({ userId, schoolId }: { userId?: string; schoolI
   const [form, setForm] = useState<typeof emptyForm | null>(null);
   const [editId, setEditId] = useState<string | null>(null);
   const current = useMemo(() => (list.data ?? []).find((i) => i.id === (selected ?? list.data?.[0]?.id)) ?? null, [list.data, selected]);
-  const results = useQuery({ queryKey: ["initiative-results", current?.id, current?.updated_at ?? current?.created_at, current?.base_start, current?.base_end, current?.eval_start, current?.eval_end, (current?.class_ids ?? []).join(), (current?.stage_ids ?? []).join(), (current?.excluded_dates ?? []).join()], enabled: !!current, queryFn: () => computeResults(current!) });
+  const results = useQuery({ queryKey: ["initiative-results", current?.id, localToday(), "automatic-v2", current?.updated_at ?? current?.created_at, current?.base_start, current?.base_end, current?.eval_start, current?.eval_end, (current?.class_ids ?? []).join(), (current?.stage_ids ?? []).join(), (current?.excluded_dates ?? []).join()], enabled: !!current, queryFn: () => { if (!current) throw new Error("اختر مبادرة"); return computeResults(current); }, refetchInterval: 60000 });
   const scopeName = (i: Initiative) => {
     const cids = i.class_ids?.length ? i.class_ids : i.class_id ? [i.class_id] : [];
     if (cids.length) return cids.map((id) => { const c = (classes.data ?? []).find((x: any) => x.id === id); return c ? `${c.grades?.name ?? ""} / ${c.name}` : "—"; }).join("، ");
@@ -152,11 +154,12 @@ export function InitiativesView({ userId, schoolId }: { userId?: string; schoolI
 
   async function save(): Promise<void> {
     if (!form || !userId || !schoolId) return undefined;
-    if (!form.title.trim() || !form.base_start || !form.base_end || !form.eval_start) { toast.error("أكمل الاسم وتواريخ الفترتين"); return; }
-    if (form.base_end < form.base_start || (!form.ongoing && form.eval_end && form.eval_end < form.eval_start)) { toast.error("تاريخ النهاية قبل البداية"); return; }
+    if (!form.title.trim() || !form.eval_start) { toast.error("أكمل الاسم وتاريخ بداية التنفيذ"); return; }
+    if ((!form.ongoing && !form.eval_end) || (form.ongoing ? localToday() : form.eval_end) < form.eval_start) { toast.error("تاريخ النهاية قبل البداية"); return; }
     if (form.scope_mode === "classes" && !form.class_ids.length) { toast.error("اختر فصلًا واحدًا على الأقل"); return; }
     if (form.scope_mode === "stages" && !form.stage_ids.length) { toast.error("اختر مرحلة واحدة على الأقل"); return; }
-    const row = { title: form.title.trim(), description: form.description || null, domain: form.domain, class_id: null, class_ids: form.scope_mode === "classes" ? form.class_ids : null, stage_ids: form.scope_mode === "stages" ? form.stage_ids : null, base_start: form.base_start, base_end: form.base_end, eval_start: form.eval_start, eval_end: form.ongoing ? null : form.eval_end || null, target_percent: form.target_percent ? Number(form.target_percent) : null };
+    const { baseStart, baseEnd } = automaticBaseline(form.eval_start, form.ongoing ? localToday() : form.eval_end);
+    const row = { title: form.title.trim(), description: form.description || null, domain: form.domain, class_id: null, class_ids: form.scope_mode === "classes" ? form.class_ids : null, stage_ids: form.scope_mode === "stages" ? form.stage_ids : null, base_start: baseStart, base_end: baseEnd, eval_start: form.eval_start, eval_end: form.ongoing ? null : form.eval_end || null, target_percent: form.target_percent ? Number(form.target_percent) : null };
     const res = editId ? await db.from("initiatives").update(row).eq("id", editId).select().single() : await db.from("initiatives").insert({ ...row, school_id: schoolId, created_by: userId }).select().single();
     if (res.error) { toast.error("تعذر حفظ المبادرة"); return; }
     toast.success("حُفظت المبادرة"); setForm(null); setEditId(null); setSelected(res.data.id);
@@ -184,7 +187,8 @@ export function InitiativesView({ userId, schoolId }: { userId?: string; schoolI
   const focusKeys = current?.domain === "discipline" ? ["absence", "late", "violations"] : current?.domain === "tanafas" ? ["tanafas"] : ["positive", "badges"];
   const goal = (() => {
     if (!current?.target_percent || !results.data) return null;
-    const main = results.data.rows.find((r) => r.key === focusKeys[0])!;
+    const main = results.data.rows.find((r) => r.key === focusKeys[0]);
+    if (!main || main.status === "unknown") return null;
     const target = Math.min(100, current.target_percent);
     const achieved = main.imp;
     return { main, achieved, target, pct: Math.max(0, Math.min(100, (achieved / target) * 100)), met: achieved >= target };
@@ -193,8 +197,8 @@ export function InitiativesView({ userId, schoolId }: { userId?: string; schoolI
   function print() {
     if (!current || !results.data) return;
     const r = results.data; const C = PRINT_COLORS;
-    const rows = r.rows.map((x) => `<tr><td><b>${x.label}</b><div class="hint">${x.hint}</div></td><td>${x.before}</td><td>${x.after}</td><td>${x.rb.toFixed(1)}%</td><td>${x.ra.toFixed(1)}%</td><td>${x.diff > 0 ? "+" : ""}${x.diff.toFixed(1)}</td><td style="color:${C[x.status]};font-weight:700">${STATUS_TEXT[x.status]} ${x.status === "flat" ? "" : `${Math.abs(x.imp).toFixed(1)}%`}</td></tr>`).join("");
-    const donuts = r.rows.filter((x) => focusKeys.includes(x.key)).map((x) => `<div class="dn"><b>${x.label}</b><div class="pair">${donutSvg(x.rb, C.before, C.track, "قبل", 110)}${donutSvg(x.ra, C.after, C.track, "بعد", 110)}</div><div style="color:${C[x.status]}">${STATUS_TEXT[x.status]} ${x.status === "flat" ? "" : `${Math.abs(x.imp).toFixed(1)}%`}</div></div>`).join("");
+    const rows = r.rows.map((x) => `<tr><td><b>${x.label}</b><div class="hint">${x.hint}</div></td><td>${x.before}</td><td>${x.after}</td><td>${x.rb.toFixed(1)}%</td><td>${x.ra.toFixed(1)}%</td><td>${x.diff > 0 ? "+" : ""}${x.diff.toFixed(1)}</td><td style="color:${C[x.status]};font-weight:700">${STATUS_TEXT[x.status]} ${(x.status === "flat" || x.status === "unknown") ? "" : `${Math.abs(x.imp).toFixed(1)}%`}</td></tr>`).join("");
+    const donuts = r.rows.filter((x) => focusKeys.includes(x.key)).map((x) => `<div class="dn"><b>${x.label}</b><div class="pair">${donutSvg(x.rb, C.before, C.track, "قبل", 110)}${donutSvg(x.ra, C.after, C.track, "بعد", 110)}</div><div style="color:${C[x.status]}">${STATUS_TEXT[x.status]} ${(x.status === "flat" || x.status === "unknown") ? "" : `${Math.abs(x.imp).toFixed(1)}%`}</div></div>`).join("");
     const cnt = { improved: r.rows.filter((x) => x.status === "improved").length, flat: r.rows.filter((x) => x.status === "flat").length, declined: r.rows.filter((x) => x.status === "declined").length };
     const pie = `<div class="dn"><b>توزيع المؤشرات</b>${pieSvg([{ value: cnt.improved, color: C.improved }, { value: cnt.flat, color: C.flat }, { value: cnt.declined, color: C.declined }], 110)}<div style="font-size:11px"><span style="color:${C.improved}">■</span> تحسن ${cnt.improved} &nbsp; <span style="color:${C.flat}">■</span> ثابت ${cnt.flat} &nbsp; <span style="color:${C.declined}">■</span> تراجع ${cnt.declined}</div></div>`;
     const analysis = analysisLines(r, focusKeys).map((l) => `<li>${l}</li>`).join("");
@@ -204,6 +208,7 @@ export function InitiativesView({ userId, schoolId }: { userId?: string; schoolI
     const ab = wdRows("absence"), pb = wdRows("positive");
     const wdTable = `<h3>المقارنة بين أيام الأسبوع</h3><table><tr><th rowspan="2">اليوم</th><th colspan="3">نسبة الغياب من الطلاب</th><th colspan="3">متوسط السلوك الإيجابي في اليوم</th></tr><tr><th>قبل</th><th>بعد</th><th>الحالة</th><th>قبل</th><th>بعد</th><th>الحالة</th></tr>${DAY_NAMES.map((n, i) => `<tr><td><b>${n}</b></td>${ab[i]}${pb[i]}</tr>`).join("")}</table>`;
     const dayRows = (ds: Day[]) => ds.map((d) => `<tr><td>${DAY_NAMES[d.wd]}</td><td>${d.date}</td><td>${d.absenceCount} (${d.absence.toFixed(1)}%)</td><td>${d.positive}</td></tr>`).join("");
+    const pairedHtml = `<h3>مقارنة الأيام السابقة بأيام التنفيذ</h3><table><tr><th>اليوم السابق</th><th>الغياب قبل</th><th>السلوك قبل</th><th>يوم التنفيذ</th><th>الغياب بعد</th><th>السلوك بعد</th></tr>${pairComparisonDays(r.daysBefore, r.daysAfter).map((p) => `<tr><td>${p.before?.date ?? "—"}</td><td>${p.before ? p.before.absence.toFixed(1) + "%" : "—"}</td><td>${p.before?.positive ?? "—"}</td><td>${p.after?.date ?? "—"}</td><td>${p.after ? p.after.absence.toFixed(1) + "%" : "—"}</td><td>${p.after?.positive ?? "—"}</td></tr>`).join("")}</table>`;
     const daysHtml = `<div class="two"><div><h3>الأيام — قبل (الأساس)</h3><table><tr><th>اليوم</th><th>التاريخ</th><th>الغياب</th><th>سلوك إيجابي</th></tr>${dayRows(r.daysBefore)}</table></div><div><h3>الأيام — بعد (التنفيذ)</h3><table><tr><th>اليوم</th><th>التاريخ</th><th>الغياب</th><th>سلوك إيجابي</th></tr>${dayRows(r.daysAfter)}</table></div></div>`;
     const goalHtml = goal ? `<div class="goal">الهدف: تحسن ${goal.main.label} بنسبة ${goal.target}% — المتحقق: <b>${Math.max(0, goal.achieved).toFixed(1)}%</b> ${goal.met ? "(تحقق الهدف ✓)" : `(نسبة الإنجاز من الهدف ${goal.pct.toFixed(0)}%)`}</div>` : "";
     const old = document.getElementById("ini-print-frame"); old?.remove();
@@ -211,7 +216,7 @@ export function InitiativesView({ userId, schoolId }: { userId?: string; schoolI
     frame.style.cssText = "position:fixed;width:0;height:0;border:0;right:0;bottom:0"; document.body.appendChild(frame);
     const w = frame.contentWindow; if (!w) return;
     w.document.open();
-    w.document.write(`<html dir="rtl"><head><meta charset="utf-8"><title>${current.title}</title><style>body{font-family:Tahoma,Arial;padding:18px;color:#111}h1{font-size:19px;margin:0 0 4px}h3{font-size:14px;margin:18px 0 6px;border-right:4px solid #0f766e;padding-right:8px}table{width:100%;border-collapse:collapse;font-size:11.5px}td,th{border:1px solid #9ca3af;padding:5px;text-align:center}th{background:#e2e8f0}.hint{font-size:9.5px;color:#555}.meta{font-size:12px;line-height:1.8;background:#f8fafc;border:1px solid #e2e8f0;padding:8px;border-radius:6px}.goal{margin-top:8px;font-size:13px;background:#ecfdf5;border:1px solid #a7f3d0;padding:8px;border-radius:6px}.charts{display:flex;flex-wrap:wrap;gap:12px;justify-content:center}.dn{border:1px solid #e2e8f0;border-radius:8px;padding:8px;text-align:center;font-size:12px}.pair{display:flex;gap:4px}ul{font-size:12.5px;line-height:1.9;margin:0;padding-right:18px}.two{display:grid;grid-template-columns:1fr 1fr;gap:10px}tr{break-inside:avoid}@page{size:A4;margin:10mm}</style></head><body><h1>تقرير أثر مبادرة: ${current.title}</h1><div class="meta">المجال: ${DOMAINS[current.domain]} — النطاق: ${scopeName(current)} (${r.students} طالبًا)<br/>قبل (فترة الأساس): ${current.base_start} إلى ${current.base_end} — ${r.dBefore} يوم مرصود<br/>بعد (فترة التنفيذ): ${current.eval_start} إلى ${r.evalEnd} — ${r.dAfter} يوم مرصود${current.description ? `<br/>${current.description}` : ""}</div>${goalHtml}${r.excluded.length ? `<div class="meta" style="margin-top:8px">أيام مستبعدة من الحساب (${r.excluded.length}): ${r.excluded.join("، ")}</div>` : ""}<h3>الرسوم البيانية</h3><div class="charts">${donuts}${pie}</div><h3>التحليل</h3><ul>${analysis}</ul><h3>جدول المؤشرات</h3><table><tr><th>المؤشر</th><th>العدد قبل</th><th>العدد بعد</th><th>النسبة قبل</th><th>النسبة بعد</th><th>الفرق (نقطة)</th><th>نسبة التحسن</th></tr>${rows}</table>${wdTable}${daysHtml}<p style="font-size:10.5px;color:#555;margin-top:12px">جميع النسب من 100٪. نسبة التحسن تقيس مقدار ما تحقق من التحسن الممكن ولا تتجاوز 100٪. الدوام الأحد–الخميس مع استبعاد الإجازات والسجلات الملغاة والأيام التي غيابها صفر أو لم تُرصد.</p></body></html>`);
+    w.document.write(`<html dir="rtl"><head><meta charset="utf-8"><title>${current.title}</title><style>body{font-family:Tahoma,Arial;padding:18px;color:#111}h1{font-size:19px;margin:0 0 4px}h3{font-size:14px;margin:18px 0 6px;border-right:4px solid #0f766e;padding-right:8px}table{width:100%;border-collapse:collapse;font-size:11.5px}td,th{border:1px solid #9ca3af;padding:5px;text-align:center}th{background:#e2e8f0}.hint{font-size:9.5px;color:#555}.meta{font-size:12px;line-height:1.8;background:#f8fafc;border:1px solid #e2e8f0;padding:8px;border-radius:6px}.goal{margin-top:8px;font-size:13px;background:#ecfdf5;border:1px solid #a7f3d0;padding:8px;border-radius:6px}.charts{display:flex;flex-wrap:wrap;gap:12px;justify-content:center}.dn{border:1px solid #e2e8f0;border-radius:8px;padding:8px;text-align:center;font-size:12px}.pair{display:flex;gap:4px}ul{font-size:12.5px;line-height:1.9;margin:0;padding-right:18px}.two{display:grid;grid-template-columns:1fr 1fr;gap:10px}tr{break-inside:avoid}@page{size:A4;margin:10mm}</style></head><body><h1>تقرير أثر مبادرة: ${current.title}</h1><div class="meta">المجال: ${DOMAINS[current.domain]} — النطاق: ${scopeName(current)} (${r.students} طالبًا)<br/>قبل (الفترة السابقة تلقائيًا): ${r.baseStart} إلى ${r.baseEnd} — ${r.dBefore} يوم مرصود<br/>بعد (فترة التنفيذ): ${current.eval_start} إلى ${r.evalEnd} — ${r.dAfter} يوم مرصود${current.description ? `<br/>${current.description}` : ""}</div>${goalHtml}${r.excluded.length ? `<div class="meta" style="margin-top:8px">أيام مستبعدة من الحساب (${r.excluded.length}): ${r.excluded.join("، ")}</div>` : ""}<h3>الرسوم البيانية</h3><div class="charts">${donuts}${pie}</div><h3>التحليل</h3><ul>${analysis}</ul><h3>جدول المؤشرات</h3><table><tr><th>المؤشر</th><th>العدد قبل</th><th>العدد بعد</th><th>النسبة قبل</th><th>النسبة بعد</th><th>الفرق (نقطة)</th><th>نسبة التحسن</th></tr>${rows}</table>${wdTable}${pairedHtml}${daysHtml}<p style="font-size:10.5px;color:#555;margin-top:12px">جميع النسب من 100٪. نسبة التحسن تقيس مقدار ما تحقق من التحسن الممكن ولا تتجاوز 100٪. الدوام الأحد–الخميس مع استبعاد الإجازات والسجلات الملغاة والأيام التي غيابها صفر أو لم تُرصد.</p></body></html>`);
     w.document.close();
     setTimeout(() => { w.focus(); w.print(); }, 400);
   }
@@ -231,8 +236,7 @@ export function InitiativesView({ userId, schoolId }: { userId?: string; schoolI
           {form.scope_mode === "stages" && (
             <div className="md:col-span-2"><Label>اختر المراحل</Label><div className="flex flex-wrap gap-2">{(stages.data ?? []).map((s: any) => { const on = form.stage_ids.includes(s.id); return <button key={s.id} type="button" onClick={() => set("stage_ids", on ? form.stage_ids.filter((x) => x !== s.id) : [...form.stage_ids, s.id])} className={`rounded-full border px-3 py-1 text-sm transition ${on ? "border-primary bg-primary/10 font-bold" : "bg-card hover:bg-muted"}`}>{s.name}</button>; })}</div></div>
           )}
-          <div><Label>بداية فترة الأساس (قبل)</Label><Input type="date" value={form.base_start} onChange={(e) => set("base_start", e.target.value)} /></div>
-          <div><Label>نهاية فترة الأساس</Label><Input type="date" value={form.base_end} onChange={(e) => set("base_end", e.target.value)} /></div>
+
           <div><Label>بداية التنفيذ (بعد)</Label><Input type="date" value={form.eval_start} onChange={(e) => set("eval_start", e.target.value)} /></div>
           <div><Label>نهاية التقييم</Label><div className="flex items-center gap-2"><Input type="date" disabled={form.ongoing} value={form.eval_end} onChange={(e) => set("eval_end", e.target.value)} /><label className="flex shrink-0 items-center gap-1 text-sm"><input type="checkbox" checked={form.ongoing} onChange={(e) => set("ongoing", e.target.checked)} /> حتى اليوم</label></div></div>
           <div><Label>الهدف (نسبة تحسن %) — اختياري</Label><Input type="number" min={1} max={100} value={form.target_percent} onChange={(e) => set("target_percent", e.target.value)} /></div>
@@ -253,7 +257,7 @@ export function InitiativesView({ userId, schoolId }: { userId?: string; schoolI
         {current && (
           <div className="min-w-0 space-y-4">
             <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border bg-card p-4">
-              <div><h3 className="text-lg font-black">{current.title}</h3><p className="text-xs text-muted-foreground">الأساس: {current.base_start} – {current.base_end} ({results.data?.dBefore ?? "…"} يوم) • التقييم: {current.eval_start} – {current.eval_end ?? "اليوم"} ({results.data?.dAfter ?? "…"} يوم)</p></div>
+              <div><h3 className="text-lg font-black">{current.title}</h3><p className="text-xs text-muted-foreground">الفترة السابقة تلقائيًا: {results.data?.baseStart ?? "…"} – {results.data?.baseEnd ?? "…"} ({results.data?.dBefore ?? "…"} يوم) • التقييم: {current.eval_start} – {current.eval_end ?? "اليوم"} ({results.data?.dAfter ?? "…"} يوم)</p></div>
               <div className="flex gap-2"><Button size="sm" variant="outline" onClick={print} disabled={!results.data}><Printer className="size-4" /> طباعة / PDF</Button>{(current.created_by === userId) && <><Button size="sm" variant="outline" onClick={() => startEdit(current)}><Pencil className="size-4" /></Button><Button size="sm" variant="outline" onClick={() => remove(current)}><Trash2 className="size-4" /></Button></>}</div>
             </div>
             {results.isLoading && <p className="text-sm text-muted-foreground">جارٍ حساب الأثر...</p>}
@@ -270,7 +274,7 @@ export function InitiativesView({ userId, schoolId }: { userId?: string; schoolI
                 {r.rows.map((x) => (
                   <div key={x.key} className={`rounded-xl border bg-card p-4 ${focusKeys.includes(x.key) ? "ring-1 ring-primary/40" : ""}`}>
                     <div className="flex items-center justify-between gap-2"><span className="font-bold">{x.label}</span>
-                      <span className={`flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-bold ${x.status === "flat" ? "bg-muted text-muted-foreground" : x.status === "improved" ? "bg-success/15 text-success" : "bg-destructive/15 text-destructive"}`}>{x.status === "flat" ? <Minus className="size-3.5" /> : x.status === "improved" ? <ArrowUp className="size-3.5" /> : <ArrowDown className="size-3.5" />}{STATUS_TEXT[x.status]}{x.status !== "flat" && ` ${Math.abs(x.imp).toFixed(1)}%`}</span></div>
+                      <span className={`flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-bold ${(x.status === "flat" || x.status === "unknown") ? "bg-muted text-muted-foreground" : x.status === "improved" ? "bg-success/15 text-success" : "bg-destructive/15 text-destructive"}`}>{(x.status === "flat" || x.status === "unknown") ? <Minus className="size-3.5" /> : x.status === "improved" ? <ArrowUp className="size-3.5" /> : <ArrowDown className="size-3.5" />}{STATUS_TEXT[x.status]}{x.status !== "flat" && x.status !== "unknown" && ` ${Math.abs(x.imp).toFixed(1)}%`}</span></div>
                     <p className="mt-1 text-xs text-muted-foreground">{x.hint}</p>
                     <div className="mt-2 flex justify-around text-foreground"><Svg html={donutSvg(x.rb, "var(--muted-foreground)", "var(--muted)", "قبل", 92)} /><Svg className="text-primary" html={donutSvg(x.ra, "var(--primary)", "var(--muted)", "بعد", 92)} /></div>
                     <div className="mt-2 flex justify-between text-xs text-muted-foreground"><span>العدد قبل: <b className="text-foreground">{x.before}</b></span><span>الفرق: <b className="text-foreground">{x.diff > 0 ? "+" : ""}{x.diff.toFixed(1)} نقطة</b></span><span>العدد بعد: <b className="text-foreground">{x.after}</b></span></div>
@@ -293,6 +297,7 @@ function DailyCompare({ before, after, excluded, onToggle }: { before: Day[]; af
   const wb = weekdayAvg(before, k), wa = weekdayAvg(after, k);
   const mx = Math.max(...wb.map((v) => v ?? 0), ...wa.map((v) => v ?? 0), 0.0001);
   const fmt = (v: number | null) => (v === null ? "—" : `${v.toFixed(1)}${isAbs ? "%" : ""}`);
+  const pairs = pairComparisonDays(before, after);
   const rows = DAY_NAMES.map((n, i) => {
     const b = wb[i] ?? null, a = wa[i] ?? null;
     const st = a === null || b === null ? null : Math.abs(a - b) < 0.05 ? "flat" : (isAbs ? a < b : a > b) ? "improved" : "declined";
@@ -319,6 +324,7 @@ function DailyCompare({ before, after, excluded, onToggle }: { before: Day[]; af
             <td className="p-2 text-center">{d.st ? <span className={`rounded-full px-2 py-0.5 text-xs font-bold ${d.st === "improved" ? "bg-success/15 text-success" : d.st === "declined" ? "bg-destructive/15 text-destructive" : "bg-muted text-muted-foreground"}`}>{STATUS_TEXT[d.st]}</span> : "—"}</td>
             <td className="hidden p-2 sm:table-cell"><div className="space-y-1"><div className="h-2 rounded bg-muted"><div className="h-2 rounded bg-muted-foreground/40" style={{ width: `${((d.b ?? 0) / mx) * 100}%` }} /></div><div className="h-2 rounded bg-muted"><div className="h-2 rounded bg-primary" style={{ width: `${((d.a ?? 0) / mx) * 100}%` }} /></div></div></td></tr>
         ))}</tbody></table></div>
+      <div className="overflow-x-auto rounded-lg border"><table className="w-full text-xs"><thead className="bg-muted"><tr><th className="p-2">اليوم السابق</th><th className="p-2">قبل</th><th className="p-2">يوم التنفيذ</th><th className="p-2">بعد</th><th className="p-2">الفرق</th></tr></thead><tbody>{pairs.map((p, i) => <tr key={i} className="border-t"><td className="p-2 text-center">{p.before ? `${DAY_NAMES[p.before.wd]} ${p.before.date}` : "لا يوجد يوم مقابل"}</td><td className="p-2 text-center">{p.before ? fmt(p.before[k]) : "—"}</td><td className="p-2 text-center">{p.after ? `${DAY_NAMES[p.after.wd]} ${p.after.date}` : "لا يوجد يوم مقابل"}</td><td className="p-2 text-center">{p.after ? fmt(p.after[k]) : "—"}</td><td className="p-2 text-center">{p.before && p.after ? `${(p.after[k] - p.before[k]).toFixed(1)}${isAbs ? " نقطة" : ""}` : "—"}</td></tr>)}</tbody></table></div>
       <div className="flex gap-4 text-xs text-muted-foreground"><span><span className="inline-block size-2.5 rounded bg-muted-foreground/40" /> قبل</span><span><span className="inline-block size-2.5 rounded bg-primary" /> بعد</span></div>
       <div className="rounded-lg border border-dashed p-3 text-xs"><p className="font-bold">الأيام المستبعدة من الحساب ({excluded.length})</p><p className="mb-2 text-muted-foreground">استبعد الأيام الاستثنائية فقط (اختبارات، رحلة، ظرف جوي، تعطل نظام...). تظهر الأيام المستبعدة في التقرير المطبوع للشفافية.</p>
         <div className="flex flex-wrap gap-1.5">{excluded.length === 0 && <span className="text-muted-foreground">لا يوجد</span>}{excluded.map((d) => <span key={d} className="flex items-center gap-1 rounded-full bg-muted px-2 py-0.5">{DAY_NAMES[new Date(`${d}T12:00:00`).getDay()] ?? ""} {d}{onToggle && <button type="button" onClick={() => onToggle(d)} className="font-bold text-primary">إرجاع</button>}</span>)}</div></div>
