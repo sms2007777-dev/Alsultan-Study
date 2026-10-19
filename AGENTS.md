@@ -16,3 +16,4 @@
 - Store daily class attendance completion separately from student absence rows so “no absence” and “not observed” remain distinguishable without fake records.
 - Fit follow-up PDF tables by rebuilding at a smaller vector scale until at most two pages, retaining every row and repeating the group header.
 - Derive initiative baseline dates from the preceding equal number of school days, skipping weekends and exclusions, and normalize coverage by observed student-days in shared pure metrics helpers so UI and print compare identical data.
+- Generate initiative preview and print from one escaped HTML report using existing letterhead data; await fonts and images before printing so both outputs remain consistent and complete.
