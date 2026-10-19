@@ -1262,11 +1262,14 @@ export type Database = {
           eval_start: string
           excluded_dates: string[]
           id: string
+          include_violations: boolean
           school_id: string
           stage_ids: string[] | null
           target_percent: number | null
           title: string
           updated_at: string
+          violation_count_mode: string
+          violation_excluded_dates: string[]
         }
         Insert: {
           base_end: string
@@ -1281,11 +1284,14 @@ export type Database = {
           eval_start: string
           excluded_dates?: string[]
           id?: string
+          include_violations?: boolean
           school_id: string
           stage_ids?: string[] | null
           target_percent?: number | null
           title: string
           updated_at?: string
+          violation_count_mode?: string
+          violation_excluded_dates?: string[]
         }
         Update: {
           base_end?: string
@@ -1300,11 +1306,14 @@ export type Database = {
           eval_start?: string
           excluded_dates?: string[]
           id?: string
+          include_violations?: boolean
           school_id?: string
           stage_ids?: string[] | null
           target_percent?: number | null
           title?: string
           updated_at?: string
+          violation_count_mode?: string
+          violation_excluded_dates?: string[]
         }
         Relationships: [
           {
