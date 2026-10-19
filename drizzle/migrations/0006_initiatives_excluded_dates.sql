@@ -1,0 +1,1 @@
+ALTER TABLE public.initiatives ADD COLUMN IF NOT EXISTS excluded_dates date[] NOT NULL DEFAULT '{}';

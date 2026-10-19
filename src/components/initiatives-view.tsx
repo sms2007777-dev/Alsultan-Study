@@ -17,7 +17,7 @@ const db = supabase as any;
 const localToday = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; };
 const DOMAINS: Record<string, string> = { positive: "السلوك الإيجابي", discipline: "الانضباط", tanafas: "تنافس" };
 
-type Initiative = { id: string; title: string; description: string | null; domain: string; class_id: string | null; class_ids?: string[] | null; stage_ids?: string[] | null; base_start: string; base_end: string; eval_start: string; eval_end: string | null; target_percent: number | null; created_at: string; updated_at?: string; created_by: string };
+type Initiative = { id: string; title: string; description: string | null; domain: string; class_id: string | null; class_ids?: string[] | null; stage_ids?: string[] | null; base_start: string; base_end: string; eval_start: string; eval_end: string | null; target_percent: number | null; excluded_dates?: string[] | null; created_at: string; updated_at?: string; created_by: string };
 type Metric = { key: string; label: string; better: Better; hint: string };
 const METRICS: Metric[] = [
   { key: "absence", label: "الغياب", better: "down", hint: "نسبة أيام غياب الطلاب من إجمالي أيام الدوام" },
@@ -86,14 +86,14 @@ async function computeResults(ini: Initiative) {
   const ids = new Set<string>((st.data as any[]).map((s) => s.id));
   const minD = ini.base_start < ini.eval_start ? ini.base_start : ini.eval_start;
   const { data: hol } = await db.from("school_holidays").select("holiday_date").gte("holiday_date", minD).lte("holiday_date", evalEnd);
-  const hs = new Set<string>((hol ?? []).map((h: any) => h.holiday_date));
+  const hs = new Set<string>([...(hol ?? []).map((h: any) => h.holiday_date), ...(ini.excluded_dates ?? [])]);
   const [before, after] = await Promise.all([periodData(ini.base_start, ini.base_end, ids, hs), periodData(ini.eval_start, evalEnd, ids, hs)]);
   const rows = METRICS.map((m) => {
     const z = { count: 0, rate: 0 }; const b = before.values[m.key] ?? z, a = after.values[m.key] ?? z;
     const imp = improvementPct(b.rate, a.rate, m.better);
     return { ...m, before: b.count, after: a.count, rb: b.rate, ra: a.rate, diff: a.rate - b.rate, imp, status: statusOf(imp) };
   });
-  return { rows, students: ids.size, dBefore: before.schoolDays, dAfter: after.schoolDays, evalEnd, daysBefore: before.days, daysAfter: after.days };
+  return { rows, excluded: [...(ini.excluded_dates ?? [])].sort(), students: ids.size, dBefore: before.schoolDays, dAfter: after.schoolDays, evalEnd, daysBefore: before.days, daysAfter: after.days };
 }
 type Results = Awaited<ReturnType<typeof computeResults>>;
 type Row = Results["rows"][number];
@@ -139,7 +139,7 @@ export function InitiativesView({ userId, schoolId }: { userId?: string; schoolI
   const [form, setForm] = useState<typeof emptyForm | null>(null);
   const [editId, setEditId] = useState<string | null>(null);
   const current = useMemo(() => (list.data ?? []).find((i) => i.id === (selected ?? list.data?.[0]?.id)) ?? null, [list.data, selected]);
-  const results = useQuery({ queryKey: ["initiative-results", current?.id, current?.updated_at ?? current?.created_at, current?.base_start, current?.base_end, current?.eval_start, current?.eval_end, (current?.class_ids ?? []).join(), (current?.stage_ids ?? []).join()], enabled: !!current, queryFn: () => computeResults(current!) });
+  const results = useQuery({ queryKey: ["initiative-results", current?.id, current?.updated_at ?? current?.created_at, current?.base_start, current?.base_end, current?.eval_start, current?.eval_end, (current?.class_ids ?? []).join(), (current?.stage_ids ?? []).join(), (current?.excluded_dates ?? []).join()], enabled: !!current, queryFn: () => computeResults(current!) });
   const scopeName = (i: Initiative) => {
     const cids = i.class_ids?.length ? i.class_ids : i.class_id ? [i.class_id] : [];
     if (cids.length) return cids.map((id) => { const c = (classes.data ?? []).find((x: any) => x.id === id); return c ? `${c.grades?.name ?? ""} / ${c.name}` : "—"; }).join("، ");
@@ -158,6 +158,14 @@ export function InitiativesView({ userId, schoolId }: { userId?: string; schoolI
     if (res.error) { toast.error("تعذر حفظ المبادرة"); return; }
     toast.success("حُفظت المبادرة"); setForm(null); setEditId(null); setSelected(res.data.id);
     qc.invalidateQueries({ queryKey: ["initiatives"] }); qc.invalidateQueries({ queryKey: ["initiative-results"] });
+  }
+  async function toggleDay(date: string) {
+    if (!current) return;
+    const ex = new Set(current.excluded_dates ?? []);
+    ex.has(date) ? ex.delete(date) : ex.add(date);
+    const { error } = await db.from("initiatives").update({ excluded_dates: [...ex].sort() }).eq("id", current.id);
+    if (error) { toast.error("تعذر تحديث الأيام"); return; }
+    qc.invalidateQueries({ queryKey: ["initiatives"] });
   }
   async function remove(i: Initiative): Promise<void> {
     if (!confirm(`حذف المبادرة «${i.title}»؟`)) return;
@@ -200,7 +208,7 @@ export function InitiativesView({ userId, schoolId }: { userId?: string; schoolI
     frame.style.cssText = "position:fixed;width:0;height:0;border:0;right:0;bottom:0"; document.body.appendChild(frame);
     const w = frame.contentWindow; if (!w) return;
     w.document.open();
-    w.document.write(`<html dir="rtl"><head><meta charset="utf-8"><title>${current.title}</title><style>body{font-family:Tahoma,Arial;padding:18px;color:#111}h1{font-size:19px;margin:0 0 4px}h3{font-size:14px;margin:18px 0 6px;border-right:4px solid #0f766e;padding-right:8px}table{width:100%;border-collapse:collapse;font-size:11.5px}td,th{border:1px solid #9ca3af;padding:5px;text-align:center}th{background:#e2e8f0}.hint{font-size:9.5px;color:#555}.meta{font-size:12px;line-height:1.8;background:#f8fafc;border:1px solid #e2e8f0;padding:8px;border-radius:6px}.goal{margin-top:8px;font-size:13px;background:#ecfdf5;border:1px solid #a7f3d0;padding:8px;border-radius:6px}.charts{display:flex;flex-wrap:wrap;gap:12px;justify-content:center}.dn{border:1px solid #e2e8f0;border-radius:8px;padding:8px;text-align:center;font-size:12px}.pair{display:flex;gap:4px}ul{font-size:12.5px;line-height:1.9;margin:0;padding-right:18px}.two{display:grid;grid-template-columns:1fr 1fr;gap:10px}tr{break-inside:avoid}@page{size:A4;margin:10mm}</style></head><body><h1>تقرير أثر مبادرة: ${current.title}</h1><div class="meta">المجال: ${DOMAINS[current.domain]} — النطاق: ${scopeName(current)} (${r.students} طالبًا)<br/>قبل (فترة الأساس): ${current.base_start} إلى ${current.base_end} — ${r.dBefore} يوم دراسي<br/>بعد (فترة التنفيذ): ${current.eval_start} إلى ${r.evalEnd} — ${r.dAfter} يوم دراسي${current.description ? `<br/>${current.description}` : ""}</div>${goalHtml}<h3>الرسوم البيانية</h3><div class="charts">${donuts}${pie}</div><h3>التحليل</h3><ul>${analysis}</ul><h3>جدول المؤشرات</h3><table><tr><th>المؤشر</th><th>العدد قبل</th><th>العدد بعد</th><th>النسبة قبل</th><th>النسبة بعد</th><th>الفرق (نقطة)</th><th>نسبة التحسن</th></tr>${rows}</table>${wdTable}${daysHtml}<p style="font-size:10.5px;color:#555;margin-top:12px">جميع النسب من 100٪. نسبة التحسن تقيس مقدار ما تحقق من التحسن الممكن ولا تتجاوز 100٪. الدوام الأحد–الخميس مع استبعاد الإجازات والسجلات الملغاة.</p></body></html>`);
+    w.document.write(`<html dir="rtl"><head><meta charset="utf-8"><title>${current.title}</title><style>body{font-family:Tahoma,Arial;padding:18px;color:#111}h1{font-size:19px;margin:0 0 4px}h3{font-size:14px;margin:18px 0 6px;border-right:4px solid #0f766e;padding-right:8px}table{width:100%;border-collapse:collapse;font-size:11.5px}td,th{border:1px solid #9ca3af;padding:5px;text-align:center}th{background:#e2e8f0}.hint{font-size:9.5px;color:#555}.meta{font-size:12px;line-height:1.8;background:#f8fafc;border:1px solid #e2e8f0;padding:8px;border-radius:6px}.goal{margin-top:8px;font-size:13px;background:#ecfdf5;border:1px solid #a7f3d0;padding:8px;border-radius:6px}.charts{display:flex;flex-wrap:wrap;gap:12px;justify-content:center}.dn{border:1px solid #e2e8f0;border-radius:8px;padding:8px;text-align:center;font-size:12px}.pair{display:flex;gap:4px}ul{font-size:12.5px;line-height:1.9;margin:0;padding-right:18px}.two{display:grid;grid-template-columns:1fr 1fr;gap:10px}tr{break-inside:avoid}@page{size:A4;margin:10mm}</style></head><body><h1>تقرير أثر مبادرة: ${current.title}</h1><div class="meta">المجال: ${DOMAINS[current.domain]} — النطاق: ${scopeName(current)} (${r.students} طالبًا)<br/>قبل (فترة الأساس): ${current.base_start} إلى ${current.base_end} — ${r.dBefore} يوم دراسي<br/>بعد (فترة التنفيذ): ${current.eval_start} إلى ${r.evalEnd} — ${r.dAfter} يوم دراسي${current.description ? `<br/>${current.description}` : ""}</div>${goalHtml}${r.excluded.length ? `<div class="meta" style="margin-top:8px">أيام مستبعدة من الحساب (${r.excluded.length}): ${r.excluded.join("، ")}</div>` : ""}<h3>الرسوم البيانية</h3><div class="charts">${donuts}${pie}</div><h3>التحليل</h3><ul>${analysis}</ul><h3>جدول المؤشرات</h3><table><tr><th>المؤشر</th><th>العدد قبل</th><th>العدد بعد</th><th>النسبة قبل</th><th>النسبة بعد</th><th>الفرق (نقطة)</th><th>نسبة التحسن</th></tr>${rows}</table>${wdTable}${daysHtml}<p style="font-size:10.5px;color:#555;margin-top:12px">جميع النسب من 100٪. نسبة التحسن تقيس مقدار ما تحقق من التحسن الممكن ولا تتجاوز 100٪. الدوام الأحد–الخميس مع استبعاد الإجازات والسجلات الملغاة.</p></body></html>`);
     w.document.close();
     setTimeout(() => { w.focus(); w.print(); }, 400);
   }
@@ -266,7 +274,7 @@ export function InitiativesView({ userId, schoolId }: { userId?: string; schoolI
                   </div>
                 ))}
               </div>
-              <DailyCompare before={r.daysBefore} after={r.daysAfter} />
+              <DailyCompare before={r.daysBefore} after={r.daysAfter} excluded={r.excluded} onToggle={current.created_by === userId ? toggleDay : undefined} />
               <p className="text-xs text-muted-foreground">جميع النسب من 100٪ ومحسوبة على {r.students} طالبًا في النطاق. «نسبة التحسن» تقيس ما تحقق من التحسن الممكن ولا تتجاوز 100٪. الدوام الأحد–الخميس مع استبعاد الإجازات والسجلات الملغاة.</p>
             </>); })()}
           </div>
@@ -276,7 +284,7 @@ export function InitiativesView({ userId, schoolId }: { userId?: string; schoolI
   );
 }
 
-function DailyCompare({ before, after }: { before: Day[]; after: Day[] }) {
+function DailyCompare({ before, after, excluded, onToggle }: { before: Day[]; after: Day[]; excluded: string[]; onToggle?: ((date: string) => void) | undefined }) {
   const [k, setK] = useState<"absence" | "positive">("absence");
   const isAbs = k === "absence";
   const wb = weekdayAvg(before, k), wa = weekdayAvg(after, k);
@@ -293,7 +301,7 @@ function DailyCompare({ before, after }: { before: Day[]; after: Day[] }) {
     return (
       <div className="min-w-0 rounded-lg border"><div className="flex justify-between bg-muted px-3 py-2 text-xs font-bold"><span>{title}</span><span>المتوسط: {avgOf(ds).toFixed(1)}{isAbs ? "%" : ""}</span></div>
         <div className="max-h-72 overflow-y-auto">{ds.length === 0 && <p className="p-3 text-xs text-muted-foreground">لا توجد أيام دراسية.</p>}{ds.map((d) => (
-          <div key={d.date} className="grid grid-cols-[56px_80px_minmax(0,1fr)_52px] items-center gap-2 border-t px-3 py-1.5 text-xs"><span className="font-bold">{DAY_NAMES[d.wd]}</span><span className="text-muted-foreground">{d.date}</span><div className="h-2 rounded bg-muted"><div className={`h-2 rounded ${tone}`} style={{ width: `${(d[k] / dmx) * 100}%` }} /></div><b className="text-left">{isAbs ? `${d.absenceCount}` : d.positive}</b></div>
+          <div key={d.date} className="grid grid-cols-[56px_80px_minmax(0,1fr)_40px_auto] items-center gap-2 border-t px-3 py-1.5 text-xs"><span className="font-bold">{DAY_NAMES[d.wd]}</span><span className="text-muted-foreground">{d.date}</span><div className="h-2 rounded bg-muted"><div className={`h-2 rounded ${tone}`} style={{ width: `${(d[k] / dmx) * 100}%` }} /></div><b className="text-left">{isAbs ? `${d.absenceCount}` : d.positive}</b>{onToggle && <button type="button" title="استبعاد هذا اليوم من الحساب" onClick={() => onToggle(d.date)} className="rounded border px-1.5 text-[10px] text-muted-foreground hover:bg-destructive/10 hover:text-destructive">استبعاد</button>}</div>
         ))}</div></div>
     );
   };
@@ -309,6 +317,8 @@ function DailyCompare({ before, after }: { before: Day[]; after: Day[] }) {
             <td className="hidden p-2 sm:table-cell"><div className="space-y-1"><div className="h-2 rounded bg-muted"><div className="h-2 rounded bg-muted-foreground/40" style={{ width: `${((d.b ?? 0) / mx) * 100}%` }} /></div><div className="h-2 rounded bg-muted"><div className="h-2 rounded bg-primary" style={{ width: `${((d.a ?? 0) / mx) * 100}%` }} /></div></div></td></tr>
         ))}</tbody></table></div>
       <div className="flex gap-4 text-xs text-muted-foreground"><span><span className="inline-block size-2.5 rounded bg-muted-foreground/40" /> قبل</span><span><span className="inline-block size-2.5 rounded bg-primary" /> بعد</span></div>
+      <div className="rounded-lg border border-dashed p-3 text-xs"><p className="font-bold">الأيام المستبعدة من الحساب ({excluded.length})</p><p className="mb-2 text-muted-foreground">استبعد الأيام الاستثنائية فقط (اختبارات، رحلة، ظرف جوي، تعطل نظام...). تظهر الأيام المستبعدة في التقرير المطبوع للشفافية.</p>
+        <div className="flex flex-wrap gap-1.5">{excluded.length === 0 && <span className="text-muted-foreground">لا يوجد</span>}{excluded.map((d) => <span key={d} className="flex items-center gap-1 rounded-full bg-muted px-2 py-0.5">{DAY_NAMES[new Date(`${d}T12:00:00`).getDay()] ?? ""} {d}{onToggle && <button type="button" onClick={() => onToggle(d)} className="font-bold text-primary">إرجاع</button>}</span>)}</div></div>
       <div><p className="mb-2 text-sm font-bold">يومًا بيوم {isAbs ? "(عدد الطلاب الغائبين)" : "(عدد السلوكيات الإيجابية)"}</p>
         <div className="grid gap-3 md:grid-cols-2"><DayCol title="قبل — فترة الأساس" ds={before} tone="bg-muted-foreground/40" /><DayCol title="بعد — فترة التنفيذ" ds={after} tone="bg-primary" /></div></div>
     </div>
