@@ -81,16 +81,16 @@ async function periodData(from: string, to: string, ids: Set<string>, holidays: 
 
 async function computeResults(ini: Initiative) {
   const evalEnd = ini.eval_end ?? localToday();
-  const { baseStart, baseEnd } = automaticBaseline(ini.eval_start, evalEnd);
   const classIds = ini.class_ids?.length ? ini.class_ids : ini.class_id ? [ini.class_id] : [];
   const stageIds = ini.stage_ids ?? [];
   let cids: string[] | null = classIds.length ? classIds : null;
   if (!cids && stageIds.length) { const { data: cls } = await db.from("classes").select("id,grades!inner(stage_id)").in("grades.stage_id", stageIds); cids = (cls ?? []).map((c: any) => c.id); }
   const st = await fetchAllRows((a, b) => { let q = db.from("students").select("id,class_id").eq("status", "active"); if (cids) q = q.in("class_id", cids.length ? cids : ["00000000-0000-0000-0000-000000000000"]); return q.range(a, b); });
   const ids = new Set<string>((st.data as any[]).map((s) => s.id));
-  const minD = baseStart;
-  const { data: hol } = await db.from("school_holidays").select("holiday_date").gte("holiday_date", minD).lte("holiday_date", evalEnd);
+  const { data: hol, error: holidayError } = await db.from("school_holidays").select("holiday_date").lte("holiday_date", evalEnd);
+  if (holidayError) throw holidayError;
   const hs = new Set<string>([...(hol ?? []).map((h: any) => h.holiday_date), ...(ini.excluded_dates ?? [])]);
+  const { baseStart, baseEnd } = automaticBaseline(ini.eval_start, evalEnd, hs);
   const [before, after] = await Promise.all([periodData(baseStart, baseEnd, ids, hs), periodData(ini.eval_start, evalEnd, ids, hs)]);
   const rows = METRICS.map((m) => {
     const z = { count: 0, rate: 0 }; const b = before.values[m.key] ?? z, a = after.values[m.key] ?? z;

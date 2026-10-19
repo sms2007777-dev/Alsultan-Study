@@ -2,17 +2,23 @@ import { describe, expect, it } from "vitest";
 import { automaticBaseline, dailyStudentRate, improvementPct, pairComparisonDays } from "./initiative-metrics";
 
 describe("automatic initiative comparison", () => {
-  it("compares execution with the immediately preceding equal interval", () => {
-    expect(automaticBaseline("2026-10-11", "2026-10-15")).toEqual({ baseStart: "2026-10-06", baseEnd: "2026-10-10" });
+  it("compares execution with the preceding equal number of school days", () => {
+    expect(automaticBaseline("2026-10-11", "2026-10-15")).toEqual({ baseStart: "2026-10-04", baseEnd: "2026-10-08" });
   });
   it("expands the preceding period when execution gains another day", () => {
-    expect(automaticBaseline("2026-10-11", "2026-10-19")).toEqual({ baseStart: "2026-10-02", baseEnd: "2026-10-10" });
+    expect(automaticBaseline("2026-10-11", "2026-10-19")).toEqual({ baseStart: "2026-09-30", baseEnd: "2026-10-08" });
   });
   it("handles a previous month without overlapping execution", () => {
     expect(automaticBaseline("2026-10-01", "2026-10-01")).toEqual({ baseStart: "2026-09-30", baseEnd: "2026-09-30" });
   });
   it("rejects a future start relative to the evaluation end", () => {
     expect(() => automaticBaseline("2026-10-20", "2026-10-19")).toThrow();
+  });
+  it("does not select Friday and Saturday for Sunday and Monday execution", () => {
+    expect(automaticBaseline("2026-10-18", "2026-10-19")).toEqual({ baseStart: "2026-10-14", baseEnd: "2026-10-15" });
+  });
+  it("skips holidays when selecting previous school days", () => {
+    expect(automaticBaseline("2026-10-18", "2026-10-19", new Set(["2026-10-15"]))).toEqual({ baseStart: "2026-10-13", baseEnd: "2026-10-14" });
   });
   it("normalizes coverage per day so a longer period alone is not improvement", () => {
     const before = [{ student_id: "a", date: "2026-10-04" }];

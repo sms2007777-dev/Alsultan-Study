@@ -8,16 +8,21 @@ export function ratePct(count: number, total: number) {
   return total > 0 ? clampPct((count / total) * 100) : 0;
 }
 
-/** The immediately preceding, non-overlapping interval of equal calendar length. */
-export function automaticBaseline(evalStart: string, evalEnd: string) {
+/** Match execution's school-day count using the immediately preceding school days. */
+export function automaticBaseline(evalStart: string, evalEnd: string, excluded = new Set<string>()) {
   const start = new Date(`${evalStart}T00:00:00Z`);
   const end = new Date(`${evalEnd}T00:00:00Z`);
   if (!Number.isFinite(start.getTime()) || !Number.isFinite(end.getTime()) || end < start) {
     throw new Error("تأكد من تاريخ بداية التنفيذ ونهاية التقييم");
   }
-  const length = Math.round((end.getTime() - start.getTime()) / 86400000) + 1;
+  const isSchoolDay = (d: Date) => d.getUTCDay() <= 4 && !excluded.has(d.toISOString().slice(0, 10));
+  let length = 0;
+  for (const d = new Date(start); d <= end; d.setUTCDate(d.getUTCDate() + 1)) if (isSchoolDay(d)) length++;
   const baseEnd = new Date(start); baseEnd.setUTCDate(baseEnd.getUTCDate() - 1);
-  const baseStart = new Date(start); baseStart.setUTCDate(baseStart.getUTCDate() - length);
+  while (!isSchoolDay(baseEnd)) baseEnd.setUTCDate(baseEnd.getUTCDate() - 1);
+  const baseStart = new Date(baseEnd);
+  let found = 1;
+  while (found < length) { baseStart.setUTCDate(baseStart.getUTCDate() - 1); if (isSchoolDay(baseStart)) found++; }
   return { baseStart: baseStart.toISOString().slice(0, 10), baseEnd: baseEnd.toISOString().slice(0, 10) };
 }
 
