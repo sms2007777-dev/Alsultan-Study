@@ -8,6 +8,28 @@ export function ratePct(count: number, total: number) {
   return total > 0 ? clampPct((count / total) * 100) : 0;
 }
 
+/** The immediately preceding, non-overlapping interval of equal calendar length. */
+export function automaticBaseline(evalStart: string, evalEnd: string) {
+  const start = new Date(`${evalStart}T00:00:00Z`);
+  const end = new Date(`${evalEnd}T00:00:00Z`);
+  if (!Number.isFinite(start.getTime()) || !Number.isFinite(end.getTime()) || end < start) {
+    throw new Error("تأكد من تاريخ بداية التنفيذ ونهاية التقييم");
+  }
+  const length = Math.round((end.getTime() - start.getTime()) / 86400000) + 1;
+  const baseEnd = new Date(start); baseEnd.setUTCDate(baseEnd.getUTCDate() - 1);
+  const baseStart = new Date(start); baseStart.setUTCDate(baseStart.getUTCDate() - length);
+  return { baseStart: baseStart.toISOString().slice(0, 10), baseEnd: baseEnd.toISOString().slice(0, 10) };
+}
+
+/** Daily student coverage, not cumulative reach over unequal observed periods. */
+export function dailyStudentRate(rows: { student_id: string; date: string }[], students: number, days: number) {
+  return ratePct(new Set(rows.map((r) => `${r.student_id}|${r.date}`)).size, students * days);
+}
+
+export function pairComparisonDays<T extends { date: string }>(before: T[], after: T[]) {
+  return Array.from({ length: Math.max(before.length, after.length) }, (_, i) => ({ before: before[i] ?? null, after: after[i] ?? null }));
+}
+
 /**
  * نسبة التحسن بين -100 و+100:
  * - للمؤشرات السلبية (غياب/تأخر/مخالفات): الانخفاض كنسبة من القيمة السابقة، والارتفاع كنسبة من المساحة المتبقية حتى 100.
