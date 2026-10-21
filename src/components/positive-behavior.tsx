@@ -1,5 +1,5 @@
 import { errorReason, notifyError, notifySuccess } from "@/lib/action-feedback";
-import { useMemo, useState } from "react";
+import { lazy, Suspense, useEffect, useMemo, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Paperclip, Pencil, Plus, Sparkles, Trash2, TrendingUp } from "lucide-react";
 import { toast } from "sonner";
@@ -15,7 +15,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { DataTable, Empty, Loading, Module, SearchField, formatDate } from "@/components/shared-ui";
 import { BulkDeleteBar, CancelledBadge, RecordActions, useRecordPolicy } from "@/components/record-actions";
 import { Checkbox } from "@/components/ui/checkbox";
-import { TypesManager } from "@/components/behavior-views";
+const TypesManager = lazy(() => import("@/components/behavior-views").then((module) => ({ default: module.TypesManager })));
 import { getExcuseUrl, uploadExcuseFile } from "@/lib/school-data";
 import {
   countTeacherEntriesForDay, deletePositiveRecord, findDuplicatePositive, getBehaviorTypes, getMotivationSettings,
@@ -54,6 +54,7 @@ export function PositiveModule({ userId, canManage = false, roles = [] }: { user
   const [editReason, setEditReason] = useState("");
   const [showCancelled, setShowCancelled] = useState(false);
   const [selected, setSelected] = useState<string[]>([]);
+  const [page, setPage] = useState(0);
   const [quickOpen, setQuickOpen] = useState(false);
   const [quickSaving, setQuickSaving] = useState(false);
   const [quick, setQuick] = useState({ gradeId: "", classId: "", occurredOn: today(), periodNumber: "" as string, category: "", points: 5, description: "", studentIds: [] as string[] });
@@ -104,6 +105,10 @@ export function PositiveModule({ userId, canManage = false, roles = [] }: { user
       return true;
     });
   }, [records.data, filters, showCancelled]);
+  useEffect(() => { setPage(0); }, [filters, showCancelled]);
+  const pageCount = Math.max(1, Math.ceil(rows.length / 50));
+  const currentPage = Math.min(page, pageCount - 1);
+  const visibleRows = rows.slice(currentPage * 50, (currentPage + 1) * 50);
   const deletableIds = policy.isAdmin ? rows.map((r) => r.id) : [];
 
   const teacherName = (id: string | null) => (teachers.data?.teachers ?? []).find((t) => t.id === id)?.full_name ?? "—";
@@ -272,7 +277,7 @@ export function PositiveModule({ userId, canManage = false, roles = [] }: { user
               }}
               invalidate={[["positive-records"], ["dashboard"], ["boards"], ["student-profile"], ["cancelled-records"]]} />}
             <div className="hidden md:block overflow-x-auto rounded-lg border">
-              <DataTable hideUnder2xl={["الحصة", "مرفق", "الاعتماد"]} headers={[...(deletableIds.length > 0 ? ["تحديد"] : []), "التاريخ", "الطالب", "الفصل", "السلوك", "الحصة", "النقاط", "المسجِّل", "مرفق", "الاعتماد", "إجراءات"]} rows={rows.map((r) => [
+              <DataTable hideUnder2xl={["الحصة", "مرفق", "الاعتماد"]} headers={[...(deletableIds.length > 0 ? ["تحديد"] : []), "التاريخ", "الطالب", "الفصل", "السلوك", "الحصة", "النقاط", "المسجِّل", "مرفق", "الاعتماد", "إجراءات"]} rows={visibleRows.map((r) => [
                 ...(deletableIds.length > 0 ? [<Checkbox key="s" aria-label="تحديد السجل" checked={selected.includes(r.id)}
                   onCheckedChange={(v) => setSelected((prev) => (v ? [...new Set([...prev, r.id])] : prev.filter((id) => id !== r.id)))} />] : []),
                 formatDate(r.occurred_on), r.students?.full_name ?? "طالب",
@@ -291,7 +296,7 @@ export function PositiveModule({ userId, canManage = false, roles = [] }: { user
               ])} />
             </div>
             <div className="md:hidden space-y-3 max-w-full">
-              {rows.map((r) => {
+              {visibleRows.map((r) => {
                 const student = r.students;
                 const clsLabel = student?.classes ? `${student.classes.grades?.name ?? ""} / ${student.classes.name}` : "—";
                 return <div key={r.id} className="rounded-lg border bg-card p-4 shadow-sm max-w-full overflow-hidden">
@@ -324,13 +329,21 @@ export function PositiveModule({ userId, canManage = false, roles = [] }: { user
                 </div>;
               })}
             </div>
+            <div className="flex flex-wrap items-center justify-between gap-3" aria-label="صفحات السجلات">
+              <p className="text-sm text-muted-foreground">{currentPage * 50 + 1}–{Math.min((currentPage + 1) * 50, rows.length)} من {rows.length} سجل</p>
+              <div className="flex items-center gap-3">
+                <Button variant="outline" size="sm" disabled={currentPage === 0} onClick={() => setPage(currentPage - 1)}>السابق</Button>
+                <span className="text-sm tabular-nums">{currentPage + 1} / {pageCount}</span>
+                <Button variant="outline" size="sm" disabled={currentPage + 1 >= pageCount} onClick={() => setPage(currentPage + 1)}>التالي</Button>
+              </div>
+            </div>
           </>}
       </TabsContent>
 
       <TabsContent value="students"><StudentLeaders records={activeRecords} /></TabsContent>
       <TabsContent value="classes"><ClassLeaders records={activeRecords} /></TabsContent>
       <TabsContent value="teachers"><TeacherLeaders records={activeRecords} nameOf={teacherName} /></TabsContent>
-      <TabsContent value="types"><TypesManager kind="positive" schoolId={context.data?.school?.id} canManage /></TabsContent>
+      <TabsContent value="types"><Suspense fallback={<Loading />}><TypesManager kind="positive" schoolId={context.data?.school?.id} canManage /></Suspense></TabsContent>
       {canManage && <TabsContent value="settings">
         <MotivationSettings schoolId={context.data?.school?.id} userId={userId}
           current={settings.data} onSaved={() => { qc.invalidateQueries({ queryKey: ["motivation-settings"] }); qc.invalidateQueries({ queryKey: ["teacher-ranking"] }); }} />
