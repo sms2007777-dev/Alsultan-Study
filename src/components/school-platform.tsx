@@ -1,5 +1,6 @@
 import { notifySuccess } from "@/lib/action-feedback";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { lazy, Suspense, useEffect, useMemo, useRef, useState } from "react";
+import { coalesceRefresh } from "@/lib/coalesce-refresh";
 import { useNavigate } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -25,40 +26,47 @@ import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sh
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { getCurrentProfile, getDashboardData, getStudentsForClass, getGuardianCommunications, getAuditLogs, getCaseActions, updateCaseStatus, saveSchoolSettings, uploadSchoolLogo, removeSchoolLogo, getSchoolLogoUrl, uploadOccasionImage, removeOccasionImage, importStudents, saveAttendance, saveLateness, addViolation, addPositive, addCase, severityLabels, roleLabels, type AttendanceStatus, type Severity, type CaseStatus } from "@/lib/school-data";
+import { getCurrentProfile, getSchoolShellData, getDashboardData, getStudentsForClass, getGuardianCommunications, getAuditLogs, getCaseActions, updateCaseStatus, saveSchoolSettings, uploadSchoolLogo, removeSchoolLogo, getSchoolLogoUrl, uploadOccasionImage, removeOccasionImage, importStudents, saveAttendance, saveLateness, addViolation, addPositive, addCase, severityLabels, roleLabels, type AttendanceStatus, type Severity, type CaseStatus } from "@/lib/school-data";
 import { updateMyAccount, changeMyPassword } from "@/lib/admin.functions";
 import { getBadgeData } from "@/lib/badges-data";
-import { StudentsView, TeachersView, ClassesView, StaffView } from "@/components/people-views";
-import { ViolationsView, BoardsView, BehaviorRulesView, ViceInboxView, ViolationCountsBoard } from "@/components/behavior-views";
-import { SchoolStarsBoard } from "@/components/school-stars";
-import { CancelledRecordsView } from "@/components/cancelled-records";
-import { PositiveModule } from "@/components/positive-behavior";
-import { TeacherWorkspace } from "@/components/teacher-workspace";
-import { MotivationBoardView } from "@/components/motivation-board";
-import { BadgesView } from "@/components/badges-view";
-import { TeacherActivityView } from "@/components/teacher-activity-view";
+const StudentsView = lazy(() => import("@/components/people-views").then((module) => ({ default: module.StudentsView })));
+const TeachersView = lazy(() => import("@/components/people-views").then((module) => ({ default: module.TeachersView })));
+const ClassesView = lazy(() => import("@/components/people-views").then((module) => ({ default: module.ClassesView })));
+const StaffView = lazy(() => import("@/components/people-views").then((module) => ({ default: module.StaffView })));
+const ViolationsView = lazy(() => import("@/components/behavior-views").then((module) => ({ default: module.ViolationsView })));
+const BoardsView = lazy(() => import("@/components/behavior-views").then((module) => ({ default: module.BoardsView })));
+const BehaviorRulesView = lazy(() => import("@/components/behavior-views").then((module) => ({ default: module.BehaviorRulesView })));
+const ViceInboxView = lazy(() => import("@/components/behavior-views").then((module) => ({ default: module.ViceInboxView })));
+const ViolationCountsBoard = lazy(() => import("@/components/behavior-views").then((module) => ({ default: module.ViolationCountsBoard })));
+const SchoolStarsBoard = lazy(() => import("@/components/school-stars").then((module) => ({ default: module.SchoolStarsBoard })));
+const CancelledRecordsView = lazy(() => import("@/components/cancelled-records").then((module) => ({ default: module.CancelledRecordsView })));
+const PositiveModule = lazy(() => import("@/components/positive-behavior").then((module) => ({ default: module.PositiveModule })));
+const TeacherWorkspace = lazy(() => import("@/components/teacher-workspace").then((module) => ({ default: module.TeacherWorkspace })));
+const MotivationBoardView = lazy(() => import("@/components/motivation-board").then((module) => ({ default: module.MotivationBoardView })));
+const BadgesView = lazy(() => import("@/components/badges-view").then((module) => ({ default: module.BadgesView })));
+const TeacherActivityView = lazy(() => import("@/components/teacher-activity-view").then((module) => ({ default: module.TeacherActivityView })));
 import { getTeacherActivityData } from "@/lib/teacher-activity";
-import { LeaderboardView } from "@/components/leaderboard-view";
-import { DetailedReportsView } from "@/components/reports-view";
-import { MyReportsView } from "@/components/my-reports";
-import { ParticipationView } from "@/components/participation-view";
-import { ExamsView } from "@/components/exams-view";
-import { RandomWheelView } from "@/components/random-wheel";
-import { FollowUpRecordsView } from "@/components/follow-up-records";
-import { InitiativesView } from "@/components/initiatives-view";
-import { TanafasView } from "@/components/tanafas-view";
-import { AlertsView } from "@/components/alerts-view";
+const LeaderboardView = lazy(() => import("@/components/leaderboard-view").then((module) => ({ default: module.LeaderboardView })));
+const DetailedReportsView = lazy(() => import("@/components/reports-view").then((module) => ({ default: module.DetailedReportsView })));
+const MyReportsView = lazy(() => import("@/components/my-reports").then((module) => ({ default: module.MyReportsView })));
+const ParticipationView = lazy(() => import("@/components/participation-view").then((module) => ({ default: module.ParticipationView })));
+const ExamsView = lazy(() => import("@/components/exams-view").then((module) => ({ default: module.ExamsView })));
+const RandomWheelView = lazy(() => import("@/components/random-wheel").then((module) => ({ default: module.RandomWheelView })));
+const FollowUpRecordsView = lazy(() => import("@/components/follow-up-records").then((module) => ({ default: module.FollowUpRecordsView })));
+const InitiativesView = lazy(() => import("@/components/initiatives-view").then((module) => ({ default: module.InitiativesView })));
+const TanafasView = lazy(() => import("@/components/tanafas-view").then((module) => ({ default: module.TanafasView })));
+const AlertsView = lazy(() => import("@/components/alerts-view").then((module) => ({ default: module.AlertsView })));
 import { NotificationBody } from "@/components/notification-body";
 import { CalendarNowBadge, SchoolCalendarManager } from "@/components/school-calendar";
 import { DisciplineView, DisciplineSummaryCard } from "@/components/discipline-view";
 import { LetterheadSettings } from "@/components/letterhead-settings";
-import { CommunicationsView } from "@/components/communications-view";
+const CommunicationsView = lazy(() => import("@/components/communications-view").then((module) => ({ default: module.CommunicationsView })));
 
-import { StudentProfileView } from "@/components/student-profile";
+const StudentProfileView = lazy(() => import("@/components/student-profile").then((module) => ({ default: module.StudentProfileView })));
 import { AdminLiveTable, StudentFileDialog, useStudentFileDialog } from "@/components/admin-student-file";
-import { ReferralsView } from "@/components/referrals-view";
-import { AttendanceModule } from "@/components/attendance-views";
-import { PermitsView } from "@/components/permits-view";
+const ReferralsView = lazy(() => import("@/components/referrals-view").then((module) => ({ default: module.ReferralsView })));
+const AttendanceModule = lazy(() => import("@/components/attendance-views").then((module) => ({ default: module.AttendanceModule })));
+const PermitsView = lazy(() => import("@/components/permits-view").then((module) => ({ default: module.PermitsView })));
 import { applyPrimaryColor, colorPresets, fontOptions, fontScales, useAppearance } from "@/lib/appearance";
 import { primaryRole, getStaffList, getSidebarCounts, routeCase, acknowledgeCase, getMyNotifications, markNotificationRead, markAllNotificationsRead, getBehaviorTypes, getMyTanafasAccess, getViolationRecords } from "@/lib/people-data";
 import { logicalFullDayAbsences, logicalPeriodAbsences } from "@/lib/attendance-analytics";
@@ -130,9 +138,10 @@ export function SchoolPlatform() {
   const [dialog, setDialog] = useState<"attendance" | "late" | "violation" | "positive" | "case" | null>(null);
   const profileQuery = useQuery({ queryKey: ["profile"], queryFn: getCurrentProfile });
   // تحديث تلقائي لكل سجلات نقاط الانضباط (مخالفات، غيابات، تأخر، سلوك إيجابي) في لوحة القيادة
-  const dashboard = useQuery({ queryKey: ["dashboard"], queryFn: getDashboardData, refetchInterval: 60_000, refetchOnWindowFocus: true });
-  const students = useQuery({ queryKey: ["students"], queryFn: () => getStudentsForClass() });
-  const occasionImage = useQuery({ queryKey: ["occasion-image", dashboard.data?.school?.occasion_image_path], queryFn: () => getSchoolLogoUrl(dashboard.data?.school?.occasion_image_path), enabled: Boolean(dashboard.data?.school?.occasion_enabled && dashboard.data?.school?.occasion_image_path) });
+  const dashboard = useQuery({ queryKey: ["dashboard"], queryFn: getDashboardData, enabled: Boolean(profileQuery.data) && section === "dashboard", refetchInterval: section === "dashboard" ? 60_000 : false, refetchOnWindowFocus: true });
+  const shell = useQuery({ queryKey: ["school-shell"], queryFn: getSchoolShellData, enabled: Boolean(profileQuery.data) });
+  const students = useQuery({ queryKey: ["students"], queryFn: () => getStudentsForClass(), enabled: Boolean(dialog) });
+  const occasionImage = useQuery({ queryKey: ["occasion-image", shell.data?.school?.occasion_image_path], queryFn: () => getSchoolLogoUrl(shell.data?.school?.occasion_image_path), enabled: Boolean(shell.data?.school?.occasion_enabled && shell.data?.school?.occasion_image_path) });
 
   useEffect(() => { document.documentElement.classList.toggle("dark", dark); }, [dark]);
   // حفظ القسم المفتوح في الرابط، ودعم زر الرجوع في المتصفح
@@ -148,19 +157,19 @@ export function SchoolPlatform() {
     return () => window.removeEventListener("popstate", onPop);
   }, []);
   useEffect(() => {
-    const refresh = () => {
-      for (const key of [["dashboard"], ["referrals"], ["notifications"], ["my-notifications"], ["school-alerts"], ["discipline-source"], ["boards"], ["motivation-board"], ["badges-data"], ["dashboard-badges"], ["reports-data"], ["directorate"], ["attendance-records"], ["lateness-records"], ["positive-records"], ["violation-records"], ["permits"], ["student-profile"], ["student-list"], ["cancelled-records"], ["my-records"], ["participation-records"], ["participation-today"], ["participation-day"], ["exam-entry"], ["exam-records"], ["school-stars"], ["public-stars"], ["tanafas"]]) {
-        queryClient.invalidateQueries({ queryKey: key });
+    const refresh = coalesceRefresh(() => {
+      for (const key of [["dashboard"], ["school-shell"], ["teacher-activity"], ["sidebar-counts"], ["referrals"], ["notifications"], ["my-notifications"], ["school-alerts"], ["discipline-source"], ["boards"], ["motivation-board"], ["badges-data"], ["dashboard-badges"], ["reports-data"], ["directorate"], ["attendance-records"], ["lateness-records"], ["positive-records"], ["violation-records"], ["permits"], ["student-profile"], ["student-list"], ["cancelled-records"], ["my-records"], ["participation-records"], ["participation-today"], ["participation-day"], ["exam-entry"], ["exam-records"], ["school-stars"], ["public-stars"], ["tanafas"]]) {
+        queryClient.invalidateQueries({ queryKey: key }, { cancelRefetch: false });
       }
-    };
-    const tables = ["tanafas_achievements", "class_participation", "exams", "exam_scores", "notifications", "cases", "case_actions", "attendance", "lateness", "positive_behaviors", "behavior_violations", "student_permits", "students"];
+    });
+    const tables = ["tanafas_achievements", "class_participation", "exams", "exam_scores", "notifications", "cases", "case_actions", "attendance", "lateness", "positive_behaviors", "behavior_violations", "student_permits", "students", "schools"];
     let channel = supabase.channel("school-live");
     for (const table of tables) channel = channel.on("postgres_changes", { event: "*", schema: "public", table }, refresh);
     channel.subscribe();
-    return () => { supabase.removeChannel(channel); };
+    return () => { refresh.cancel(); supabase.removeChannel(channel); };
   }, [queryClient]);
 
-  const data = dashboard.data;
+  const data = shell.data;
   const profile = profileQuery.data?.profile;
   const roles = profileQuery.data?.roles ?? [];
   const role = primaryRole(roles);
@@ -186,7 +195,7 @@ export function SchoolPlatform() {
   const today = new Date().toISOString().slice(0,10);
   // «تنافس» للمعلم مقصور على من لديه إسناد في الصف الثالث أو السادس
   const teacherOnly = roles.includes("teacher") && !roles.some((r) => ["main_admin","principal","vice_principal","counselor","administrative_staff","activity_leader"].includes(r));
-  const tanafasAccessQuery = useQuery({ queryKey: ["tanafas-access", profile?.id], queryFn: () => getMyTanafasAccess(profile!.id), enabled: Boolean(profile?.id && teacherOnly) });
+  const tanafasAccessQuery = useQuery({ queryKey: ["tanafas-access", profile?.id], queryFn: () => profile?.id ? getMyTanafasAccess(profile.id) : Promise.resolve(false), enabled: Boolean(profile?.id && teacherOnly) });
   const canTanafas = !teacherOnly || tanafasAccessQuery.data === true;
 
   const title = navigation.find((item) => item.id === section)?.label ?? "نظرة عامة";
@@ -252,8 +261,8 @@ export function SchoolPlatform() {
         </DialogContent>
       </Dialog>}
       <main className="mx-auto max-w-[1500px] p-4 pb-10 md:p-8">
-        {dashboard.isLoading ? <Loading /> : dashboard.error ? <Empty title="تعذر تحميل البيانات" subtitle="تحقق من الاتصال ثم حاول مجددًا." /> : <>
-          {section === "dashboard" && <Dashboard data={data} onAction={setDialog} navigate={openSection} {...(profile?.id ? { userId: profile.id } : {})} {...(role ? { role } : {})} />}
+        {profileQuery.isLoading || shell.isLoading ? <Loading /> : profileQuery.error || shell.error ? <Empty title="تعذر تحميل البيانات" subtitle="تحقق من الاتصال ثم حاول مجددًا." /> : <Suspense fallback={<Loading />}>
+          {section === "dashboard" && (dashboard.isLoading ? <Loading /> : dashboard.error ? <Empty title="تعذر تحميل البيانات" subtitle="تحقق من الاتصال ثم حاول مجددًا." /> : <Dashboard data={dashboard.data} onAction={setDialog} navigate={openSection} {...(profile?.id ? { userId: profile.id } : {})} {...(role ? { role } : {})} />)}
           {section === "alerts" && <AlertsView userId={profile?.id} />}
           {section === "attendance" && <AttendanceModule {...(profile?.id ? { userId: profile.id } : {})} {...(role ? { role } : {})} />}
           {section === "teacher" && <TeacherWorkspace userId={profile?.id} />}
@@ -285,10 +294,10 @@ export function SchoolPlatform() {
 
           {section === "student-file" && <StudentProfileView />}
           {section === "rules" && <BehaviorRulesView canManage={roles.includes("main_admin")} />}
-          {section === "settings" && <SettingsView school={data?.school} canManageTheme={roles.includes("main_admin")} canManageCalendar={roles.some((r)=>["main_admin","principal","vice_principal"].includes(r))} onSaved={()=>queryClient.invalidateQueries({queryKey:["dashboard"]})} />}
+          {section === "settings" && <SettingsView school={data?.school} canManageTheme={roles.includes("main_admin")} canManageCalendar={roles.some((r)=>["main_admin","principal","vice_principal"].includes(r))} onSaved={()=>{ queryClient.invalidateQueries({queryKey:["school-shell"]}); queryClient.invalidateQueries({queryKey:["dashboard"]}); }} />}
           {section === "cancelled" && <CancelledRecordsView userId={profile?.id} canManage={roles.includes("main_admin")} />}
           {section === "audit" && <AuditView />}
-        </>}
+        </Suspense>}
       </main>
       <footer className="border-t border-border/60 bg-card/35 py-5 text-center text-sm text-muted-foreground">
         {data?.school?.principal_name && <p className="font-semibold text-foreground">مدير المنصة / {data.school.principal_name}</p>}
@@ -526,7 +535,7 @@ function ActionDialog({ kind, setKind, students, classes, userId, onSaved }: { k
   const filteredViolationTypes = useMemo(()=>violationTypes.filter((t)=>(t.violation_degree??1)===violationDegree),[violationTypes,violationDegree]);
   const labels={attendance:"تسجيل الحضور",late:"تسجيل التأخر",violation:"إضافة مخالفة",positive:"إضافة سلوك إيجابي",case:"فتح إحالة"};
   // قاعدة الإجراءات قبل التحويل للوكيل: الدرجة الأولى ثلاثة إجراءات، الدرجة الثانية إجراءان
-  const priorViolations=useQuery({queryKey:["violation-records"],queryFn:getViolationRecords});
+  const priorViolations=useQuery({queryKey:["violation-records"],queryFn:getViolationRecords,enabled:kind==="violation"});
   const requiredActions=violationDegree===1?3:violationDegree===2?2:0;
   const actionNumber=(priorViolations.data??[]).filter((r)=>r.student_id===studentId&&!r.is_cancelled&&(r.violation_degree??1)===violationDegree&&r.reported_by===userId).length+1;
   const canSendToVice=requiredActions===0||actionNumber>=requiredActions;

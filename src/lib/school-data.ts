@@ -59,6 +59,16 @@ export async function resolveCurrentUserId(fallback?: string | undefined) {
   return data.user?.id ?? null;
 }
 
+/** بيانات إطار المنصة فقط؛ لا تحمل سجل المدرسة عند فتح قسم مستقل. */
+export async function getSchoolShellData() {
+  const [school, classes] = await Promise.all([
+    supabase.from("schools").select("*").limit(1).single(),
+    supabase.from("classes").select("id,name,grade_id,grades(name)").order("name"),
+  ]);
+  if (school.error || classes.error) throw school.error ?? classes.error;
+  return { school: school.data, classes: sortGradeNames(classes.data ?? [], (c) => c.grades?.name) };
+}
+
 export async function getDashboardData() {
   const today = new Date().toISOString().slice(0, 10);
   const attendanceQuery = fetchAllRows((from, to) => supabase.from("attendance").select("id,status,student_id,class_id,attendance_date,recorded_by,absence_type,period_number").eq("is_cancelled", false).range(from, to));
