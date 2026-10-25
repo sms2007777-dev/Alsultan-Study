@@ -2,6 +2,7 @@
 export type Better = "up" | "down";
 
 export function initiativeMetricKeys(domain: string, includeViolations = true): string[] {
+  if (domain === "teacher_impact") return ["teacherEntries", "teacherCoverage", "studentReach"];
   if (domain === "positive") return ["positive"];
   if (domain === "tanafas") return ["tanafas"];
   if (domain === "discipline") return includeViolations ? ["absence", "late", "violations"] : ["absence", "late"];

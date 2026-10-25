@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { automaticBaseline, dailyStudentRate, improvementPct, pairComparisonDays, violationSummary, violationRecordImprovement, initiativeMetricKeys } from "./initiative-metrics";
 
 describe("automatic initiative comparison", () => {
+  it("keeps teacher impact independent", () => { expect(initiativeMetricKeys("teacher_impact")).toEqual(["teacherEntries", "teacherCoverage", "studentReach"]); });
   it("limits positive initiatives to positive behavior only", () => {
     expect(initiativeMetricKeys("positive")).toEqual(["positive"]);
   });
