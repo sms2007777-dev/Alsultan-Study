@@ -33,6 +33,7 @@ export async function loadImpactEvents(from: string, to: string, students: Set<s
       const extra = kind === "actions" ? "cases!inner(student_id)" : ["observations", "followUps"].includes(kind) ? "class_id" : "student_id";
       let q = db.from(table).select(`${actor},${date},${extra}`).gte(date, timestamp ? `${from}T00:00:00+03:00` : from).lte(date, timestamp ? `${to}T23:59:59.999+03:00` : to);
       if (cancel === "status") q = q.neq("status", "revoked"); else if (cancel) q = q.eq(cancel, false);
+      if (kind === "actions") q = q.neq("action_type", "created");
       return q.range(a, b);
     });
     if (result.error) throw result.error;
