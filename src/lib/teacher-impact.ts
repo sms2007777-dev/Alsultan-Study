@@ -12,7 +12,7 @@ export function summarizeImpact(events: ImpactEvent[], dates: string[], teachers
 export type ImpactSummary = ReturnType<typeof summarizeImpact>;
 export async function loadImpactEvents(from: string, to: string, students: Set<string>, classIds: string[]) {
   const db = supabase as any;
-  const sources = [
+  const sources: [string, string, string, string, string][] = [
     ["attendance", "recorded_by", "attendance_date", "attendance", "is_cancelled"],
     ["lateness", "recorded_by", "late_date", "lateness", "is_cancelled"],
     ["positive_behaviors", "awarded_by", "occurred_on", "positive", "is_cancelled"],

@@ -7,7 +7,7 @@ export type InitiativeReportMetric = { dBefore?: number; dAfter?: number; record
 export type InitiativeReportDay = { date: string; wd: number; absenceCount: number; absence: number; positive: number; late?: number; tanafas?: number; teacherEntries?: number };
 export type InitiativeReportInput = {
   title: string; domain: string; scope: string; description: string | null; evalStart: string;
-  results: { impact?: { before: ImpactSummary; after: ImpactSummary; teachers: number }; violationsIncluded?: boolean; violationMode?: string; violationExcluded?: string[]; violationDaysBefore?: { date: string; count: number; excluded: boolean }[]; violationDaysAfter?: { date: string; count: number; excluded: boolean }[]; rows: InitiativeReportMetric[]; students: number; baseStart: string; baseEnd: string; evalEnd: string; dBefore: number; dAfter: number; daysBefore: InitiativeReportDay[]; daysAfter: InitiativeReportDay[]; excluded: string[] };
+  results: { impact?: { before: ImpactSummary; after: ImpactSummary; teachers: number } | undefined; violationsIncluded?: boolean; violationMode?: string; violationExcluded?: string[]; violationDaysBefore?: { date: string; count: number; excluded: boolean }[]; violationDaysAfter?: { date: string; count: number; excluded: boolean }[]; rows: InitiativeReportMetric[]; students: number; baseStart: string; baseEnd: string; evalEnd: string; dBefore: number; dAfter: number; daysBefore: InitiativeReportDay[]; daysAfter: InitiativeReportDay[]; excluded: string[] };
   focusKeys: string[]; analysis: string[]; letterhead: Letterhead; detailed: boolean;
   goal: { target: number; achieved: number; pct: number; met: boolean; main: { label: string } } | null;
 };
