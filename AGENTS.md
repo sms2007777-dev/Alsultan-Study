@@ -24,3 +24,4 @@
 - Reuse fresh React Query data and coalesce realtime refresh bursts without cancelling in-flight reads; clear cached data on identity changes to preserve account isolation.
 
 - Keep teacher-impact initiative calculations separate from student behavior domains and aggregate actual teacher-owned records and case actions on all eligible school days, so missing absence records cannot hide teacher activity.
+- Derive Tanafas outcome execution from actual achievements (every class student × every active indicator) and store only teacher reinforcement overrides per teacher/class/outcome, so the screen and print never drift.
