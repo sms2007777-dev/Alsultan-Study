@@ -14,6 +14,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { DataTable, Empty, Loading, Module, SearchField, exportSheet, formatDate } from "@/components/shared-ui";
 import { confirmAction } from "@/components/ui/confirm-dialog";
 import { runAction } from "@/lib/action-feedback";
+import { OutcomeTrackingTab } from "@/components/outcome-tracking-tab";
 import { downloadOfficialReport, printOfficialReport } from "@/lib/official-pdf";
 import {
   awardIndicator, awardOutcome, computeTanafas, conditionLabels, deleteCatalogRow, earnedBadges, getTanafasData, levelFor,
@@ -52,6 +53,7 @@ export function TanafasView({ userId, roles }: { userId: string | undefined; rol
         <TabsTrigger value="heroes">🏆 أبطال تنافس</TabsTrigger>
         <TabsTrigger value="classes">🏫 تنافس الفصول</TabsTrigger>
         <TabsTrigger value="student">🎓 لوحة الطالب</TabsTrigger>
+        {canRecord && <TabsTrigger value="tracking">📋 تتبع نواتج التعلم</TabsTrigger>}
         {!isStudent && <TabsTrigger value="analysis">📊 تحليل تنافس</TabsTrigger>}
         {!isStudent && <TabsTrigger value="reports">🖨 التقارير</TabsTrigger>}
         {canManage && <TabsTrigger value="manage">⚙ إدارة المحتوى</TabsTrigger>}
@@ -60,6 +62,7 @@ export function TanafasView({ userId, roles }: { userId: string | undefined; rol
       <TabsContent value="heroes"><HeroesTab data={data} computed={computed} /></TabsContent>
       <TabsContent value="classes"><ClassesTab data={data} computed={computed} /></TabsContent>
       <TabsContent value="student"><StudentTab data={data} computed={computed} /></TabsContent>
+      {canRecord && <TabsContent value="tracking"><OutcomeTrackingTab data={data} userId={userId} canManage={canManage} /></TabsContent>}
       {!isStudent && <TabsContent value="analysis"><AnalysisTab computed={computed} /></TabsContent>}
       {!isStudent && <TabsContent value="reports"><ReportsTab data={data} computed={computed} canManage={canManage} /></TabsContent>}
       {canManage && <TabsContent value="manage"><ManageTab data={data} userId={userId} /></TabsContent>}

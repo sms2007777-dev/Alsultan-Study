@@ -2936,6 +2936,57 @@ export type Database = {
           },
         ]
       }
+      tanafas_outcome_tracking: {
+        Row: {
+          class_id: string
+          created_at: string
+          id: string
+          needs_reinforcement: boolean | null
+          outcome_id: string
+          reinforcement_done: boolean
+          teacher_id: string
+          updated_at: string
+          updated_by: string | null
+        }
+        Insert: {
+          class_id: string
+          created_at?: string
+          id?: string
+          needs_reinforcement?: boolean | null
+          outcome_id: string
+          reinforcement_done?: boolean
+          teacher_id: string
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Update: {
+          class_id?: string
+          created_at?: string
+          id?: string
+          needs_reinforcement?: boolean | null
+          outcome_id?: string
+          reinforcement_done?: boolean
+          teacher_id?: string
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "tanafas_outcome_tracking_class_id_fkey"
+            columns: ["class_id"]
+            isOneToOne: false
+            referencedRelation: "classes"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "tanafas_outcome_tracking_outcome_id_fkey"
+            columns: ["outcome_id"]
+            isOneToOne: false
+            referencedRelation: "tanafas_outcomes"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       tanafas_outcomes: {
         Row: {
           created_at: string
