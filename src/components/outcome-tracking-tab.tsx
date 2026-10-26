@@ -58,7 +58,7 @@ export function OutcomeTrackingTab({ data, userId, canManage }: { data: TanafasD
 
   const save = async (outcomeId: string, patch: Partial<TrackingOverride>) => {
     const current = (overridesQuery.data ?? []).find((o) => o.outcome_id === outcomeId);
-    await runAction(async () => {
+    await runAction({ key: `outcome-track-${outcomeId}`, success: "تم الحفظ" }, async () => {
       const { error } = await supabase.from("tanafas_outcome_tracking").upsert({
         teacher_id: teacherId, class_id: classId, outcome_id: outcomeId, updated_by: userId ?? null,
         needs_reinforcement: patch.needs_reinforcement !== undefined ? patch.needs_reinforcement : current?.needs_reinforcement ?? null,
@@ -66,7 +66,7 @@ export function OutcomeTrackingTab({ data, userId, canManage }: { data: TanafasD
       }, { onConflict: "teacher_id,class_id,outcome_id" });
       if (error) throw error;
       await qc.invalidateQueries({ queryKey: ["tanafas-outcome-tracking", teacherId, classId] });
-    }, { success: "تم الحفظ" });
+    });
   };
 
   const teacherName = teachers.find(([id]) => id === teacherId)?.[1] ?? "";
