@@ -79,4 +79,24 @@ describe("initiative report printing", () => {
     expect(html).toContain("لا توجد أيام محتسبة للمخالفات في هذه الفترة");
     expect(html).not.toContain("2026-10-12");
   });
+
+  it("stamps no automatic date of the day into the printed report", () => {
+    const html = buildInitiativeReport({
+      ...base,
+      evalStart: "2024-03-03",
+      results: {
+        ...results,
+        baseStart: "2024-02-25", baseEnd: "2024-02-29", evalEnd: "2024-03-07",
+        daysBefore: [{ date: "2024-02-25", wd: 0, absenceCount: 2, absence: 10, positive: 0, late: 1 }],
+        daysAfter: [{ date: "2024-03-03", wd: 0, absenceCount: 1, absence: 5, positive: 0, late: 0 }],
+        excluded: [], violationDaysAfter: [], violationDaysBefore: [], violationExcluded: [],
+      },
+    });
+    const now = new Date();
+    const iso = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
+    expect(html).not.toContain(iso);
+    expect(html).not.toContain(new Intl.DateTimeFormat("ar-SA", { dateStyle: "long" }).format(now));
+    expect(html).not.toContain(new Intl.DateTimeFormat("en-GB").format(now));
+    expect(html).not.toContain(new Intl.DateTimeFormat("en-US").format(now));
+  });
 });
