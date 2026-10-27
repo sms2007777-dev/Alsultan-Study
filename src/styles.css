@@ -412,6 +412,10 @@ main :where(button.rounded-md, button.rounded-lg):hover {
 @media print {
   @page { size: A4 landscape; margin: 10mm; }
 
+  body, body * {
+    font-family: var(--app-font-family, "Tajawal", sans-serif) !important;
+  }
+
   html {
     direction: rtl !important;
     font-size: 10pt !important;
