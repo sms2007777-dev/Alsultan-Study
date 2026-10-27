@@ -65,6 +65,12 @@ describe("initiative report printing", () => {
     expect(html).toContain("2026-10-15");
   });
 
+  it("prints no report issue date", () => {
+    const html = buildInitiativeReport({ ...base, results });
+    expect(html).not.toContain("تاريخ إصدار التقرير");
+    expect(html).not.toContain("<footer>");
+  });
+
   it("prints an empty violations table when every day is excluded", () => {
     const html = buildInitiativeReport({
       ...base,
