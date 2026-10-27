@@ -1,5 +1,6 @@
 import type { jsPDF } from "jspdf";
 import { loadLetterheadForReports } from "@/lib/letterhead";
+import { getPdfPrintFontSources } from "@/lib/print-font";
 
 export type OfficialReportOptions = {
   title: string;
@@ -13,18 +14,32 @@ export type OfficialReportOptions = {
   orientation?: "portrait" | "landscape";
 };
 
-let fontLoaded: string | null = null;
+const fontCache = new Map<string, Promise<string>>();
 
-export async function loadArabicFont(doc: jsPDF) {
-  if (!fontLoaded) {
-    const bytes = new Uint8Array(await (await fetch("/fonts/NotoNaskhArabic-Regular.ttf")).arrayBuffer());
+function fontBytes(url: string) {
+  const cached = fontCache.get(url);
+  if (cached) return cached;
+  const pending = (async () => {
+    const response = await fetch(url);
+    if (!response.ok) throw new Error("تعذر تحميل خط الطباعة؛ حاول مرة أخرى");
+    const bytes = new Uint8Array(await response.arrayBuffer());
     let binary = "";
     bytes.forEach((b) => { binary += String.fromCharCode(b); });
-    fontLoaded = btoa(binary);
-  }
-  doc.addFileToVFS("ArabicPdf.ttf", fontLoaded);
-  doc.addFont("ArabicPdf.ttf", "Tajawal", "normal");
-  doc.addFont("ArabicPdf.ttf", "Tajawal", "bold");
+    return btoa(binary);
+  })();
+  fontCache.set(url, pending);
+  pending.catch(() => fontCache.delete(url));
+  return pending;
+}
+
+export async function loadArabicFont(doc: jsPDF) {
+  const source = await getPdfPrintFontSources();
+  const [regular, bold] = await Promise.all([fontBytes(source.regular), fontBytes(source.bold)]);
+  // Preserve the shared PDF alias used by all tables; its actual bytes follow the selected font.
+  doc.addFileToVFS("ArabicPdf-Regular.ttf", regular);
+  doc.addFileToVFS("ArabicPdf-Bold.ttf", bold);
+  doc.addFont("ArabicPdf-Regular.ttf", "Tajawal", "normal");
+  doc.addFont("ArabicPdf-Bold.ttf", "Tajawal", "bold");
   doc.setFont("Tajawal");
 }
 

@@ -1,5 +1,6 @@
 import type { ExamAnalysisResult } from "@/lib/exam-analysis.functions";
 import { getLetterhead } from "@/lib/letterhead";
+import { printFontHead } from "@/lib/print-font";
 
 type ExamInfo = { title: string; subjectName: string; gradeName: string; className: string; date: string; maxScore: number; count: number };
 
@@ -38,7 +39,7 @@ td.name{font-weight:700;white-space:nowrap}td.txt{text-align:right}tr{break-insi
 .muted{color:#6b7280}.sign{display:flex;justify-content:space-between;margin-top:28px;font-weight:700}
 .sign div{text-align:center;min-width:180px}.sign span{display:block;margin-top:26px;border-top:1px dotted #6b7280;padding-top:3px;font-weight:400}
 .foot{margin-top:12px;font-size:10.5px;color:#6b7280;text-align:center}
-</style></head><body>
+</style>${printFontHead()}</head><body>
 <div class="head"><div class="r">المملكة العربية السعودية<br>وزارة التعليم<br>${esc(head.educationDirectorate || "الإدارة العامة للتعليم بالمنطقة الشرقية")}<br>${esc(head.schoolName)}</div>
 <div>${head.ministryLogoUrl ? `<img src="${esc(head.ministryLogoUrl)}" alt="">` : ""}</div>
 <div class="l">التاريخ: ${esc(new Date().toLocaleDateString("ar-SA"))}<br>المادة: ${esc(exam.subjectName)}</div></div>
@@ -52,6 +53,6 @@ ${result.needsSupport.length ? "" : `<div class="box ok">لا يوجد طلاب 
 <div class="box"><h2>التدخلات العامة المقترحة للفصل</h2>${list(result.generalInterventions)}</div>
 <div class="sign"><div>معلم المادة<span>الاسم والتوقيع</span></div><div>وكيل المدرسة<span>${esc(head.vicePrincipalName) || "الاسم والتوقيع"}</span></div><div>مدير المدرسة<span>${esc(head.principalName) || "الاسم والتوقيع"}</span></div></div>
 <p class="foot">تحليل استرشادي يساعد في بناء الخطة العلاجية، والقرار النهائي للمعلم.</p>
-<script>window.onload=()=>setTimeout(()=>window.print(),500)</script></body></html>`;
+<script>window.onload=()=>document.fonts.ready.then(()=>window.print())</script></body></html>`;
   win.document.open(); win.document.write(html); win.document.close();
 }

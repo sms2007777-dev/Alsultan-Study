@@ -1,4 +1,5 @@
 import { notifyError, notifySuccess } from "@/lib/action-feedback";
+import { printFontHead } from "@/lib/print-font";
 import { useMemo, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { FileSpreadsheet, FileText, Pencil, Plus, Printer, Search, Trash2 } from "lucide-react";
@@ -183,11 +184,11 @@ export function PermitsView({ userId }: { userId?: string | undefined }) {
       table { width: 100%; border-collapse: collapse; font-size: 13px; }
       th, td { border: 1px solid #999; padding: 6px 8px; text-align: right; vertical-align: top; }
       th { background: #f0f0f0; }
-    </style></head><body>
+    </style>${printFontHead()}</head><body>
       <h1>تقرير الاستئذان والملاحظات</h1>
       <p>عدد السجلات: ${rows.length} — تاريخ التصدير: ${today()}</p>
       <table><thead><tr><th>م</th><th>الصف</th><th>الفصل</th><th>الطالب</th><th>التاريخ</th><th>وقت الخروج</th><th>حالة الطلب</th><th>التفاصيل</th><th>مقدم الاستئذان</th></tr></thead><tbody>${body || '<tr><td colspan="9" style="text-align:center">لا توجد سجلات</td></tr>'}</tbody></table>
-      <script>window.onload = function() { window.print(); };</script>
+      <script>window.onload = function() { document.fonts.ready.then(() => window.print()); };</script>
     </body></html>`);
     win.document.close();
   }
