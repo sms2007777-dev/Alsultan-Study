@@ -56,18 +56,81 @@ export function buildInitiativeReport(input: InitiativeReportInput) {
   <div class="signatures"><div>وكيل المدرسة<br>${escape(h.vicePrincipalName)}</div><div>مدير المدرسة<br>${escape(h.principalName)}</div></div></body></html>`;
 }
 
-export async function printInitiativeReport(html: string) {
+async function openReportFrame(html: string, cssWidth?: number) {
   document.getElementById("ini-print-frame")?.remove();
   const frame = document.createElement("iframe");
   frame.id = "ini-print-frame";
   frame.title = "طباعة التقرير الإحصائي";
-  frame.style.cssText = "position:fixed;width:1px;height:1px;border:0;right:0;bottom:0;opacity:0";
+  frame.style.cssText = cssWidth
+    ? `position:fixed;left:-10000px;top:0;width:${cssWidth}px;height:1123px;border:0;opacity:0;pointer-events:none`
+    : "position:fixed;width:1px;height:1px;border:0;right:0;bottom:0;opacity:0";
   document.body.appendChild(frame);
   const w = frame.contentWindow;
   if (!w) { frame.remove(); throw new Error("تعذر فتح الطباعة"); }
   w.document.open(); w.document.write(html); w.document.close();
+  if (cssWidth) w.document.documentElement.style.overflow = "hidden";
   await w.document.fonts.ready;
   await Promise.all(Array.from(w.document.images).map((img) => img.decode().catch(() => undefined)));
   await new Promise<void>((resolve) => w.requestAnimationFrame(() => w.requestAnimationFrame(() => resolve())));
+  return frame;
+}
+
+export async function printInitiativeReport(html: string) {
+  const frame = await openReportFrame(html);
+  const w = frame.contentWindow;
+  if (!w) { frame.remove(); throw new Error("تعذر فتح الطباعة"); }
   w.focus(); w.print();
+}
+
+/** يبني ملف PDF من نفس ترويسة التقرير المعروضة، بلا أي تاريخ يضيفه المتصفح. */
+export async function exportInitiativeReportPdf(html: string): Promise<Blob> {
+  const frame = await openReportFrame(html, 794);
+  try {
+    const w = frame.contentWindow;
+    if (!w) throw new Error("تعذر تجهيز التقرير");
+    const body = w.document.body;
+    const { default: html2canvas } = await import("html2canvas-pro");
+    const contentHeight = Math.max(body.scrollHeight, body.getBoundingClientRect().height);
+    const canvas = await html2canvas(body, {
+      scale: 3, backgroundColor: "#ffffff", logging: false, useCORS: true,
+      height: contentHeight, windowHeight: contentHeight, scrollY: 0, scrollX: 0,
+    });
+    const { jsPDF } = await import("jspdf");
+    const doc = new jsPDF({ orientation: "portrait", unit: "mm", format: "a4" });
+    const margin = 6;
+    const contentW = 210 - margin * 2;
+    const pageH = (297 - margin * 2) * (canvas.width / contentW);
+    const scale = canvas.width / (body.scrollWidth || body.getBoundingClientRect().width || 794);
+    const safe: number[] = [];
+    body.querySelectorAll("tr,.stat,.chart,.goal,.signatures,.notes,.warning,.meta,p,h1,h2").forEach((el) => {
+      safe.push((el.getBoundingClientRect().bottom + (w.scrollY || 0)) * scale);
+    });
+    safe.sort((a, b) => a - b);
+    let start = 0;
+    let page = 0;
+    while (start < canvas.height - 2 && page < 14) {
+      let end = Math.min(start + pageH, canvas.height);
+      if (end < canvas.height) {
+        let fit = start;
+        for (const y of safe) { if (y > start + 10 && y <= end) fit = y; else if (y > end) break; }
+        if (fit > start) end = fit;
+      }
+      const sliceH = Math.max(1, Math.round(end - start));
+      const slice = document.createElement("canvas");
+      slice.width = canvas.width;
+      slice.height = sliceH;
+      const ctx = slice.getContext("2d");
+      if (!ctx) throw new Error("تعذر تجهيز التقرير");
+      ctx.fillStyle = "#ffffff";
+      ctx.fillRect(0, 0, slice.width, slice.height);
+      ctx.drawImage(canvas, 0, Math.round(start), canvas.width, sliceH, 0, 0, canvas.width, sliceH);
+      if (page) doc.addPage();
+      doc.addImage(slice.toDataURL("image/jpeg", 0.95), "JPEG", margin, margin, contentW, sliceH / (canvas.width / contentW));
+      start = end;
+      page += 1;
+    }
+    return doc.output("blob");
+  } finally {
+    frame.remove();
+  }
 }
