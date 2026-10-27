@@ -137,13 +137,13 @@ const STATUS_TEXT = { improved: "تحسن", declined: "تراجع", flat: "ثا�
 
 function analysisLines(r: Results, focusKeys: string[]): string[] {
   const lines: string[] = [];
-  if (r.impact) return [`إدخالات المعلمين ومتابعاتهم: ${r.impact.before.total} قبل و${r.impact.after.total} بعد.`, `شارك ${r.impact.after.activeTeachers} معلمًا من ${r.impact.teachers}؛ وشملت العمليات ${r.impact.after.students} طالبًا دون تكرار.`, "تُقارن المتوسطات اليومية على أيام الدوام كاملة، بما فيها الأيام بلا إدخالات؛ زيادة الرصد وحدها لا تثبت تحسن سلوك الطلاب أو استدامة الأثر."];
+  if (r.impact) return [`إدخالات المعلمين ومتابعاتهم: ${r.impact.before.total} قبل و${r.impact.after.total} بعد.`, `شارك ${r.impact.after.activeTeachers} معلمًا من ${r.impact.teachers}؛ وشملت العمليات ${r.impact.after.students} طالبًا دون تكرار.`];
 
-  if (!r.dBefore || !r.dAfter || !r.students) return ["لا توجد بيانات كافية للمقارنة بين الفترة السابقة والتنفيذ؛ لا تُحسب نسبة التحسن حتى تتوفر أيام مرصودة في الفترتين."];
+  if (!r.dBefore || !r.dAfter || !r.students) return ["لا توجد بيانات كافية للمقارنة بين الفترة السابقة والتنفيذ."];
   const word = (x: Row) => (x.better === "down" ? (x.ra < x.rb ? "انخفضت" : x.ra > x.rb ? "ارتفعت" : "استقرت") : x.ra > x.rb ? "ارتفعت" : x.ra < x.rb ? "انخفضت" : "استقرت");
   for (const x of r.rows.filter((x) => focusKeys.includes(x.key))) {
     if (x.key === "violations" && x.status === "unknown") { lines.push("المخالفات: لا توجد أيام كافية للمقارنة بعد الاستبعاد."); continue; }
-    if (x.recordMode) { lines.push(`متوسط إدخالات المخالفات يوميًا: قبل ${x.avgBefore.toFixed(1)} وبعد ${x.avgAfter.toFixed(1)} — ${STATUS_TEXT[x.status]} (${Math.abs(x.imp).toFixed(1)}٪). يعكس حجم رصد المعلمين ولا يثبت وحده تغير السلوك.`); continue; }
+    if (x.recordMode) { lines.push(`متوسط إدخالات المخالفات يوميًا: قبل ${x.avgBefore.toFixed(1)} وبعد ${x.avgAfter.toFixed(1)} — ${STATUS_TEXT[x.status]} (${Math.abs(x.imp).toFixed(1)}٪).`); continue; }
     lines.push(`${word(x)} نسبة ${x.label} من ${x.rb.toFixed(1)}٪ إلى ${x.ra.toFixed(1)}٪ — ${x.status === "flat" ? "دون تغير يُذكر" : `${STATUS_TEXT[x.status]} بنسبة ${Math.abs(x.imp).toFixed(1)}٪`}.`);
   }
   const imp = r.rows.filter((x) => x.status === "improved"), dec = r.rows.filter((x) => x.status === "declined");
