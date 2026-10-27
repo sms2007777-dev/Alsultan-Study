@@ -57,12 +57,13 @@ describe("initiative report printing", () => {
     expect(html).not.toContain("مستبعد");
   });
 
-  it("still prints counted days and period boundaries", () => {
+  it("hides period boundaries and counted-day stats from the printed report", () => {
     const html = buildInitiativeReport({ ...base, results });
-    expect(html).toContain("2026-10-11");
-    expect(html).toContain("2026-10-04");
-    expect(html).toContain("2026-10-08");
-    expect(html).toContain("2026-10-15");
+    expect(html).not.toContain("أيام الحساب");
+    expect(html).not.toContain("الفترة السابقة");
+    expect(html).not.toContain("فترة التنفيذ");
+    expect(html).not.toContain("2026-10-08");
+    expect(html).not.toContain("2026-10-15");
   });
 
   it("prints no report issue date", () => {
