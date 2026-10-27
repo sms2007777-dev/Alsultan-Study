@@ -99,4 +99,14 @@ describe("initiative report printing", () => {
     expect(html).not.toContain(new Intl.DateTimeFormat("en-GB").format(now));
     expect(html).not.toContain(new Intl.DateTimeFormat("en-US").format(now));
   });
+
+  it("omits methodological explanations from the printed report", () => {
+    const html = buildInitiativeReport({ ...base, results });
+    expect(html).not.toContain("تُستبعد الجمعة والسبت");
+    expect(html).not.toContain("أعداد الإدخالات تتأثر");
+    expect(html).not.toContain("تُقارن النسب والمتوسطات");
+    expect(html).not.toContain("لا تثبت أن المبادرة");
+    expect(html).not.toContain("عدد الأيام المحتسبة مختلف");
+    expect(html).not.toContain("البيانات غير كافية للمقارنة");
+  });
 });
