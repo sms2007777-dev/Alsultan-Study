@@ -11,7 +11,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 import { getLetterhead, emptyLetterhead } from "@/lib/letterhead";
-import { buildInitiativeReport, printInitiativeReport } from "@/lib/initiative-report";
+import { buildInitiativeReport, exportInitiativeReportPdf, printInitiativeReport } from "@/lib/initiative-report";
 import { Module } from "@/components/shared-ui";
 import { fetchAllRows } from "@/lib/fetch-all";
 import { logicalFullDayAbsences } from "@/lib/attendance-analytics";
@@ -260,9 +260,21 @@ export function InitiativesView({ userId, schoolId }: { userId?: string; schoolI
   async function print() {
     if (!reportHtml || printing) return;
     setPrinting(true);
-    try { await printInitiativeReport(reportHtml); }
-    catch { toast.error("تعذر فتح الطباعة، حاول مرة أخرى"); }
-    finally { setPrinting(false); }
+    try {
+      const blob = await exportInitiativeReportPdf(reportHtml);
+      const url = URL.createObjectURL(blob);
+      const name = `${(current?.title ?? "تقرير المبادرة").replace(/[\\/:*?"<>|]/g, "-")}.pdf`;
+      const opened = window.open(url, "_blank");
+      if (!opened) {
+        const a = document.createElement("a");
+        a.href = url; a.download = name; a.rel = "noopener";
+        document.body.appendChild(a); a.click(); a.remove();
+      }
+      setTimeout(() => URL.revokeObjectURL(url), 120000);
+    } catch {
+      try { await printInitiativeReport(reportHtml); }
+      catch { toast.error("تعذر تجهيز التقرير، حاول مرة أخرى"); }
+    } finally { setPrinting(false); }
   }
 
   const set = (k: string, v: any) => setForm((f) => (f ? { ...f, [k]: v } : f));
@@ -302,7 +314,7 @@ export function InitiativesView({ userId, schoolId }: { userId?: string; schoolI
           <div className="min-w-0 space-y-4">
             <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border bg-card p-4">
               <div><h3 className="text-lg font-black">{current.title}</h3><p className="text-xs text-muted-foreground">الفترة السابقة تلقائيًا: {results.data?.baseStart ?? "…"} – {results.data?.baseEnd ?? "…"} ({results.data?.dBefore ?? "…"} يوم) • التقييم: {current.eval_start} – {current.eval_end ?? "اليوم"} ({results.data?.dAfter ?? "…"} يوم)</p></div>
-              <div className="flex gap-2"><Button size="sm" variant="outline" onClick={() => void print()} disabled={!results.data || printing || letterhead.isLoading}><Printer className="size-4" /> {printing ? "تجهيز الطباعة…" : "طباعة / PDF"}</Button><Button size="sm" variant="outline" disabled={!results.data} onClick={() => setReportOpen(true)}><FileBarChart2 className="size-4" /> التقرير الإحصائي</Button>{(current.created_by === userId) && <><Button size="sm" variant="outline" onClick={() => startEdit(current)}><Pencil className="size-4" /></Button><Button size="sm" variant="outline" onClick={() => remove(current)}><Trash2 className="size-4" /></Button></>}</div>
+              <div className="flex gap-2"><Button size="sm" variant="outline" onClick={() => void print()} disabled={!results.data || printing || letterhead.isLoading}><Printer className="size-4" /> {printing ? "تجهيز التقرير…" : "حفظ PDF للطباعة"}</Button><Button size="sm" variant="outline" disabled={!results.data} onClick={() => setReportOpen(true)}><FileBarChart2 className="size-4" /> التقرير الإحصائي</Button>{(current.created_by === userId) && <><Button size="sm" variant="outline" onClick={() => startEdit(current)}><Pencil className="size-4" /></Button><Button size="sm" variant="outline" onClick={() => remove(current)}><Trash2 className="size-4" /></Button></>}</div>
             </div>
             {current.domain === "discipline" && <section className="space-y-3 border-y py-4" aria-label="احتساب المخالفات">
               <div className="flex flex-wrap items-center justify-between gap-3"><Label htmlFor="include-violations" className="font-bold">احتساب المخالفات في المبادرة</Label><Switch id="include-violations" checked={current.include_violations !== false} disabled={current.created_by !== userId || updatingViolations} onCheckedChange={(v) => void updateViolations({ include_violations: v })} /></div>
@@ -344,10 +356,10 @@ export function InitiativesView({ userId, schoolId }: { userId?: string; schoolI
           <DialogHeader><DialogTitle>التقرير الإحصائي — {current?.title}</DialogTitle><DialogDescription>أعداد ونسب المبادرة قبل التنفيذ وبعده</DialogDescription></DialogHeader>
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div className="flex gap-2"><Button size="sm" variant={!detailedReport ? "default" : "outline"} onClick={() => setDetailedReport(false)}>ملخص النتائج</Button><Button size="sm" variant={detailedReport ? "default" : "outline"} onClick={() => setDetailedReport(true)}>تقرير تفصيلي</Button></div>
-            <Button onClick={() => void print()} disabled={printing || letterhead.isLoading}><Printer className="size-4" />{printing ? "تجهيز الطباعة…" : "طباعة / حفظ PDF"}</Button>
+            <Button onClick={() => void print()} disabled={printing || letterhead.isLoading}><Printer className="size-4" />{printing ? "تجهيز التقرير…" : "حفظ PDF للطباعة"}</Button>
           </div>
           <iframe title="معاينة التقرير الإحصائي" srcDoc={reportHtml} sandbox="allow-same-origin" className="h-[65vh] w-full rounded-lg border bg-card" />
-          <p className="text-xs text-muted-foreground">لحفظ نسخة PDF، اختر «حفظ كملف PDF» من نافذة الطباعة.</p>
+          <p className="text-xs text-muted-foreground">يُفتح ملف PDF جاهزًا للطباعة، بلا تاريخ يضيفه المتصفح.</p>
         </DialogContent>
       </Dialog>
     </Module>
