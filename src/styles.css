@@ -425,7 +425,7 @@ main :where(button.rounded-md, button.rounded-lg):hover {
     background: white !important;
     background-image: none !important;
     color: black !important;
-    font-family: "Cairo", "Tajawal", sans-serif !important;
+    font-family: var(--app-font-family, "Tajawal", sans-serif) !important;
     print-color-adjust: exact;
     -webkit-print-color-adjust: exact;
   }
