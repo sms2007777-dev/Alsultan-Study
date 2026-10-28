@@ -37,12 +37,12 @@ describe("حفظ نقاط المؤشرات", () => {
     await awardIndicator(input);
     await removeAchievement("student");
     expect(await awardIndicator({ ...input, points: 3 })).toBe(1);
-    expect(store.rows[0]?['points']).toBe(3);
+    expect(store.rows[0]?.['points']).toBe(3);
   });
   it("bulk outcome recording adds missing indicators without changing saved points", async () => {
     await awardIndicator(input);
     expect(await awardOutcome({ indicatorIds: ["i1", "i2"], points: 2, teacherId: "supervisor", students: input.students })).toBe(1);
     expect(store.rows.find((r) => r['indicator_id'] === "i1")).toMatchObject({ points: 5, teacher_id: "teacher" });
-    expect(store.rows.find((r) => r['indicator_id'] === "i2")?['points']).toBe(2);
+    expect(store.rows.find((r) => r['indicator_id'] === "i2")?.['points']).toBe(2);
   });
 });
