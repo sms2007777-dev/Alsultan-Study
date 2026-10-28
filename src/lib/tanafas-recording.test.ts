@@ -7,7 +7,7 @@ vi.mock("@/integrations/supabase/client", () => ({
       select: async () => {
         const added: { id: string }[] = [];
         for (const row of rows) {
-          const existing = store.rows.find((r) => r.student_id === row.student_id && r.indicator_id === row.indicator_id);
+          const existing = store.rows.find((r) => r['student_id'] === row['student_id'] && r['indicator_id'] === row['indicator_id']);
           if (existing && options.ignoreDuplicates) continue;
           if (existing) Object.assign(existing, row);
           else { store.rows.push({ ...row }); added.push({ id: String(store.rows.length) }); }
@@ -16,7 +16,7 @@ vi.mock("@/integrations/supabase/client", () => ({
       },
     }),
     delete: () => ({ eq: async (_column: string, id: string) => {
-      store.rows = store.rows.filter((r) => r.student_id !== id);
+      store.rows = store.rows.filter((r) => r['student_id'] !== id);
       return { error: null };
     } }),
   }) },
@@ -37,12 +37,12 @@ describe("حفظ نقاط المؤشرات", () => {
     await awardIndicator(input);
     await removeAchievement("student");
     expect(await awardIndicator({ ...input, points: 3 })).toBe(1);
-    expect(store.rows[0]?.points).toBe(3);
+    expect(store.rows[0]?['points']).toBe(3);
   });
   it("bulk outcome recording adds missing indicators without changing saved points", async () => {
     await awardIndicator(input);
     expect(await awardOutcome({ indicatorIds: ["i1", "i2"], points: 2, teacherId: "supervisor", students: input.students })).toBe(1);
-    expect(store.rows.find((r) => r.indicator_id === "i1")).toMatchObject({ points: 5, teacher_id: "teacher" });
-    expect(store.rows.find((r) => r.indicator_id === "i2")?.points).toBe(2);
+    expect(store.rows.find((r) => r['indicator_id'] === "i1")).toMatchObject({ points: 5, teacher_id: "teacher" });
+    expect(store.rows.find((r) => r['indicator_id'] === "i2")?['points']).toBe(2);
   });
 });
