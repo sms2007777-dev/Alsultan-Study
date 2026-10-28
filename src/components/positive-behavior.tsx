@@ -347,7 +347,7 @@ export function PositiveModule({ userId, canManage = false, roles = [] }: { user
       <TabsContent value="types"><Suspense fallback={<Loading />}><TypesManager kind="positive" schoolId={context.data?.school?.id} canManage /></Suspense></TabsContent>
       {canManage && <TabsContent value="settings">
         <MotivationSettings schoolId={context.data?.school?.id} userId={userId}
-          current={settings.data} onSaved={() => { qc.invalidateQueries({ queryKey: ["motivation-settings"] }); qc.invalidateQueries({ queryKey: ["teacher-ranking"] }); }} />
+          current={settings.data} onSaved={() => { qc.invalidateQueries({ queryKey: ["motivation-settings"] }); qc.invalidateQueries({ queryKey: ["teacher-ranking"] }); for (const k of ["school-stars", "badges-data", "motivation-board"]) qc.invalidateQueries({ queryKey: [k] }); }} />
       </TabsContent>}
     </Tabs>
 
