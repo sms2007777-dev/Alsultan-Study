@@ -64,6 +64,13 @@
       "when": 1793052017137,
       "tag": "0008_tanafas_outcome_tracking",
       "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1793173833467,
+      "tag": "0009_lock_recorded_tanafas_indicator_points",
+      "breakpoints": true
     }
   ]
 }
