@@ -127,8 +127,6 @@ export async function awardIndicator(input: {
   teacherId: string;
   students: { id: string; classId: string | null }[];
   note?: string;
-  /** تحديث تقييم موجود بدل تجاهله */
-  overwrite?: boolean;
 }) {
   if (!input.students.length) return 0;
   const rows = input.students.map((s) => ({
@@ -141,10 +139,10 @@ export async function awardIndicator(input: {
   }));
   const { data, error } = await supabase
     .from("tanafas_achievements")
-    .upsert(rows, { onConflict: "student_id,indicator_id", ignoreDuplicates: !input.overwrite })
+    .upsert(rows, { onConflict: "student_id,indicator_id", ignoreDuplicates: true })
     .select("id");
   if (error) throw error;
-  return data?.length ?? rows.length;
+  return data?.length ?? 0;
 }
 
 /** رصد ناتج التعلم كاملًا: يمنح التقييم نفسه لجميع مؤشرات الناتج دفعة واحدة */
@@ -163,7 +161,6 @@ export async function awardOutcome(input: {
       points: input.points,
       teacherId: input.teacherId,
       students: input.students,
-      overwrite: true,
       ...(input.note ? { note: input.note } : {}),
     });
   }

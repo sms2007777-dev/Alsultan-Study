@@ -26,4 +26,5 @@
 - Keep teacher-impact initiative calculations separate from student behavior domains and aggregate actual teacher-owned records and case actions on all eligible school days, so missing absence records cannot hide teacher activity.
 - Derive Tanafas outcome execution from actual achievements (every class student × every active indicator) and store only teacher reinforcement overrides per teacher/class/outcome, so the screen and print never drift.
 - Keep Tanafas indicator analysis in a dedicated view with pure catalog and student-statement helpers; derive recording status from actual indicator records and scope students to the outcome grade so unrelated achievements never imply completion.
+- Tanafas achievement writes ignore duplicate student/indicator pairs, and a database trigger protects saved scores and attribution until deletion; management opens the shared recorded-indicator register so teacher submissions are immediately visible.
 - Use the shared print-font helper for standalone print HTML and font embedding in PDFs; keep the existing PDF alias stable and await font loading so print matches appearance settings without changing table layout rules.
