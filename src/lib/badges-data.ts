@@ -138,14 +138,17 @@ export async function getBadgeData() {
   const error = [students, classes, awards, profiles, badges, rules, positives, violations, exams, settings, periodAbsences, holidays].find((r) => r.error)?.error;
   if (error) throw error;
   const holidayDates = new Set((holidays.data ?? []).map((holiday) => holiday.holiday_date));
+  const from = settings.data?.season_starts_on ?? null;
+  const after = (d: string | null | undefined) => !from || (Boolean(d) && String(d).slice(0, 10) >= from);
   return {
+    pointsStartDate: from,
     students: students.data ?? [], classes: sortGradeNames(classes.data ?? [], (c) => c.grades?.name),
-    awards: (awards.data ?? []) as StudentBadgeRow[], profiles: profiles.data ?? [],
+    awards: ((awards.data ?? []) as StudentBadgeRow[]).filter((r) => after(r.awarded_at)), profiles: profiles.data ?? [],
     badges: (badges.data ?? []) as BadgeRow[], rules: rules.data ?? [],
-    positives: (positives.data ?? []) as PositiveRow[],
-    exams: exams.data ?? [],
-    violations: (violations.data ?? []).filter((row) => !holidayDates.has(row.occurred_at.slice(0, 10))),
-    periodAbsences: (periodAbsences.data ?? []).filter((row) => !holidayDates.has(row.attendance_date)),
+    positives: ((positives.data ?? []) as PositiveRow[]).filter((r) => after(r.occurred_on ?? r.awarded_at)),
+    exams: (exams.data ?? []).filter((r) => after(r.exams?.exam_date ?? r.created_at)),
+    violations: (violations.data ?? []).filter((row) => !holidayDates.has(row.occurred_at.slice(0, 10)) && after(row.occurred_at)),
+    periodAbsences: (periodAbsences.data ?? []).filter((row) => !holidayDates.has(row.attendance_date) && after(row.attendance_date)),
     deductViolations: settings.data?.deduct_violations_from_points ?? true,
     settingsId: (settings.data as { id?: string } | null)?.id ?? null,
     quickBadgeEnabled: (settings.data as { quick_badge_enabled?: boolean } | null)?.quick_badge_enabled ?? true,

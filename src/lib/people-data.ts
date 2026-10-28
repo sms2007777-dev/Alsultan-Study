@@ -446,8 +446,9 @@ export async function getMotivationSettings() {
   return data;
 }
 
-export async function saveMotivationSettings(input: { schoolId: string; dailyLimit: number; encouragementEnabled: boolean; seasonLabel: string; userId: string; deductViolations?: boolean; teacherRankingEnabled?: boolean; teacherPoints?: TeacherPointWeights }) {
+export async function saveMotivationSettings(input: { schoolId: string; dailyLimit: number; encouragementEnabled: boolean; seasonLabel: string; userId: string; deductViolations?: boolean; teacherRankingEnabled?: boolean; teacherPoints?: TeacherPointWeights; pointsStartDate?: string | null }) {
   const { error } = await supabase.from("motivation_settings").upsert({
+    ...(input.pointsStartDate === undefined ? {} : { season_starts_on: input.pointsStartDate }),
     school_id: input.schoolId, daily_entry_limit: input.dailyLimit,
     encouragement_enabled: input.encouragementEnabled, season_label: input.seasonLabel.trim() || "الفصل الدراسي الحالي",
     ...(input.deductViolations === undefined ? {} : { deduct_violations_from_points: input.deductViolations }),
@@ -520,15 +521,17 @@ export async function getMotivationBoard() {
     supabase.from("students").select("id,full_name,class_id").eq("status", "active"),
     supabase.from("classes").select("id,name,grades(name)"),
     supabase.from("positive_behaviors").select("student_id,points,category,occurred_on,awarded_by,attachment_path").eq("is_cancelled", false),
-    supabase.from("behavior_violations").select("student_id,deduction_points").eq("is_cancelled", false),
+    supabase.from("behavior_violations").select("student_id,deduction_points,occurred_at").eq("is_cancelled", false),
     supabase.from("exam_scores").select("student_id,score,points,created_at,exams(exam_date,max_score)"),
     supabase.from("motivation_settings").select("*").limit(1).maybeSingle(),
   ]);
   const error = [students, classes, positives, violations, exams, settings].find((r) => r.error)?.error;
   if (error) throw error;
+  const from = settings.data?.season_starts_on ?? null;
   return {
-    students: students.data ?? [], classes: classes.data ?? [], positives: positives.data ?? [],
-    violations: violations.data ?? [], exams: exams.data ?? [], settings: settings.data,
+    students: students.data ?? [], classes: classes.data ?? [],
+    positives: (positives.data ?? []).filter((r) => onOrAfter(r.occurred_on, from)),
+    violations: (violations.data ?? []).filter((r) => onOrAfter(r.occurred_at, from)), exams: (exams.data ?? []).filter((r) => onOrAfter(r.exams?.exam_date ?? r.created_at, from)), settings: settings.data,
   };
 }
 
@@ -806,7 +809,7 @@ export async function getStudentRanking(studentId: string, classId: string | nul
   const [students, positives, violations, exams] = await Promise.all([
     supabase.from("students").select("id,class_id").eq("status", "active"),
     supabase.from("positive_behaviors").select("student_id,points").eq("is_cancelled", false),
-    supabase.from("behavior_violations").select("student_id,deduction_points").eq("is_cancelled", false),
+    supabase.from("behavior_violations").select("student_id,deduction_points,occurred_at").eq("is_cancelled", false),
     supabase.from("exam_scores").select("student_id,score,points"),
   ]);
   const error = [students, positives, violations, exams].find((r) => r.error)?.error;
@@ -990,4 +993,10 @@ export async function getClassStudentPoints(classId: string) {
   }
   for (const row of map.values()) row.net = row.positive + row.badge - row.deduction;
   return map;
+}
+
+/** بداية احتساب النقاط: السجلات قبلها تبقى محفوظة لكنها لا تدخل في النجوم والتحفيز */
+export function onOrAfter(date: string | null | undefined, from: string | null | undefined) {
+  if (!from) return true;
+  return Boolean(date) && String(date).slice(0, 10) >= from;
 }
