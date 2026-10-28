@@ -48,9 +48,10 @@ export function TanafasView({ userId, roles }: { userId: string | undefined; rol
       <p className="mt-1 text-sm text-muted-foreground">برنامج تحفيزي لرفع التحصيل وإتقان نواتج التعلم ومؤشرات الأداء.</p>
     </div>
     <OverviewPanel data={data} computed={computed} canDelete={canRecord} />
-    <Tabs defaultValue={isStudent ? "student" : canRecord ? "record" : "heroes"} dir="rtl" className="mt-5">
+    <Tabs defaultValue={isStudent ? "student" : canManage ? "saved" : canRecord ? "record" : "heroes"} dir="rtl" className="mt-5">
       <TabsList className="flex h-auto w-full justify-start gap-1 overflow-x-auto whitespace-nowrap p-1 sm:flex-wrap sm:justify-center [&>*]:shrink-0 [&>*]:text-xs sm:[&>*]:text-sm">
         {canRecord && <TabsTrigger value="record">⚡ الرصد السريع</TabsTrigger>}
+        {!isStudent && <TabsTrigger value="saved">المؤشرات المرصودة</TabsTrigger>}
         <TabsTrigger value="heroes">🏆 أبطال تنافس</TabsTrigger>
         <TabsTrigger value="classes">🏫 تنافس الفصول</TabsTrigger>
         <TabsTrigger value="student">🎓 لوحة الطالب</TabsTrigger>
@@ -60,6 +61,7 @@ export function TanafasView({ userId, roles }: { userId: string | undefined; rol
         {canManage && <TabsTrigger value="manage">⚙ إدارة المحتوى</TabsTrigger>}
       </TabsList>
       {canRecord && <TabsContent value="record"><RecordTab data={data} computed={computed} userId={userId} /></TabsContent>}
+      {!isStudent && <TabsContent value="saved"><RecordedIndicatorsTab data={data} /></TabsContent>}
       <TabsContent value="heroes"><HeroesTab data={data} computed={computed} /></TabsContent>
       <TabsContent value="classes"><ClassesTab data={data} computed={computed} /></TabsContent>
       <TabsContent value="student"><StudentTab data={data} computed={computed} /></TabsContent>
@@ -171,6 +173,36 @@ const scoreColors: Record<number, string> = {
 const triggerWrap = "h-auto min-h-10 items-start py-2 text-right leading-relaxed [&>span]:line-clamp-3 [&>span]:whitespace-normal [&>span]:text-right";
 const itemWrap = "whitespace-normal break-words py-2 leading-relaxed";
 
+function RecordedIndicatorsTab({ data }: { data: TanafasData }) {
+  const [search, setSearch] = useState("");
+  const [teacherId, setTeacherId] = useState("all");
+  const teachers = [...new Map(data.achievements.map((a) => [a.teacher_id, a.teacher_name || "—"])).entries()];
+  const students = new Map(data.students.map((s) => [s.id, s]));
+  const indicators = new Map(data.indicators.map((i) => [i.id, i]));
+  const outcomes = new Map(data.outcomes.map((o) => [o.id, o]));
+  const subjects = new Map(data.subjects.map((s) => [s.id, s.name]));
+  const rows = data.achievements.filter((a) => {
+    if (teacherId !== "all" && a.teacher_id !== teacherId) return false;
+    const student = students.get(a.student_id);
+    const indicator = indicators.get(a.indicator_id);
+    const outcome = indicator ? outcomes.get(indicator.outcome_id) : undefined;
+    return [student?.full_name, student?.grade_name, student?.class_name, indicator?.title, outcome?.title, outcome ? subjects.get(outcome.subject_id) : "", a.teacher_name].join(" ").toLowerCase().includes(search.trim().toLowerCase());
+  });
+  return <section className="mt-4 space-y-4">
+    <div className="flex flex-wrap items-end gap-3">
+      <div className="min-w-48 flex-1"><SearchField placeholder="بحث بالطالب أو المؤشر أو المادة أو الفصل" value={search} onChange={setSearch} /></div>
+      <div className="min-w-48"><Label>الراصد</Label><Select value={teacherId} onValueChange={setTeacherId}><SelectTrigger><SelectValue /></SelectTrigger><SelectContent><SelectItem value="all">جميع الراصدين</SelectItem>{teachers.map(([id, name]) => <SelectItem key={id} value={id}>{name}</SelectItem>)}</SelectContent></Select></div>
+      <Badge variant="secondary">{rows.length} سجل رصد</Badge>
+    </div>
+    <DataTable headers={["الطالب", "الصف / الفصل", "المادة / الناتج / المؤشر", "النقاط", "الراصد", "تاريخ الرصد"]} rows={rows.map((a) => {
+      const student = students.get(a.student_id);
+      const indicator = indicators.get(a.indicator_id);
+      const outcome = indicator ? outcomes.get(indicator.outcome_id) : undefined;
+      return [student?.full_name || "—", [student?.grade_name, student?.class_name].filter(Boolean).join(" / "), <div key={a.id} className="space-y-1"><p className="text-xs text-muted-foreground">{outcome ? subjects.get(outcome.subject_id) : ""} · {outcome?.title}</p><p>{indicator?.title || "—"}</p></div>, a.points, a.teacher_name || "—", formatDate(a.achieved_at)];
+    })} />
+  </section>;
+}
+
 function RecordTab({ data, computed, userId }: { data: TanafasData; computed: TanafasComputed; userId: string | undefined }) {
   const qc = useQueryClient();
   const [gradeId, setGradeId] = useState("");
@@ -234,10 +266,12 @@ function RecordTab({ data, computed, userId }: { data: TanafasData; computed: Ta
   const toggle = (id: string) => setSelected((prev) => { const next = new Set(prev); next.has(id) ? next.delete(id) : next.add(id); return next; });
 
   async function submit(ids: string[], score: number) {
-    if (!userId) return;
+    if (!userId || saving) return;
     if (!outcome || !indicatorIds.length) { toast.error("اختر ناتج التعلم أولًا"); return; }
     if (!ids.length) { toast.error("حدد طالبًا واحدًا على الأقل"); return; }
     if (!Number.isFinite(score) || score <= 0) { toast.error("أدخل عدد نقاط صحيحًا أكبر من صفر"); return; }
+    ids = ids.filter((id) => (doneRows.get(id)?.ids.length ?? 0) < indicatorIds.length);
+    if (!ids.length) { toast.info("تم رصد هذه المؤشرات مسبقًا؛ احذف النقاط أولًا ثم أعد الرصد."); return; }
     const scopeLabel = activeIndicator ? `المؤشر: ${activeIndicator.title}` : `ناتج التعلم بجميع مؤشراته (${indicatorIds.length})`;
     if (ids.length > 1 && !(await confirmAction({ title: "رصد التقييم", description: `سيتم منح ${score} نقطة${scoreLabels[score] ? ` (${scoreLabels[score]})` : ""} لعدد ${ids.length} طالب على ${scopeLabel}.`, confirmLabel: "رصد الإنجاز", cancelLabel: "إلغاء" }))) return;
     setSaving(true);
@@ -249,9 +283,13 @@ function RecordTab({ data, computed, userId }: { data: TanafasData; computed: Ta
         error: "تعذر رصد الإنجاز",
         summary: [{ label: "ناتج التعلم", value: outcome.title }, { label: "نطاق الرصد", value: activeIndicator ? activeIndicator.title : `كل المؤشرات (${indicatorIds.length})` }, { label: "عدد الطلاب", value: ids.length }, { label: "النقاط", value: `${score}${scoreLabels[score] ? ` — ${scoreLabels[score]}` : ""}` }],
       },
-      () => activeIndicator
-        ? awardIndicator({ indicatorId: activeIndicator.id, points: score, teacherId: userId, overwrite: true, students })
-        : awardOutcome({ indicatorIds, points: score, teacherId: userId, students }),
+      async () => {
+        const count = activeIndicator
+          ? await awardIndicator({ indicatorId: activeIndicator.id, points: score, teacherId: userId, students })
+          : await awardOutcome({ indicatorIds, points: score, teacherId: userId, students });
+        if (!count) throw new Error("تم رصد هذه المؤشرات مسبقًا؛ احذف النقاط أولًا ثم أعد الرصد.");
+        return count;
+      },
     );
     setSaving(false);
     if (result.ok) { setSelected(new Set()); qc.invalidateQueries({ queryKey: ["tanafas"] }); }
@@ -274,8 +312,9 @@ function RecordTab({ data, computed, userId }: { data: TanafasData; computed: Ta
     qc.invalidateQueries({ queryKey: ["tanafas"] });
   }
 
-  const targets = selected.size ? [...selected] : students.map((s) => s.id);
-  const rated = students.filter((s) => doneRows.has(s.id)).length;
+  const availableStudents = students.filter((s) => (doneRows.get(s.id)?.ids.length ?? 0) < indicatorIds.length);
+  const targets = (selected.size ? [...selected] : students.map((s) => s.id)).filter((id) => availableStudents.some((s) => s.id === id));
+  const rated = students.length - availableStudents.length;
 
   /** المدخلات المحفوظة لجميع مؤشرات الناتج المختار — مع التعديل والحذف */
   const savedRows = useMemo(() => {
@@ -294,15 +333,6 @@ function RecordTab({ data, computed, userId }: { data: TanafasData; computed: Ta
       })
       .sort((a, b) => a.studentName.localeCompare(b.studentName, "ar"));
   }, [data.achievements, data.indicators, data.students, outcomeId, classId]);
-
-  async function editRow(row: { id: string; student_id: string; indicator_id: string; class_id: string | null }, score: number) {
-    if (!userId) return;
-    setSaving(true);
-    await runAction({ key: `tanafas-edit:${row.id}:${score}`, success: "تم تعديل التقييم" }, () =>
-      awardIndicator({ indicatorId: row.indicator_id, points: score, teacherId: userId, overwrite: true, students: [{ id: row.student_id, classId: row.class_id }] }));
-    setSaving(false);
-    qc.invalidateQueries({ queryKey: ["tanafas"] });
-  }
 
   async function removeRow(id: string) {
     if (!(await confirmAction({ title: "حذف المُدخل", description: "سيتم حذف هذا الرصد وخصم نقاطه.", confirmLabel: "حذف", cancelLabel: "إلغاء", destructive: true }))) return;
@@ -341,19 +371,19 @@ function RecordTab({ data, computed, userId }: { data: TanafasData; computed: Ta
       <div className="space-y-3 rounded-lg border bg-muted/40 p-3">
         <SearchField placeholder="بحث باسم الطالب أو رقمه" value={search} onChange={setSearch} />
         <div className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap">
-          <Button variant="outline" size="sm" onClick={() => setSelected(new Set(students.map((s) => s.id)))}>تحديد الجميع</Button>
+          <Button variant="outline" size="sm" onClick={() => setSelected(new Set(availableStudents.map((s) => s.id)))}>تحديد الجميع</Button>
           <Button variant="outline" size="sm" onClick={() => setSelected(new Set())}>مسح التحديد</Button>
-          <Button size="sm" disabled={saving} onClick={() => submit(targets, 5)}><Sparkles className="size-4" /> منح ٥ للجميع{selected.size ? ` (${selected.size})` : ""}</Button>
+          <Button size="sm" disabled={saving || !targets.length} onClick={() => submit(targets, 5)}><Sparkles className="size-4" /> منح ٥ للجميع{selected.size ? ` (${selected.size})` : ""}</Button>
           <Button size="sm" variant="destructive" onClick={clearAll}><Trash2 className="size-4" /> حذف تقييمات الجميع</Button>
         </div>
         <div className="flex flex-wrap gap-2">
-          {[1, 2, 3, 4, 5].map((n) => <Button key={n} size="sm" variant="outline" disabled={saving} className={scoreColors[n]} onClick={() => submit(targets, n)}>
+          {[1, 2, 3, 4, 5].map((n) => <Button key={n} size="sm" variant="outline" disabled={saving || !targets.length} className={scoreColors[n]} onClick={() => submit(targets, n)}>
             {n} · {scoreLabels[n]}
           </Button>)}
         </div>
         <div className="flex flex-wrap items-end gap-2 rounded-lg border bg-card p-3">
           <div className="min-w-32"><Label>نقاط يدوية</Label><Input type="number" min={1} value={manualPoints} onChange={(e) => setManualPoints(Number(e.target.value) || 0)} /></div>
-          <Button size="sm" disabled={saving} onClick={() => submit(targets, manualPoints)}><Sparkles className="size-4" /> منح {manualPoints} نقطة{selected.size ? ` (${selected.size})` : " للجميع"}</Button>
+          <Button size="sm" disabled={saving || !targets.length} onClick={() => submit(targets, manualPoints)}><Sparkles className="size-4" /> منح {manualPoints} نقطة{selected.size ? ` (${selected.size})` : " للجميع"}</Button>
           <p className="w-full text-xs text-muted-foreground">{activeIndicator ? `النقاط تُمنح على المؤشر المحدد وحده (افتراضيًا ${activeIndicator.points || 5} نقاط).` : "النقاط تُمنح على جميع مؤشرات الناتج — اختر مؤشرًا لرصده وحده."}</p>
         </div>
         <p className="text-xs text-muted-foreground">التقييم من ١ (مقبول) إلى ٥ (متميز)، أو أدخل النقاط يدويًا. يُطبَّق على الطلاب المحددين، أو على جميع طلاب القائمة عند عدم التحديد.</p>
@@ -371,8 +401,8 @@ function RecordTab({ data, computed, userId }: { data: TanafasData; computed: Ta
               <Button size="icon" variant="ghost" className="shrink-0" onClick={() => undo(s.id)}><Trash2 className="size-4 text-destructive" /></Button></>}
           </div>
           <div className="mt-2 grid grid-cols-5 gap-1">
-            {[1, 2, 3, 4, 5].map((n) => <button key={n} type="button" disabled={saving} onClick={() => submit([s.id], n)}
-              className={`rounded-md border py-1.5 text-sm font-bold transition ${row?.points === n ? scoreColors[n] : "bg-background text-muted-foreground hover:bg-muted"}`}>{n}</button>)}
+            {[1, 2, 3, 4, 5].map((n) => <Button key={n} size="sm" variant="outline" disabled={saving || !availableStudents.some((a) => a.id === s.id)} onClick={() => submit([s.id], n)}
+              className={`rounded-md border py-1.5 text-sm font-bold transition ${row?.points === n ? scoreColors[n] : "bg-background text-muted-foreground hover:bg-muted"}`}>{n}</Button>)}
           </div>
         </div>;
       })}{!students.length && <p className="text-sm text-muted-foreground">لا يوجد طلاب مطابقون.</p>}</div>
@@ -392,10 +422,7 @@ function RecordTab({ data, computed, userId }: { data: TanafasData; computed: Ta
               <Button size="icon" variant="ghost" onClick={() => removeRow(row.id)}><Trash2 className="size-4 text-destructive" /></Button>
             </div>
           </div>
-          <div className="mt-2 grid grid-cols-5 gap-1">
-            {[1, 2, 3, 4, 5].map((n) => <button key={n} type="button" disabled={saving} onClick={() => editRow(row, n)}
-              className={`rounded-md border py-1.5 text-sm font-bold transition ${row.points === n ? scoreColors[n] : "bg-background text-muted-foreground hover:bg-muted"}`}>{n}</button>)}
-          </div>
+
         </div>)}</div> : <p className="text-sm text-muted-foreground">لا توجد مدخلات محفوظة بعد لهذا الناتج.</p>}
       </section>
     </>}
