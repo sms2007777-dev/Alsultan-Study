@@ -5,7 +5,7 @@ export const UNASSIGNED_DOMAIN = "unassigned-domain";
 export function analysisCatalog(data: TanafasData, subjectId: string, domainId: string, outcomeId: string) {
   const outcomes = data.outcomes.filter((o) => o.is_active && o.subject_id === subjectId);
   return {
-    domains: data.subdomains.filter((d) => d.is_active && d.subject_id === subjectId).sort((a, b) => a.order_index - b.order_index),
+    domains: data.subdomains.filter((d) => d.is_active && d.subject_id === subjectId && outcomes.some((o) => o.subdomain_id === d.id)).sort((a, b) => a.order_index - b.order_index),
     hasUnassigned: outcomes.some((o) => !o.subdomain_id),
     outcomes: outcomes.filter((o) => domainId === UNASSIGNED_DOMAIN ? !o.subdomain_id : o.subdomain_id === domainId).sort((a, b) => a.order_index - b.order_index),
     indicators: data.indicators.filter((i) => i.is_active && i.outcome_id === outcomeId && outcomes.some((o) => o.id === outcomeId && (domainId === UNASSIGNED_DOMAIN ? !o.subdomain_id : o.subdomain_id === domainId))).sort((a, b) => a.order_index - b.order_index),
