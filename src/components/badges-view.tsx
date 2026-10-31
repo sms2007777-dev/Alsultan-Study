@@ -1,7 +1,7 @@
 import { notifySuccess } from "@/lib/action-feedback";
 import { useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Award, Medal, Pencil, Plus, Settings2, Sparkles, Undo2, X } from "lucide-react";
+import { Award, FileSpreadsheet, FileText, Medal, Pencil, Plus, Printer, Settings2, Sparkles, Undo2, X } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -12,7 +12,8 @@ import { Textarea } from "@/components/ui/textarea";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { DataTable, Loading, Module, SearchField, formatDate } from "@/components/shared-ui";
+import { DataTable, Empty, Loading, Module, SearchField, formatDate } from "@/components/shared-ui";
+import { printFontHead } from "@/lib/print-font";
 import { getMyAssignedClasses } from "@/lib/people-data";
 import { sortGradeNames } from "@/lib/school-data";
 import {
