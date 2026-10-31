@@ -212,6 +212,99 @@ export function BadgesView({ userId, roles }: { userId?: string | undefined; rol
     });
   }, [awards, data, recGrade, recClass, recSearch, classById]);
 
+  // ===== البحث بالشارة =====
+  const [bsBadgeId, setBsBadgeId] = useState("");
+  const [bsGrade, setBsGrade] = useState("all");
+  const [bsClass, setBsClass] = useState("all");
+  const [bsSearch, setBsSearch] = useState("");
+  const [bsIncludeRevoked, setBsIncludeRevoked] = useState(false);
+  const bsBadge = (data?.badges ?? []).find((b) => b.id === bsBadgeId);
+  const bsAwards = useMemo(() => {
+    if (!bsBadge) return [];
+    return awards.filter((a) => (bsIncludeRevoked || a.status === "active") && (a.badge_id === bsBadge.id || (!a.badge_id && a.badge_title === bsBadge.title)));
+  }, [awards, bsBadge, bsIncludeRevoked]);
+  const bsCount = useMemo(() => {
+    const map = new Map<string, { count: number; last: string }>();
+    for (const a of bsAwards) {
+      const cur = map.get(a.student_id);
+      map.set(a.student_id, { count: (cur?.count ?? 0) + 1, last: !cur || a.awarded_at > cur.last ? a.awarded_at : cur.last });
+    }
+    return map;
+  }, [bsAwards]);
+  type BsRow = { id: string; name: string; count: number; last: string };
+  const bsGroups = useMemo(() => {
+    type BsGroup = { classId: string | null; grade: string; klass: string; rows: BsRow[] };
+    const groups: BsGroup[] = [];
+    const classes = data?.classes ?? [];
+    const matchSearch = (s: { full_name: string; student_number: string | null }) =>
+      !bsSearch || s.full_name.includes(bsSearch) || (s.student_number ?? "").includes(bsSearch);
+    const rowsFor = (classId: string | null): BsRow[] =>
+      students
+        .filter((s) => (classId === null ? !s.class_id || !classes.some((c) => c.id === s.class_id) : s.class_id === classId) && bsCount.has(s.id) && matchSearch(s))
+        .map((s) => ({ id: s.id, name: s.full_name, count: bsCount.get(s.id)!.count, last: bsCount.get(s.id)!.last }))
+        .sort((x, y) => x.name.localeCompare(y.name, "ar"));
+    for (const c of classes) {
+      if (bsGrade !== "all" && c.grade_id !== bsGrade) continue;
+      if (bsClass !== "all" && c.id !== bsClass) continue;
+      const rows = rowsFor(c.id);
+      if (rows.length) groups.push({ classId: c.id, grade: c.grades?.name ?? "", klass: c.name, rows });
+    }
+    if (bsClass === "all") {
+      const rows = rowsFor(null);
+      if (rows.length) groups.push({ classId: null, grade: "", klass: "بدون فصل", rows });
+    }
+    return groups;
+  }, [data, students, bsGrade, bsClass, bsSearch, bsCount]);
+  const bsTotals = useMemo(() => {
+    let studentsCount = 0, awardsCount = 0;
+    for (const g of bsGroups) {
+      studentsCount += g.rows.length;
+      awardsCount += g.rows.reduce((sum, r) => sum + r.count, 0);
+    }
+    return { studentsCount, awardsCount };
+  }, [bsGroups]);
+  const bsEscape = (text: string) => text.replace(/&/g, "&").replace(/</g, "<").replace(/>/g, ">");
+
+  function printBadgeSearch() {
+    if (!bsBadge) return;
+    const win = window.open("", "_blank");
+    if (!win) { toast.error("تعذر فتح نافذة الطباعة — فعّل النوافذ المنبثقة"); return; }
+    const summaryRows = bsGroups.map((g) => `<tr><td>${bsEscape(`${g.grade}${g.klass ? ` — ${g.klass}` : ""}`)}</td><td>${g.rows.length}</td></tr>`).join("");
+    const nameRows = bsGroups.flatMap((g) => g.rows.map((r, i) =>
+      `<tr><td>${i + 1}</td><td>${bsEscape(g.grade)}</td><td>${bsEscape(g.klass)}</td><td>${bsEscape(r.name)}</td><td>${r.count}</td><td>${formatDate(r.last)}</td></tr>`)).join("");
+    win.document.write(`<!DOCTYPE html><html dir="rtl" lang="ar"><head><meta charset="utf-8" /><title>حاصلون على شارة ${bsEscape(bsBadge.title)}</title><style>
+      body { font-family: system-ui, sans-serif; padding: 24px; }
+      h1 { font-size: 20px; text-align: center; margin: 0 0 4px; }
+      h2 { font-size: 15px; margin: 18px 0 6px; }
+      p { text-align: center; color: #666; font-size: 13px; margin: 0 0 16px; }
+      table { width: 100%; border-collapse: collapse; font-size: 13px; margin-bottom: 8px; }
+      th, td { border: 1px solid #999; padding: 6px 8px; text-align: right; vertical-align: top; }
+      th { background: #f0f0f0; }
+    </style>${printFontHead()}</head><body>
+      <h1>حاصلون على شارة: ${bsBadge.icon} ${bsEscape(bsBadge.title)}</h1>
+      <p>عدد الطلاب: ${bsTotals.studentsCount} — إجمالي مرات المنح: ${bsTotals.awardsCount}</p>
+      <h2>حصر الفصول</h2>
+      <table><thead><tr><th>الفصل</th><th>عدد الطلاب</th></tr></thead><tbody>${summaryRows || '<tr><td colspan="2" style="text-align:center">لا توجد نتائج</td></tr>'}</tbody></table>
+      <h2>أسماء الطلاب</h2>
+      <table><thead><tr><th>م</th><th>الصف</th><th>الفصل</th><th>الطالب</th><th>عدد مرات الحصول</th><th>آخر منح</th></tr></thead><tbody>${nameRows || '<tr><td colspan="6" style="text-align:center">لا توجد نتائج</td></tr>'}</tbody></table>
+      <script>window.onload = function() { document.fonts.ready.then(() => window.print()); };</script>
+    </body></html>`);
+    win.document.close();
+  }
+
+  async function exportBadgeSearchExcel() {
+    if (!bsBadge) return;
+    const XLSX = await import("xlsx");
+    const sheet = XLSX.utils.aoa_to_sheet([
+      [`حاصلون على شارة: ${bsBadge.title}`],
+      ["م", "الصف", "الفصل", "الطالب", "عدد مرات الحصول", "آخر منح"],
+      ...bsGroups.flatMap((g) => g.rows.map((r, i) => [i + 1, g.grade, g.klass, r.name, r.count, formatDate(r.last)])),
+    ]);
+    const book = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(book, sheet, "حاصلون على الشارة");
+    XLSX.writeFile(book, `حاصلون-على-شارة-${bsBadge.title}.xlsx`);
+  }
+
   if (query.isLoading) return <Loading />;
 
   return <Module title="🏅 الشارات" subtitle="منح الشارات التحفيزية للطلاب وإدارتها واحتساب نقاطها تلقائيًا"
