@@ -402,6 +402,60 @@ export function BadgesView({ userId, roles }: { userId?: string | undefined; rol
         />
       </TabsContent>
 
+      <TabsContent value="by-badge">
+        <div className="mb-4 grid gap-3 rounded-lg border bg-card p-4 sm:grid-cols-2 lg:grid-cols-5">
+          <div className="lg:col-span-2">
+            <Label>الشارة</Label>
+            <Select value={bsBadgeId} onValueChange={setBsBadgeId}>
+              <SelectTrigger className="mt-2"><SelectValue placeholder="اختر الشارة" /></SelectTrigger>
+              <SelectContent>{(data?.badges ?? []).map((b) => <SelectItem key={b.id} value={b.id}>{b.icon} {b.title}</SelectItem>)}</SelectContent>
+            </Select>
+          </div>
+          <div>
+            <Label>الصف</Label>
+            <Select value={bsGrade} onValueChange={(v) => { setBsGrade(v); setBsClass("all"); }}>
+              <SelectTrigger className="mt-2"><SelectValue /></SelectTrigger>
+              <SelectContent><SelectItem value="all">كل الصفوف</SelectItem>{grades.map((g) => <SelectItem key={g.id} value={g.id}>{g.name}</SelectItem>)}</SelectContent>
+            </Select>
+          </div>
+          <div>
+            <Label>الفصل</Label>
+            <Select value={bsClass} onValueChange={setBsClass}>
+              <SelectTrigger className="mt-2"><SelectValue /></SelectTrigger>
+              <SelectContent><SelectItem value="all">كل الفصول</SelectItem>{(data?.classes ?? []).filter((c) => bsGrade === "all" || c.grade_id === bsGrade).map((c) => <SelectItem key={c.id} value={c.id}>{c.name}</SelectItem>)}</SelectContent>
+            </Select>
+          </div>
+          <div>
+            <Label>بحث باسم الطالب</Label>
+            <SearchField className="mt-2" value={bsSearch} onChange={setBsSearch} placeholder="اسم الطالب أو رقمه" />
+          </div>
+        </div>
+        <div className="mb-4 flex flex-wrap items-center gap-3">
+          <label className="flex cursor-pointer items-center gap-2 text-sm"><input type="checkbox" checked={bsIncludeRevoked} onChange={(e) => setBsIncludeRevoked(e.target.checked)} /> تضمين الشارات الملغاة</label>
+          {(bsGrade !== "all" || bsClass !== "all" || bsSearch) && <Button size="sm" variant="outline" onClick={() => { setBsGrade("all"); setBsClass("all"); setBsSearch(""); }}><X className="size-4" /> مسح التصفية</Button>}
+        </div>
+        {!bsBadge && <Empty title="اختر الشارة" subtitle="اختر الشارة من القائمة أعلاه لعرض قائمة الطلاب الحاصلين عليها" />}
+        {bsBadge && <>
+          <div className="mb-4 flex flex-wrap items-center gap-2">
+            <div className="rounded-lg border bg-card px-4 py-2 text-sm"><span className="text-xl">{bsBadge.icon}</span> <span className="font-bold">{bsBadge.title}</span></div>
+            <div className="rounded-lg border bg-card px-4 py-2 text-sm"><span className="text-xl font-black">{bsTotals.studentsCount}</span> طالب حاصل على الشارة</div>
+            <div className="rounded-lg border bg-card px-4 py-2 text-sm"><span className="text-xl font-black">{bsTotals.awardsCount}</span> إجمالي مرات المنح</div>
+            <Button size="sm" variant="outline" onClick={printBadgeSearch}><Printer className="size-4" /> طباعة / PDF</Button>
+            <Button size="sm" variant="outline" onClick={exportBadgeSearchExcel}><FileSpreadsheet className="size-4" /> Excel</Button>
+          </div>
+          {bsGroups.length === 0 && <Empty title="لا توجد نتائج" subtitle="لم يحصل أي طالب على هذه الشارة ضمن الفلاتر المحددة" />}
+          {bsGroups.map((g) => (
+            <div key={g.classId ?? "none"} className="mb-5">
+              <div className="mb-2 flex items-center gap-2">
+                <p className="font-bold">{g.grade}{g.klass ? ` — ${g.klass}` : ""}</p>
+                <Badge variant="secondary">{g.rows.length} طالب</Badge>
+              </div>
+              <DataTable headers={["م", "الطالب", "عدد مرات الحصول", "آخر منح"]} rows={g.rows.map((r, i) => [i + 1, r.name, r.count, formatDate(r.last)])} />
+            </div>
+          ))}
+        </>}
+      </TabsContent>
+
       {canManage && <TabsContent value="catalog">
         <Button className="mb-4" onClick={() => setEditing({ icon: "🏅", points: 10, is_active: true, is_repeatable: true, display_order: (data?.badges.length ?? 0) + 1 })}><Plus /> شارة جديدة</Button>
         <DataTable
