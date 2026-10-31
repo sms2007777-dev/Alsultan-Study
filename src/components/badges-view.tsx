@@ -316,6 +316,7 @@ export function BadgesView({ userId, roles }: { userId?: string | undefined; rol
       <TabsList className="mb-5 flex-wrap">
         <TabsTrigger value="grant">منح شارة</TabsTrigger>
         <TabsTrigger value="records">سجل الشارات</TabsTrigger>
+        <TabsTrigger value="by-badge">البحث بالشارة</TabsTrigger>
         {canManage && <TabsTrigger value="catalog">إدارة الشارات</TabsTrigger>}
         {canManage && <TabsTrigger value="rules">القواعد التلقائية</TabsTrigger>}
         {canManage && <TabsTrigger value="quick-settings"><Settings2 className="ml-1 size-4" /> إعدادات الرصد السريع</TabsTrigger>}
