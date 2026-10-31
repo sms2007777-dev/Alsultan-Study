@@ -263,7 +263,7 @@ export function BadgesView({ userId, roles }: { userId?: string | undefined; rol
     }
     return { studentsCount, awardsCount };
   }, [bsGroups]);
-  const bsEscape = (text: string) => text.replace(/&/g, "&").replace(/</g, "<").replace(/>/g, ">");
+  const bsEscape = (text: string) => text.replace(/[&<>]/g, (ch) => ({ "&": "&" + "amp;", "<": "&" + "lt;", ">": "&" + "gt;" })[ch]!);
 
   function printBadgeSearch() {
     if (!bsBadge) return;
