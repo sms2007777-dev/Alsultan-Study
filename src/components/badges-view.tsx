@@ -1,7 +1,7 @@
 import { notifySuccess } from "@/lib/action-feedback";
 import { useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Award, FileSpreadsheet, FileText, Medal, Pencil, Plus, Printer, Settings2, Sparkles, Undo2, X } from "lucide-react";
+import { Award, FileSpreadsheet, Medal, Pencil, Plus, Printer, Settings2, Sparkles, Undo2, X } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
