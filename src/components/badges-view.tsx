@@ -1,7 +1,7 @@
 import { notifySuccess } from "@/lib/action-feedback";
 import { useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Award, Medal, Pencil, Plus, Settings2, Sparkles, Undo2, X } from "lucide-react";
+import { Award, FileSpreadsheet, Medal, Pencil, Plus, Printer, Settings2, Sparkles, Undo2, X } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -12,7 +12,8 @@ import { Textarea } from "@/components/ui/textarea";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { DataTable, Loading, Module, SearchField, formatDate } from "@/components/shared-ui";
+import { DataTable, Empty, Loading, Module, SearchField, formatDate } from "@/components/shared-ui";
+import { printFontHead } from "@/lib/print-font";
 import { getMyAssignedClasses } from "@/lib/people-data";
 import { sortGradeNames } from "@/lib/school-data";
 import {
@@ -211,6 +212,99 @@ export function BadgesView({ userId, roles }: { userId?: string | undefined; rol
     });
   }, [awards, data, recGrade, recClass, recSearch, classById]);
 
+  // ===== البحث بالشارة =====
+  const [bsBadgeId, setBsBadgeId] = useState("");
+  const [bsGrade, setBsGrade] = useState("all");
+  const [bsClass, setBsClass] = useState("all");
+  const [bsSearch, setBsSearch] = useState("");
+  const [bsIncludeRevoked, setBsIncludeRevoked] = useState(false);
+  const bsBadge = (data?.badges ?? []).find((b) => b.id === bsBadgeId);
+  const bsAwards = useMemo(() => {
+    if (!bsBadge) return [];
+    return awards.filter((a) => (bsIncludeRevoked || a.status === "active") && (a.badge_id === bsBadge.id || (!a.badge_id && a.badge_title === bsBadge.title)));
+  }, [awards, bsBadge, bsIncludeRevoked]);
+  const bsCount = useMemo(() => {
+    const map = new Map<string, { count: number; last: string }>();
+    for (const a of bsAwards) {
+      const cur = map.get(a.student_id);
+      map.set(a.student_id, { count: (cur?.count ?? 0) + 1, last: !cur || a.awarded_at > cur.last ? a.awarded_at : cur.last });
+    }
+    return map;
+  }, [bsAwards]);
+  type BsRow = { id: string; name: string; count: number; last: string };
+  const bsGroups = useMemo(() => {
+    type BsGroup = { classId: string | null; grade: string; klass: string; rows: BsRow[] };
+    const groups: BsGroup[] = [];
+    const classes = data?.classes ?? [];
+    const matchSearch = (s: { full_name: string; student_number: string | null }) =>
+      !bsSearch || s.full_name.includes(bsSearch) || (s.student_number ?? "").includes(bsSearch);
+    const rowsFor = (classId: string | null): BsRow[] =>
+      students
+        .filter((s) => (classId === null ? !s.class_id || !classes.some((c) => c.id === s.class_id) : s.class_id === classId) && bsCount.has(s.id) && matchSearch(s))
+        .map((s) => ({ id: s.id, name: s.full_name, count: bsCount.get(s.id)!.count, last: bsCount.get(s.id)!.last }))
+        .sort((x, y) => x.name.localeCompare(y.name, "ar"));
+    for (const c of classes) {
+      if (bsGrade !== "all" && c.grade_id !== bsGrade) continue;
+      if (bsClass !== "all" && c.id !== bsClass) continue;
+      const rows = rowsFor(c.id);
+      if (rows.length) groups.push({ classId: c.id, grade: c.grades?.name ?? "", klass: c.name, rows });
+    }
+    if (bsClass === "all") {
+      const rows = rowsFor(null);
+      if (rows.length) groups.push({ classId: null, grade: "", klass: "بدون فصل", rows });
+    }
+    return groups;
+  }, [data, students, bsGrade, bsClass, bsSearch, bsCount]);
+  const bsTotals = useMemo(() => {
+    let studentsCount = 0, awardsCount = 0;
+    for (const g of bsGroups) {
+      studentsCount += g.rows.length;
+      awardsCount += g.rows.reduce((sum, r) => sum + r.count, 0);
+    }
+    return { studentsCount, awardsCount };
+  }, [bsGroups]);
+  const bsEscape = (text: string) => text.replace(/[&<>]/g, (ch) => ({ "&": "&" + "amp;", "<": "&" + "lt;", ">": "&" + "gt;" })[ch]!);
+
+  function printBadgeSearch() {
+    if (!bsBadge) return;
+    const win = window.open("", "_blank");
+    if (!win) { toast.error("تعذر فتح نافذة الطباعة — فعّل النوافذ المنبثقة"); return; }
+    const summaryRows = bsGroups.map((g) => `<tr><td>${bsEscape(`${g.grade}${g.klass ? ` — ${g.klass}` : ""}`)}</td><td>${g.rows.length}</td></tr>`).join("");
+    const nameRows = bsGroups.flatMap((g) => g.rows.map((r, i) =>
+      `<tr><td>${i + 1}</td><td>${bsEscape(g.grade)}</td><td>${bsEscape(g.klass)}</td><td>${bsEscape(r.name)}</td><td>${r.count}</td><td>${formatDate(r.last)}</td></tr>`)).join("");
+    win.document.write(`<!DOCTYPE html><html dir="rtl" lang="ar"><head><meta charset="utf-8" /><title>حاصلون على شارة ${bsEscape(bsBadge.title)}</title><style>
+      body { font-family: system-ui, sans-serif; padding: 24px; }
+      h1 { font-size: 20px; text-align: center; margin: 0 0 4px; }
+      h2 { font-size: 15px; margin: 18px 0 6px; }
+      p { text-align: center; color: #666; font-size: 13px; margin: 0 0 16px; }
+      table { width: 100%; border-collapse: collapse; font-size: 13px; margin-bottom: 8px; }
+      th, td { border: 1px solid #999; padding: 6px 8px; text-align: right; vertical-align: top; }
+      th { background: #f0f0f0; }
+    </style>${printFontHead()}</head><body>
+      <h1>حاصلون على شارة: ${bsBadge.icon} ${bsEscape(bsBadge.title)}</h1>
+      <p>عدد الطلاب: ${bsTotals.studentsCount} — إجمالي مرات المنح: ${bsTotals.awardsCount}</p>
+      <h2>حصر الفصول</h2>
+      <table><thead><tr><th>الفصل</th><th>عدد الطلاب</th></tr></thead><tbody>${summaryRows || '<tr><td colspan="2" style="text-align:center">لا توجد نتائج</td></tr>'}</tbody></table>
+      <h2>أسماء الطلاب</h2>
+      <table><thead><tr><th>م</th><th>الصف</th><th>الفصل</th><th>الطالب</th><th>عدد مرات الحصول</th><th>آخر منح</th></tr></thead><tbody>${nameRows || '<tr><td colspan="6" style="text-align:center">لا توجد نتائج</td></tr>'}</tbody></table>
+      <script>window.onload = function() { document.fonts.ready.then(() => window.print()); };</script>
+    </body></html>`);
+    win.document.close();
+  }
+
+  async function exportBadgeSearchExcel() {
+    if (!bsBadge) return;
+    const XLSX = await import("xlsx");
+    const sheet = XLSX.utils.aoa_to_sheet([
+      [`حاصلون على شارة: ${bsBadge.title}`],
+      ["م", "الصف", "الفصل", "الطالب", "عدد مرات الحصول", "آخر منح"],
+      ...bsGroups.flatMap((g) => g.rows.map((r, i) => [i + 1, g.grade, g.klass, r.name, r.count, formatDate(r.last)])),
+    ]);
+    const book = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(book, sheet, "حاصلون على الشارة");
+    XLSX.writeFile(book, `حاصلون-على-شارة-${bsBadge.title}.xlsx`);
+  }
+
   if (query.isLoading) return <Loading />;
 
   return <Module title="🏅 الشارات" subtitle="منح الشارات التحفيزية للطلاب وإدارتها واحتساب نقاطها تلقائيًا"
@@ -222,6 +316,7 @@ export function BadgesView({ userId, roles }: { userId?: string | undefined; rol
       <TabsList className="mb-5 flex-wrap">
         <TabsTrigger value="grant">منح شارة</TabsTrigger>
         <TabsTrigger value="records">سجل الشارات</TabsTrigger>
+        <TabsTrigger value="by-badge">البحث بالشارة</TabsTrigger>
         {canManage && <TabsTrigger value="catalog">إدارة الشارات</TabsTrigger>}
         {canManage && <TabsTrigger value="rules">القواعد التلقائية</TabsTrigger>}
         {canManage && <TabsTrigger value="quick-settings"><Settings2 className="ml-1 size-4" /> إعدادات الرصد السريع</TabsTrigger>}
@@ -305,6 +400,60 @@ export function BadgesView({ userId, roles }: { userId?: string | undefined; rol
               : "—",
           ])}
         />
+      </TabsContent>
+
+      <TabsContent value="by-badge">
+        <div className="mb-4 grid gap-3 rounded-lg border bg-card p-4 sm:grid-cols-2 lg:grid-cols-5">
+          <div className="lg:col-span-2">
+            <Label>الشارة</Label>
+            <Select value={bsBadgeId} onValueChange={setBsBadgeId}>
+              <SelectTrigger className="mt-2"><SelectValue placeholder="اختر الشارة" /></SelectTrigger>
+              <SelectContent>{(data?.badges ?? []).map((b) => <SelectItem key={b.id} value={b.id}>{b.icon} {b.title}</SelectItem>)}</SelectContent>
+            </Select>
+          </div>
+          <div>
+            <Label>الصف</Label>
+            <Select value={bsGrade} onValueChange={(v) => { setBsGrade(v); setBsClass("all"); }}>
+              <SelectTrigger className="mt-2"><SelectValue /></SelectTrigger>
+              <SelectContent><SelectItem value="all">كل الصفوف</SelectItem>{grades.map((g) => <SelectItem key={g.id} value={g.id}>{g.name}</SelectItem>)}</SelectContent>
+            </Select>
+          </div>
+          <div>
+            <Label>الفصل</Label>
+            <Select value={bsClass} onValueChange={setBsClass}>
+              <SelectTrigger className="mt-2"><SelectValue /></SelectTrigger>
+              <SelectContent><SelectItem value="all">كل الفصول</SelectItem>{(data?.classes ?? []).filter((c) => bsGrade === "all" || c.grade_id === bsGrade).map((c) => <SelectItem key={c.id} value={c.id}>{c.name}</SelectItem>)}</SelectContent>
+            </Select>
+          </div>
+          <div>
+            <Label>بحث باسم الطالب</Label>
+            <SearchField className="mt-2" value={bsSearch} onChange={setBsSearch} placeholder="اسم الطالب أو رقمه" />
+          </div>
+        </div>
+        <div className="mb-4 flex flex-wrap items-center gap-3">
+          <label className="flex cursor-pointer items-center gap-2 text-sm"><input type="checkbox" checked={bsIncludeRevoked} onChange={(e) => setBsIncludeRevoked(e.target.checked)} /> تضمين الشارات الملغاة</label>
+          {(bsGrade !== "all" || bsClass !== "all" || bsSearch) && <Button size="sm" variant="outline" onClick={() => { setBsGrade("all"); setBsClass("all"); setBsSearch(""); }}><X className="size-4" /> مسح التصفية</Button>}
+        </div>
+        {!bsBadge && <Empty title="اختر الشارة" subtitle="اختر الشارة من القائمة أعلاه لعرض قائمة الطلاب الحاصلين عليها" />}
+        {bsBadge && <>
+          <div className="mb-4 flex flex-wrap items-center gap-2">
+            <div className="rounded-lg border bg-card px-4 py-2 text-sm"><span className="text-xl">{bsBadge.icon}</span> <span className="font-bold">{bsBadge.title}</span></div>
+            <div className="rounded-lg border bg-card px-4 py-2 text-sm"><span className="text-xl font-black">{bsTotals.studentsCount}</span> طالب حاصل على الشارة</div>
+            <div className="rounded-lg border bg-card px-4 py-2 text-sm"><span className="text-xl font-black">{bsTotals.awardsCount}</span> إجمالي مرات المنح</div>
+            <Button size="sm" variant="outline" onClick={printBadgeSearch}><Printer className="size-4" /> طباعة / PDF</Button>
+            <Button size="sm" variant="outline" onClick={exportBadgeSearchExcel}><FileSpreadsheet className="size-4" /> Excel</Button>
+          </div>
+          {bsGroups.length === 0 && <Empty title="لا توجد نتائج" subtitle="لم يحصل أي طالب على هذه الشارة ضمن الفلاتر المحددة" />}
+          {bsGroups.map((g) => (
+            <div key={g.classId ?? "none"} className="mb-5">
+              <div className="mb-2 flex items-center gap-2">
+                <p className="font-bold">{g.grade}{g.klass ? ` — ${g.klass}` : ""}</p>
+                <Badge variant="secondary">{g.rows.length} طالب</Badge>
+              </div>
+              <DataTable headers={["م", "الطالب", "عدد مرات الحصول", "آخر منح"]} rows={g.rows.map((r, i) => [i + 1, r.name, r.count, formatDate(r.last)])} />
+            </div>
+          ))}
+        </>}
       </TabsContent>
 
       {canManage && <TabsContent value="catalog">
