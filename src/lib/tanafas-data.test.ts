@@ -31,7 +31,7 @@ describe("computeTanafas — نطاق المؤشر والفصول المتبقي
         { id: "a2", student_id: "s3", indicator_id: "ind", class_id: "c3", points: 5, note: null, teacher_id: "t", teacher_name: "معلم", achieved_at: "2026-01-01" },
       ],
     };
-    const [indicator] = computeTanafas(data).perIndicator;
+    const indicator = computeTanafas(data).perIndicator[0]!;
     expect(indicator.total).toBe(2);
     expect(indicator.covered).toBe(1);
     expect(indicator.rate).toBe(50);
@@ -47,7 +47,7 @@ describe("computeTanafas — نطاق المؤشر والفصول المتبقي
         { id: "a2", student_id: "s2", indicator_id: "ind", class_id: "c2", points: 5, note: null, teacher_id: "t", teacher_name: "معلم", achieved_at: "2026-01-01" },
       ],
     };
-    const [indicator] = computeTanafas(data).perIndicator;
+    const indicator = computeTanafas(data).perIndicator[0]!;
     expect(indicator.status).toBe("done");
     expect(indicator.rate).toBe(100);
     expect(indicator.pendingClasses).toEqual([]);
