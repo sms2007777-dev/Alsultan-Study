@@ -3058,6 +3058,182 @@ export type Database = {
           },
         ]
       }
+      tanafas_plan_evidence: {
+        Row: {
+          created_at: string
+          execution_date: string | null
+          file_name: string | null
+          file_path: string | null
+          file_type: string | null
+          id: string
+          note: string | null
+          plan_item_id: string
+          post_score: number | null
+          pre_score: number | null
+          uploaded_by: string | null
+        }
+        Insert: {
+          created_at?: string
+          execution_date?: string | null
+          file_name?: string | null
+          file_path?: string | null
+          file_type?: string | null
+          id?: string
+          note?: string | null
+          plan_item_id: string
+          post_score?: number | null
+          pre_score?: number | null
+          uploaded_by?: string | null
+        }
+        Update: {
+          created_at?: string
+          execution_date?: string | null
+          file_name?: string | null
+          file_path?: string | null
+          file_type?: string | null
+          id?: string
+          note?: string | null
+          plan_item_id?: string
+          post_score?: number | null
+          pre_score?: number | null
+          uploaded_by?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "tanafas_plan_evidence_plan_item_id_fkey"
+            columns: ["plan_item_id"]
+            isOneToOne: false
+            referencedRelation: "tanafas_plan_items"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      tanafas_plan_items: {
+        Row: {
+          class_id: string | null
+          completion_percent: number
+          corrective_actions: string | null
+          created_at: string
+          created_by: string | null
+          current_level: string | null
+          day_label: string | null
+          execution_result: string | null
+          grade_id: string | null
+          id: string
+          indicator_id: string | null
+          outcome_id: string
+          plan_date: string | null
+          practices: string[]
+          status: string
+          subject_id: string
+          target: string | null
+          teacher_id: string | null
+          updated_at: string
+          week_label: string | null
+        }
+        Insert: {
+          class_id?: string | null
+          completion_percent?: number
+          corrective_actions?: string | null
+          created_at?: string
+          created_by?: string | null
+          current_level?: string | null
+          day_label?: string | null
+          execution_result?: string | null
+          grade_id?: string | null
+          id?: string
+          indicator_id?: string | null
+          outcome_id: string
+          plan_date?: string | null
+          practices?: string[]
+          status?: string
+          subject_id: string
+          target?: string | null
+          teacher_id?: string | null
+          updated_at?: string
+          week_label?: string | null
+        }
+        Update: {
+          class_id?: string | null
+          completion_percent?: number
+          corrective_actions?: string | null
+          created_at?: string
+          created_by?: string | null
+          current_level?: string | null
+          day_label?: string | null
+          execution_result?: string | null
+          grade_id?: string | null
+          id?: string
+          indicator_id?: string | null
+          outcome_id?: string
+          plan_date?: string | null
+          practices?: string[]
+          status?: string
+          subject_id?: string
+          target?: string | null
+          teacher_id?: string | null
+          updated_at?: string
+          week_label?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "tanafas_plan_items_class_id_fkey"
+            columns: ["class_id"]
+            isOneToOne: false
+            referencedRelation: "classes"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "tanafas_plan_items_grade_id_fkey"
+            columns: ["grade_id"]
+            isOneToOne: false
+            referencedRelation: "grades"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "tanafas_plan_items_indicator_id_fkey"
+            columns: ["indicator_id"]
+            isOneToOne: false
+            referencedRelation: "tanafas_indicators"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "tanafas_plan_items_outcome_id_fkey"
+            columns: ["outcome_id"]
+            isOneToOne: false
+            referencedRelation: "tanafas_outcomes"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "tanafas_plan_items_subject_id_fkey"
+            columns: ["subject_id"]
+            isOneToOne: false
+            referencedRelation: "tanafas_subjects"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      tanafas_plan_practices: {
+        Row: {
+          id: string
+          is_active: boolean
+          name: string
+          order_index: number
+        }
+        Insert: {
+          id?: string
+          is_active?: boolean
+          name: string
+          order_index?: number
+        }
+        Update: {
+          id?: string
+          is_active?: boolean
+          name?: string
+          order_index?: number
+        }
+        Relationships: []
+      }
       tanafas_settings: {
         Row: {
           created_at: string

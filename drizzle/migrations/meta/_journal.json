@@ -71,6 +71,13 @@
       "when": 1793173833467,
       "tag": "0009_lock_recorded_tanafas_indicator_points",
       "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1793547334918,
+      "tag": "0010_create_nafes_plan",
+      "breakpoints": true
     }
   ]
 }
