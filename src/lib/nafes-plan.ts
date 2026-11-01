@@ -145,8 +145,10 @@ export async function uploadPlanEvidence(input: {
   note?: string;
   userId?: string | undefined;
 }) {
+  if (!input.userId) throw new Error("سجّل الدخول لرفع الشواهد");
   const safeName = input.file.name.replace(/[^a-zA-Z0-9._-]/g, "_");
-  const path = `nafes-plans/${input.planItemId}/${crypto.randomUUID()}-${safeName}`;
+  // سياسة المخزن تشترط أن يكون المجلد الأول هو معرف المستخدم
+  const path = `${input.userId}/nafes-plans/${input.planItemId}/${crypto.randomUUID()}-${safeName}`;
   const upload = await supabase.storage.from(EVIDENCE_BUCKET).upload(path, input.file, { contentType: input.file.type, upsert: false });
   if (upload.error) throw upload.error;
   const { error } = await supabase.from("tanafas_plan_evidence").insert({
