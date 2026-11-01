@@ -16,6 +16,7 @@ import { confirmAction } from "@/components/ui/confirm-dialog";
 import { runAction } from "@/lib/action-feedback";
 import { OutcomeTrackingTab } from "@/components/outcome-tracking-tab";
 import { TanafasAnalysisTab } from "@/components/tanafas-analysis-tab";
+import { NafesPlanTab } from "@/components/nafes-plan-tab";
 import { downloadOfficialReport, printOfficialReport } from "@/lib/official-pdf";
 import {
   awardIndicator, awardOutcome, computeTanafas, conditionLabels, deleteCatalogRow, earnedBadges, getTanafasData, levelFor,
@@ -57,6 +58,7 @@ export function TanafasView({ userId, roles }: { userId: string | undefined; rol
         <TabsTrigger value="student">🎓 لوحة الطالب</TabsTrigger>
         {canRecord && <TabsTrigger value="tracking">📋 تتبع نواتج التعلم</TabsTrigger>}
         {!isStudent && <TabsTrigger value="analysis">📊 تحليل تنافس</TabsTrigger>}
+        {!isStudent && <TabsTrigger value="nafes-plan">📈 خطة نافس</TabsTrigger>}
         {!isStudent && <TabsTrigger value="reports">🖨 التقارير</TabsTrigger>}
         {canManage && <TabsTrigger value="manage">⚙ إدارة المحتوى</TabsTrigger>}
       </TabsList>
@@ -67,6 +69,7 @@ export function TanafasView({ userId, roles }: { userId: string | undefined; rol
       <TabsContent value="student"><StudentTab data={data} computed={computed} /></TabsContent>
       {canRecord && <TabsContent value="tracking"><OutcomeTrackingTab data={data} userId={userId} canManage={canManage} /></TabsContent>}
       {!isStudent && <TabsContent value="analysis"><TanafasAnalysisTab data={data} /><details className="mt-6 border-t pt-4"><summary className="cursor-pointer font-bold text-muted-foreground">التحليل العام للبرنامج</summary><AnalysisTab computed={computed} /></details></TabsContent>}
+      {!isStudent && <TabsContent value="nafes-plan"><NafesPlanTab data={data} userId={userId} canManage={canManage} /></TabsContent>}
       {!isStudent && <TabsContent value="reports"><ReportsTab data={data} computed={computed} canManage={canManage} /></TabsContent>}
       {canManage && <TabsContent value="manage"><ManageTab data={data} userId={userId} /></TabsContent>}
     </Tabs>
