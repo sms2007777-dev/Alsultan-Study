@@ -512,17 +512,34 @@ export function computeTanafas(data: TanafasData, filters: TanafasFilters = {}) 
   }
   const classes = [...classMap.values()].map((c) => ({ ...c, average: c.members ? Math.round((c.points / c.members) * 10) / 10 : 0 })).sort((a, b) => b.points - a.points || b.average - a.average);
 
+  const studentGrade = new Map(data.students.map((s) => [s.id, s.grade_id]));
   const perIndicator = scopedIndicators.map((indicator) => {
     const outcome = outcomeById.get(indicator.outcome_id);
     const rows = achievements.filter((a) => a.indicator_id === indicator.id);
     const count = rows.length;
     const recordedPoints = rows.reduce((sum, a) => sum + a.points, 0);
-    const covered = new Set(rows.map((a) => a.student_id)).size;
+    const coveredIds = new Set(rows.map((a) => a.student_id));
     const grade = data.grades.find((g) => g.id === outcome?.grade_id);
     const subject = data.subjects.find((s) => s.id === outcome?.subject_id);
-    const rate = students.length ? Math.round((covered / students.length) * 100) : 0;
-    // حالة المؤشر: منجز بالكامل (رُصد لجميع الطلاب) / يحتاج متابعة (رُصد لأقل من النصف) / لم يُرصد
-    const status: "done" | "follow" | "none" = count === 0 ? "none" : students.length > 0 && covered >= students.length ? "done" : "follow";
+    // نطاق المؤشر: طلاب صف الناتج عند تحديده، وإلا كل الطلاب — حتى لا تُحسب نسبة الرصد على صفوف لا يخصها الناتج
+    const scopeStudents = students.filter((s) => !outcome?.grade_id || studentGrade.get(s.id) === outcome.grade_id);
+    const covered = scopeStudents.filter((s) => coveredIds.has(s.id)).length;
+    const total = scopeStudents.length;
+    const rate = total ? Math.round((covered / total) * 100) : 0;
+    // حالة المؤشر: منجز بالكامل (رُصد لجميع طلاب النطاق) / يحتاج متابعة / لم يُرصد
+    const status: "done" | "follow" | "none" = count === 0 ? "none" : total > 0 && covered >= total ? "done" : "follow";
+    // تفصيل الفصول داخل النطاق لمعرفة أي فصل ما زال يحتاج متابعة
+    const byClass = new Map<string, { name: string; covered: number; total: number }>();
+    for (const s of scopeStudents) {
+      if (!s.classId) continue;
+      const label = [s.gradeName, s.className].filter(Boolean).join(" / ") || s.className || "—";
+      const row = byClass.get(s.classId) ?? { name: label, covered: 0, total: 0 };
+      row.total += 1;
+      if (coveredIds.has(s.id)) row.covered += 1;
+      byClass.set(s.classId, row);
+    }
+    const classBreakdown = [...byClass.values()].sort((a, b) => a.name.localeCompare(b.name, "ar"));
+    const pendingClasses = classBreakdown.filter((c) => c.covered < c.total);
     return {
       id: indicator.id,
       title: indicator.title,
@@ -532,9 +549,12 @@ export function computeTanafas(data: TanafasData, filters: TanafasFilters = {}) 
       grade: grade?.name ?? "",
       count,
       covered,
+      total,
       recordedPoints,
       rate,
       status,
+      classBreakdown,
+      pendingClasses,
     };
   }).sort((a, b) => b.count - a.count);
 
