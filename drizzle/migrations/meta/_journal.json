@@ -78,6 +78,13 @@
       "when": 1793547334918,
       "tag": "0010_create_nafes_plan",
       "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "7",
+      "when": 1793602494434,
+      "tag": "0011_validate_nafes_plan_scope",
+      "breakpoints": true
     }
   ]
 }

@@ -89,13 +89,43 @@ export type PlanItemInput = {
   userId?: string | undefined;
 };
 
+/** كل خطة مستقلة بمادتها وصفها، والناتج هو مصدر نطاقها. */
+export function validatePlanScope(
+  input: Pick<PlanItemInput, "subjectId" | "gradeId" | "classId" | "outcomeId" | "indicatorId">,
+  outcome: { subject_id: string; grade_id: string | null } | null,
+  classGradeId?: string | null,
+  indicatorOutcomeId?: string | null,
+) {
+  if (!outcome) throw new Error("ناتج التعلم غير موجود");
+  if (outcome.subject_id !== input.subjectId) throw new Error("يجب أن تكون جميع نواتج الخطة من المادة نفسها");
+  const gradeId = input.gradeId || outcome.grade_id;
+  if (!gradeId || (outcome.grade_id && outcome.grade_id !== gradeId)) throw new Error("ناتج التعلم لا يتوافق مع صف الخطة");
+  if (input.classId && classGradeId !== gradeId) throw new Error("الفصل لا يتوافق مع صف الخطة");
+  if (input.indicatorId && indicatorOutcomeId !== input.outcomeId) throw new Error("المؤشر لا يتبع ناتج التعلم المختار");
+  return { subjectId: outcome.subject_id, gradeId };
+}
+
+export function nafesPlanTitle(gradeName?: string | null, subjectName?: string | null) {
+  const grade = gradeName?.trim().replace(/^الصف\s+/, "");
+  const schoolGrade = grade && !/ابتدائي|إبتدائي|متوسط|ثانوي/.test(grade) ? `${grade} الابتدائي` : grade;
+  return [`خطة نافس${schoolGrade ? ` للصف ${schoolGrade}` : " التنفيذية"}`, subjectName ? `مادة ${subjectName}` : ""].filter(Boolean).join(" - ");
+}
+
 /** حفظ بند خطة (إضافة أو تعديل) */
 export async function savePlanItem(input: PlanItemInput) {
   if (!input.subjectId) throw new Error("اختر المادة");
   if (!input.outcomeId) throw new Error("اختر ناتج التعلم");
+  const [outcome, selectedClass, indicator] = await Promise.all([
+    supabase.from("tanafas_outcomes").select("subject_id,grade_id").eq("id", input.outcomeId).maybeSingle(),
+    input.classId ? supabase.from("classes").select("grade_id").eq("id", input.classId).maybeSingle() : Promise.resolve({ data: null, error: null }),
+    input.indicatorId ? supabase.from("tanafas_indicators").select("outcome_id").eq("id", input.indicatorId).maybeSingle() : Promise.resolve({ data: null, error: null }),
+  ]);
+  const readError = [outcome, selectedClass, indicator].find((result) => result.error)?.error;
+  if (readError) throw readError;
+  const scope = validatePlanScope(input, outcome.data, selectedClass.data?.grade_id, indicator.data?.outcome_id);
   const row = {
     subject_id: input.subjectId,
-    grade_id: input.gradeId ?? null,
+    grade_id: scope.gradeId,
     class_id: input.classId ?? null,
     teacher_id: input.teacherId ?? null,
     outcome_id: input.outcomeId,

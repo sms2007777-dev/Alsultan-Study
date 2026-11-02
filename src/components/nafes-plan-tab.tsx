@@ -17,7 +17,7 @@ import { printOfficialReport } from "@/lib/official-pdf";
 import { getTeacherList } from "@/lib/people-data";
 import {
   addPractice, deletePlanEvidence, deletePlanItem, getNafesPlanData, openPlanEvidence, outcomePerformance,
-  planDashboard, planStatusLabels, planStatusOrder, savePlanItem, uploadPlanEvidence,
+  nafesPlanTitle, planDashboard, planStatusLabels, planStatusOrder, savePlanItem, uploadPlanEvidence,
   type NafesPlanItem, type PerformanceLevel,
 } from "@/lib/nafes-plan";
 import type { TanafasData } from "@/lib/tanafas-data";
@@ -76,22 +76,22 @@ export function NafesPlanTab({ data, userId, canManage }: { data: TanafasData; u
     const owned = canManage ? items : items.filter((i) => i.teacher_id === userId);
     return owned.filter((i) =>
       (!filters.subjectId || i.subject_id === filters.subjectId) &&
-      (!filters.gradeId || i.grade_id === filters.gradeId) &&
+      (!filters.gradeId || (i.grade_id ?? data.outcomes.find((o) => o.id === i.outcome_id)?.grade_id) === filters.gradeId) &&
       (!filters.classId || i.class_id === filters.classId) &&
       (!filters.teacherId || i.teacher_id === filters.teacherId));
-  }, [plan?.items, canManage, userId, filters]);
+  }, [plan?.items, canManage, userId, filters, data.outcomes]);
 
   const today = new Date().toISOString().slice(0, 10);
   const dashboard = useMemo(() => planDashboard(visibleItems, plan?.evidence ?? [], today), [visibleItems, plan?.evidence, today]);
 
   /** فجوات التحليل: نواتج المادة المختارة مرتبة من الأضعف أداءً */
   const gaps = useMemo(() => {
-    const outcomes = data.outcomes.filter((o) => o.is_active && (!filters.subjectId || o.subject_id === filters.subjectId));
+    const outcomes = data.outcomes.filter((o) => o.is_active && (!filters.subjectId || o.subject_id === filters.subjectId) && (!filters.gradeId || o.grade_id === filters.gradeId));
     return outcomes
       .map((o) => ({ outcome: o, perf: outcomePerformance(data, o.id, null, filters.classId || null) }))
       .filter((g) => g.perf.required > 0)
       .sort((a, b) => a.perf.coverage - b.perf.coverage || a.perf.pointsRatio - b.perf.pointsRatio);
-  }, [data, filters.subjectId, filters.classId]);
+  }, [data, filters.subjectId, filters.gradeId, filters.classId]);
 
   if (planQuery.isLoading || teachersQuery.isLoading) return <Loading />;
   if (!plan) return <Empty title="تعذر تحميل خطة نافس" subtitle="حاول تحديث الصفحة." />;
@@ -100,16 +100,20 @@ export function NafesPlanTab({ data, userId, canManage }: { data: TanafasData; u
   const indicatorTitle = (id: string | null) => (id ? data.indicators.find((i) => i.id === id)?.title ?? "—" : "كل المؤشرات");
   const subjectName = (id: string) => data.subjects.find((s) => s.id === id)?.name ?? "—";
   const gradeName = (id: string | null) => (id ? data.grades.find((g) => g.id === id)?.name ?? "—" : "—");
+  const planTitle = nafesPlanTitle(filters.gradeId ? gradeName(filters.gradeId) : null, filters.subjectId ? subjectName(filters.subjectId) : null);
+  const scopedPlan = Boolean(filters.subjectId && filters.gradeId);
+  const itemGradeId = (item: NafesPlanItem) => item.grade_id ?? data.outcomes.find((o) => o.id === item.outcome_id)?.grade_id ?? null;
 
   function openNew(outcomeId?: string, subjectId?: string) {
     setEditing(null);
-    setForm({ ...emptyForm, subjectId: subjectId ?? filters.subjectId, outcomeId: outcomeId ?? "", teacherId: canManage ? "" : (userId ?? "") });
+    const outcome = data.outcomes.find((o) => o.id === outcomeId);
+    setForm({ ...emptyForm, subjectId: outcome?.subject_id ?? subjectId ?? filters.subjectId, gradeId: outcome?.grade_id ?? filters.gradeId, classId: !outcome || outcome.grade_id === filters.gradeId ? filters.classId : "", outcomeId: outcomeId ?? "", teacherId: canManage ? "" : (userId ?? "") });
   }
   function openEdit(item: NafesPlanItem) {
     setEditing(item);
     setForm({
       subjectId: item.subject_id, outcomeId: item.outcome_id, indicatorId: item.indicator_id ?? "",
-      gradeId: item.grade_id ?? "", classId: item.class_id ?? "", teacherId: item.teacher_id ?? "",
+      gradeId: itemGradeId(item) ?? "", classId: item.class_id ?? "", teacherId: item.teacher_id ?? "",
       target: item.target ?? "", weekLabel: item.week_label ?? "", dayLabel: item.day_label ?? "",
       planDate: item.plan_date ?? "", practices: item.practices ?? [], executionResult: item.execution_result ?? "",
       completionPercent: item.completion_percent, correctiveActions: item.corrective_actions ?? "", status: item.status,
@@ -127,7 +131,7 @@ export function NafesPlanTab({ data, userId, canManage }: { data: TanafasData; u
       planDate: form.planDate || null, practices: form.practices, executionResult: form.executionResult,
       completionPercent: form.completionPercent, correctiveActions: form.correctiveActions, status: form.status, userId,
     }));
-    if (result.ok) { setForm(null); setEditing(null); qc.invalidateQueries({ queryKey: ["nafes-plan"] }); }
+    if (result.ok) { setFilters((f) => ({ ...f, subjectId: form.subjectId, gradeId: form.gradeId, classId: form.classId })); setForm(null); setEditing(null); qc.invalidateQueries({ queryKey: ["nafes-plan"] }); }
   }
 
   async function remove(item: NafesPlanItem) {
@@ -139,15 +143,16 @@ export function NafesPlanTab({ data, userId, canManage }: { data: TanafasData; u
 
   const printHeaders = ["المادة", "الصف / الفصل", "المعلم", "ناتج التعلم", "المؤشر", "الأداء الحالي", "المستهدف", "الأسبوع", "اليوم", "التاريخ", "الممارسات والإجراءات", "نسبة الإنجاز", "حالة التنفيذ"];
   const printRows = visibleItems.map((i) => [
-    subjectName(i.subject_id), className(i.class_id), teacherName(i.teacher_id), outcomeTitle(i.outcome_id), indicatorTitle(i.indicator_id),
+    subjectName(i.subject_id), i.class_id ? className(i.class_id) : gradeName(itemGradeId(i)), teacherName(i.teacher_id), outcomeTitle(i.outcome_id), indicatorTitle(i.indicator_id),
     i.current_level ?? "—", i.target ?? "—", i.week_label ?? "—", i.day_label ?? "—", i.plan_date ? formatDate(i.plan_date) : "—",
     i.practices.join("، ") || "—", `${i.completion_percent}%`, planStatusLabels[i.status] ?? i.status,
   ]);
   async function print() {
+    if (!scopedPlan) return;
     setPrinting(true);
     try {
       await printOfficialReport({
-        title: "خطة نافس التنفيذية", subtitle: [filters.subjectId && subjectName(filters.subjectId), filters.teacherId && teacherName(filters.teacherId), filters.classId && className(filters.classId)].filter(Boolean).join(" — ") || "جميع الخطط",
+        title: planTitle, subtitle: [filters.teacherId && teacherName(filters.teacherId), filters.classId && className(filters.classId)].filter(Boolean).join(" — "),
         headers: printHeaders, rows: printRows, orientation: "landscape",
         summary: [`بنود الخطة: ${dashboard.total}`, `نسبة التنفيذ: ${dashboard.completionRate}%`, `متوسط الإنجاز: ${dashboard.averageCompletion}%`, `إجراءات متأخرة: ${dashboard.late.length}`],
       });
@@ -158,11 +163,11 @@ export function NafesPlanTab({ data, userId, canManage }: { data: TanafasData; u
     {/* لوحة المؤشرات */}
     <section className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <h3 className="flex items-center gap-2 text-lg font-bold"><Target className="size-5 text-primary" />خطة نافس التنفيذية</h3>
+        <h3 className="flex min-w-0 items-center gap-2 break-words text-lg font-bold"><Target className="size-5 shrink-0 text-primary" />{planTitle}</h3>
         <div className="flex flex-wrap gap-2">
           <Button size="sm" onClick={() => openNew()}><Plus className="size-4" />إضافة بند للخطة</Button>
-          <Button variant="outline" size="sm" disabled={!visibleItems.length || printing} onClick={print}><Printer className="size-4" />{printing ? "جارٍ التجهيز" : "طباعة / PDF"}</Button>
-          <Button variant="outline" size="sm" disabled={!visibleItems.length} onClick={() => exportSheet("خطة نافس.xlsx", printRows.map((r) => Object.fromEntries(printHeaders.map((h, idx) => [h, String(r[idx] ?? "")]))), printHeaders)}><FileSpreadsheet className="size-4" />Excel</Button>
+          <Button variant="outline" size="sm" disabled={!scopedPlan || !visibleItems.length || printing} title={!scopedPlan ? "اختر مادة وصفًا للخطة" : undefined} onClick={print}><Printer className="size-4" />{printing ? "جارٍ التجهيز" : "طباعة / PDF"}</Button>
+          <Button variant="outline" size="sm" disabled={!scopedPlan || !visibleItems.length} title={!scopedPlan ? "اختر مادة وصفًا للخطة" : undefined} onClick={() => exportSheet(`${planTitle}.xlsx`, printRows.map((r) => Object.fromEntries(printHeaders.map((h, idx) => [h, String(r[idx] ?? "")]))), printHeaders)}><FileSpreadsheet className="size-4" />Excel</Button>
         </div>
       </div>
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-5">
@@ -203,7 +208,7 @@ export function NafesPlanTab({ data, userId, canManage }: { data: TanafasData; u
     <section className="grid items-end gap-3 border-y border-border bg-secondary/30 py-4 sm:grid-cols-2 lg:grid-cols-4">
       <div className="space-y-2"><Label htmlFor="plan-f-subject">المادة</Label><Select value={filters.subjectId || "all"} onValueChange={(v) => setFilters((f) => ({ ...f, subjectId: v === "all" ? "" : v }))}><SelectTrigger id="plan-f-subject" className={wrap}><SelectValue /></SelectTrigger><SelectContent dir="rtl"><SelectItem value="all">كل المواد</SelectItem>{data.subjects.filter((s) => s.is_active).map((s) => <SelectItem key={s.id} value={s.id} className={itemWrap}>{s.icon} {s.name}</SelectItem>)}</SelectContent></Select></div>
       <div className="space-y-2"><Label htmlFor="plan-f-grade">الصف</Label><Select value={filters.gradeId || "all"} onValueChange={(v) => setFilters((f) => ({ ...f, gradeId: v === "all" ? "" : v, classId: "" }))}><SelectTrigger id="plan-f-grade"><SelectValue /></SelectTrigger><SelectContent dir="rtl"><SelectItem value="all">كل الصفوف</SelectItem>{data.grades.map((g) => <SelectItem key={g.id} value={g.id}>{g.name}</SelectItem>)}</SelectContent></Select></div>
-      <div className="space-y-2"><Label htmlFor="plan-f-class">الفصل</Label><Select value={filters.classId || "all"} onValueChange={(v) => setFilters((f) => ({ ...f, classId: v === "all" ? "" : v }))}><SelectTrigger id="plan-f-class"><SelectValue /></SelectTrigger><SelectContent dir="rtl"><SelectItem value="all">كل الفصول</SelectItem>{classOptions.filter((c) => !filters.gradeId || c.gradeId === filters.gradeId).map((c) => <SelectItem key={c.id} value={c.id} className={itemWrap}>{c.name}</SelectItem>)}</SelectContent></Select></div>
+      <div className="space-y-2"><Label htmlFor="plan-f-class">الفصل</Label><Select value={filters.classId || "all"} onValueChange={(v) => setFilters((f) => ({ ...f, classId: v === "all" ? "" : v, gradeId: v === "all" ? f.gradeId : classOptions.find((c) => c.id === v)?.gradeId ?? f.gradeId }))}><SelectTrigger id="plan-f-class"><SelectValue /></SelectTrigger><SelectContent dir="rtl"><SelectItem value="all">كل الفصول</SelectItem>{classOptions.filter((c) => !filters.gradeId || c.gradeId === filters.gradeId).map((c) => <SelectItem key={c.id} value={c.id} className={itemWrap}>{c.name}</SelectItem>)}</SelectContent></Select></div>
       <div className="space-y-2"><Label htmlFor="plan-f-teacher">المعلم</Label><Select value={filters.teacherId || "all"} onValueChange={(v) => setFilters((f) => ({ ...f, teacherId: v === "all" ? "" : v }))}><SelectTrigger id="plan-f-teacher"><SelectValue /></SelectTrigger><SelectContent dir="rtl"><SelectItem value="all">كل المعلمين</SelectItem>{teachers.map((t) => <SelectItem key={t.id} value={t.id} className={itemWrap}>{t.full_name}</SelectItem>)}</SelectContent></Select></div>
     </section>
 
@@ -233,7 +238,7 @@ export function NafesPlanTab({ data, userId, canManage }: { data: TanafasData; u
         const isLate = item.status !== "done" && item.plan_date && item.plan_date < today;
         return [
           <span className="whitespace-nowrap">{subjectName(item.subject_id)}</span>,
-          className(item.class_id),
+          item.class_id ? className(item.class_id) : gradeName(itemGradeId(item)),
           <span className="break-words">{teacherName(item.teacher_id)}</span>,
           <span className="min-w-40 break-words leading-relaxed">{outcomeTitle(item.outcome_id)}</span>,
           <span className="min-w-32 break-words leading-relaxed">{indicatorTitle(item.indicator_id)}</span>,
@@ -255,11 +260,11 @@ export function NafesPlanTab({ data, userId, canManage }: { data: TanafasData; u
     {/* نموذج إضافة/تعديل بند */}
     <Dialog open={Boolean(form)} onOpenChange={(open) => { if (!open) { setForm(null); setEditing(null); } }}>
       <DialogContent dir="rtl" className="max-h-[88vh] overflow-y-auto sm:max-w-2xl">
-        <DialogHeader><DialogTitle>{editing ? "تعديل بند الخطة" : "إضافة بند لخطة نافس"}</DialogTitle></DialogHeader>
+        <DialogHeader><DialogTitle className="break-words leading-relaxed">{form ? nafesPlanTitle(form.gradeId ? gradeName(form.gradeId) : null, form.subjectId ? subjectName(form.subjectId) : null) : "خطة نافس"}</DialogTitle></DialogHeader>
         {form && <PlanFormFields form={form} setForm={setForm} data={data} teachers={teachers} practices={plan.practices} classOptions={classOptions} canManage={canManage} onSaved={() => qc.invalidateQueries({ queryKey: ["nafes-plan"] })} />}
         <div className="flex justify-end gap-2 border-t pt-4">
           <Button variant="outline" onClick={() => { setForm(null); setEditing(null); }}>إلغاء</Button>
-          <Button onClick={save} disabled={!form?.subjectId || !form?.outcomeId}>حفظ البند</Button>
+          <Button onClick={save} disabled={!form?.subjectId || !form?.gradeId || !form?.outcomeId}>حفظ البند</Button>
         </div>
       </DialogContent>
     </Dialog>
@@ -288,7 +293,7 @@ function PlanFormFields({ form, setForm, data, teachers, practices, classOptions
   classOptions: { id: string; gradeId: string | null; name: string }[]; canManage: boolean; onSaved: () => void;
 }) {
   const [newPractice, setNewPractice] = useState("");
-  const outcomes = data.outcomes.filter((o) => o.is_active && o.subject_id === form.subjectId);
+  const outcomes = data.outcomes.filter((o) => o.is_active && o.subject_id === form.subjectId && (!form.gradeId || !o.grade_id || o.grade_id === form.gradeId));
   const indicators = data.indicators.filter((i) => i.is_active && i.outcome_id === form.outcomeId);
   const perf = form.outcomeId ? outcomePerformance(data, form.outcomeId, form.indicatorId || null, form.classId || null) : null;
 
@@ -305,11 +310,11 @@ function PlanFormFields({ form, setForm, data, teachers, practices, classOptions
   return <div className="space-y-4">
     <div className="grid gap-4 sm:grid-cols-2">
       <div className="space-y-2"><Label htmlFor="plan-subject">المادة *</Label><Select value={form.subjectId} onValueChange={(v) => setForm({ ...form, subjectId: v, outcomeId: "", indicatorId: "" })}><SelectTrigger id="plan-subject" className={wrap}><SelectValue placeholder="اختر المادة" /></SelectTrigger><SelectContent dir="rtl">{data.subjects.filter((s) => s.is_active).map((s) => <SelectItem key={s.id} value={s.id} className={itemWrap}>{s.icon} {s.name}</SelectItem>)}</SelectContent></Select></div>
-      <div className="space-y-2"><Label htmlFor="plan-outcome">ناتج التعلم *</Label><Select value={form.outcomeId} disabled={!form.subjectId} onValueChange={(v) => setForm({ ...form, outcomeId: v, indicatorId: "" })}><SelectTrigger id="plan-outcome" className={wrap}><SelectValue placeholder="اختر الناتج" /></SelectTrigger><SelectContent dir="rtl" className="max-w-[min(92vw,44rem)]">{outcomes.map((o) => <SelectItem key={o.id} value={o.id} className={itemWrap}>{o.title}</SelectItem>)}</SelectContent></Select></div>
+      <div className="space-y-2"><Label htmlFor="plan-outcome">ناتج التعلم *</Label><Select value={form.outcomeId} disabled={!form.subjectId} onValueChange={(v) => { const outcome = outcomes.find((o) => o.id === v); if (!outcome) return; const gradeId = outcome.grade_id ?? form.gradeId; setForm({ ...form, subjectId: outcome.subject_id, gradeId, classId: gradeId === form.gradeId ? form.classId : "", outcomeId: v, indicatorId: "" }); }}><SelectTrigger id="plan-outcome" className={wrap}><SelectValue placeholder="اختر الناتج" /></SelectTrigger><SelectContent dir="rtl" className="max-w-[min(92vw,44rem)]">{outcomes.map((o) => <SelectItem key={o.id} value={o.id} className={itemWrap}>{o.title}{!form.gradeId && o.grade_id ? ` — ${data.grades.find((g) => g.id === o.grade_id)?.name ?? ""}` : ""}</SelectItem>)}</SelectContent></Select></div>
       <div className="space-y-2"><Label htmlFor="plan-indicator">مؤشر نافس</Label><Select value={form.indicatorId || "all"} disabled={!form.outcomeId} onValueChange={(v) => setForm({ ...form, indicatorId: v === "all" ? "" : v })}><SelectTrigger id="plan-indicator" className={wrap}><SelectValue /></SelectTrigger><SelectContent dir="rtl" className="max-w-[min(92vw,44rem)]"><SelectItem value="all" className={itemWrap}>كل مؤشرات الناتج</SelectItem>{indicators.map((i) => <SelectItem key={i.id} value={i.id} className={itemWrap}>{i.title}</SelectItem>)}</SelectContent></Select></div>
       <div className="space-y-2"><Label htmlFor="plan-teacher">المعلم</Label><Select value={form.teacherId || "none"} disabled={!canManage} onValueChange={(v) => setForm({ ...form, teacherId: v === "none" ? "" : v })}><SelectTrigger id="plan-teacher" className={wrap}><SelectValue /></SelectTrigger><SelectContent dir="rtl"><SelectItem value="none">بدون تحديد</SelectItem>{teachers.map((t) => <SelectItem key={t.id} value={t.id} className={itemWrap}>{t.full_name}</SelectItem>)}</SelectContent></Select></div>
-      <div className="space-y-2"><Label htmlFor="plan-grade">الصف</Label><Select value={form.gradeId || "none"} onValueChange={(v) => setForm({ ...form, gradeId: v === "none" ? "" : v, classId: "" })}><SelectTrigger id="plan-grade"><SelectValue /></SelectTrigger><SelectContent dir="rtl"><SelectItem value="none">بدون تحديد</SelectItem>{data.grades.map((g) => <SelectItem key={g.id} value={g.id}>{g.name}</SelectItem>)}</SelectContent></Select></div>
-      <div className="space-y-2"><Label htmlFor="plan-class">الفصل</Label><Select value={form.classId || "none"} onValueChange={(v) => setForm({ ...form, classId: v === "none" ? "" : v })}><SelectTrigger id="plan-class"><SelectValue /></SelectTrigger><SelectContent dir="rtl"><SelectItem value="none">بدون تحديد</SelectItem>{classOptions.filter((c) => !form.gradeId || c.gradeId === form.gradeId).map((c) => <SelectItem key={c.id} value={c.id} className={itemWrap}>{c.name}</SelectItem>)}</SelectContent></Select></div>
+      <div className="space-y-2"><Label htmlFor="plan-grade">الصف *</Label><Select value={form.gradeId} onValueChange={(v) => setForm({ ...form, gradeId: v, classId: "", outcomeId: "", indicatorId: "" })}><SelectTrigger id="plan-grade"><SelectValue placeholder="اختر الصف" /></SelectTrigger><SelectContent dir="rtl">{data.grades.map((g) => <SelectItem key={g.id} value={g.id}>{g.name}</SelectItem>)}</SelectContent></Select></div>
+      <div className="space-y-2"><Label htmlFor="plan-class">الفصل</Label><Select value={form.classId || "none"} disabled={!form.gradeId} onValueChange={(v) => setForm({ ...form, classId: v === "none" ? "" : v })}><SelectTrigger id="plan-class"><SelectValue /></SelectTrigger><SelectContent dir="rtl"><SelectItem value="none">كل فصول الصف</SelectItem>{classOptions.filter((c) => c.gradeId === form.gradeId).map((c) => <SelectItem key={c.id} value={c.id} className={itemWrap}>{c.name}</SelectItem>)}</SelectContent></Select></div>
     </div>
 
     {perf && <div className={`flex flex-wrap items-center gap-3 rounded-lg border p-3 ${levelTones[perf.level.tone]}`}>
