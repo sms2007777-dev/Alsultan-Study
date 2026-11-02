@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { outcomePerformance, performanceLevel, planDashboard, type NafesPlanItem } from "./nafes-plan";
+import { outcomePerformance, performanceLevel, planDashboard, validatePlanScope, type NafesPlanItem } from "./nafes-plan";
 import type { TanafasData } from "./tanafas-data";
 
 const baseData: Pick<TanafasData, "students" | "outcomes" | "indicators" | "achievements"> = {
@@ -21,6 +21,26 @@ const baseData: Pick<TanafasData, "students" | "outcomes" | "indicators" | "achi
     { id: "a3", student_id: "s2", indicator_id: "i1", class_id: "c1", points: 10, note: null, teacher_id: "t1", teacher_name: "معلم", achieved_at: "2026-10-01" },
   ],
 };
+
+describe("نطاق خطة نافس", () => {
+  const scienceThird = { subject_id: "science", grade_id: "third" };
+  it("يرفض ناتج مادة مختلفة", () => {
+    expect(() => validatePlanScope({ subjectId: "math", gradeId: "third", outcomeId: "o3" }, scienceThird)).toThrow("المادة نفسها");
+  });
+  it("يرفض ناتج الثالث في خطة السادس والعكس", () => {
+    expect(() => validatePlanScope({ subjectId: "science", gradeId: "sixth", outcomeId: "o3" }, scienceThird)).toThrow("صف الخطة");
+    expect(() => validatePlanScope({ subjectId: "science", gradeId: "third", outcomeId: "o6" }, { subject_id: "science", grade_id: "sixth" })).toThrow("صف الخطة");
+  });
+  it("يستمد صف الخطة من الناتج عند عدم تحديده", () => {
+    expect(validatePlanScope({ subjectId: "science", outcomeId: "o3" }, scienceThird)).toEqual({ subjectId: "science", gradeId: "third" });
+  });
+  it("يرفض فصل السادس مع ناتج الثالث", () => {
+    expect(() => validatePlanScope({ subjectId: "science", gradeId: "third", classId: "c6", outcomeId: "o3" }, scienceThird, "sixth")).toThrow("الفصل لا يتوافق");
+  });
+  it("يرفض مؤشرًا من ناتج آخر", () => {
+    expect(() => validatePlanScope({ subjectId: "science", gradeId: "third", outcomeId: "o3", indicatorId: "i6" }, scienceThird, null, "o6")).toThrow("المؤشر لا يتبع");
+  });
+});
 
 describe("performanceLevel", () => {
   it("يصنف المستويات حسب التغطية والنقاط", () => {
