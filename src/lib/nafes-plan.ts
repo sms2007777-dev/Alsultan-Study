@@ -120,8 +120,8 @@ export async function savePlanItem(input: PlanItemInput) {
     input.classId ? supabase.from("classes").select("grade_id").eq("id", input.classId).maybeSingle() : Promise.resolve({ data: null, error: null }),
     input.indicatorId ? supabase.from("tanafas_indicators").select("outcome_id").eq("id", input.indicatorId).maybeSingle() : Promise.resolve({ data: null, error: null }),
   ]);
-  const error = [outcome, selectedClass, indicator].find((result) => result.error)?.error;
-  if (error) throw error;
+  const readError = [outcome, selectedClass, indicator].find((result) => result.error)?.error;
+  if (readError) throw readError;
   const scope = validatePlanScope(input, outcome.data, selectedClass.data?.grade_id, indicator.data?.outcome_id);
   const row = {
     subject_id: input.subjectId,
