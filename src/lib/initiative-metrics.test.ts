@@ -1,17 +1,17 @@
 import { describe, expect, it } from "vitest";
-import { automaticBaseline, dailyStudentRate, improvementPct, pairComparisonDays, violationSummary, violationRecordImprovement, initiativeMetricKeys } from "./initiative-metrics";
+import { automaticBaseline, dailyStudentRate, improvementPct, pairComparisonDays, violationSummary, violationRecordImprovement, initiativeMetricKeys, positiveActivitySummary } from "./initiative-metrics";
 
 describe("automatic initiative comparison", () => {
   it("keeps teacher impact independent", () => { expect(initiativeMetricKeys("teacher_impact")).toEqual(["teacherEntries", "teacherCoverage", "studentReach"]); });
-  it("limits positive initiatives to positive behavior only", () => {
-    expect(initiativeMetricKeys("positive")).toEqual(["positive"]);
+  it("includes badges only within the positive behavior domain", () => {
+    expect(initiativeMetricKeys("positive")).toEqual(["positive", "badges"]);
   });
   it("limits discipline to attendance, lateness and violations", () => {
     expect(initiativeMetricKeys("discipline")).toEqual(["absence", "late", "violations"]);
   });
   it("keeps disabling violations scoped to discipline", () => {
     expect(initiativeMetricKeys("discipline", false)).toEqual(["absence", "late"]);
-    expect(initiativeMetricKeys("positive", false)).toEqual(["positive"]);
+    expect(initiativeMetricKeys("positive", false)).toEqual(["positive", "badges"]);
   });
   it("keeps tanafas separate from every other domain", () => {
     expect(initiativeMetricKeys("tanafas")).toEqual(["tanafas"]);

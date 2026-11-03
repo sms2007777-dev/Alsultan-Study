@@ -3,7 +3,7 @@ export type Better = "up" | "down";
 
 export function initiativeMetricKeys(domain: string, includeViolations = true): string[] {
   if (domain === "teacher_impact") return ["teacherEntries", "teacherCoverage", "studentReach"];
-  if (domain === "positive") return ["positive"];
+  if (domain === "positive") return ["positive", "badges"];
   if (domain === "tanafas") return ["tanafas"];
   if (domain === "discipline") return includeViolations ? ["absence", "late", "violations"] : ["absence", "late"];
   return [];
@@ -37,6 +37,23 @@ export function automaticBaseline(evalStart: string, evalEnd: string, excluded =
 /** Daily student coverage, not cumulative reach over unequal observed periods. */
 export function dailyStudentRate(rows: { student_id: string; date: string }[], students: number, days: number) {
   return ratePct(new Set(rows.map((r) => `${r.student_id}|${r.date}`)).size, students * days);
+}
+
+/** Positive coverage includes active badge awards, counting a student only once per day. */
+export function positiveActivitySummary(
+  behaviors: { student_id: string; date: string }[],
+  badges: { student_id: string; date: string; status: string }[],
+  studentIds: Set<string>,
+  days: string[],
+) {
+  const eligible = new Set(days);
+  const rows = [...behaviors, ...badges.filter((r) => r.status !== "revoked")]
+    .filter((r) => studentIds.has(r.student_id) && eligible.has(r.date));
+  return {
+    count: rows.length,
+    rate: dailyStudentRate(rows, studentIds.size, eligible.size),
+    daily: days.map((date) => ({ date, count: rows.filter((r) => r.date === date).length })),
+  };
 }
 
 /** Exclusions affect only violations, including their denominator, never other metrics. */
