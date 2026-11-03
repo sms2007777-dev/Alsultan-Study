@@ -33,7 +33,7 @@ export function buildInitiativeReport(input: InitiativeReportInput) {
     ...(r.impact ? [{ label: "إدخالات المعلمين والمتابعة", value: (d: InitiativeReportDay) => String(d.teacherEntries ?? 0) }] : []),
     ...(input.focusKeys.includes("absence") ? [{ label: "عدد الغياب", value: (d: InitiativeReportDay) => String(d.absenceCount) }, { label: "نسبة الغياب", value: (d: InitiativeReportDay) => number(d.absence) + "٪" }] : []),
     ...(input.focusKeys.includes("late") ? [{ label: "عدد التأخر", value: (d: InitiativeReportDay) => String(d.late ?? 0) }] : []),
-    ...(input.focusKeys.includes("positive") ? [{ label: "عدد السلوكيات الإيجابية", value: (d: InitiativeReportDay) => String(d.positive) }] : []),
+    ...(input.focusKeys.includes("positive") ? [{ label: "عدد السلوكيات الإيجابية والشارات", value: (d: InitiativeReportDay) => String(d.positive) }] : []),
     ...(input.focusKeys.includes("tanafas") ? [{ label: "عدد إنجازات تنافس", value: (d: InitiativeReportDay) => String(d.tanafas ?? 0) }] : []),
   ];
   const dailyTable = (ds: InitiativeReportDay[], title: string) => `<section class="daily"><h2>${title}</h2><table><thead><tr><th>م</th><th>اليوم</th><th>التاريخ</th>${dailyColumns.map((c) => `<th>${c.label}</th>`).join("")}</tr></thead><tbody>${ds.length ? [...ds].sort((a, b) => b.date.localeCompare(a.date)).map((d, i) => `<tr><td>${i + 1}</td><td>${days[d.wd] ?? ""}</td><td dir="ltr">${escape(d.date)}</td>${dailyColumns.map((c) => `<td>${c.value(d)}</td>`).join("")}</tr>`).join("") : `<tr><td colspan="${3 + dailyColumns.length}">لا توجد أيام مؤهلة للحساب في هذه الفترة</td></tr>`}</tbody></table></section>`;
