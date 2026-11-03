@@ -2,6 +2,37 @@ import { describe, expect, it } from "vitest";
 import { automaticBaseline, dailyStudentRate, improvementPct, pairComparisonDays, violationSummary, violationRecordImprovement, initiativeMetricKeys, positiveActivitySummary } from "./initiative-metrics";
 
 describe("automatic initiative comparison", () => {
+  it("raises positive coverage when a badge reaches another student", () => {
+    const behaviors = [{ student_id: "a", date: "2026-10-11" }];
+    const ids = new Set(["a", "b"]), days = ["2026-10-11"];
+    const before = positiveActivitySummary(behaviors, [], ids, days);
+    const after = positiveActivitySummary(behaviors, [{ student_id: "b", date: "2026-10-11", status: "active" }], ids, days);
+    expect(before.rate).toBe(50);
+    expect(after).toEqual({ count: 2, rate: 100, daily: [{ date: "2026-10-11", count: 2 }] });
+    expect(improvementPct(before.rate, after.rate, "up")).toBe(100);
+  });
+  it("does not double count coverage for behavior and badges on the same student-day", () => {
+    expect(positiveActivitySummary(
+      [{ student_id: "a", date: "2026-10-11" }],
+      [{ student_id: "a", date: "2026-10-11", status: "active" }],
+      new Set(["a", "b"]), ["2026-10-11"],
+    )).toMatchObject({ count: 2, rate: 50 });
+  });
+  it("excludes revoked badges, other students and ineligible dates without deleting awards", () => {
+    const badges = [
+      { student_id: "a", date: "2026-10-11", status: "revoked" },
+      { student_id: "other", date: "2026-10-11", status: "active" },
+      { student_id: "b", date: "2026-10-12", status: "active" },
+      { student_id: "b", date: "2026-10-11", status: "active" },
+    ];
+    expect(positiveActivitySummary([], badges, new Set(["a", "b"]), ["2026-10-11"])).toEqual({ count: 1, rate: 50, daily: [{ date: "2026-10-11", count: 1 }] });
+    expect(badges).toHaveLength(4);
+  });
+  it("normalizes badge-only coverage by student-days and handles no eligible days", () => {
+    const badges = [{ student_id: "a", date: "2026-10-11", status: "active" }];
+    expect(positiveActivitySummary([], badges, new Set(["a", "b"]), ["2026-10-11", "2026-10-12"]).rate).toBe(25);
+    expect(positiveActivitySummary([], badges, new Set(["a", "b"]), []).rate).toBe(0);
+  });
   it("keeps teacher impact independent", () => { expect(initiativeMetricKeys("teacher_impact")).toEqual(["teacherEntries", "teacherCoverage", "studentReach"]); });
   it("includes badges only within the positive behavior domain", () => {
     expect(initiativeMetricKeys("positive")).toEqual(["positive", "badges"]);

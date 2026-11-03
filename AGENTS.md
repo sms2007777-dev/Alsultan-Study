@@ -19,6 +19,7 @@
 - Generate initiative preview and print from one escaped HTML report using existing letterhead data; await fonts and images before printing so both outputs remain consistent and complete.
 - Persist violation controls per initiative; use separate violation-only exclusions and eligible-day denominators in shared pure metrics so other indicators and original records stay unchanged.
 - Use one domain-to-metric allowlist for initiative results, analysis, daily comparisons and reports to prevent cross-domain indicators from entering displayed results.
+- Combine positive behavior and non-revoked badge awards in shared student-day coverage for positive initiatives; retain badge breakdowns and deduplicate coverage so screen, goals and reports agree without exceeding the eligible population.
 
 - Lazy-load school section views and keep shell metadata separate from dashboard history; inactive sections must not trigger dashboard polling, so navigation does not wait for unrelated full-table reads.
 - Reuse fresh React Query data and coalesce realtime refresh bursts without cancelling in-flight reads; clear cached data on identity changes to preserve account isolation.

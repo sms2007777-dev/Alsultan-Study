@@ -16,7 +16,7 @@ import { Module } from "@/components/shared-ui";
 import { fetchAllRows } from "@/lib/fetch-all";
 import { logicalFullDayAbsences } from "@/lib/attendance-analytics";
 import { loadImpactEvents, summarizeImpact, impactCategories, type ImpactSummary } from "@/lib/teacher-impact";
-import { automaticBaseline, dailyStudentRate, pairComparisonDays, donutSvg, improvementPct, pieSvg, ratePct, statusOf, violationSummary, violationRecordImprovement, initiativeMetricKeys, type Better } from "@/lib/initiative-metrics";
+import { automaticBaseline, dailyStudentRate, positiveActivitySummary, pairComparisonDays, donutSvg, improvementPct, pieSvg, ratePct, statusOf, violationSummary, violationRecordImprovement, initiativeMetricKeys, type Better } from "@/lib/initiative-metrics";
 
 const db = supabase as any;
 const localToday = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; };
@@ -28,7 +28,7 @@ const METRICS: Metric[] = [
   { key: "absence", label: "الغياب", better: "down", hint: "نسبة أيام غياب الطلاب من إجمالي أيام الدوام" },
   { key: "late", label: "التأخر", better: "down", hint: "نسبة أيام التأخر من إجمالي أيام الدوام" },
   { key: "violations", label: "المخالفات", better: "down", hint: "متوسط النسبة اليومية للطلاب الذين سُجلت عليهم مخالفة" },
-  { key: "positive", label: "السلوك الإيجابي", better: "up", hint: "متوسط النسبة اليومية للطلاب الذين سُجل لهم سلوك إيجابي" },
+  { key: "positive", label: "السلوك الإيجابي والشارات", better: "up", hint: "متوسط النسبة اليومية للطلاب الذين سُجل لهم سلوك إيجابي أو مُنحت لهم شارة، دون تكرار الطالب في اليوم" },
   { key: "badges", label: "الشارات", better: "up", hint: "متوسط النسبة اليومية للطلاب الحاصلين على شارة" },
   { key: "tanafas", label: "تنافس", better: "up", hint: "متوسط النسبة اليومية للطلاب المرصود لهم إنجاز في تنافس" },
 ];
@@ -56,7 +56,7 @@ async function periodData(from: string, to: string, ids: Set<string>, holidays: 
     fetchAllRows((a, b) => db.from("lateness").select("student_id,late_date").eq("is_cancelled", false).gte("late_date", from).lte("late_date", to).range(a, b)),
     fetchAllRows((a, b) => db.from("behavior_violations").select("student_id,occurred_at").eq("is_cancelled", false).gte("occurred_at", ts(from)).lte("occurred_at", ts(to, true)).range(a, b)),
     fetchAllRows((a, b) => db.from("positive_behaviors").select("student_id,occurred_on").eq("is_cancelled", false).gte("occurred_on", from).lte("occurred_on", to).range(a, b)),
-    fetchAllRows((a, b) => db.from("student_badges").select("student_id,awarded_at").neq("status", "revoked").gte("awarded_at", ts(from)).lte("awarded_at", ts(to, true)).range(a, b)),
+    fetchAllRows((a, b) => db.from("student_badges").select("student_id,awarded_at,status").neq("status", "revoked").gte("awarded_at", ts(from)).lte("awarded_at", ts(to, true)).range(a, b)),
     fetchAllRows((a, b) => db.from("tanafas_achievements").select("student_id,achieved_at").gte("achieved_at", ts(from)).lte("achieved_at", ts(to, true)).range(a, b)),
   ]);
   const inScope = (r: any, col: string) => ids.has(r.student_id) && daySet.has(localDay(r[col]));
@@ -67,10 +67,15 @@ async function periodData(from: string, to: string, ids: Set<string>, holidays: 
   const lateKeys = new Set((late.data as any[]).filter((r) => inScope(r, "late_date")).map((r) => `${r.student_id}|${r.late_date}`));
   const studentsOf = (rows: any[], col: string) => { const f = rows.filter((r) => inScope(r, col)); return { count: f.length, rate: dailyStudentRate(f.map((r) => ({ student_id: r.student_id, date: localDay(r[col]) })), N, days.length) }; };
   const v = violationSummary((vio.data as any[]).filter((r) => ids.has(r.student_id)).map((r) => ({ student_id: r.student_id, date: localDay(r.occurred_at) })), days, N, violationExcluded);
-  const p = studentsOf(pos.data as any[], "occurred_on"), bd = studentsOf(bad.data as any[], "awarded_at"), t = studentsOf(tan.data as any[], "achieved_at");
+  const p = positiveActivitySummary(
+    (pos.data as any[]).map((r) => ({ student_id: r.student_id, date: r.occurred_on })),
+    (bad.data as any[]).map((r) => ({ student_id: r.student_id, date: localDay(r.awarded_at), status: r.status })),
+    ids, days,
+  );
+  const bd = studentsOf(bad.data as any[], "awarded_at"), t = studentsOf(tan.data as any[], "achieved_at");
   const possible = N * days.length;
   const absByDay: Record<string, number> = {}; absences.forEach((r) => { absByDay[r.attendance_date] = (absByDay[r.attendance_date] ?? 0) + 1; });
-  const posByDay: Record<string, number> = {}; (pos.data as any[]).filter((r) => inScope(r, "occurred_on")).forEach((r) => { posByDay[r.occurred_on] = (posByDay[r.occurred_on] ?? 0) + 1; });
+  const posByDay = Object.fromEntries(p.daily.map((d) => [d.date, d.count]));
   const dailyCount = (rows: any[], col: string, date: string) => rows.filter((r) => inScope(r, col) && localDay(r[col]) === date).length;
   return {
     schoolDays: days.length, violations: v,
@@ -183,7 +188,7 @@ export function InitiativesView({ userId, schoolId }: { userId?: string; schoolI
   const [form, setForm] = useState<typeof emptyForm | null>(null);
   const [editId, setEditId] = useState<string | null>(null);
   const current = useMemo(() => (list.data ?? []).find((i) => i.id === (selected ?? list.data?.[0]?.id)) ?? null, [list.data, selected]);
-  const results = useQuery({ queryKey: ["initiative-results", current?.id, localToday(), "domain-v4", current?.domain, current?.updated_at ?? current?.created_at, current?.base_start, current?.base_end, current?.eval_start, current?.eval_end, (current?.class_ids ?? []).join(), (current?.stage_ids ?? []).join(), (current?.excluded_dates ?? []).join(), current?.include_violations, current?.violation_count_mode, (current?.violation_excluded_dates ?? []).join()], enabled: !!current, queryFn: () => { if (!current) throw new Error("اختر مبادرة"); return computeResults(current); }, refetchInterval: 60000 });
+  const results = useQuery({ queryKey: ["initiative-results", current?.id, localToday(), "domain-v5-badges", current?.domain, current?.updated_at ?? current?.created_at, current?.base_start, current?.base_end, current?.eval_start, current?.eval_end, (current?.class_ids ?? []).join(), (current?.stage_ids ?? []).join(), (current?.excluded_dates ?? []).join(), current?.include_violations, current?.violation_count_mode, (current?.violation_excluded_dates ?? []).join()], enabled: !!current, queryFn: () => { if (!current) throw new Error("اختر مبادرة"); return computeResults(current); }, refetchInterval: 60000 });
   const scopeName = (i: Initiative) => {
     const cids = i.class_ids?.length ? i.class_ids : i.class_id ? [i.class_id] : [];
     if (cids.length) return cids.map((id) => { const c = (classes.data ?? []).find((x: any) => x.id === id); return c ? `${c.grades?.name ?? ""} / ${c.name}` : "—"; }).join("، ");
@@ -368,7 +373,7 @@ export function InitiativesView({ userId, schoolId }: { userId?: string; schoolI
 
 function DailyCompare({ metric, before, after, excluded, onToggle }: { metric: "absence" | "positive" | "tanafas" | "teacherEntries"; before: Day[]; after: Day[]; excluded: string[]; onToggle?: ((date: string) => void) | undefined }) {
   const k = metric;
-  const label = k === "absence" ? "الحضور والغياب" : k === "tanafas" ? "تنافس" : k === "teacherEntries" ? "إدخالات المعلمين ومتابعاتهم" : "السلوك الإيجابي";
+  const label = k === "absence" ? "الحضور والغياب" : k === "tanafas" ? "تنافس" : k === "teacherEntries" ? "إدخالات المعلمين ومتابعاتهم" : "السلوك الإيجابي والشارات";
   const isAbs = k === "absence";
   const wb = weekdayAvg(before, k), wa = weekdayAvg(after, k);
   const mx = Math.max(...wb.map((v) => v ?? 0), ...wa.map((v) => v ?? 0), 0.0001);
