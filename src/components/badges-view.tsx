@@ -17,7 +17,7 @@ import { printFontHead } from "@/lib/print-font";
 import { getMyAssignedClasses } from "@/lib/people-data";
 import { sortGradeNames } from "@/lib/school-data";
 import {
-  awardBadge, deleteAutoRule, getBadgeData, revokeBadge, saveAutoRule, saveBadge, setBadgeActive,
+  assignBadgeRanks, awardBadge, deleteAutoRule, getBadgeData, revokeBadge, saveAutoRule, saveBadge, setBadgeActive,
   setBadgeQuickAward, setQuickBadgeEnabled, updateStudentBadge,
   type BadgeRow, type StudentBadgeRow,
 } from "@/lib/badges-data";
@@ -218,6 +218,7 @@ export function BadgesView({ userId, roles }: { userId?: string | undefined; rol
   const [bsClass, setBsClass] = useState("all");
   const [bsSearch, setBsSearch] = useState("");
   const [bsIncludeRevoked, setBsIncludeRevoked] = useState(false);
+  const [bsOrder, setBsOrder] = useState<"rank" | "alpha">("rank");
   const bsBadge = (data?.badges ?? []).find((b) => b.id === bsBadgeId);
   const bsAwards = useMemo(() => {
     if (!bsBadge) return [];
@@ -231,18 +232,31 @@ export function BadgesView({ userId, roles }: { userId?: string | undefined; rol
     }
     return map;
   }, [bsAwards]);
-  type BsRow = { id: string; name: string; count: number; last: string };
+  type BsRow = { id: string; name: string; count: number; last: string; classId: string | null; grade: string; klass: string };
+  const bsRanked = useMemo(() => {
+    const classes = data?.classes ?? [];
+    const classById = new Map(classes.map((c) => [c.id, c]));
+    const matchSearch = (s: { full_name: string; student_number: string | null }) =>
+      !bsSearch || s.full_name.includes(bsSearch) || (s.student_number ?? "").includes(bsSearch);
+    const rows: BsRow[] = [];
+    for (const s of students) {
+      const info = bsCount.get(s.id);
+      if (!info || !matchSearch(s)) continue;
+      const c = s.class_id ? classById.get(s.class_id) : undefined;
+      rows.push({ id: s.id, name: s.full_name, count: info.count, last: info.last, classId: s.class_id ?? null, grade: c?.grades?.name ?? "", klass: c?.name ?? "" });
+    }
+    rows.sort((x, y) => y.count - x.count || x.name.localeCompare(y.name, "ar"));
+    return { rows, ranks: assignBadgeRanks(rows.map((r) => ({ id: r.id, count: r.count }))) };
+  }, [data, students, bsSearch, bsCount]);
   const bsGroups = useMemo(() => {
     type BsGroup = { classId: string | null; grade: string; klass: string; rows: BsRow[] };
     const groups: BsGroup[] = [];
     const classes = data?.classes ?? [];
-    const matchSearch = (s: { full_name: string; student_number: string | null }) =>
-      !bsSearch || s.full_name.includes(bsSearch) || (s.student_number ?? "").includes(bsSearch);
+    const rankOf = (r: BsRow) => bsRanked.ranks.get(r.id) ?? Number.MAX_SAFE_INTEGER;
     const rowsFor = (classId: string | null): BsRow[] =>
-      students
-        .filter((s) => (classId === null ? !s.class_id || !classes.some((c) => c.id === s.class_id) : s.class_id === classId) && bsCount.has(s.id) && matchSearch(s))
-        .map((s) => ({ id: s.id, name: s.full_name, count: bsCount.get(s.id)!.count, last: bsCount.get(s.id)!.last }))
-        .sort((x, y) => x.name.localeCompare(y.name, "ar"));
+      bsRanked.rows
+        .filter((r) => (classId === null ? !r.classId || !classes.some((c) => c.id === r.classId) : r.classId === classId))
+        .sort((x, y) => (bsOrder === "rank" ? rankOf(x) - rankOf(y) || x.name.localeCompare(y.name, "ar") : x.name.localeCompare(y.name, "ar")));
     for (const c of classes) {
       if (bsGrade !== "all" && c.grade_id !== bsGrade) continue;
       if (bsClass !== "all" && c.id !== bsClass) continue;
@@ -254,7 +268,12 @@ export function BadgesView({ userId, roles }: { userId?: string | undefined; rol
       if (rows.length) groups.push({ classId: null, grade: "", klass: "بدون فصل", rows });
     }
     return groups;
-  }, [data, students, bsGrade, bsClass, bsSearch, bsCount]);
+  }, [data, bsGrade, bsClass, bsOrder, bsRanked]);
+  const bsOverall = useMemo(() =>
+    bsGroups.flatMap((g) => g.rows).sort((x, y) => (bsOrder === "rank"
+      ? (bsRanked.ranks.get(x.id) ?? Number.MAX_SAFE_INTEGER) - (bsRanked.ranks.get(y.id) ?? Number.MAX_SAFE_INTEGER) || x.name.localeCompare(y.name, "ar")
+      : x.name.localeCompare(y.name, "ar")))
+  , [bsGroups, bsOrder, bsRanked]);
   const bsTotals = useMemo(() => {
     let studentsCount = 0, awardsCount = 0;
     for (const g of bsGroups) {
@@ -264,14 +283,17 @@ export function BadgesView({ userId, roles }: { userId?: string | undefined; rol
     return { studentsCount, awardsCount };
   }, [bsGroups]);
   const bsEscape = (text: string) => text.replace(/[&<>]/g, (ch) => ({ "&": "&" + "amp;", "<": "&" + "lt;", ">": "&" + "gt;" })[ch]!);
+  const bsRankOf = (r: BsRow) => bsRanked.ranks.get(r.id) ?? "—";
 
   function printBadgeSearch() {
     if (!bsBadge) return;
     const win = window.open("", "_blank");
     if (!win) { toast.error("تعذر فتح نافذة الطباعة — فعّل النوافذ المنبثقة"); return; }
     const summaryRows = bsGroups.map((g) => `<tr><td>${bsEscape(`${g.grade}${g.klass ? ` — ${g.klass}` : ""}`)}</td><td>${g.rows.length}</td></tr>`).join("");
-    const nameRows = bsGroups.flatMap((g) => g.rows.map((r, i) =>
-      `<tr><td>${i + 1}</td><td>${bsEscape(g.grade)}</td><td>${bsEscape(g.klass)}</td><td>${bsEscape(r.name)}</td><td>${r.count}</td><td>${formatDate(r.last)}</td></tr>`)).join("");
+    const overallRows = bsOverall.map((r) =>
+      `<tr><td>${bsRankOf(r)}</td><td>${bsEscape(r.name)}</td><td>${bsEscape(r.grade)}</td><td>${bsEscape(r.klass)}</td><td>${r.count}</td><td>${formatDate(r.last)}</td></tr>`).join("");
+    const nameRows = bsGroups.flatMap((g) => g.rows.map((r) =>
+      `<tr><td>${bsRankOf(r)}</td><td>${bsEscape(g.grade)}</td><td>${bsEscape(g.klass)}</td><td>${bsEscape(r.name)}</td><td>${r.count}</td><td>${formatDate(r.last)}</td></tr>`)).join("");
     win.document.write(`<!DOCTYPE html><html dir="rtl" lang="ar"><head><meta charset="utf-8" /><title>حاصلون على شارة ${bsEscape(bsBadge.title)}</title><style>
       body { font-family: system-ui, sans-serif; padding: 24px; }
       h1 { font-size: 20px; text-align: center; margin: 0 0 4px; }
@@ -283,10 +305,12 @@ export function BadgesView({ userId, roles }: { userId?: string | undefined; rol
     </style>${printFontHead()}</head><body>
       <h1>حاصلون على شارة: ${bsBadge.icon} ${bsEscape(bsBadge.title)}</h1>
       <p>عدد الطلاب: ${bsTotals.studentsCount} — إجمالي مرات المنح: ${bsTotals.awardsCount}</p>
+      <h2>الترتيب العام من المركز الأول إلى الأخير</h2>
+      <table><thead><tr><th>المركز</th><th>الطالب</th><th>الصف</th><th>الفصل</th><th>عدد مرات الحصول</th><th>آخر منح</th></tr></thead><tbody>${overallRows || '<tr><td colspan="6" style="text-align:center">لا توجد نتائج</td></tr>'}</tbody></table>
       <h2>حصر الفصول</h2>
       <table><thead><tr><th>الفصل</th><th>عدد الطلاب</th></tr></thead><tbody>${summaryRows || '<tr><td colspan="2" style="text-align:center">لا توجد نتائج</td></tr>'}</tbody></table>
-      <h2>أسماء الطلاب</h2>
-      <table><thead><tr><th>م</th><th>الصف</th><th>الفصل</th><th>الطالب</th><th>عدد مرات الحصول</th><th>آخر منح</th></tr></thead><tbody>${nameRows || '<tr><td colspan="6" style="text-align:center">لا توجد نتائج</td></tr>'}</tbody></table>
+      <h2>أسماء الطلاب حسب الفصول</h2>
+      <table><thead><tr><th>المركز</th><th>الصف</th><th>الفصل</th><th>الطالب</th><th>عدد مرات الحصول</th><th>آخر منح</th></tr></thead><tbody>${nameRows || '<tr><td colspan="6" style="text-align:center">لا توجد نتائج</td></tr>'}</tbody></table>
       <script>window.onload = function() { document.fonts.ready.then(() => window.print()); };</script>
     </body></html>`);
     win.document.close();
@@ -297,8 +321,17 @@ export function BadgesView({ userId, roles }: { userId?: string | undefined; rol
     const XLSX = await import("xlsx");
     const sheet = XLSX.utils.aoa_to_sheet([
       [`حاصلون على شارة: ${bsBadge.title}`],
-      ["م", "الصف", "الفصل", "الطالب", "عدد مرات الحصول", "آخر منح"],
-      ...bsGroups.flatMap((g) => g.rows.map((r, i) => [i + 1, g.grade, g.klass, r.name, r.count, formatDate(r.last)])),
+      ["الترتيب العام من المركز الأول إلى الأخير"],
+      ["المركز", "الطالب", "الصف", "الفصل", "عدد مرات الحصول", "آخر منح"],
+      ...bsOverall.map((r) => [bsRanked.ranks.get(r.id) ?? "", r.name, r.grade, r.klass, r.count, formatDate(r.last)]),
+      [],
+      ["حصر الفصول"],
+      ["الفصل", "عدد الطلاب"],
+      ...bsGroups.map((g) => [`${g.grade}${g.klass ? ` — ${g.klass}` : ""}`, g.rows.length]),
+      [],
+      ["أسماء الطلاب حسب الفصول"],
+      ["المركز", "الصف", "الفصل", "الطالب", "عدد مرات الحصول", "آخر منح"],
+      ...bsGroups.flatMap((g) => g.rows.map((r) => [bsRanked.ranks.get(r.id) ?? "", g.grade, g.klass, r.name, r.count, formatDate(r.last)])),
     ]);
     const book = XLSX.utils.book_new();
     XLSX.utils.book_append_sheet(book, sheet, "حاصلون على الشارة");
@@ -432,6 +465,11 @@ export function BadgesView({ userId, roles }: { userId?: string | undefined; rol
         </div>
         <div className="mb-4 flex flex-wrap items-center gap-3">
           <label className="flex cursor-pointer items-center gap-2 text-sm"><input type="checkbox" checked={bsIncludeRevoked} onChange={(e) => setBsIncludeRevoked(e.target.checked)} /> تضمين الشارات الملغاة</label>
+          <div className="flex items-center gap-2 text-sm">
+            <span className="text-muted-foreground">الترتيب:</span>
+            <Button size="sm" variant={bsOrder === "rank" ? "default" : "outline"} onClick={() => setBsOrder("rank")}>حسب المركز</Button>
+            <Button size="sm" variant={bsOrder === "alpha" ? "default" : "outline"} onClick={() => setBsOrder("alpha")}>أبجدي</Button>
+          </div>
           {(bsGrade !== "all" || bsClass !== "all" || bsSearch) && <Button size="sm" variant="outline" onClick={() => { setBsGrade("all"); setBsClass("all"); setBsSearch(""); }}><X className="size-4" /> مسح التصفية</Button>}
         </div>
         {!bsBadge && <Empty title="اختر الشارة" subtitle="اختر الشارة من القائمة أعلاه لعرض قائمة الطلاب الحاصلين عليها" />}
@@ -443,6 +481,15 @@ export function BadgesView({ userId, roles }: { userId?: string | undefined; rol
             <Button size="sm" variant="outline" onClick={printBadgeSearch}><Printer className="size-4" /> طباعة / PDF</Button>
             <Button size="sm" variant="outline" onClick={exportBadgeSearchExcel}><FileSpreadsheet className="size-4" /> Excel</Button>
           </div>
+          {bsOverall.length > 0 && (
+            <div className="mb-5">
+              <div className="mb-2 flex items-center gap-2">
+                <p className="font-bold">الترتيب العام من المركز الأول إلى الأخير</p>
+                <Badge variant="secondary">{bsOverall.length} طالب</Badge>
+              </div>
+              <DataTable headers={["المركز", "الطالب", "الصف", "الفصل", "عدد مرات الحصول", "آخر منح"]} rows={bsOverall.map((r) => [bsRankOf(r), r.name, r.grade || "—", r.klass || "—", r.count, formatDate(r.last)])} />
+            </div>
+          )}
           {bsGroups.length === 0 && <Empty title="لا توجد نتائج" subtitle="لم يحصل أي طالب على هذه الشارة ضمن الفلاتر المحددة" />}
           {bsGroups.map((g) => (
             <div key={g.classId ?? "none"} className="mb-5">
@@ -450,7 +497,7 @@ export function BadgesView({ userId, roles }: { userId?: string | undefined; rol
                 <p className="font-bold">{g.grade}{g.klass ? ` — ${g.klass}` : ""}</p>
                 <Badge variant="secondary">{g.rows.length} طالب</Badge>
               </div>
-              <DataTable headers={["م", "الطالب", "عدد مرات الحصول", "آخر منح"]} rows={g.rows.map((r, i) => [i + 1, r.name, r.count, formatDate(r.last)])} />
+              <DataTable headers={["المركز", "الطالب", "عدد مرات الحصول", "آخر منح"]} rows={g.rows.map((r) => [bsRankOf(r), r.name, r.count, formatDate(r.last)])} />
             </div>
           ))}
         </>}
