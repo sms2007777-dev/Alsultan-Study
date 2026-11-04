@@ -200,3 +200,21 @@ export async function deleteSavedReport(id: string) {
   const { error } = await supabase.from("saved_reports").delete().eq("id", id);
   if (error) throw error;
 }
+
+export type BadgeRankInput = { id: string; count: number };
+
+/** ترتيب تنافسي من المركز الأول إلى الأخير حسب عدد المرات؛ المتساوون في العدد يتشاركون المركز نفسه */
+export function assignBadgeRanks(rows: BadgeRankInput[]): Map<string, number> {
+  const sorted = [...rows].sort((a, b) => b.count - a.count || a.id.localeCompare(b.id));
+  const ranks = new Map<string, number>();
+  let lastCount = -1;
+  let lastRank = 0;
+  sorted.forEach((row, index) => {
+    if (row.count !== lastCount) {
+      lastRank = index + 1;
+      lastCount = row.count;
+    }
+    ranks.set(row.id, lastRank);
+  });
+  return ranks;
+}
