@@ -45,14 +45,15 @@ export async function getArchiveFiles(entryId: string) {
 export async function sha256(blob: Blob) {
   const hash = await crypto.subtle.digest("SHA-256",await blob.arrayBuffer()); return Array.from(new Uint8Array(hash)).map(b => b.toString(16).padStart(2,"0")).join("");
 }
-export function downloadArchiveBlob(blob: Blob, name: string) {
+export function downloadArchiveBlob(blob: Blob, name: string, source?:{bucket:string;path:string}) {
   const url = URL.createObjectURL(blob), a = document.createElement("a"); a.href=url; a.download=name.replace(/[\\/:*?"<>|]/g,"-"); a.click(); setTimeout(()=>URL.revokeObjectURL(url),60000);
 }
 export async function addArchiveFile(entry: Pick<ArchiveEntry,"id"|"school_id">, blob: Blob, name: string) {
   const storagePath = `${entry.school_id}/${entry.id}/${crypto.randomUUID()}.${name.split(".").pop()?.replace(/[^a-z0-9]/gi,"") || "bin"}`;
   const hash = await sha256(blob);
   const { error } = await supabase.storage.from("school-archive").upload(storagePath,blob,{ contentType: blob.type || "application/octet-stream", upsert:false }); if(error) throw error;
-  const saved = await supabase.from("school_archive_files").insert({ entry_id:entry.id, storage_path:storagePath, file_name:name, mime_type:blob.type || "application/octet-stream", size_bytes:blob.size, sha256:hash }); if(saved.error) throw saved.error;
+  const {data:readBack,error:readError}=await supabase.storage.from("school-archive").download(storagePath); if(readError||!readBack||await sha256(readBack)!==hash)throw new Error("تعذر التحقق من الملف المحفوظ");
+  const saved = await supabase.from("school_archive_files").insert({ entry_id:entry.id, storage_path:storagePath, file_name:name, mime_type:blob.type || "application/octet-stream", size_bytes:blob.size, sha256:hash,source_bucket:source?.bucket??null,source_path:source?.path??null }); if(saved.error) throw saved.error;
 }
 export async function completeArchiveSnapshot(id: string, progress?: (message:string)=>void) {
   const entry=await getArchiveEntry(id); if(entry.ready_at) return entry;
@@ -60,10 +61,10 @@ export async function completeArchiveSnapshot(id: string, progress?: (message:st
   const files = await getArchiveFiles(id);
   for(let i=0;i<sources.length;i++) {
     const source=sources[i]; if(!source) continue; const name=`${i+1}-${source.path.split("/").pop()}`;
-    if(files.some(f=>f.file_name===name)) continue;
+    if(files.some(f=>f.source_bucket===source.bucket&&f.source_path===source.path)) continue;
     progress?.(`حفظ المرفقات ${i+1} / ${sources.length}`);
     const { data,error }=await supabase.storage.from(source.bucket).download(source.path); if(error || !data) throw new Error(`تعذر حفظ المرفق: ${name}؛ النسخة غير مكتملة ولن يُغلق العام`);
-    await addArchiveFile(entry,data,name);
+    await addArchiveFile(entry,data,name,source);
   }
   const {error}=await supabase.rpc("seal_school_archive",{_entry:id}); if(error) throw error;
   return getArchiveEntry(id);

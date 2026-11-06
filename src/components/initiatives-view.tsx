@@ -1,7 +1,7 @@
 import { useMemo, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
-import { ArrowDown, ArrowUp, Minus, Pencil, Plus, Printer, Trash2, FileBarChart2 } from "lucide-react";
+import { Archive,ArrowDown, ArrowUp, Minus, Pencil, Plus, Printer, Trash2, FileBarChart2 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
@@ -18,11 +18,14 @@ import { logicalFullDayAbsences } from "@/lib/attendance-analytics";
 import { loadImpactEvents, summarizeImpact, impactCategories, type ImpactSummary } from "@/lib/teacher-impact";
 import { automaticBaseline, dailyStudentRate, positiveActivitySummary, pairComparisonDays, donutSvg, improvementPct, pieSvg, ratePct, statusOf, violationSummary, violationRecordImprovement, initiativeMetricKeys, type Better } from "@/lib/initiative-metrics";
 
+import { getArchiveYears,getArchiveEntries,getArchiveEntry,archivePayload,saveInitiativeArchive } from "@/lib/school-archive";
+import { archivedPeriod,replaceArchiveBaseline } from "@/lib/archive-initiative-metrics";
+
 const db = supabase as any;
 const localToday = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; };
 const DOMAINS: Record<string, string> = { positive: "السلوك الإيجابي", discipline: "الانضباط", tanafas: "تنافس", teacher_impact: "أثر معلم" };
 
-type Initiative = { include_violations?: boolean; violation_count_mode?: "students" | "records"; violation_excluded_dates?: string[]; id: string; title: string; description: string | null; domain: string; class_id: string | null; class_ids?: string[] | null; stage_ids?: string[] | null; base_start: string; base_end: string; eval_start: string; eval_end: string | null; target_percent: number | null; excluded_dates?: string[] | null; created_at: string; updated_at?: string; created_by: string };
+type Initiative = { archive_baseline_id?:string|null; archive_base_start?:string|null; archive_base_end?:string|null; include_violations?: boolean; violation_count_mode?: "students" | "records"; violation_excluded_dates?: string[]; id: string; title: string; description: string | null; domain: string; class_id: string | null; class_ids?: string[] | null; stage_ids?: string[] | null; base_start: string; base_end: string; eval_start: string; eval_end: string | null; target_percent: number | null; excluded_dates?: string[] | null; created_at: string; updated_at?: string; created_by: string };
 type Metric = { key: string; label: string; better: Better; hint: string };
 const METRICS: Metric[] = [
   { key: "absence", label: "الغياب", better: "down", hint: "نسبة أيام غياب الطلاب من إجمالي أيام الدوام" },
@@ -180,6 +183,10 @@ export function InitiativesView({ userId, schoolId }: { userId?: string; schoolI
   const classes = useQuery({ queryKey: ["initiative-classes"], queryFn: async () => { const { data } = await db.from("classes").select("id,name,grades(name,level_number)"); return (data ?? []).sort((a: any, b: any) => (a.grades?.level_number ?? 0) - (b.grades?.level_number ?? 0) || a.name.localeCompare(b.name, "ar")); } });
   const stages = useQuery({ queryKey: ["initiative-stages"], queryFn: async () => { const { data } = await db.from("school_stages").select("id,name").order("order_index"); return data ?? []; } });
   const letterhead = useQuery({ queryKey: ["report-letterhead"], queryFn: getLetterhead });
+  const [archiveOpen,setArchiveOpen]=useState(false),[archiveYearId,setArchiveYearId]=useState(""),[archiveBusy,setArchiveBusy]=useState(false);
+  const [baselineOpen,setBaselineOpen]=useState(false),[baselineYearId,setBaselineYearId]=useState(""),[baselineId,setBaselineId]=useState(""),[baselineFrom,setBaselineFrom]=useState(""),[baselineTo,setBaselineTo]=useState("");
+  const archiveYears=useQuery({queryKey:["school-archive-years",schoolId],enabled:!!schoolId&&(archiveOpen||baselineOpen),queryFn:()=>{if(!schoolId)throw new Error("المدرسة غير متاحة");return getArchiveYears(schoolId);}});
+  const archiveEntries=useQuery({queryKey:["school-archive-entries",baselineYearId],enabled:baselineOpen&&!!baselineYearId,queryFn:()=>getArchiveEntries(baselineYearId)});
   const [reportOpen, setReportOpen] = useState(false);
   const [detailedReport, setDetailedReport] = useState(true);
   const [printing, setPrinting] = useState(false);
@@ -188,7 +195,7 @@ export function InitiativesView({ userId, schoolId }: { userId?: string; schoolI
   const [form, setForm] = useState<typeof emptyForm | null>(null);
   const [editId, setEditId] = useState<string | null>(null);
   const current = useMemo(() => (list.data ?? []).find((i) => i.id === (selected ?? list.data?.[0]?.id)) ?? null, [list.data, selected]);
-  const results = useQuery({ queryKey: ["initiative-results", current?.id, localToday(), "domain-v5-badges", current?.domain, current?.updated_at ?? current?.created_at, current?.base_start, current?.base_end, current?.eval_start, current?.eval_end, (current?.class_ids ?? []).join(), (current?.stage_ids ?? []).join(), (current?.excluded_dates ?? []).join(), current?.include_violations, current?.violation_count_mode, (current?.violation_excluded_dates ?? []).join()], enabled: !!current, queryFn: () => { if (!current) throw new Error("اختر مبادرة"); return computeResults(current); }, refetchInterval: 60000 });
+  const results = useQuery({ queryKey: ["initiative-results", current?.id, current?.archive_baseline_id,current?.archive_base_start,current?.archive_base_end, localToday(), "domain-v5-badges", current?.domain, current?.updated_at ?? current?.created_at, current?.base_start, current?.base_end, current?.eval_start, current?.eval_end, (current?.class_ids ?? []).join(), (current?.stage_ids ?? []).join(), (current?.excluded_dates ?? []).join(), current?.include_violations, current?.violation_count_mode, (current?.violation_excluded_dates ?? []).join()], enabled: !!current, queryFn: async () => { if (!current) throw new Error("اختر مبادرة"); const live=await computeResults(current); if(!current.archive_baseline_id)return live; if(!current.archive_base_start||!current.archive_base_end)throw new Error("فترة الأرشيف غير مكتملة"); const entry=await getArchiveEntry(current.archive_baseline_id); if(!entry.ready_at)throw new Error("النسخة المؤرشفة غير مكتملة"); const before=archivedPeriod(archivePayload(entry),current.domain,current.archive_base_start,current.archive_base_end,current.class_ids??(current.class_id?[current.class_id]:[]),current.stage_ids??[],current.excluded_dates??[],current.violation_excluded_dates??[]); return replaceArchiveBaseline(live,before,current.domain,current.archive_base_start,current.archive_base_end,current.violation_count_mode==="records"); }, refetchInterval: 60000 });
   const scopeName = (i: Initiative) => {
     const cids = i.class_ids?.length ? i.class_ids : i.class_id ? [i.class_id] : [];
     if (cids.length) return cids.map((id) => { const c = (classes.data ?? []).find((x: any) => x.id === id); return c ? `${c.grades?.name ?? ""} / ${c.name}` : "—"; }).join("، ");
@@ -258,10 +265,12 @@ export function InitiativesView({ userId, schoolId }: { userId?: string; schoolI
 
   const reportHtml = current && results.data ? buildInitiativeReport({
     title: current.title, description: current.description, domain: DOMAINS[current.domain] ?? current.domain,
-    scope: scopeName(current), evalStart: current.eval_start, results: results.data, focusKeys,
+    scope: scopeName(current)+(current.archive_baseline_id?` · مقارنة مؤرشفة ${current.archive_base_start} — ${current.archive_base_end}`:""), evalStart: current.eval_start, results: results.data, focusKeys,
     analysis: analysisLines(results.data, focusKeys), goal,
     letterhead: letterhead.data ?? emptyLetterhead, detailed: detailedReport,
   }) : "";
+  async function archiveReport() { const year=archiveYears.data?.find(y=>y.id===archiveYearId);if(!year||!current||!results.data||!reportHtml||archiveBusy)return;setArchiveBusy(true);try{const pdf=await exportInitiativeReportPdf(reportHtml);await saveInitiativeArchive(year,current,reportHtml,results.data,pdf);await qc.invalidateQueries({queryKey:["school-archive-entries"]});setArchiveOpen(false);toast.success("حُفظ التقرير وبياناته ومرفقاته في ذاكرة المدرسة");}catch(e){toast.error(e instanceof Error?e.message:"تعذر أرشفة التقرير؛ أعد المحاولة");}finally{setArchiveBusy(false);}}
+  async function saveBaseline(clear=false) {if(!current||archiveBusy)return;setArchiveBusy(true);try{if(!clear&&(!baselineId||!baselineFrom||!baselineTo||baselineTo<baselineFrom))throw new Error("اختر النسخة وفترة المقارنة");const {error}=await db.from("initiatives").update({archive_baseline_id:clear?null:baselineId,archive_base_start:clear?null:baselineFrom,archive_base_end:clear?null:baselineTo}).eq("id",current.id);if(error)throw error;await qc.invalidateQueries({queryKey:["initiatives"]});setBaselineOpen(false);toast.success("حُفظ مصدر المقارنة");}catch(e){toast.error(e instanceof Error?e.message:"تعذر حفظ المقارنة");}finally{setArchiveBusy(false);}}
   async function print() {
     if (!reportHtml || printing) return;
     setPrinting(true);
@@ -318,8 +327,8 @@ export function InitiativesView({ userId, schoolId }: { userId?: string; schoolI
         {current && (
           <div className="min-w-0 space-y-4">
             <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border bg-card p-4">
-              <div><h3 className="text-lg font-black">{current.title}</h3><p className="text-xs text-muted-foreground">الفترة السابقة تلقائيًا: {results.data?.baseStart ?? "…"} – {results.data?.baseEnd ?? "…"} ({results.data?.dBefore ?? "…"} يوم) • التقييم: {current.eval_start} – {current.eval_end ?? "اليوم"} ({results.data?.dAfter ?? "…"} يوم)</p></div>
-              <div className="flex gap-2"><Button size="sm" variant="outline" onClick={() => void print()} disabled={!results.data || printing || letterhead.isLoading}><Printer className="size-4" /> {printing ? "تجهيز التقرير…" : "حفظ PDF للطباعة"}</Button><Button size="sm" variant="outline" disabled={!results.data} onClick={() => setReportOpen(true)}><FileBarChart2 className="size-4" /> التقرير الإحصائي</Button>{(current.created_by === userId) && <><Button size="sm" variant="outline" onClick={() => startEdit(current)}><Pencil className="size-4" /></Button><Button size="sm" variant="outline" onClick={() => remove(current)}><Trash2 className="size-4" /></Button></>}</div>
+              <div><h3 className="text-lg font-black">{current.title}</h3><p className="text-xs text-muted-foreground">{current.archive_baseline_id?"الفترة المؤرشفة":"الفترة السابقة تلقائيًا"}: {results.data?.baseStart ?? "…"} – {results.data?.baseEnd ?? "…"} ({results.data?.dBefore ?? "…"} يوم) • التقييم: {current.eval_start} – {current.eval_end ?? "اليوم"} ({results.data?.dAfter ?? "…"} يوم)</p></div>
+              <div className="flex flex-wrap gap-2"><Button size="sm" variant="outline" disabled={!results.data} onClick={()=>setArchiveOpen(true)}><Archive className="size-4"/>حفظ في ذاكرة المدرسة</Button><Button size="sm" variant="outline" onClick={()=>{setBaselineOpen(true);setBaselineId(current.archive_baseline_id??"");setBaselineFrom(current.archive_base_start??"");setBaselineTo(current.archive_base_end??"");}}>مقارنة ببيانات مؤرشفة</Button><Button size="sm" variant="outline" onClick={() => void print()} disabled={!results.data || printing || letterhead.isLoading}><Printer className="size-4" /> {printing ? "تجهيز التقرير…" : "حفظ PDF للطباعة"}</Button><Button size="sm" variant="outline" disabled={!results.data} onClick={() => setReportOpen(true)}><FileBarChart2 className="size-4" /> التقرير الإحصائي</Button>{(current.created_by === userId) && <><Button size="sm" variant="outline" onClick={() => startEdit(current)}><Pencil className="size-4" /></Button><Button size="sm" variant="outline" onClick={() => remove(current)}><Trash2 className="size-4" /></Button></>}</div>
             </div>
             {current.domain === "discipline" && <section className="space-y-3 border-y py-4" aria-label="احتساب المخالفات">
               <div className="flex flex-wrap items-center justify-between gap-3"><Label htmlFor="include-violations" className="font-bold">احتساب المخالفات في المبادرة</Label><Switch id="include-violations" checked={current.include_violations !== false} disabled={current.created_by !== userId || updatingViolations} onCheckedChange={(v) => void updateViolations({ include_violations: v })} /></div>
@@ -356,6 +365,8 @@ export function InitiativesView({ userId, schoolId }: { userId?: string; schoolI
           </div>
         )}
       </div>
+      <Dialog open={archiveOpen} onOpenChange={v=>!archiveBusy&&setArchiveOpen(v)}><DialogContent dir="rtl"><DialogHeader><DialogTitle>حفظ تقرير المبادرة</DialogTitle><DialogDescription>{current?.title}</DialogDescription></DialogHeader><Select value={archiveYearId} onValueChange={setArchiveYearId}><SelectTrigger aria-label="عام حفظ التقرير"><SelectValue placeholder="اختر العام"/></SelectTrigger><SelectContent>{archiveYears.data?.filter(y=>!y.closed_at).map(y=><SelectItem key={y.id} value={y.id}>{y.label}</SelectItem>)}</SelectContent></Select>{archiveYears.isError&&<p className="text-destructive">لا تملك صلاحية الأرشفة أو تعذر تحميل الأعوام</p>}{!archiveYears.isLoading&&!archiveYears.data?.some(y=>!y.closed_at)&&<p>لا يوجد عام مفتوح؛ أضف عامًا من ذاكرة المدرسة.</p>}<Button disabled={archiveBusy||!archiveYearId} onClick={()=>void archiveReport()}>{archiveBusy?"حفظ التقرير والبيانات والمرفقات…":"أرشفة التقرير وبياناته"}</Button></DialogContent></Dialog>
+      <Dialog open={baselineOpen} onOpenChange={v=>!archiveBusy&&setBaselineOpen(v)}><DialogContent dir="rtl"><DialogHeader><DialogTitle>مصدر المقارنة السابقة</DialogTitle><DialogDescription>بيانات محفوظة من عام سابق</DialogDescription></DialogHeader><Select value={baselineYearId} onValueChange={v=>{setBaselineYearId(v);setBaselineId("");setBaselineFrom("");setBaselineTo("");}}><SelectTrigger aria-label="عام المقارنة"><SelectValue placeholder="اختر العام"/></SelectTrigger><SelectContent>{archiveYears.data?.map(y=><SelectItem key={y.id} value={y.id}>{y.label}</SelectItem>)}</SelectContent></Select><Select value={baselineId} onValueChange={setBaselineId}><SelectTrigger aria-label="نسخة المقارنة"><SelectValue placeholder="اختر نسخة بيانات مكتملة"/></SelectTrigger><SelectContent>{archiveEntries.data?.filter(e=>e.kind==="snapshot"&&e.ready_at).map(e=><SelectItem key={e.id} value={e.id}>{e.title}</SelectItem>)}</SelectContent></Select><Label htmlFor="baseline-from">بداية الفترة السابقة</Label><Input id="baseline-from" type="date" value={baselineFrom} onChange={e=>setBaselineFrom(e.target.value)}/><Label htmlFor="baseline-to">نهاية الفترة السابقة</Label><Input id="baseline-to" type="date" value={baselineTo} onChange={e=>setBaselineTo(e.target.value)}/><p className="text-xs text-muted-foreground">تُستخدم صفوف الطلاب وقت الأرشفة ونسب كل فترة؛ قد يختلف الطلاب وأيام الرصد.</p><Button disabled={archiveBusy||!baselineId} onClick={()=>void saveBaseline()}>اعتماد المقارنة المؤرشفة</Button><Button variant="outline" disabled={archiveBusy} onClick={()=>void saveBaseline(true)}>العودة للمقارنة التلقائية</Button></DialogContent></Dialog>
       <Dialog open={reportOpen} onOpenChange={setReportOpen}>
         <DialogContent className="max-w-5xl" dir="rtl">
           <DialogHeader><DialogTitle>التقرير الإحصائي — {current?.title}</DialogTitle><DialogDescription>أعداد ونسب المبادرة قبل التنفيذ وبعده</DialogDescription></DialogHeader>
