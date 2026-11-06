@@ -24,9 +24,9 @@ export function archivePayload(entry: ArchiveEntry): ArchivePayload {
 }
 export const archiveDate = (value: string) => value?.length > 10 ? new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Riyadh", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date(value)) : (value ?? "").slice(0, 10);
 export function archiveStudents(tables: Record<string, any[]>, classIds: string[] = [], stageIds: string[] = []) {
-  const classes = tables.classes ?? [], grades = tables.grades ?? [];
+  const classes = tables["classes"] ?? [], grades = tables["grades"] ?? [];
   const ids = classIds.length ? classIds : stageIds.length ? classes.filter(c => stageIds.includes(grades.find(g => g.id === c.grade_id)?.stage_id)).map(c => c.id) : null;
-  return (tables.students ?? []).filter(s => s.status === "active" && (!ids || ids.includes(s.class_id)));
+  return (tables["students"] ?? []).filter(s => s.status === "active" && (!ids || ids.includes(s.class_id)));
 }
 export async function getArchiveYears(schoolId: string) {
   const { data, error } = await supabase.from("school_archive_years").select("*").eq("school_id", schoolId).order("starts_on", { ascending: false });
@@ -59,7 +59,7 @@ export async function completeArchiveSnapshot(id: string, progress?: (message:st
   const sources = archivePayload(entry).source_files;
   const files = await getArchiveFiles(id);
   for(let i=0;i<sources.length;i++) {
-    const source=sources[i], name=`${i+1}-${source.path.split("/").pop()}`;
+    const source=sources[i]; if(!source) continue; const name=`${i+1}-${source.path.split("/").pop()}`;
     if(files.some(f=>f.file_name===name)) continue;
     progress?.(`حفظ المرفقات ${i+1} / ${sources.length}`);
     const { data,error }=await supabase.storage.from(source.bucket).download(source.path); if(error || !data) throw new Error(`تعذر حفظ المرفق: ${name}؛ النسخة غير مكتملة ولن يُغلق العام`);
