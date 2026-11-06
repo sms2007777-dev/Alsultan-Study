@@ -3678,6 +3678,14 @@ export type Database = {
       can_manage_records: { Args: { _user_id: string }; Returns: boolean }
       can_read_school_archive: { Args: { _school: string }; Returns: boolean }
       can_write_school_archive: { Args: { _school: string }; Returns: boolean }
+      capture_school_archive: {
+        Args: { _title: string; _year: string }
+        Returns: string
+      }
+      close_school_archive_year: {
+        Args: { _snapshot: string; _year: string }
+        Returns: undefined
+      }
       delete_behavior_type: { Args: { _id: string }; Returns: undefined }
       delete_own_attendance_record: {
         Args: { _entity: string; _id: string }
@@ -3755,6 +3763,7 @@ export type Database = {
         Args: { _id: string; _reason: string }
         Returns: undefined
       }
+      seal_school_archive: { Args: { _entry: string }; Returns: undefined }
       set_record_cancelled: {
         Args: {
           _cancel: boolean

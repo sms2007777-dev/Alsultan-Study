@@ -54,6 +54,7 @@ const ExamsView = lazy(() => import("@/components/exams-view").then((module) => 
 const RandomWheelView = lazy(() => import("@/components/random-wheel").then((module) => ({ default: module.RandomWheelView })));
 const FollowUpRecordsView = lazy(() => import("@/components/follow-up-records").then((module) => ({ default: module.FollowUpRecordsView })));
 const InitiativesView = lazy(() => import("@/components/initiatives-view").then((module) => ({ default: module.InitiativesView })));
+const SchoolArchiveView = lazy(() => import("@/components/school-archive-view").then((module) => ({ default: module.SchoolArchiveView })));
 const TanafasView = lazy(() => import("@/components/tanafas-view").then((module) => ({ default: module.TanafasView })));
 const AlertsView = lazy(() => import("@/components/alerts-view").then((module) => ({ default: module.AlertsView })));
 import { NotificationBody } from "@/components/notification-body";
@@ -73,7 +74,7 @@ import { logicalFullDayAbsences, logicalPeriodAbsences } from "@/lib/attendance-
 import officialLogoAsset from "@/assets/sultan-smart-official-logo.png.asset.json";
 import { downloadOfficialReport } from "@/lib/official-pdf";
 
-type Section = "dashboard" | "teacher" | "teacher-activity" | "vice-inbox" | "students" | "teachers" | "staff" | "classes" | "alerts" | "attendance" | "permits" | "participation" | "exams" | "wheel" | "follow-up" | "initiatives" | "tanafas" | "positive" | "violations" | "boards" | "motivation" | "badges" | "leaderboard" | "cases" | "communications" | "directorate" | "reports" | "my-reports" | "student-file" | "rules" | "settings" | "audit" | "cancelled";
+type Section = "archive" | "dashboard" | "teacher" | "teacher-activity" | "vice-inbox" | "students" | "teachers" | "staff" | "classes" | "alerts" | "attendance" | "permits" | "participation" | "exams" | "wheel" | "follow-up" | "initiatives" | "tanafas" | "positive" | "violations" | "boards" | "motivation" | "badges" | "leaderboard" | "cases" | "communications" | "directorate" | "reports" | "my-reports" | "student-file" | "rules" | "settings" | "audit" | "cancelled";
 const navigation = [
   { id: "dashboard" as const, label: "نظرة عامة", icon: Activity },
   { id: "alerts" as const, label: "التنبيهات", icon: Bell },
@@ -97,6 +98,7 @@ const navigation = [
   { id: "wheel" as const, label: "العجلة العشوائية", icon: Dices },
   { id: "follow-up" as const, label: "سجلات المتابعة", icon: TableProperties },
   { id: "initiatives" as const, label: "المبادرات", icon: Rocket },
+  { id: "archive" as const, label: "ذاكرة المدرسة", icon: FolderKanban },
   { id: "tanafas" as const, label: "تنافس", icon: Trophy },
   { id: "positive" as const, label: "السلوكيات الإيجابية", icon: Sparkles },
   { id: "cases" as const, label: "الحالات والإحالات", icon: FolderKanban },
@@ -114,7 +116,7 @@ const navGroups: { id: string; label: string; icon: typeof Activity; items: Sect
   { id: "g-users", label: "إدارة المستخدمين", icon: Users, items: ["students", "teachers", "staff", "classes"] },
   { id: "g-discipline", label: "الانضباط المدرسي", icon: ShieldCheck, items: ["attendance", "permits", "violations"] },
   { id: "g-motivation", label: "التحفيز", icon: Trophy, items: ["positive", "boards", "motivation", "badges", "leaderboard"] },
-  { id: "g-records", label: "الملفات والسجلات", icon: FolderKanban, items: ["rules", "cancelled", "audit"] },
+  { id: "g-records", label: "الملفات والسجلات", icon: FolderKanban, items: ["archive", "rules", "cancelled", "audit"] },
 ];
 const groupedIds = new Set<string>(navGroups.flatMap((g) => g.items));
 const topOrder: Section[] = ["dashboard", "alerts", "teacher", "vice-inbox"];
@@ -283,6 +285,7 @@ export function SchoolPlatform() {
           {section === "participation" && <ParticipationView userId={profile?.id} canSeeAll={roles.some((r) => ["main_admin","principal"].includes(r))} teacherName={profile?.full_name} />}
           {section === "wheel" && <RandomWheelView userId={profile?.id} />}
           {section === "initiatives" && <InitiativesView {...(profile?.id ? { userId: profile.id } : {})} {...(profile?.school_id ? { schoolId: profile.school_id } : {})} />}
+          {section === "archive" && <SchoolArchiveView {...(profile?.school_id ? {schoolId:profile.school_id} : {})} roles={roles} />}
           {section === "follow-up" && <FollowUpRecordsView {...(profile?.id ? { userId: profile.id } : {})} {...(profile?.school_id ? { schoolId: profile.school_id } : {})} />}
           {section === "exams" && <ExamsView {...(profile?.id ? { userId: profile.id } : {})} {...(profile?.school_id ? { schoolId: profile.school_id } : {})} canSeeAll={roles.some((r) => ["main_admin","principal"].includes(r))} />}
           {section === "tanafas" && (canTanafas
@@ -343,6 +346,7 @@ function Sidebar({ schoolName, profileName, role, roleCode, roles, canTanafas = 
   const sultanReturnHref = `https://sultan-vision-platform.lovable.app/return?email=${encodeURIComponent(sultanEmail ?? "")}`;
   const codes = roles && roles.length ? roles : roleCode ? [roleCode] : [];
   const allowed=(code:string,item:typeof navigation[number])=>{
+    if(item.id==="archive")return ["main_admin","principal","vice_principal","counselor","administrative_staff","activity_leader"].includes(code);
     if(item.id==="wheel"||item.id==="follow-up")return code!=="student";
     if(item.id==="initiatives")return code!=="student";
     if(code==="student")return ["dashboard","boards","motivation","leaderboard","tanafas"].includes(item.id);
