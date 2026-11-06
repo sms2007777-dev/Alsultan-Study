@@ -1,4 +1,3 @@
-import { captureSchoolArchive } from "@/lib/school-archive.functions";
 import { supabase } from "@/integrations/supabase/client";
 import { fetchAllRows } from "@/lib/fetch-all";
 import { zipSync, strToU8 } from "fflate";
@@ -72,7 +71,7 @@ export async function completeArchiveSnapshot(id: string, progress?: (message:st
 }
 export async function captureArchive(yearId: string, title: string, progress?: (message:string)=>void) {
   progress?.("حفظ بيانات المدرسة…");
-  const data=await captureSchoolArchive({data:{yearId,title}});
+  const {data,error}=await supabase.rpc("capture_school_archive",{_year:yearId,_title:title});if(error)throw new Error("تعذر حفظ النسخة كاملة؛ أعد المحاولة");
   return completeArchiveSnapshot(data,progress);
 }
 export async function createFileArchive(year: ArchiveYear, title: string, files: File[]) {
