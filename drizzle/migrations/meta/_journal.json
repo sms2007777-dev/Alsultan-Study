@@ -134,6 +134,13 @@
       "when": 1793957592576,
       "tag": "0018_archive_capture_report_data_only",
       "breakpoints": true
+    },
+    {
+      "idx": 19,
+      "version": "7",
+      "when": 1793957690066,
+      "tag": "0019_archive_capture_sequential_aggregates",
+      "breakpoints": true
     }
   ]
 }
