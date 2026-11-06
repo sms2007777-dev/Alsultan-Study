@@ -1250,6 +1250,9 @@ export type Database = {
       }
       initiatives: {
         Row: {
+          archive_base_end: string | null
+          archive_base_start: string | null
+          archive_baseline_id: string | null
           base_end: string
           base_start: string
           class_id: string | null
@@ -1272,6 +1275,9 @@ export type Database = {
           violation_excluded_dates: string[]
         }
         Insert: {
+          archive_base_end?: string | null
+          archive_base_start?: string | null
+          archive_baseline_id?: string | null
           base_end: string
           base_start: string
           class_id?: string | null
@@ -1294,6 +1300,9 @@ export type Database = {
           violation_excluded_dates?: string[]
         }
         Update: {
+          archive_base_end?: string | null
+          archive_base_start?: string | null
+          archive_baseline_id?: string | null
           base_end?: string
           base_start?: string
           class_id?: string | null
@@ -1316,6 +1325,13 @@ export type Database = {
           violation_excluded_dates?: string[]
         }
         Relationships: [
+          {
+            foreignKeyName: "initiatives_archive_baseline_id_fkey"
+            columns: ["archive_baseline_id"]
+            isOneToOne: false
+            referencedRelation: "school_archive_entries"
+            referencedColumns: ["id"]
+          },
           {
             foreignKeyName: "initiatives_class_id_fkey"
             columns: ["class_id"]
@@ -2044,6 +2060,8 @@ export type Database = {
           mime_type: string
           sha256: string
           size_bytes: number
+          source_bucket: string | null
+          source_path: string | null
           storage_path: string
         }
         Insert: {
@@ -2054,6 +2072,8 @@ export type Database = {
           mime_type?: string
           sha256: string
           size_bytes?: number
+          source_bucket?: string | null
+          source_path?: string | null
           storage_path: string
         }
         Update: {
@@ -2064,6 +2084,8 @@ export type Database = {
           mime_type?: string
           sha256?: string
           size_bytes?: number
+          source_bucket?: string | null
+          source_path?: string | null
           storage_path?: string
         }
         Relationships: [
@@ -3680,6 +3702,10 @@ export type Database = {
       can_write_school_archive: { Args: { _school: string }; Returns: boolean }
       capture_school_archive: {
         Args: { _title: string; _year: string }
+        Returns: string
+      }
+      capture_school_archive_server: {
+        Args: { _actor: string; _title: string; _year: string }
         Returns: string
       }
       close_school_archive_year: {

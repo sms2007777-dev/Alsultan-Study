@@ -24,9 +24,9 @@ export function archivePayload(entry: ArchiveEntry): ArchivePayload {
 }
 export const archiveDate = (value: string) => value?.length > 10 ? new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Riyadh", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date(value)) : (value ?? "").slice(0, 10);
 export function archiveStudents(tables: Record<string, any[]>, classIds: string[] = [], stageIds: string[] = []) {
-  const classes = tables.classes ?? [], grades = tables.grades ?? [];
+  const classes = tables["classes"] ?? [], grades = tables["grades"] ?? [];
   const ids = classIds.length ? classIds : stageIds.length ? classes.filter(c => stageIds.includes(grades.find(g => g.id === c.grade_id)?.stage_id)).map(c => c.id) : null;
-  return (tables.students ?? []).filter(s => s.status === "active" && (!ids || ids.includes(s.class_id)));
+  return (tables["students"] ?? []).filter(s => s.status === "active" && (!ids || ids.includes(s.class_id)));
 }
 export async function getArchiveYears(schoolId: string) {
   const { data, error } = await supabase.from("school_archive_years").select("*").eq("school_id", schoolId).order("starts_on", { ascending: false });
@@ -48,29 +48,30 @@ export async function sha256(blob: Blob) {
 export function downloadArchiveBlob(blob: Blob, name: string) {
   const url = URL.createObjectURL(blob), a = document.createElement("a"); a.href=url; a.download=name.replace(/[\\/:*?"<>|]/g,"-"); a.click(); setTimeout(()=>URL.revokeObjectURL(url),60000);
 }
-export async function addArchiveFile(entry: Pick<ArchiveEntry,"id"|"school_id">, blob: Blob, name: string) {
+export async function addArchiveFile(entry: Pick<ArchiveEntry,"id"|"school_id">, blob: Blob, name: string, source?:{bucket:string;path:string}) {
   const storagePath = `${entry.school_id}/${entry.id}/${crypto.randomUUID()}.${name.split(".").pop()?.replace(/[^a-z0-9]/gi,"") || "bin"}`;
   const hash = await sha256(blob);
   const { error } = await supabase.storage.from("school-archive").upload(storagePath,blob,{ contentType: blob.type || "application/octet-stream", upsert:false }); if(error) throw error;
-  const saved = await supabase.from("school_archive_files").insert({ entry_id:entry.id, storage_path:storagePath, file_name:name, mime_type:blob.type || "application/octet-stream", size_bytes:blob.size, sha256:hash }); if(saved.error) throw saved.error;
+  const {data:readBack,error:readError}=await supabase.storage.from("school-archive").download(storagePath); if(readError||!readBack||await sha256(readBack)!==hash)throw new Error("تعذر التحقق من الملف المحفوظ");
+  const saved = await supabase.from("school_archive_files").insert({ entry_id:entry.id, storage_path:storagePath, file_name:name, mime_type:blob.type || "application/octet-stream", size_bytes:blob.size, sha256:hash,source_bucket:source?.bucket??null,source_path:source?.path??null }); if(saved.error) throw saved.error;
 }
 export async function completeArchiveSnapshot(id: string, progress?: (message:string)=>void) {
   const entry=await getArchiveEntry(id); if(entry.ready_at) return entry;
   const sources = archivePayload(entry).source_files;
   const files = await getArchiveFiles(id);
   for(let i=0;i<sources.length;i++) {
-    const source=sources[i], name=`${i+1}-${source.path.split("/").pop()}`;
-    if(files.some(f=>f.file_name===name)) continue;
+    const source=sources[i]; if(!source) continue; const name=`${i+1}-${source.path.split("/").pop()}`;
+    if(files.some(f=>f.source_bucket===source.bucket&&f.source_path===source.path)) continue;
     progress?.(`حفظ المرفقات ${i+1} / ${sources.length}`);
     const { data,error }=await supabase.storage.from(source.bucket).download(source.path); if(error || !data) throw new Error(`تعذر حفظ المرفق: ${name}؛ النسخة غير مكتملة ولن يُغلق العام`);
-    await addArchiveFile(entry,data,name);
+    await addArchiveFile(entry,data,name,source);
   }
   const {error}=await supabase.rpc("seal_school_archive",{_entry:id}); if(error) throw error;
   return getArchiveEntry(id);
 }
 export async function captureArchive(yearId: string, title: string, progress?: (message:string)=>void) {
   progress?.("حفظ بيانات المدرسة…");
-  const {data,error}=await supabase.rpc("capture_school_archive",{_year:yearId,_title:title}); if(error) throw error;
+  const {data,error}=await supabase.rpc("capture_school_archive",{_year:yearId,_title:title});if(error)throw new Error("تعذر حفظ النسخة كاملة؛ أعد المحاولة");
   return completeArchiveSnapshot(data,progress);
 }
 export async function createFileArchive(year: ArchiveYear, title: string, files: File[]) {

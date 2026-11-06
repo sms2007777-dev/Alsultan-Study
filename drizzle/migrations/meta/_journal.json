@@ -99,6 +99,48 @@
       "when": 1793956437638,
       "tag": "0013_archive_capture_and_seal",
       "breakpoints": true
+    },
+    {
+      "idx": 14,
+      "version": "7",
+      "when": 1793956687641,
+      "tag": "0014_initiative_archive_baseline",
+      "breakpoints": true
+    },
+    {
+      "idx": 15,
+      "version": "7",
+      "when": 1793956976027,
+      "tag": "0015_archive_capture_disable_jit",
+      "breakpoints": true
+    },
+    {
+      "idx": 16,
+      "version": "7",
+      "when": 1793957045945,
+      "tag": "0016_archive_privileged_capture",
+      "breakpoints": true
+    },
+    {
+      "idx": 17,
+      "version": "7",
+      "when": 1793957496906,
+      "tag": "0017_archive_compact_audit_capture",
+      "breakpoints": true
+    },
+    {
+      "idx": 18,
+      "version": "7",
+      "when": 1793957592576,
+      "tag": "0018_archive_capture_report_data_only",
+      "breakpoints": true
+    },
+    {
+      "idx": 19,
+      "version": "7",
+      "when": 1793957690066,
+      "tag": "0019_archive_capture_sequential_aggregates",
+      "breakpoints": true
     }
   ]
 }

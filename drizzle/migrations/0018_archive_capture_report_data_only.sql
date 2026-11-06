@@ -1,0 +1,1 @@
+DO $$ DECLARE definition text; BEGIN SELECT pg_get_functiondef('public.capture_school_archive(uuid,text)'::regprocedure) INTO definition; definition:=replace(definition,'(''audit_logs'',''school_id=$1''),',''); EXECUTE definition; END $$;
