@@ -45,10 +45,10 @@ export async function getArchiveFiles(entryId: string) {
 export async function sha256(blob: Blob) {
   const hash = await crypto.subtle.digest("SHA-256",await blob.arrayBuffer()); return Array.from(new Uint8Array(hash)).map(b => b.toString(16).padStart(2,"0")).join("");
 }
-export function downloadArchiveBlob(blob: Blob, name: string, source?:{bucket:string;path:string}) {
+export function downloadArchiveBlob(blob: Blob, name: string) {
   const url = URL.createObjectURL(blob), a = document.createElement("a"); a.href=url; a.download=name.replace(/[\\/:*?"<>|]/g,"-"); a.click(); setTimeout(()=>URL.revokeObjectURL(url),60000);
 }
-export async function addArchiveFile(entry: Pick<ArchiveEntry,"id"|"school_id">, blob: Blob, name: string) {
+export async function addArchiveFile(entry: Pick<ArchiveEntry,"id"|"school_id">, blob: Blob, name: string, source?:{bucket:string;path:string}) {
   const storagePath = `${entry.school_id}/${entry.id}/${crypto.randomUUID()}.${name.split(".").pop()?.replace(/[^a-z0-9]/gi,"") || "bin"}`;
   const hash = await sha256(blob);
   const { error } = await supabase.storage.from("school-archive").upload(storagePath,blob,{ contentType: blob.type || "application/octet-stream", upsert:false }); if(error) throw error;
