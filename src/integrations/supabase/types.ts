@@ -1972,6 +1972,151 @@ export type Database = {
           },
         ]
       }
+      school_archive_entries: {
+        Row: {
+          created_at: string
+          created_by: string
+          domain: string | null
+          id: string
+          kind: string
+          manifest: Json
+          payload: Json
+          ready_at: string | null
+          report_html: string | null
+          school_id: string
+          source_id: string | null
+          title: string
+          year_id: string
+        }
+        Insert: {
+          created_at?: string
+          created_by?: string
+          domain?: string | null
+          id?: string
+          kind: string
+          manifest?: Json
+          payload?: Json
+          ready_at?: string | null
+          report_html?: string | null
+          school_id: string
+          source_id?: string | null
+          title: string
+          year_id: string
+        }
+        Update: {
+          created_at?: string
+          created_by?: string
+          domain?: string | null
+          id?: string
+          kind?: string
+          manifest?: Json
+          payload?: Json
+          ready_at?: string | null
+          report_html?: string | null
+          school_id?: string
+          source_id?: string | null
+          title?: string
+          year_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "school_archive_entries_school_id_fkey"
+            columns: ["school_id"]
+            isOneToOne: false
+            referencedRelation: "schools"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "school_archive_entries_year_id_fkey"
+            columns: ["year_id"]
+            isOneToOne: false
+            referencedRelation: "school_archive_years"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      school_archive_files: {
+        Row: {
+          created_at: string
+          entry_id: string
+          file_name: string
+          id: string
+          mime_type: string
+          sha256: string
+          size_bytes: number
+          storage_path: string
+        }
+        Insert: {
+          created_at?: string
+          entry_id: string
+          file_name: string
+          id?: string
+          mime_type?: string
+          sha256: string
+          size_bytes?: number
+          storage_path: string
+        }
+        Update: {
+          created_at?: string
+          entry_id?: string
+          file_name?: string
+          id?: string
+          mime_type?: string
+          sha256?: string
+          size_bytes?: number
+          storage_path?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "school_archive_files_entry_id_fkey"
+            columns: ["entry_id"]
+            isOneToOne: false
+            referencedRelation: "school_archive_entries"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      school_archive_years: {
+        Row: {
+          closed_at: string | null
+          created_at: string
+          created_by: string
+          ends_on: string
+          id: string
+          label: string
+          school_id: string
+          starts_on: string
+        }
+        Insert: {
+          closed_at?: string | null
+          created_at?: string
+          created_by?: string
+          ends_on: string
+          id?: string
+          label: string
+          school_id: string
+          starts_on: string
+        }
+        Update: {
+          closed_at?: string | null
+          created_at?: string
+          created_by?: string
+          ends_on?: string
+          id?: string
+          label?: string
+          school_id?: string
+          starts_on?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "school_archive_years_school_id_fkey"
+            columns: ["school_id"]
+            isOneToOne: false
+            referencedRelation: "schools"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       school_holidays: {
         Row: {
           created_at: string
@@ -3531,6 +3676,8 @@ export type Database = {
         Returns: boolean
       }
       can_manage_records: { Args: { _user_id: string }; Returns: boolean }
+      can_read_school_archive: { Args: { _school: string }; Returns: boolean }
+      can_write_school_archive: { Args: { _school: string }; Returns: boolean }
       delete_behavior_type: { Args: { _id: string }; Returns: undefined }
       delete_own_attendance_record: {
         Args: { _entity: string; _id: string }
