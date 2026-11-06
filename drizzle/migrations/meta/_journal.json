@@ -92,6 +92,13 @@
       "when": 1793956314170,
       "tag": "0012_school_memory_archive",
       "breakpoints": true
+    },
+    {
+      "idx": 13,
+      "version": "7",
+      "when": 1793956437638,
+      "tag": "0013_archive_capture_and_seal",
+      "breakpoints": true
     }
   ]
 }
