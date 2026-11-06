@@ -85,6 +85,13 @@
       "when": 1793602494434,
       "tag": "0011_validate_nafes_plan_scope",
       "breakpoints": true
+    },
+    {
+      "idx": 12,
+      "version": "7",
+      "when": 1793956314170,
+      "tag": "0012_school_memory_archive",
+      "breakpoints": true
     }
   ]
 }
