@@ -3704,6 +3704,10 @@ export type Database = {
         Args: { _title: string; _year: string }
         Returns: string
       }
+      capture_school_archive_server: {
+        Args: { _actor: string; _title: string; _year: string }
+        Returns: string
+      }
       close_school_archive_year: {
         Args: { _snapshot: string; _year: string }
         Returns: undefined
