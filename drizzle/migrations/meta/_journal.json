@@ -127,6 +127,13 @@
       "when": 1793957496906,
       "tag": "0017_archive_compact_audit_capture",
       "breakpoints": true
+    },
+    {
+      "idx": 18,
+      "version": "7",
+      "when": 1793957592576,
+      "tag": "0018_archive_capture_report_data_only",
+      "breakpoints": true
     }
   ]
 }
