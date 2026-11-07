@@ -141,6 +141,13 @@
       "when": 1793957690066,
       "tag": "0019_archive_capture_sequential_aggregates",
       "breakpoints": true
+    },
+    {
+      "idx": 20,
+      "version": "7",
+      "when": 1794045987343,
+      "tag": "0020_fix_student_delete_and_deleted_register",
+      "breakpoints": true
     }
   ]
 }

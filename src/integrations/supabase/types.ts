@@ -3717,6 +3717,18 @@ export type Database = {
         Args: { _entity: string; _id: string }
         Returns: undefined
       }
+      get_deleted_students: {
+        Args: never
+        Returns: {
+          class_name: string
+          deleted_at: string
+          deleted_by: string
+          grade_name: string
+          id: number
+          student_name: string
+          student_number: string
+        }[]
+      }
       get_leadership_user_ids: {
         Args: never
         Returns: {

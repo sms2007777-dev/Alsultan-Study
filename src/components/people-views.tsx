@@ -1,4 +1,6 @@
 import { notifySuccess } from "@/lib/action-feedback";
+import { DeletedStudentsDialog } from "@/components/deleted-students-dialog";
+import { studentDeletionError } from "@/lib/student-deletion";
 import { useMemo, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
@@ -71,6 +73,7 @@ export function StudentsView() {
   const [importing, setImporting] = useState(false);
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [bulkDeleting, setBulkDeleting] = useState(false);
+  const [deletedOpen, setDeletedOpen] = useState(false);
   const [moveOpen, setMoveOpen] = useState(false);
   const [moveClassId, setMoveClassId] = useState("");
   const [moving, setMoving] = useState(false);
@@ -153,8 +156,14 @@ export function StudentsView() {
     } catch { toast.error("تعذر الحفظ، تأكد من عدم تكرار رقم الطالب"); }
   }
   async function remove(id: string) {
-    try { await deleteStudentRow(id); notifySuccess("تم حذف الطالب"); qc.invalidateQueries({ queryKey: ["student-list"] }); }
-    catch { toast.error("تعذر حذف الطالب"); }
+    if (!(await confirmAction({ destructive: true, title: "حذف الطالب نهائيًا مع سجلاته المرتبطة؟" }))) return;
+    try {
+      await deleteStudentRow(id); notifySuccess("تم حذف الطالب");
+      qc.invalidateQueries({ queryKey: ["student-list"] });
+      qc.invalidateQueries({ queryKey: ["deleted-students"] });
+      qc.invalidateQueries({ queryKey: ["dashboard"] });
+      qc.invalidateQueries({ queryKey: ["sidebar-counts"] });
+    } catch (error) { toast.error(studentDeletionError(error)); }
   }
   function toggleSelect(id: string, checked: boolean) {
     setSelected((current) => { const next = new Set(current); if (checked) next.add(id); else next.delete(id); return next; });
@@ -166,15 +175,18 @@ export function StudentsView() {
     if (!selected.size) return;
     if (!(await confirmAction({ destructive: true, title: `سيتم حذف ${selected.size} طالبًا نهائيًا مع كل ما يتعلق بهم من سجلات. هل أنت متأكد؟` }))) return;
     setBulkDeleting(true);
-    let failed = 0;
+    const failedIds = new Set<string>();
+    let failureMessage = "";
     for (const id of selected) {
-      try { await deleteStudentRow(id); } catch { failed++; }
+      try { await deleteStudentRow(id); } catch (error) { failedIds.add(id); failureMessage = studentDeletionError(error); }
     }
     setBulkDeleting(false);
-    setSelected(new Set());
+    setSelected(failedIds);
     qc.invalidateQueries({ queryKey: ["student-list"] });
     qc.invalidateQueries({ queryKey: ["dashboard"] });
-    if (failed) toast.error(`تم الحذف مع تعذر حذف ${failed} طالب`); else notifySuccess("تم حذف الطلاب المحددين");
+    qc.invalidateQueries({ queryKey: ["deleted-students"] });
+    qc.invalidateQueries({ queryKey: ["sidebar-counts"] });
+    if (failedIds.size) toast.error(`تعذر حذف ${failedIds.size} طالب: ${failureMessage}`); else notifySuccess("تم حذف الطلاب المحددين");
   }
   async function moveSelected() {
     if (!selected.size || !moveClassId) { toast.error("اختر الفصل المراد النقل إليه"); return; }
@@ -262,7 +274,9 @@ export function StudentsView() {
     <Button variant="outline" onClick={() => downloadTemplate("نموذج-الطلاب.xlsx", ["رقم الطالب", "اسم الطالب", "رقم الصف", "رقم الفصل", "رقم الجوال"], { "رقم الطالب": "10001", "اسم الطالب": "أحمد محمد", "رقم الصف": "130", "رقم الفصل": "1", "رقم الجوال": "0500000000" })}><Download /> قالب Excel</Button>
     <Button variant="outline" onClick={downloadCsvTemplate}><Download /> قالب CSV</Button>
     <Button variant="outline" onClick={exportStudents}><Download /> تصدير الطلاب</Button>
+    <Button variant="outline" onClick={() => setDeletedOpen(true)}><Trash2 /> الطلاب المحذوفون</Button>
   </>}>
+    <DeletedStudentsDialog open={deletedOpen} onOpenChange={setDeletedOpen} />
     <div className="rounded-lg border border-dashed p-8 text-center">
       <Upload className="mx-auto text-muted-foreground" />
       <h3 className="mt-3 font-bold">استيراد الطلاب من Excel أو CSV</h3>

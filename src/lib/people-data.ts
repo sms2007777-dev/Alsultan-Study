@@ -1,4 +1,5 @@
 import { supabase } from "@/integrations/supabase/client";
+import { assertStudentDeleted } from "@/lib/student-deletion";
 import { fetchAllRows } from "@/lib/fetch-all";
 import type { Database } from "@/integrations/supabase/types";
 import { gradeOrderOf, sortGradeNames, notifyLeadership, resolveCurrentUserId } from "@/lib/school-data";
@@ -88,8 +89,9 @@ export async function updateStudentRow(id: string, input: StudentInput) {
 
 
 export async function deleteStudentRow(id: string) {
-  const { error } = await supabase.from("students").delete().eq("id", id);
+  const { data, error } = await supabase.from("students").delete().eq("id", id).select("id");
   if (error) throw error;
+  assertStudentDeleted(data);
 }
 
 /** نقل مجموعة طلاب إلى فصل آخر */

@@ -31,3 +31,4 @@
 - Use the shared print-font helper for standalone print HTML and font embedding in PDFs; keep the existing PDF alias stable and await font loading so print matches appearance settings without changing table layout rules.
 - Scope Nafes plans by outcome subject and grade, validate scope in shared save logic and a database trigger, and export only a selected subject/grade so unrelated plan items never share one report.
 - Capture school archive data in one school-scoped database statement; seal immutable snapshots only after independent attachment copies complete, and keep archive reads lazy so historical preservation never changes live records or slows unrelated sections.
+- Read deleted students through a school-scoped management RPC over the existing audit trail; snapshot class and actor labels at deletion and skip exam-ledger writes when a student no longer exists so cascading deletion remains atomic.
