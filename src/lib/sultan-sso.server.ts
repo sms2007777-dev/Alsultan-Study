@@ -1,10 +1,12 @@
 // Server-only helpers for "الدخول بحساب منصة السلطان الذكية" (external OIDC, PKCE, DCR).
+import { createRemoteJWKSet, jwtVerify } from "jose";
+import { trustedSsoOrigin, verifiedSsoIdentity } from "./sso-security";
 const ISSUER = "https://mwozndozzjugbcadqihh.supabase.co/auth/v1";
 const SCOPES = "openid email profile";
 export const STATE_COOKIE = "sultan_sso_state";
 export const SESSION_COOKIE = "sultan_sso_session";
 
-type Discovery = { issuer: string; authorization_endpoint: string; token_endpoint: string; userinfo_endpoint?: string; registration_endpoint?: string };
+type Discovery = { issuer: string; authorization_endpoint: string; token_endpoint: string; jwks_uri: string; userinfo_endpoint?: string; registration_endpoint?: string };
 
 export async function discover(): Promise<Discovery> {
   const res = await fetch(`${ISSUER}/.well-known/openid-configuration`);
@@ -15,10 +17,7 @@ export async function discover(): Promise<Discovery> {
 }
 
 export function originOf(request: Request) {
-  const url = new URL(request.url);
-  const host = request.headers.get("x-forwarded-host") ?? url.host;
-  const proto = request.headers.get("x-forwarded-proto") ?? (host.startsWith("localhost") ? "http" : "https");
-  return `${proto}://${host}`;
+  return trustedSsoOrigin(request);
 }
 
 export const redirectUriFor = (origin: string) => `${origin}/api/public/sso/sultan/callback`;
@@ -33,7 +32,7 @@ export async function getOrRegisterClient(doc: Discovery, redirectUri: string) {
     headers: { "content-type": "application/json" },
     body: JSON.stringify({ client_name: "منصة إدارة المدرسة", redirect_uris: [redirectUri], grant_types: ["authorization_code"], response_types: ["code"], token_endpoint_auth_method: "none", scope: SCOPES }),
   });
-  if (!res.ok) { console.error("DCR failed", res.status, await res.text()); throw new Error("dcr_failed"); }
+  if (!res.ok) { console.error("DCR failed", res.status); throw new Error("dcr_failed"); }
   const reg = (await res.json()) as { client_id: string; client_secret?: string };
   const row = { redirect_uri: redirectUri, client_id: reg.client_id, client_secret: reg.client_secret ?? null };
   const saved = await supabaseAdmin.from("sso_oauth_clients").insert(row);
@@ -66,38 +65,17 @@ export function cookie(name: string, value: string, opts: { maxAge: number; path
   return `${name}=${encodeURIComponent(value)}; Path=${opts.path}; Max-Age=${opts.maxAge}; HttpOnly; SameSite=Lax${opts.secure ? "; Secure" : ""}`;
 }
 
-function decodeJwtPayload(jwt: string): Record<string, unknown> | null {
-  try {
-    const p = jwt.split(".")[1]!.replace(/-/g, "+").replace(/_/g, "/");
-    return JSON.parse(decodeURIComponent(escape(atob(p + "===".slice((p.length + 3) % 4)))));
-  } catch { return null; }
-}
-
 export async function exchangeAndGetIdentity(doc: Discovery, client: { client_id: string; client_secret: string | null }, code: string, verifier: string, redirectUri: string, nonce: string) {
   const body = new URLSearchParams({ grant_type: "authorization_code", code, redirect_uri: redirectUri, client_id: client.client_id, code_verifier: verifier });
   if (client.client_secret) body.set("client_secret", client.client_secret);
   const res = await fetch(doc.token_endpoint, { method: "POST", headers: { "content-type": "application/x-www-form-urlencoded" }, body });
-  if (!res.ok) { console.error("token exchange failed", res.status, await res.text()); throw new Error("token_failed"); }
+  if (!res.ok) { console.error("token exchange failed", res.status); throw new Error("token_failed"); }
   const tok = (await res.json()) as { access_token?: string; id_token?: string };
-  let email: string | null = null; let name: string | null = null;
-  if (tok.id_token) {
-    const claims = decodeJwtPayload(tok.id_token);
-    if (claims) {
-      if (claims["iss"] !== ISSUER) throw new Error("issuer_mismatch");
-      if (claims["nonce"] && claims["nonce"] !== nonce) throw new Error("nonce_mismatch");
-      email = typeof claims["email"] === "string" ? claims["email"] : null;
-      name = typeof claims["name"] === "string" ? claims["name"] : null;
-    }
-  }
-  if ((!email || !name) && tok.access_token && doc.userinfo_endpoint) {
-    const info = await fetch(doc.userinfo_endpoint, { headers: { Authorization: `Bearer ${tok.access_token}` } });
-    if (info.ok) {
-      const u = (await info.json()) as { email?: string; name?: string };
-      email ??= u.email ?? null; name ??= u.name ?? null;
-    }
-  }
-  if (!email) throw new Error("no_email");
-  return { email: email.trim().toLowerCase(), name };
+  if (!tok.id_token || !doc.jwks_uri) throw new Error("identity_missing");
+  const { payload } = await jwtVerify(tok.id_token, createRemoteJWKSet(new URL(doc.jwks_uri)), {
+    issuer: ISSUER, audience: client.client_id, algorithms: ["RS256", "ES256"], requiredClaims: ["exp", "iat", "sub"],
+  });
+  return verifiedSsoIdentity(payload, nonce, client.client_id);
 }
 
 /** Finds or creates the local account for this email and returns a one-time magic-link token hash. */
@@ -119,7 +97,7 @@ export async function issueLocalLoginToken(email: string, name: string | null) {
       if (!userId) throw new Error("create_failed");
     }
     const school = await supabaseAdmin.from("schools").select("id").limit(1).maybeSingle();
-    const ins = await supabaseAdmin.from("profiles").insert({ id: userId, school_id: school.data?.id ?? null, username: email, full_name: name ?? email.split("@")[0]!, email, is_active: true, must_change_password: false });
+    const ins = await supabaseAdmin.from("profiles").insert({ id: userId, school_id: school.data?.id ?? null, username: email, full_name: name ?? email.split("@")[0] ?? email, email, is_active: true, must_change_password: false });
     if (ins.error) console.error("profile insert failed", ins.error.message);
   }
   const link = await supabaseAdmin.auth.admin.generateLink({ type: "magiclink", email });

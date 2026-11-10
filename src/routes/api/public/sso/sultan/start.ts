@@ -5,7 +5,8 @@ export const Route = createFileRoute("/api/public/sso/sultan/start")({
   server: {
     handlers: {
       GET: async ({ request }) => {
-        const origin = originOf(request);
+        let origin: string;
+        try { origin = originOf(request); } catch { return new Response("Invalid sign-in origin", { status: 400 }); }
         try {
           const doc = await discover();
           const redirectUri = redirectUriFor(origin);

@@ -5,7 +5,8 @@ export const Route = createFileRoute("/api/public/sso/sultan/callback")({
   server: {
     handlers: {
       GET: async ({ request }) => {
-        const origin = originOf(request);
+        let origin: string;
+        try { origin = originOf(request); } catch { return new Response("Invalid sign-in origin", { status: 400 }); }
         const secure = origin.startsWith("https");
         const fail = (code: string) => {
           const headers = new Headers({ Location: `${origin}/login?sso_error=${code}`, "Cache-Control": "no-store" });

@@ -303,7 +303,7 @@ export function BadgesView({ userId, roles }: { userId?: string | undefined; rol
       th, td { border: 1px solid #999; padding: 6px 8px; text-align: right; vertical-align: top; }
       th { background: #f0f0f0; }
     </style>${printFontHead()}</head><body>
-      <h1>حاصلون على شارة: ${bsBadge.icon} ${bsEscape(bsBadge.title)}</h1>
+      <h1>حاصلون على شارة: ${bsEscape(bsBadge.icon)} ${bsEscape(bsBadge.title)}</h1>
       <p>عدد الطلاب: ${bsTotals.studentsCount} — إجمالي مرات المنح: ${bsTotals.awardsCount}</p>
       <h2>الترتيب العام من المركز الأول إلى الأخير</h2>
       <table><thead><tr><th>المركز</th><th>الطالب</th><th>الصف</th><th>الفصل</th><th>عدد مرات الحصول</th><th>آخر منح</th></tr></thead><tbody>${overallRows || '<tr><td colspan="6" style="text-align:center">لا توجد نتائج</td></tr>'}</tbody></table>
