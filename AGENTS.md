@@ -32,3 +32,5 @@
 - Scope Nafes plans by outcome subject and grade, validate scope in shared save logic and a database trigger, and export only a selected subject/grade so unrelated plan items never share one report.
 - Capture school archive data in one school-scoped database statement; seal immutable snapshots only after independent attachment copies complete, and keep archive reads lazy so historical preservation never changes live records or slows unrelated sections.
 - Read deleted students through a school-scoped management RPC over the existing audit trail; snapshot class and actor labels at deletion and skip exam-ledger writes when a student no longer exists so cascading deletion remains atomic.
+
+- Keep motivation settings in a lazy-loaded dedicated section of general school settings, loading saved values before mounting its form so defaults cannot overwrite existing settings.

@@ -9,7 +9,6 @@ import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
-import { Switch } from "@/components/ui/switch";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -20,8 +19,7 @@ const TypesManager = lazy(() => import("@/components/behavior-views").then((modu
 import { getExcuseUrl, uploadExcuseFile } from "@/lib/school-data";
 import {
   countTeacherEntriesForDay, deletePositiveRecord, findDuplicatePositive, getBehaviorTypes, getMotivationSettings,
-  getPositiveRecords, getSchoolContext, getStudentList, getTeacherList, savePositiveRecord, savePositiveRecordsBulk, saveMotivationSettings,
-  readTeacherPoints, teacherPointLabels, type TeacherPointWeights,
+  getPositiveRecords, getSchoolContext, getStudentList, getTeacherList, savePositiveRecord, savePositiveRecordsBulk,
   updatePositiveRecord,
 } from "@/lib/people-data";
 import { confirmAction } from "@/components/ui/confirm-dialog";
@@ -244,7 +242,6 @@ export function PositiveModule({ userId, canManage = false, roles = [] }: { user
         <TabsTrigger value="classes" className="whitespace-nowrap">متصدرو الفصول</TabsTrigger>
         <TabsTrigger value="teachers" className="whitespace-nowrap">تفاعل المعلمين</TabsTrigger>
         <TabsTrigger value="types" className="whitespace-nowrap">أنواع السلوك</TabsTrigger>
-        {canManage && <TabsTrigger value="settings" className="whitespace-nowrap">الإعدادات</TabsTrigger>}
       </TabsList>
 
       <TabsContent value="records" className="space-y-4 max-w-full overflow-hidden">
@@ -345,10 +342,6 @@ export function PositiveModule({ userId, canManage = false, roles = [] }: { user
       <TabsContent value="classes"><ClassLeaders records={activeRecords} /></TabsContent>
       <TabsContent value="teachers"><TeacherLeaders records={activeRecords} nameOf={teacherName} /></TabsContent>
       <TabsContent value="types"><Suspense fallback={<Loading />}><TypesManager kind="positive" schoolId={context.data?.school?.id} canManage /></Suspense></TabsContent>
-      {canManage && <TabsContent value="settings">
-        <MotivationSettings schoolId={context.data?.school?.id} userId={userId}
-          current={settings.data} onSaved={() => { qc.invalidateQueries({ queryKey: ["motivation-settings"] }); qc.invalidateQueries({ queryKey: ["teacher-ranking"] }); for (const k of ["school-stars", "badges-data", "motivation-board"]) qc.invalidateQueries({ queryKey: [k] }); }} />
-      </TabsContent>}
     </Tabs>
 
     <Dialog open={open} onOpenChange={setOpen}>
@@ -591,68 +584,5 @@ function TeacherLeaders({ records, nameOf }: { records: Rec[]; nameOf: (id: stri
     <p className="text-sm text-muted-foreground">يُحتسب التفاعل من تنوع الطلاب وجودة وصف السلوك وعدد التسجيلات معًا، وليس من العدد فقط.</p>
     <DataTable headers={["الترتيب", "المعلم", "عدد التسجيلات", "عدد الطلاب المرصودين", "جودة التوثيق", "نقاط التفاعل"]}
       rows={totals.map((t, index) => [medal(index), t.name, t.entries, t.variety, `${t.quality}%`, <Badge key="s">{t.score}</Badge>])} />
-  </div>;
-}
-
-function MotivationSettings({ schoolId, userId, current, onSaved }: {
-  schoolId: string | undefined; userId: string | undefined;
-  current: { daily_entry_limit: number; encouragement_enabled: boolean; season_label: string; deduct_violations_from_points?: boolean; teacher_ranking_enabled?: boolean; teacher_points?: unknown; season_starts_on?: string | null } | null | undefined;
-  onSaved: () => void;
-}) {
-  const [dailyLimit, setDailyLimit] = useState(current?.daily_entry_limit ?? 20);
-  const [encouragement, setEncouragement] = useState(current?.encouragement_enabled ?? true);
-  const [deductViolations, setDeductViolations] = useState(current?.deduct_violations_from_points ?? true);
-  const [season, setSeason] = useState(current?.season_label ?? "الفصل الدراسي الحالي");
-  const [rankingEnabled, setRankingEnabled] = useState(current?.teacher_ranking_enabled ?? false);
-  const [weights, setWeights] = useState<TeacherPointWeights>(readTeacherPoints(current?.teacher_points));
-  const [startDate, setStartDate] = useState<string>(current?.season_starts_on ?? "");
-  const weeks = useQuery({ queryKey: ["school-weeks-list"], queryFn: async () => {
-    const { data, error } = await supabase.from("school_weeks").select("id,week_number,label,starts_on").order("starts_on");
-    if (error) throw error; return data ?? [];
-  } });
-
-  async function save() {
-    if (!schoolId || !userId) return;
-    try { await saveMotivationSettings({ schoolId, dailyLimit, encouragementEnabled: encouragement, seasonLabel: season, userId, deductViolations, teacherRankingEnabled: rankingEnabled, teacherPoints: weights, pointsStartDate: startDate || null }); notifySuccess("تم حفظ الإعدادات"); onSaved(); }
-    catch { toast.error("تعذر الحفظ، الصلاحية للمدير الرئيسي"); }
-  }
-
-  return <div className="max-w-xl space-y-4 rounded-lg border p-5">
-    <div><Label>الحد الأقصى لتسجيلات المعلم يوميًا</Label><Input className="mt-2" type="number" min={1} max={200} value={dailyLimit} onChange={(e) => setDailyLimit(Number(e.target.value))} /></div>
-    <div><Label>اسم الفترة التنافسية</Label><Input className="mt-2" value={season} onChange={(e) => setSeason(e.target.value)} /></div>
-    <div className="rounded-md border p-3">
-      <Label>بداية احتساب النقاط (نجوم المدرسة والتحفيز)</Label>
-      <p className="mt-1 text-xs text-muted-foreground">تبدأ النقاط والشارات من الأسبوع المختار (تصفير)، وتبقى بيانات الأسابيع السابقة محفوظة وتعود عند اختيار أسبوع أقدم أو «منذ البداية».</p>
-      <Select value={startDate || "all"} onValueChange={(v) => setStartDate(v === "all" ? "" : v)}>
-        <SelectTrigger className="mt-2"><SelectValue placeholder="منذ البداية" /></SelectTrigger>
-        <SelectContent>
-          <SelectItem value="all">منذ البداية (كل البيانات)</SelectItem>
-          {startDate && !(weeks.data ?? []).some((w) => w.starts_on === startDate) && <SelectItem value={startDate}>{startDate}</SelectItem>}
-          {(weeks.data ?? []).map((w) => <SelectItem key={w.id} value={w.starts_on}>{w.label || `الأسبوع ${w.week_number}`} — {w.starts_on}</SelectItem>)}
-        </SelectContent>
-      </Select>
-    </div>
-    <div className="flex items-center justify-between rounded-md border p-3">
-      <div><Label htmlFor="enc">السماح بكتابة رسالة تشجيعية اختيارية</Label><p className="mt-1 text-xs text-muted-foreground">يكتبها المعلم أو وكيل المدرسة أو الموجه الطلابي عند التسجيل، ولا تُنشأ أي رسالة تلقائية.</p></div>
-      <Switch id="enc" checked={encouragement} onCheckedChange={setEncouragement} />
-    </div>
-    <div className="flex items-center justify-between rounded-md border p-3">
-      <div><Label htmlFor="ded">حسم درجات المخالفات من نقاط السلوك الإيجابي</Label><p className="mt-1 text-xs text-muted-foreground">عند التفعيل تُخصم درجة الحسم المحددة لكل مخالفة من رصيد الطالب، ويظهر صافي النقاط في لوحة المتصدرين وملف الطالب.</p></div>
-      <Switch id="ded" checked={deductViolations} onCheckedChange={setDeductViolations} />
-    </div>
-    <div className="rounded-md border p-3">
-      <div className="flex items-center justify-between">
-        <div><Label htmlFor="rank">نقاط ترتيب المعلمين في الإدخالات والمتابعة المستمرة</Label><p className="mt-1 text-xs text-muted-foreground">عند التشغيل تظهر لوحة «ترتيب المعلمين» في لوحة المتصدرين، وتُحتسب نقاط لكل إدخال ونقاط إضافية لكل يوم فيه متابعة.</p></div>
-        <Switch id="rank" checked={rankingEnabled} onCheckedChange={setRankingEnabled} />
-      </div>
-      {rankingEnabled && <div className="mt-4 grid gap-3 sm:grid-cols-2">
-        {(Object.keys(weights) as (keyof TeacherPointWeights)[]).map((key) => <div key={key}>
-          <Label className="text-xs">{teacherPointLabels[key]}</Label>
-          <Input className="mt-1" type="number" min={0} max={100} value={weights[key]}
-            onChange={(e) => setWeights({ ...weights, [key]: Number(e.target.value) || 0 })} />
-        </div>)}
-      </div>}
-    </div>
-    <Button className="w-full" onClick={save}>حفظ الإعدادات</Button>
   </div>;
 }
