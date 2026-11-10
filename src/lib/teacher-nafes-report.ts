@@ -1,0 +1,51 @@
+import type { TanafasData } from "./tanafas-data";
+
+export function nafesReportClasses(data: TanafasData) {
+  const grades = new Map(data.grades.filter((g) => [3, 6].includes(g.order_index)).map((g) => [g.id, g]));
+  const classes = new Map<string, { id: string; name: string; gradeId: string; gradeName: string; order: number }>();
+  for (const s of data.students) {
+    const grade = grades.get(s.grade_id ?? "");
+    if (grade && s.class_id) classes.set(s.class_id, { id: s.class_id, name: s.class_name, gradeId: grade.id, gradeName: grade.name, order: grade.order_index });
+  }
+  return [...classes.values()].sort((a, b) => a.order - b.order || a.name.localeCompare(b.name, "ar"));
+}
+
+/** Count distinct student/indicator submissions owned by the selected teacher, never inferred mastery. */
+export function buildTeacherNafesReport(data: TanafasData, teacherId: string, subjectId: string, classIds: string[]) {
+  const classes = nafesReportClasses(data).filter((c) => classIds.includes(c.id));
+  const rows = classes.flatMap((cls) => {
+    const students = data.students.filter((s) => s.class_id === cls.id && s.grade_id === cls.gradeId);
+    const studentIds = new Set(students.map((s) => s.id));
+    const outcomes = data.outcomes.filter((o) => o.is_active && o.subject_id === subjectId && o.grade_id === cls.gradeId).sort((a, b) => a.order_index - b.order_index);
+    return outcomes.flatMap((outcome) => data.indicators.filter((i) => i.is_active && i.outcome_id === outcome.id).sort((a, b) => a.order_index - b.order_index).map((indicator) => {
+      const records = new Map<string, TanafasData["achievements"][number]>();
+      for (const a of data.achievements) {
+        if (a.teacher_id !== teacherId || a.indicator_id !== indicator.id || a.class_id !== cls.id || !studentIds.has(a.student_id)) continue;
+        const old = records.get(a.student_id);
+        if (!old || a.achieved_at > old.achieved_at) records.set(a.student_id, a);
+      }
+      const recorded = records.size, total = students.length;
+      const missingStudents = students.filter((s) => !records.has(s.id)).sort((a, b) => a.full_name.localeCompare(b.full_name, "ar"));
+      const entries = [...records.values()];
+      return {
+        key: `${cls.id}:${indicator.id}`, classId: cls.id, className: `${cls.gradeName} / ${cls.name}`,
+        outcomeId: outcome.id, outcome: outcome.title, indicatorId: indicator.id, indicator: indicator.title,
+        total, recorded, remaining: total - recorded, coverage: total ? Math.round(recorded / total * 100) : 0,
+        points: entries.reduce((sum, a) => sum + a.points, 0), lastRecorded: entries.map((a) => a.achieved_at).sort().at(-1) ?? null,
+        status: recorded === 0 ? "unrecorded" as const : recorded === total ? "complete" as const : "partial" as const,
+        missingStudents, entries,
+      };
+    }));
+  });
+  const required = rows.reduce((sum, r) => sum + r.total, 0);
+  const recorded = rows.reduce((sum, r) => sum + r.recorded, 0);
+  return {
+    rows, required, recorded, remaining: required - recorded, coverage: required ? Math.round(recorded / required * 100) : 0,
+    complete: rows.filter((r) => r.status === "complete").length,
+    partial: rows.filter((r) => r.status === "partial").length,
+    unrecorded: rows.filter((r) => r.status === "unrecorded").length,
+    points: rows.reduce((sum, r) => sum + r.points, 0),
+  };
+}
+
+export const teacherReportStatus = { complete: "مكتمل", partial: "رصد جزئي", unrecorded: "لم يُرصد" };

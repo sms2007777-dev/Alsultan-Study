@@ -12,6 +12,10 @@ export type OfficialReportOptions = {
   rows: (string | number)[][];
   summary?: string[];
   orientation?: "portrait" | "landscape";
+  introduction?: string;
+  signatures?: { role: string; name: string }[];
+  columnWidths?: number[];
+  compact?: boolean;
 };
 
 const fontCache = new Map<string, Promise<string>>();
@@ -62,7 +66,9 @@ export async function buildOfficialReport(options: OfficialReportOptions) {
   const baseY = logo ? 10 + logoHeight + 4 : 12;
   const hasSubtitle = Boolean(options.subtitle || options.stage);
   const headerBottom = baseY + 18;
-  const tableTop = headerBottom + (hasSubtitle ? 14 : 8);
+  const introductionLines = options.introduction ? doc.splitTextToSize(options.introduction, width - 24) as string[] : [];
+  const introductionTop = headerBottom + (hasSubtitle ? 20 : 14);
+  const tableTop = headerBottom + (hasSubtitle ? 14 : 8) + (introductionLines.length ? introductionLines.length * 5 + 12 : 0);
 
   const drawHeader = () => {
     doc.setFont("Tajawal");
@@ -86,6 +92,10 @@ export async function buildOfficialReport(options: OfficialReportOptions) {
       doc.setFontSize(10);
       doc.text([options.stage, options.subtitle].filter(Boolean).join(" — "), width / 2, headerBottom + 13, { align: "center" });
     }
+    if (introductionLines.length) {
+      doc.setFontSize(10);
+      doc.text(introductionLines, right, introductionTop, { align: "right" });
+    }
   };
 
   const tableHeaders = [...options.headers].reverse();
@@ -93,6 +103,7 @@ export async function buildOfficialReport(options: OfficialReportOptions) {
     .map((row) => [...row].reverse());
   const columnCount = Math.max(tableHeaders.length, 1);
   const tableFontSize = columnCount > 11 ? 6 : columnCount > 8 ? 7 : columnCount > 5 ? 8 : 9;
+  const columnStyles = options.columnWidths ? Object.fromEntries([...options.columnWidths].reverse().map((cellWidth, index) => [index, { cellWidth }])) : {};
 
   autoTable(doc, {
     head: [tableHeaders],
@@ -100,19 +111,20 @@ export async function buildOfficialReport(options: OfficialReportOptions) {
     startY: tableTop,
     margin: { top: tableTop, right: 10, left: 10, bottom: 18 },
     tableWidth: "auto",
+    columnStyles,
     showHead: "everyPage",
     rowPageBreak: "avoid",
     pageBreak: "auto",
     styles: {
       font: "Tajawal",
-      fontSize: tableFontSize,
+      fontSize: options.compact ? 7.5 : tableFontSize,
       halign: "right",
-      cellPadding: columnCount > 9 ? 1.25 : 2,
+      cellPadding: options.compact ? 1 : columnCount > 9 ? 1.25 : 2,
       overflow: "linebreak",
       valign: "middle",
       lineColor: [210, 218, 228],
       lineWidth: 0.15,
-      minCellHeight: 7,
+      minCellHeight: options.compact ? 5 : 7,
     },
     headStyles: { font: "Tajawal", fontStyle: "bold", fillColor: [30, 64, 124], textColor: 255, halign: "center", valign: "middle" },
     alternateRowStyles: { fillColor: [244, 247, 252] },
@@ -131,14 +143,17 @@ export async function buildOfficialReport(options: OfficialReportOptions) {
   });
 
   // Official signature area (vice principal on the right, principal on the left).
-  const hasSignatures = Boolean(letterhead.vicePrincipalName || letterhead.principalName);
+  const signatures = options.signatures ?? [
+    { role: "وكيل المدرسة", name: letterhead.vicePrincipalName },
+    { role: "مدير المدرسة", name: letterhead.principalName },
+  ].filter((s) => s.name);
+  const hasSignatures = signatures.length > 0;
   if (hasSignatures) {
     const blockHeight = 34;
     if (cursor + blockHeight > height - 16) { doc.addPage(); drawHeader(); cursor = tableTop; }
     const top = cursor + 14;
     const columnCenter = { rightSide: width * 0.75, leftSide: width * 0.25 };
     const column = (centerX: number, role: string, name: string) => {
-      if (!name) return;
       doc.setFontSize(11);
       doc.text(role, centerX, top, { align: "center" });
       doc.setFontSize(11);
@@ -146,8 +161,7 @@ export async function buildOfficialReport(options: OfficialReportOptions) {
       doc.setFontSize(10);
       doc.text("التوقيع: ..............................", centerX, top + 20, { align: "center" });
     };
-    column(columnCenter.rightSide, "وكيل المدرسة", letterhead.vicePrincipalName);
-    column(columnCenter.leftSide, "مدير المدرسة", letterhead.principalName);
+    signatures.forEach((s, i) => column(i === 0 ? columnCenter.rightSide : columnCenter.leftSide, s.role, s.name || ".............................."));
   }
 
   const pages = doc.getNumberOfPages();
