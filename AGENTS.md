@@ -37,4 +37,5 @@
 - Read deleted students through a school-scoped management RPC over the existing audit trail; snapshot class and actor labels at deletion and skip exam-ledger writes when a student no longer exists so cascading deletion remains atomic.
 
 - Keep motivation settings in a lazy-loaded dedicated section of general school settings, loading saved values before mounting its form so defaults cannot overwrite existing settings.
+- Public stars must apply each student's school motivation start date to positive behavior, badges, normalized exam points and reward deductions inside the database RPC, so published displays follow saved seasons without deleting historical records.
 - Derive teacher Nafes reports from distinct teacher-owned student/indicator records in eligible assigned or previously recorded classes; include every active grade/subject indicator so missing submissions stay visible, and reuse the official PDF font and letterhead with report-specific signatures.

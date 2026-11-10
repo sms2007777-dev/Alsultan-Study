@@ -155,6 +155,13 @@
       "when": 1794304716433,
       "tag": "0021_restrict_school_security_reads",
       "breakpoints": true
+    },
+    {
+      "idx": 22,
+      "version": "7",
+      "when": 1794306373463,
+      "tag": "0022_apply_motivation_season_to_public_stars",
+      "breakpoints": true
     }
   ]
 }
