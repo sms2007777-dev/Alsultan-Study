@@ -35,7 +35,7 @@ async function logAttempt(
 }
 
 async function lockState(db: AdminClient, email: string) {
-  const since = new Date(Date.now() - LOCK_MINUTES * 60_000).toISOString();
+  const since = new Date(Date.now() - 60 * 60_000).toISOString();
   const { data } = await db
     .from("auth_attempts")
     .select("action,success,created_at")
@@ -44,7 +44,7 @@ async function lockState(db: AdminClient, email: string) {
     .order("created_at", { ascending: false })
     .limit(50);
   const rows = data ?? [];
-  const failed = rows.filter((row) => row.action === "otp_verify" && !row.success).length;
+  const failed = rows.filter((row) => row.action === "otp_verify" && !row.success && new Date(row.created_at).getTime() > Date.now() - LOCK_MINUTES * 60_000).length;
   const hourAgo = Date.now() - 60 * 60_000;
   const requests = rows.filter(
     (row) => row.action === "otp_request" && row.success && new Date(row.created_at).getTime() > hourAgo,
@@ -77,11 +77,11 @@ export const requestLoginOtp = createServerFn({ method: "POST" })
     const state = await lockState(db, email);
     if (state.locked) {
       await logAttempt(db, { email, action: "otp_blocked", success: false, reason: "too_many_failures" });
-      return { ok: false as const, error: "تم إيقاف المحاولات مؤقتًا لمدة 15 دقيقة بسبب تكرار الإدخال الخاطئ" };
+      return { ok: true as const };
     }
     if (state.throttled) {
       await logAttempt(db, { email, action: "otp_blocked", success: false, reason: "rate_limited" });
-      return { ok: false as const, error: "تم تجاوز عدد الرسائل المسموح بها خلال ساعة، حاول لاحقًا" };
+      return { ok: true as const };
     }
 
     const { data: profile } = await db.from("profiles").select("id").ilike("email", email).maybeSingle();
@@ -99,35 +99,23 @@ export const requestLoginOtp = createServerFn({ method: "POST" })
       reason: error ? "send_failed" : null,
       userId: profile.id,
     });
-    if (error) return { ok: false as const, error: "تعذر إرسال رمز الدخول حاليًا، حاول بعد قليل" };
     return { ok: true as const };
   });
 
-/** Called before verifying, to enforce the temporary lock server-side. */
-export const checkOtpAllowed = createServerFn({ method: "POST" })
-  .inputValidator((input) => emailSchema.parse(input))
+/** Verify credentials before logging; callers cannot supply an outcome or another actor. */
+export const verifyLoginOtp = createServerFn({ method: "POST" })
+  .inputValidator((input) => z.object({ email: z.string().email().max(160), token: z.string().regex(/^\d{6}$/) }).strict().parse(input))
   .handler(async ({ data }) => {
     const email = data.email.trim().toLowerCase();
-    const db = await admin();
-    const state = await lockState(db, email);
-    return { allowed: !state.locked, remaining: Math.max(0, MAX_FAILED - state.failed) };
-  });
-
-/** Records the outcome of an OTP verification attempt in the audit trail. */
-export const recordOtpVerification = createServerFn({ method: "POST" })
-  .inputValidator((input) =>
-    z.object({ email: z.string().email().max(160), success: z.boolean(), userId: z.string().uuid().optional() }).parse(input),
-  )
-  .handler(async ({ data }) => {
-    const email = data.email.trim().toLowerCase();
+    const client = await publicClient();
+    const { data: verified, error } = await client.auth.verifyOtp({ email, token: data.token, type: "email" });
+    if (error || !verified.user || !verified.session) return { ok: false as const };
     const db = await admin();
     await logAttempt(db, {
       email,
       action: "otp_verify",
-      success: data.success,
-      reason: data.success ? null : "invalid_code",
-      userId: data.userId ?? null,
+      success: true,
+      userId: verified.user.id,
     });
-    const state = await lockState(db, email);
-    return { locked: state.locked, remaining: Math.max(0, MAX_FAILED - state.failed) };
+    return { ok: true as const, access_token: verified.session.access_token, refresh_token: verified.session.refresh_token };
   });

@@ -4,7 +4,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { LockKeyhole, MailCheck, ShieldCheck } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
-import { requestLoginOtp, checkOtpAllowed, recordOtpVerification } from "@/lib/auth.functions";
+import { requestLoginOtp, verifyLoginOtp } from "@/lib/auth.functions";
 import { getPublicSchoolBranding } from "@/lib/branding.functions";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -26,8 +26,7 @@ export const Route = createFileRoute("/")({
 function Index() {
   
   const sendOtp = useServerFn(requestLoginOtp);
-  const canVerify = useServerFn(checkOtpAllowed);
-  const recordVerify = useServerFn(recordOtpVerification);
+  const verifyOtp = useServerFn(verifyLoginOtp);
   const loadBranding = useServerFn(getPublicSchoolBranding);
 
   const [mode, setMode] = useState<"otp" | "password">("password");
@@ -67,7 +66,7 @@ function Index() {
     try {
       await clearExistingSession();
       const result = await sendOtp({ data: { email: email.trim().toLowerCase() } });
-      if (!result.ok) { setError(result.error); return; }
+      if (!result.ok) { setError("تعذر إرسال رمز الدخول، حاول مرة أخرى"); return; }
       setStep("code");
       setCooldown(60);
       setNotice("إذا كان البريد مسجلًا في المنصة فسيصلك رمز مكوّن من 6 أرقام خلال لحظات، وهو صالح لمدة 10 دقائق.");
@@ -84,18 +83,14 @@ function Index() {
     setBusy(true); setError(""); setNotice("");
     try {
       await clearExistingSession();
-      const gate = await canVerify({ data: { email: cleanEmail } });
-      if (!gate.allowed) { setError("تم إيقاف المحاولات مؤقتًا لمدة 15 دقيقة، حاول لاحقًا"); return; }
-      const { data, error: verifyError } = await supabase.auth.verifyOtp({ email: cleanEmail, token, type: "email" });
-      if (verifyError || !data.user) {
-        const state = await recordVerify({ data: { email: cleanEmail, success: false } });
-        setError(state.locked
-          ? "تم إيقاف المحاولات مؤقتًا لمدة 15 دقيقة بسبب تكرار الرمز الخاطئ"
-          : `الرمز غير صحيح أو منتهي الصلاحية، المحاولات المتبقية: ${state.remaining}`);
+      const result = await verifyOtp({ data: { email: cleanEmail, token } });
+      if (!result.ok) {
+        setError("الرمز غير صحيح أو منتهي الصلاحية");
         setCode("");
         return;
       }
-      await recordVerify({ data: { email: cleanEmail, success: true, userId: data.user.id } });
+      const { error: sessionError } = await supabase.auth.setSession({ access_token: result.access_token, refresh_token: result.refresh_token });
+      if (sessionError) { setError("تعذر إنشاء الجلسة، حاول مرة أخرى"); return; }
       queryClient.clear();
       // دخول بصفحة جديدة تمامًا حتى لا تبقى أي بيانات من حساب سابق في الذاكرة
       window.location.replace("/dashboard");

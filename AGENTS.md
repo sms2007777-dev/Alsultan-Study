@@ -13,6 +13,9 @@
 - Store student permit departure time separately from the permit date so reports can display the school's local time without timezone conversion.
 - Store exams separately from per-student scores, and derive motivation points from scores so edits adjust totals without duplication.
 - External Sultan SSO runs fully server-side (start/callback routes under /api/public/sso/sultan, DCR clients cached per redirect URI in sso_oauth_clients, one-time HttpOnly cookie consumed by finishSultanSso) so no provider token ever reaches the browser.
+- Validate Sultan identity signatures, issuer, audience, expiry, nonce and verified email, and allowlist callback origins before registration so untrusted claims or hosts cannot select a local account.
+- Verify email OTP credentials server-side before writing successful audit events; never accept caller-supplied verification outcomes or actor IDs, and keep public request responses generic to prevent account-state disclosure.
+- Catalog reads require active assigned roles, achievement reads allow active staff or the student's own records, and restrictive case policies revoke former staff access so removing roles takes effect beyond UI navigation.
 - Store daily class attendance completion separately from student absence rows so “no absence” and “not observed” remain distinguishable without fake records.
 - Fit follow-up PDF tables by rebuilding at a smaller vector scale until at most two pages, retaining every row and repeating the group header.
 - Derive initiative baseline dates from the preceding equal number of school days, skipping weekends and exclusions, and normalize coverage by observed student-days in shared pure metrics helpers so UI and print compare identical data.

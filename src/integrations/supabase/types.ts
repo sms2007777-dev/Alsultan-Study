@@ -3699,6 +3699,7 @@ export type Database = {
       }
       can_manage_records: { Args: { _user_id: string }; Returns: boolean }
       can_read_school_archive: { Args: { _school: string }; Returns: boolean }
+      can_read_school_catalog: { Args: never; Returns: boolean }
       can_write_school_archive: { Args: { _school: string }; Returns: boolean }
       capture_school_archive: {
         Args: { _title: string; _year: string }

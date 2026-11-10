@@ -21,10 +21,10 @@ export function trustedSsoOrigin(request: Request) {
 }
 
 export function verifiedSsoIdentity(claims: JWTPayload, nonce: string, clientId: string) {
-  if (claims.nonce !== nonce) throw new Error("nonce_mismatch");
+  if (claims["nonce"] !== nonce) throw new Error("nonce_mismatch");
   if (!claims.sub) throw new Error("subject_missing");
-  if (Array.isArray(claims.aud) && claims.aud.length > 1 && claims.azp !== clientId) throw new Error("audience_mismatch");
-  if (claims.email_verified !== true) throw new Error("email_unverified");
-  if (typeof claims.email !== "string" || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(claims.email)) throw new Error("no_email");
-  return { email: claims.email.trim().toLowerCase(), name: typeof claims.name === "string" ? claims.name : null };
+  if (Array.isArray(claims.aud) && claims.aud.length > 1 && claims["azp"] !== clientId) throw new Error("audience_mismatch");
+  if (claims["email_verified"] !== true) throw new Error("email_unverified");
+  if (typeof claims["email"] !== "string" || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(claims["email"])) throw new Error("no_email");
+  return { email: claims["email"].trim().toLowerCase(), name: typeof claims["name"] === "string" ? claims["name"] : null };
 }

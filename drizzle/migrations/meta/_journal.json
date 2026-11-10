@@ -148,6 +148,13 @@
       "when": 1794045987343,
       "tag": "0020_fix_student_delete_and_deleted_register",
       "breakpoints": true
+    },
+    {
+      "idx": 21,
+      "version": "7",
+      "when": 1794304716433,
+      "tag": "0021_restrict_school_security_reads",
+      "breakpoints": true
     }
   ]
 }
