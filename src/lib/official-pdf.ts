@@ -68,6 +68,7 @@ export async function buildOfficialReport(options: OfficialReportOptions) {
   const headerBottom = baseY + 18;
   const introductionLines = options.introduction ? doc.splitTextToSize(options.introduction, width - 24) as string[] : [];
   const introductionTop = headerBottom + (hasSubtitle ? 20 : 14);
+  const pageTop = headerBottom + (hasSubtitle ? 14 : 8) + 4;
   const tableTop = headerBottom + (hasSubtitle ? 14 : 8) + (introductionLines.length ? introductionLines.length * 5 + 12 : 0);
 
   const drawHeader = () => {
@@ -92,7 +93,7 @@ export async function buildOfficialReport(options: OfficialReportOptions) {
       doc.setFontSize(10);
       doc.text([options.stage, options.subtitle].filter(Boolean).join(" — "), width / 2, headerBottom + 13, { align: "center" });
     }
-    if (introductionLines.length) {
+    if (introductionLines.length && doc.getCurrentPageInfo().pageNumber === 1) {
       doc.setFontSize(10);
       doc.text(introductionLines, right, introductionTop, { align: "right" });
     }
@@ -109,7 +110,7 @@ export async function buildOfficialReport(options: OfficialReportOptions) {
     head: [tableHeaders],
     body: tableRows,
     startY: tableTop,
-    margin: { top: tableTop, right: 10, left: 10, bottom: 18 },
+    margin: { top: introductionLines.length ? pageTop : tableTop, right: 10, left: 10, bottom: 18 },
     tableWidth: "auto",
     columnStyles,
     showHead: "everyPage",
@@ -135,7 +136,7 @@ export async function buildOfficialReport(options: OfficialReportOptions) {
   let cursor = (doc as unknown as { lastAutoTable?: { finalY: number } }).lastAutoTable?.finalY ?? tableTop;
   (options.summary ?? []).forEach((line) => {
     cursor += 7;
-    if (cursor > height - 20) { doc.addPage(); drawHeader(); cursor = tableTop; }
+    if (cursor > height - 20) { doc.addPage(); drawHeader(); cursor = introductionLines.length ? pageTop : tableTop; }
     doc.setFontSize(9);
     const wrapped = doc.splitTextToSize(line, width - 24) as string[];
     doc.text(wrapped, right, cursor, { align: "right" });
@@ -150,7 +151,7 @@ export async function buildOfficialReport(options: OfficialReportOptions) {
   const hasSignatures = signatures.length > 0;
   if (hasSignatures) {
     const blockHeight = 34;
-    if (cursor + blockHeight > height - 16) { doc.addPage(); drawHeader(); cursor = tableTop; }
+    if (cursor + blockHeight > height - 16) { doc.addPage(); drawHeader(); cursor = introductionLines.length ? pageTop : tableTop; }
     const top = cursor + 14;
     const columnCenter = { rightSide: width * 0.75, leftSide: width * 0.25 };
     const column = (centerX: number, role: string, name: string) => {

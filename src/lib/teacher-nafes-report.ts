@@ -48,4 +48,4 @@ export function buildTeacherNafesReport(data: TanafasData, teacherId: string, su
   };
 }
 
-export const teacherReportStatus = { complete: "مكتمل", partial: "رصد جزئي", unrecorded: "لم يُرصد" };
+export const teacherReportStatus = { complete: "مكتمل", partial: "ناقص", unrecorded: "لم ينفذ" };
