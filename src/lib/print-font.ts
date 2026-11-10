@@ -57,7 +57,7 @@ export function printFontHead(family = getSelectedPrintFont()) {
       } catch { /* invalid saved URL */ }
     }
   }
-  return `${link}<style id="selected-print-font">${declarations}html body,html body *{font-family:${cssString(family)},Tahoma,Arial,sans-serif!important}</style>`;
+  return `${link}<style id="selected-print-font">${declarations}html body,html body *{font-family:${cssString(family)},Tahoma,Arial,sans-serif!important}html body :is(th,td),html body :is(th,td) *{word-break:normal!important;overflow-wrap:normal!important;hyphens:none!important;letter-spacing:0!important}</style>`;
 }
 
 export function withSelectedPrintFont(html: string) {

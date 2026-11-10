@@ -10,7 +10,7 @@ import { confirmAction } from "@/components/ui/confirm-dialog";
 import { supabase } from "@/integrations/supabase/client";
 import { getClassList, getStudentList } from "@/lib/people-data";
 import { gradeOrderOf } from "@/lib/school-data";
-import { loadArabicFont } from "@/lib/official-pdf";
+import { fitPdfCellText, loadArabicFont } from "@/lib/official-pdf";
 import { loadLetterheadForReports } from "@/lib/letterhead";
 import { notifyError, notifySuccess } from "@/lib/action-feedback";
 import { fitFollowUpPrint } from "@/lib/follow-up-print";
@@ -166,6 +166,7 @@ export function FollowUpRecordsView({ userId, schoolId }: { userId?: string; sch
           data.cell.styles.overflow = "visible";
         }
       },
+      willDrawCell: fitPdfCellText,
       didDrawPage: () => header(document),
     }));
     const w = doc.internal.pageSize.getWidth(); const h = doc.internal.pageSize.getHeight();

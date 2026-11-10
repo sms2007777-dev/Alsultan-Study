@@ -1,6 +1,8 @@
 import type { jsPDF } from "jspdf";
 import { loadLetterheadForReports } from "@/lib/letterhead";
 import { getPdfPrintFontSources } from "@/lib/print-font";
+import { wrapPrintWords } from "@/lib/print-text";
+import type { CellHookData } from "jspdf-autotable";
 
 export type OfficialReportOptions = {
   title: string;
@@ -45,6 +47,24 @@ export async function loadArabicFont(doc: jsPDF) {
   doc.addFont("ArabicPdf-Regular.ttf", "Tajawal", "normal");
   doc.addFont("ArabicPdf-Bold.ttf", "Tajawal", "bold");
   doc.setFont("Tajawal");
+  // jsPDF's default splitter breaks long words into individual letter fragments.
+  doc.splitTextToSize = (text, maxWidth, options = {}) => {
+    const size = typeof options.fontSize === "number" ? options.fontSize : doc.getFontSize();
+    return wrapPrintWords(text, maxWidth, (line) => doc.getTextWidth(doc.processArabic(line)) * size / doc.getFontSize());
+  };
+}
+
+/** Fit complete wrapped lines inside narrow cells without clipping or splitting a word. */
+export function fitPdfCellText(data: CellHookData) {
+  const { doc, cell } = data;
+  const available = cell.width - cell.padding("horizontal");
+  if (available <= 0) return;
+  const widest = Math.max(0, ...cell.text.map((line) => doc.getTextWidth(doc.processArabic(line))));
+  if (widest > available) {
+    const size = cell.styles.fontSize * available / widest;
+    cell.styles.fontSize = size;
+    doc.setFontSize(size);
+  }
 }
 
 export async function buildOfficialReport(options: OfficialReportOptions) {
@@ -66,6 +86,7 @@ export async function buildOfficialReport(options: OfficialReportOptions) {
   const baseY = logo ? 10 + logoHeight + 4 : 12;
   const hasSubtitle = Boolean(options.subtitle || options.stage);
   const headerBottom = baseY + 18;
+  doc.setFontSize(10);
   const introductionLines = options.introduction ? doc.splitTextToSize(options.introduction, width - 24) as string[] : [];
   const introductionTop = headerBottom + (hasSubtitle ? 20 : 14);
   const pageTop = headerBottom + (hasSubtitle ? 14 : 8) + 4;
@@ -130,6 +151,7 @@ export async function buildOfficialReport(options: OfficialReportOptions) {
     headStyles: { font: "Tajawal", fontStyle: "bold", fillColor: [30, 64, 124], textColor: 255, halign: "center", valign: "middle" },
     alternateRowStyles: { fillColor: [244, 247, 252] },
     bodyStyles: { textColor: [28, 36, 48] },
+    willDrawCell: fitPdfCellText,
     didDrawPage: () => { drawHeader(); },
   });
 
