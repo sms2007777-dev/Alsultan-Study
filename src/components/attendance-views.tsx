@@ -33,6 +33,7 @@ import { downloadOfficialReport } from "@/lib/official-pdf";
 import { PagedRecordTable } from "@/components/paged-record-table";
 import { ClassAbsenceReportTab } from "@/components/class-absence-report-tab";
 import { sortAbsenceNames } from "@/lib/absence-name-order";
+import { DisciplineRecognitionTab } from "@/components/discipline-recognition-tab";
 
 const periods = [1, 2, 3, 4, 5, 6, 7];
 const periodLabels: Record<number, string> = { 1: "الحصة الأولى", 2: "الحصة الثانية", 3: "الحصة الثالثة", 4: "الحصة الرابعة", 5: "الحصة الخامسة", 6: "الحصة السادسة", 7: "الحصة السابعة" };
@@ -225,6 +226,7 @@ export function AttendanceModule({ userId, role }: { userId?: string | undefined
           {canSeeRepeated && <TabsTrigger className="shrink-0 whitespace-nowrap text-xs sm:text-sm" value="repeated">متكررو الغياب</TabsTrigger>}
           <TabsTrigger className="shrink-0 whitespace-nowrap text-xs sm:text-sm" value="late"><Clock3 className="me-1 size-4" /> التأخر</TabsTrigger>
           <TabsTrigger className="shrink-0 whitespace-nowrap text-xs sm:text-sm" value="stats">الإحصائيات</TabsTrigger>
+          {isManagement && <TabsTrigger className="shrink-0 whitespace-nowrap text-xs sm:text-sm" value="recognition">تكريم المنضبطين ١٠٠٪</TabsTrigger>}
         </TabsList>
       </div>
 
@@ -278,6 +280,9 @@ export function AttendanceModule({ userId, role }: { userId?: string | undefined
       <TabsContent value="stats">
         <StatsTab attendance={(attendance.data ?? []).filter((r) => !r.is_cancelled)} lateness={(lateness.data ?? []).filter((r) => !r.is_cancelled)} classes={classes.data ?? []} holidayMap={holidayMap} />
       </TabsContent>
+      {isManagement && tab === "recognition" && <TabsContent value="recognition">
+        <DisciplineRecognitionTab students={students.data ?? []} classes={classes.data ?? []} attendance={attendance.data ?? []} lateness={lateness.data ?? []} observations={observations.data ?? []} weeks={calendar.data?.weeks ?? []} holidays={calendar.data?.holidays ?? []} loading={attendance.isPending || lateness.isPending || observations.isPending || calendar.isPending || Boolean(attendance.error || lateness.error || observations.error || calendar.error)} />
+      </TabsContent>}
     </Tabs>
 
     <RecordDialog
