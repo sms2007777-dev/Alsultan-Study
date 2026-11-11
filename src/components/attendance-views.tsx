@@ -32,6 +32,7 @@ import { confirmAction } from "@/components/ui/confirm-dialog";
 import { downloadOfficialReport } from "@/lib/official-pdf";
 import { PagedRecordTable } from "@/components/paged-record-table";
 import { ClassAbsenceReportTab } from "@/components/class-absence-report-tab";
+import { sortAbsenceNames } from "@/lib/absence-name-order";
 
 const periods = [1, 2, 3, 4, 5, 6, 7];
 const periodLabels: Record<number, string> = { 1: "الحصة الأولى", 2: "الحصة الثانية", 3: "الحصة الثالثة", 4: "الحصة الرابعة", 5: "الحصة الخامسة", 6: "الحصة السادسة", 7: "الحصة السابعة" };
@@ -372,7 +373,7 @@ function AbsenceTab({ records, loading, onCreate, onEdit, onToggleExcuse, canMod
   }, [records]);
   const classOptions = useMemo(() => classes.filter((c) => gradeId === "all" || c.grade_id === gradeId), [classes, gradeId]);
 
-  const rows = useMemo(() => sortStudentRows(records.filter((r) => {
+  const rows = useMemo(() => sortAbsenceNames(records.filter((r) => {
     if (r.status === "present") return false;
     if (fromDate && r.attendance_date < fromDate) return false;
     if (toDate && r.attendance_date > toDate) return false;
@@ -386,7 +387,7 @@ function AbsenceTab({ records, loading, onCreate, onEdit, onToggleExcuse, canMod
     if (type !== "all" && (r.absence_type ?? "full_day") !== type) return false;
     if (!showCancelled && r.is_cancelled) return false;
     return true;
-  }), studentText), [records, search, excuse, type, fromDate, toDate, showCancelled, gradeId, classId, classGrade]);
+  }), r => studentText(r).name, r => r.attendance_date), [records, search, excuse, type, fromDate, toDate, showCancelled, gradeId, classId, classGrade]);
 
   const active = rows.filter((r) => !r.is_cancelled);
   const logicalDays = logicalAbsenceDays(active);
