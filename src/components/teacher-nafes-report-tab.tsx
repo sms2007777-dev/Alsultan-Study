@@ -29,9 +29,9 @@ export function TeacherNafesReportTab({ data, userId, canManage }: { data: Tanaf
   const actualTeacher = canManage ? teacherId : userId ?? "";
   const teacherName = teachers.find((t) => t.id === actualTeacher)?.full_name ?? data.achievements.find((a) => a.teacher_id === actualTeacher)?.teacher_name ?? "";
   const classes = useMemo(() => {
-    const assigned = new Set((directory.data?.assignments ?? []).filter((a) => a.staff_id === actualTeacher).map((a) => a.class_id));
-    const recorded = new Set(data.achievements.filter((a) => a.teacher_id === actualTeacher).map((a) => a.class_id));
-    return nafesReportClasses(data).filter((c) => assigned.has(c.id) || recorded.has(c.id));
+    // فصول المعلم = الفصول المسندة له فيها مادة (لا تكليفات الوكالة/الإشراف)
+    const assigned = new Set((directory.data?.assignments ?? []).filter((a) => a.staff_id === actualTeacher && a.subject_id).map((a) => a.class_id));
+    return nafesReportClasses(data).filter((c) => assigned.has(c.id));
   }, [data, actualTeacher, directory.data]);
   const report = useMemo(() => buildTeacherNafesReport(data, actualTeacher, subjectId, classes.filter((c) => classId === "all" || c.id === classId).map((c) => c.id)), [data, actualTeacher, subjectId, classes, classId]);
   const visible = report.rows.filter((r) => status === "all" || r.status === status);
@@ -50,14 +50,14 @@ export function TeacherNafesReportTab({ data, userId, canManage }: { data: Tanaf
       "ناقص: تم رصد النقاط لبعض الطلاب، مع وجود طلاب لم يستكمل رصدهم.",
       "لم ينفذ: لم يتم رصد نقاط للمؤشر.",
     ].join("\n"),
-    headers: ["الفصل", "ناتج التعلم / المؤشر", "الحالة", "المرصود", "المتبقي", "النقاط"],
+    headers: ["الفصل", "ناتج التعلم", "المؤشر", "الحالة", "المرصود", "المتبقي", "النقاط"],
     rows: report.rows.map((r, i) => {
       const previous = report.rows[i - 1];
       const newOutcome = previous?.outcomeId !== r.outcomeId || previous?.classId !== r.classId;
-      return [newOutcome ? r.className : "", `${newOutcome ? `${r.outcome}\n` : ""}${r.indicator}`, teacherReportStatus[r.status], `${r.recorded} / ${r.total}`, r.remaining, r.points];
+      return [newOutcome ? r.className : "", newOutcome ? r.outcome : "", r.indicator, teacherReportStatus[r.status], `${r.recorded} / ${r.total}`, r.remaining, r.points];
     }),
     compact: true,
-    columnWidths: [24, 108, 20, 16, 11, 11],
+    columnWidths: [22, 54, 58, 18, 14, 11, 11],
     summary: [`المؤشرات: ${report.rows.length} — مكتمل: ${report.complete} — ناقص: ${report.partial} — لم ينفذ: ${report.unrecorded}`,
       `رصد الطلاب × المؤشرات: ${report.recorded} من ${report.required} — المتبقي: ${report.remaining} — نسبة الإنجاز: ${report.coverage}٪`,
       ...(notes.trim() ? [`ملاحظات المتابعة: ${notes.trim()}`] : []),
@@ -79,7 +79,7 @@ export function TeacherNafesReportTab({ data, userId, canManage }: { data: Tanaf
     {!actualTeacher || !subjectId ? <Empty subtitle="" title="اختر المعلم والمادة" /> : !classes.length ? <Empty subtitle="" title="لا توجد فصول نافس مرتبطة بهذا المعلم" /> : !report.rows.length ? <Empty subtitle="" title="لا توجد مؤشرات نشطة لهذه المادة في الفصول المحددة" /> : <>
       <div className="grid grid-cols-2 gap-3 border-y py-4 sm:grid-cols-4">{[["مكتمل", report.complete], ["ناقص", report.partial], ["لم ينفذ", report.unrecorded], ["نسبة الإنجاز", `${report.coverage}٪`]].map(([label, count]) => <div key={label}><p className="text-sm text-muted-foreground">{label}</p><p className="text-2xl font-bold">{count}</p></div>)}</div>
       <div className="flex flex-wrap items-center gap-3"><Badge variant="outline">رصد {report.recorded} / {report.required} · متبقي {report.remaining}</Badge><Select value={status} onValueChange={setStatus}><SelectTrigger className="w-40"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="all">جميع المؤشرات</SelectItem>{Object.entries(teacherReportStatus).map(([k, v]) => <SelectItem key={k} value={k}>{v}</SelectItem>)}</SelectContent></Select></div>
-      <div className="overflow-x-auto"><table className="w-full min-w-[620px] text-sm"><thead className="bg-muted"><tr>{["الفصل", "الناتج ثم المؤشر", "الحالة", "المرصود", "المتبقي", "النقاط"].map((h) => <th className="p-2 text-start" key={h}>{h}</th>)}</tr></thead><tbody>{visible.map((r) => <tr key={r.key} className="border-b align-top"><td className="p-2">{r.className}</td><td className="max-w-80 p-2"><p className="text-xs text-muted-foreground">{r.outcome}</p><p className="font-semibold">{r.indicator}</p></td><td className="p-2"><Badge variant={r.status === "complete" ? "default" : "outline"}>{teacherReportStatus[r.status]}</Badge></td><td className="p-2">{r.recorded} / {r.total}</td><td className="p-2"><Button variant="ghost" size="sm" onClick={() => setSelected(r.key)}>{r.remaining}</Button></td><td className="p-2">{r.points}</td></tr>)}</tbody></table></div>
+      <div className="overflow-x-auto"><table className="w-full min-w-[760px] text-sm"><thead className="bg-muted"><tr>{["الفصل", "ناتج التعلم", "المؤشر", "الحالة", "المرصود", "المتبقي", "النقاط"].map((h) => <th className="p-2 text-start" key={h}>{h}</th>)}</tr></thead><tbody>{visible.map((r) => <tr key={r.key} className="border-b align-top"><td className="p-2">{r.className}</td><td className="max-w-60 p-2 text-muted-foreground">{r.outcome}</td><td className="max-w-60 p-2 font-semibold">{r.indicator}</td><td className="p-2"><Badge variant={r.status === "complete" ? "default" : "outline"}>{teacherReportStatus[r.status]}</Badge></td><td className="p-2">{r.recorded} / {r.total}</td><td className="p-2"><Button variant="ghost" size="sm" onClick={() => setSelected(r.key)}>{r.remaining}</Button></td><td className="p-2">{r.points}</td></tr>)}</tbody></table></div>
       {!visible.length && <Empty subtitle="" title="لا توجد مؤشرات بهذه الحالة" />}
       <div className="grid gap-3 border-t pt-4 sm:grid-cols-2"><div><Label>ملاحظات المتابعة</Label><Input value={notes} onChange={(e) => setNotes(e.target.value)} /></div><div><Label>اسم مدير المدرسة</Label><Input value={principal || head.data?.principalName || ""} onChange={(e) => setPrincipal(e.target.value)} /></div></div>
       <div className="flex flex-wrap gap-2"><Button disabled={!head.data} onClick={() => runAction({ key: "teacher-nafes-print", success: "تم تجهيز التقرير للطباعة" }, () => printOfficialReport(options))}><Printer /> طباعة التقرير والخطاب</Button><Button variant="outline" disabled={!head.data} onClick={() => runAction({ key: "teacher-nafes-pdf", success: "تم حفظ تقرير إنجاز المعلم" }, () => downloadOfficialReport(options))}><FileDown /> PDF</Button></div>

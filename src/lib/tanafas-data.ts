@@ -570,12 +570,13 @@ export function computeTanafas(data: TanafasData, filters: TanafasFilters = {}) 
     return { id: subject.id, name: subject.name, icon: subject.icon, points, count };
   }).sort((a, b) => b.points - a.points);
 
-  // ترتيب المعلمين: الأعلى رصدًا للنقاط أولًا، ثم الأكثر سجلات، ثم الاسم
-  const teacherMap = new Map<string, { name: string; points: number; records: number; students: Set<string> }>();
+  // ترتيب المعلمين: نقطة واحدة لكل طالب مرصود في كل مؤشر (دون تكرار)
+  const teacherMap = new Map<string, { name: string; points: number; records: number; students: Set<string>; pairs: Set<string> }>();
   for (const a of achievements) {
     const key = a.teacher_id || a.teacher_name || "—";
-    const row = teacherMap.get(key) ?? { name: a.teacher_name || "—", points: 0, records: 0, students: new Set<string>() };
-    row.points += a.points;
+    const row = teacherMap.get(key) ?? { name: a.teacher_name || "—", points: 0, records: 0, students: new Set<string>(), pairs: new Set<string>() };
+    row.pairs.add(`${a.student_id}:${a.indicator_id}`);
+    row.points = row.pairs.size;
     row.records += 1;
     row.students.add(a.student_id);
     if (!row.name || row.name === "—") row.name = a.teacher_name || row.name;
