@@ -30,6 +30,7 @@ import { RepeatedAbsenceTab } from "@/components/repeated-absence-view";
 import { DailyAbsenceCountTab } from "@/components/daily-absence-count";
 import { confirmAction } from "@/components/ui/confirm-dialog";
 import { downloadOfficialReport } from "@/lib/official-pdf";
+import { PagedRecordTable } from "@/components/paged-record-table";
 
 const periods = [1, 2, 3, 4, 5, 6, 7];
 const periodLabels: Record<number, string> = { 1: "الحصة الأولى", 2: "الحصة الثانية", 3: "الحصة الثالثة", 4: "الحصة الرابعة", 5: "الحصة الخامسة", 6: "الحصة السادسة", 7: "الحصة السابعة" };
@@ -420,9 +421,9 @@ function AbsenceTab({ records, loading, onCreate, onEdit, onToggleExcuse, canMod
         onEdit(r);
       }}
       invalidate={[["attendance-records"], ["dashboard"], ["boards"], ["student-profile"], ["cancelled-records"]]} />}
-    <DataTable hideUnder2xl={["الحصة", "درجة الحسم", "الملاحظات", "آخر تعديل"]}
+    <PagedRecordTable key={`${search}|${excuse}|${type}|${fromDate}|${toDate}|${showCancelled}|${gradeId}|${classId}`} hideUnder2xl={["الحصة", "درجة الحسم", "الملاحظات", "آخر تعديل"]}
       headers={[...(deletableIds.length > 0 ? ["تحديد"] : []), "الطالب", "الصف/الفصل", "التاريخ", "نوع العذر", "نوع الغياب", "الحصة", "درجة الحسم", "الملاحظات", "الحالة", "آخر تعديل", "الإجراءات"]}
-      rows={rows.map((r) => {
+      records={rows} renderRow={(r) => {
         const info = studentText(r);
         return [
           ...(deletableIds.length > 0 ? [canDeleteRow(r) ? <Checkbox key="s" aria-label="تحديد السجل" checked={selected.includes(r.id)}
@@ -445,7 +446,7 @@ function AbsenceTab({ records, loading, onCreate, onEdit, onToggleExcuse, canMod
               invalidate={[["attendance-records"], ["dashboard"], ["boards"], ["student-profile"], ["cancelled-records"]]} />
           </span>,
         ];
-      })}
+      }}
     />
   </div>;
 }
@@ -506,9 +507,9 @@ function LatenessTab({ records, loading, onCreate, onEdit, onToggleExcuse, canMo
         onEdit(r);
       }}
       invalidate={[["lateness-records"], ["dashboard"], ["boards"], ["student-profile"], ["cancelled-records"]]} />}
-    <DataTable hideUnder2xl={["الحصة", "مدة التأخر", "درجة الحسم", "الملاحظات", "آخر تعديل"]}
+    <PagedRecordTable key={`${search}|${excuse}|${type}|${date}|${showCancelled}`} hideUnder2xl={["الحصة", "مدة التأخر", "درجة الحسم", "الملاحظات", "آخر تعديل"]}
       headers={[...(deletableIds.length > 0 ? ["تحديد"] : []), "الطالب", "الصف/الفصل", "التاريخ", "نوع العذر", "نوع التأخر", "الحصة", "مدة التأخر", "درجة الحسم", "الملاحظات", "الحالة", "آخر تعديل", "الإجراءات"]}
-      rows={rows.map((r) => {
+      records={rows} renderRow={(r) => {
         const info = studentText(r);
         return [
           ...(deletableIds.length > 0 ? [canDeleteRow(r) ? <Checkbox key="s" aria-label="تحديد السجل" checked={selected.includes(r.id)}
@@ -532,7 +533,7 @@ function LatenessTab({ records, loading, onCreate, onEdit, onToggleExcuse, canMo
               invalidate={[["lateness-records"], ["dashboard"], ["boards"], ["student-profile"], ["cancelled-records"]]} />
           </span>,
         ];
-      })}
+      }}
     />
   </div>;
 }

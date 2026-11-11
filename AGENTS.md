@@ -25,6 +25,7 @@
 - Combine positive behavior and non-revoked badge awards in shared student-day coverage for positive initiatives; retain badge breakdowns and deduplicate coverage so screen, goals and reports agree without exceeding the eligible population.
 
 - Lazy-load school section views and keep shell metadata separate from dashboard history; inactive sections must not trigger dashboard polling, so navigation does not wait for unrelated full-table reads.
+- Page attendance and lateness records before constructing row controls; bounded mounted rows prevent mobile browser memory pressure while full-data statistics and selection stay intact.
 - Reuse fresh React Query data and coalesce realtime refresh bursts without cancelling in-flight reads; clear cached data on identity changes to preserve account isolation.
 
 - Keep teacher-impact initiative calculations separate from student behavior domains and aggregate actual teacher-owned records and case actions on all eligible school days, so missing absence records cannot hide teacher activity.
