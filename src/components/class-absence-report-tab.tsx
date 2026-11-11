@@ -9,7 +9,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Loading, SearchField } from "@/components/shared-ui";
 import { getSchoolContext } from "@/lib/people-data";
-import { buildClassAbsenceReport, absenceReportExportRows, type AbsenceReportStudent, type AbsenceReportClass, type AbsenceReportRecord } from "@/lib/class-absence-report";
+import { buildClassAbsenceReport, absenceReportExportRows, classAbsenceRecordingStatus, type AbsenceReportStudent, type AbsenceReportClass, type AbsenceReportRecord } from "@/lib/class-absence-report";
 import { downloadOfficialReport, printOfficialReport, type OfficialReportOptions } from "@/lib/official-pdf";
 import { tablePage } from "@/lib/table-page";
 import { notifyError } from "@/lib/action-feedback";
@@ -41,7 +41,7 @@ export function ClassAbsenceReportTab({ students, classes, records, observations
   const options: OfficialReportOptions = {
     title, schoolName: context.data?.school?.name ?? null, academicYear: context.data?.school?.academic_year_label ?? null,
     subtitle: `${mode === "daily" ? date : month} — ${classId === "all" ? "كل الفصول" : report.rows[0]?.classLabel ?? classOptions.find(c => c.id === classId)?.name ?? ""}`,
-    headers, rows: exportRows, summary: [summary, ...(report.unobservedClassDays ? [`أيام الفصول التي لم يتم رصدها: ${report.unobservedClassDays}`] : [])], orientation: "landscape",
+    headers, rows: exportRows, summary: [summary, ...(report.unobservedClassDays ? [`إجمالي أيام الفصول بلا سجل غياب أو اعتماد «لا يوجد غياب»: ${report.unobservedClassDays}`] : [])], orientation: "landscape",
     highlightedRowIndices: exportRows.flatMap((r, i) => r[4] !== "—" ? [i] : []),
   };
   async function exportReport(kind: "pdf" | "print" | "excel") {
@@ -60,7 +60,7 @@ export function ClassAbsenceReportTab({ students, classes, records, observations
     } catch { notifyError("تعذر إصدار التقرير؛ حاول مرة أخرى"); }
     finally { setBusy(false); }
   }
-  const status = (r: (typeof report.rows)[number]) => r.unobservedDays ? `${r.unobservedDays} أيام لم يتم رصدها` : r.count ? "تم الرصد" : report.schoolDays ? "لا يوجد غياب مسجل" : "لا توجد أيام دوام";
+  const status = classAbsenceRecordingStatus;
   if (loading) return <Loading />;
   return <section aria-label="تقرير غياب الفصل" className="space-y-4">
     <Tabs value={mode} onValueChange={v => { setMode(v); setPage(1); }}><TabsList><TabsTrigger value="daily">يومي</TabsTrigger><TabsTrigger value="monthly">شهري</TabsTrigger></TabsList></Tabs>
@@ -71,7 +71,7 @@ export function ClassAbsenceReportTab({ students, classes, records, observations
       <div className="min-w-0"><Label>بحث الطالب</Label><SearchField className="mt-2" placeholder="الاسم أو رقم الطالب" value={search} onChange={v => { setSearch(v); setPage(1); }} /></div>
     </div>
     <dl className="grid grid-cols-2 gap-3 border-y py-4 lg:grid-cols-5">{[["طلاب الفصل", report.rows.length], ["الطلاب الغائبون", report.absentStudents], ["أيام الغياب", report.absenceDays], ["بعذر", report.excusedDays], ["دون عذر", report.unexcusedDays]].map(([label, value]) => <div key={label}><dt className="text-xs text-muted-foreground">{label}</dt><dd className="mt-1 text-xl font-bold tabular-nums">{value}</dd></div>)}</dl>
-    {report.unobservedClassDays > 0 && <p role="status" className="border-s-4 border-warning bg-warning/10 p-3 text-sm">أيام الفصول التي لم يتم رصدها: <strong>{report.unobservedClassDays}</strong></p>}
+    {report.unobservedClassDays > 0 && <p role="status" className="border-s-4 border-warning bg-warning/10 p-3 text-sm">إجمالي أيام الفصول بلا سجل غياب أو اعتماد «لا يوجد غياب»: <strong>{report.unobservedClassDays}</strong></p>}
     <div className="flex flex-wrap gap-2"><Button disabled={busy || !from || !to} onClick={() => exportReport("print")} variant="outline"><Printer /> طباعة التقرير</Button><Button disabled={busy || !from || !to} onClick={() => exportReport("pdf")} variant="outline"><FileDown /> PDF</Button><Button disabled={busy || !from || !to} onClick={() => exportReport("excel")} variant="outline"><FileSpreadsheet /> Excel</Button></div>
     <div className="hidden overflow-hidden rounded-lg border bg-card md:block"><table className="w-full table-fixed text-right text-xs" dir="rtl"><thead className="bg-muted"><tr>{["الطالب", "عدد الغياب", "التاريخ", "العذر", "الملاحظات"].map(h => <th key={h} className="p-3 font-bold">{h}</th>)}</tr></thead><tbody>{paging.rows.flatMap((r, i) => {
       const days = r.days.length ? r.days : [null];
