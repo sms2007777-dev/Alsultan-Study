@@ -18,6 +18,7 @@ export type OfficialReportOptions = {
   signatures?: { role: string; name: string }[];
   columnWidths?: number[];
   compact?: boolean;
+  highlightedRowIndices?: number[];
 };
 
 const fontCache = new Map<string, Promise<string>>();
@@ -151,6 +152,9 @@ export async function buildOfficialReport(options: OfficialReportOptions) {
     headStyles: { font: "Tajawal", fontStyle: "bold", fillColor: [30, 64, 124], textColor: 255, halign: "center", valign: "middle" },
     alternateRowStyles: { fillColor: [244, 247, 252] },
     bodyStyles: { textColor: [28, 36, 48] },
+    didParseCell: (data) => {
+      if (data.section === "body" && options.highlightedRowIndices?.includes(data.row.index)) data.cell.styles.fillColor = [210, 218, 228];
+    },
     willDrawCell: fitPdfCellText,
     didDrawPage: () => { drawHeader(); },
   });

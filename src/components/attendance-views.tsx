@@ -31,6 +31,7 @@ import { DailyAbsenceCountTab } from "@/components/daily-absence-count";
 import { confirmAction } from "@/components/ui/confirm-dialog";
 import { downloadOfficialReport } from "@/lib/official-pdf";
 import { PagedRecordTable } from "@/components/paged-record-table";
+import { ClassAbsenceReportTab } from "@/components/class-absence-report-tab";
 
 const periods = [1, 2, 3, 4, 5, 6, 7];
 const periodLabels: Record<number, string> = { 1: "الحصة الأولى", 2: "الحصة الثانية", 3: "الحصة الثالثة", 4: "الحصة الرابعة", 5: "الحصة الخامسة", 6: "الحصة السادسة", 7: "الحصة السابعة" };
@@ -217,6 +218,7 @@ export function AttendanceModule({ userId, role }: { userId?: string | undefined
           <TabsTrigger className="shrink-0 whitespace-nowrap text-xs sm:text-sm" value="absence"><CalendarDays className="me-1 size-4" /> الغياب</TabsTrigger>
           <TabsTrigger className="shrink-0 whitespace-nowrap text-xs sm:text-sm" value="periods">غياب الحصص</TabsTrigger>
           <TabsTrigger className="shrink-0 whitespace-nowrap text-xs sm:text-sm" value="daily">الغياب اليومي للفصول</TabsTrigger>
+          <TabsTrigger className="shrink-0 whitespace-nowrap text-xs sm:text-sm" value="class-report">تقرير غياب الفصل</TabsTrigger>
           <TabsTrigger className="shrink-0 whitespace-nowrap text-xs sm:text-sm" value="daily-count">إحصائية الغياب اليومي</TabsTrigger>
           <TabsTrigger className="shrink-0 whitespace-nowrap text-xs sm:text-sm" value="no-absence"><ShieldCheck className="me-1 size-4" /> طلاب بدون غياب</TabsTrigger>
           {canSeeRepeated && <TabsTrigger className="shrink-0 whitespace-nowrap text-xs sm:text-sm" value="repeated">متكررو الغياب</TabsTrigger>}
@@ -249,6 +251,10 @@ export function AttendanceModule({ userId, role }: { userId?: string | undefined
 
       <TabsContent value="daily-count">
         <DailyAbsenceCountTab records={attendance.data ?? []} loading={attendance.isLoading} />
+      </TabsContent>
+
+      <TabsContent value="class-report">
+        <ClassAbsenceReportTab students={students.data ?? []} classes={classes.data ?? []} records={attendance.data ?? []} observations={observations.data ?? []} holidays={(calendar.data?.holidays ?? []).map(h => h.holiday_date)} loading={attendance.isLoading || observations.isLoading || calendar.isLoading} />
       </TabsContent>
 
       <TabsContent value="no-absence">
