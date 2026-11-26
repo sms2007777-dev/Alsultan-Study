@@ -1,3 +1,4 @@
+import { BehaviorFollowupTab } from "@/components/behavior-followup-tab";
 import { notifyError, notifySuccess } from "@/lib/action-feedback";
 import { useMemo, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -120,10 +121,10 @@ export function ViolationsView({ userId, canManage = false, roles = [] }: { user
   if (records.isLoading) return <Loading />;
   return <Module title="المخالفات" subtitle="تسجيل المخالفات حسب النظام والدرجة وسلوك الدليل ومرة التكرار" actions={<div className="flex flex-wrap gap-2"><Button variant="outline" onClick={() => setBulkOpen(true)}><Users /> رصد جماعي</Button><Button onClick={() => { setEditId(null); setOpen(true); }}><Plus /> تسجيل مخالفة</Button></div>}>
     <Tabs defaultValue={canRespond ? "inbox" : "records"} dir="rtl">
-      <TabsList className="flex h-auto flex-wrap">{canRespond && <TabsTrigger value="inbox">الواردة للوكيل{pendingCount ? ` (${pendingCount})` : ""}</TabsTrigger>}<TabsTrigger value="records">السجلات</TabsTrigger>{canSeeSaved && <TabsTrigger value="saved" className="gap-1"><FolderLock className="size-4" />المحفوظة لدى المعلم ({savedWithTeacher.length})</TabsTrigger>}<TabsTrigger value="repeat-offenders" className="gap-1"><ShieldAlert className="size-4" />الأكثر مخالفات</TabsTrigger><TabsTrigger value="degrees">سجل الدرجات</TabsTrigger><TabsTrigger value="types">أنواع المخالفات</TabsTrigger></TabsList>
+      <TabsList className="flex h-auto flex-wrap">{canRespond && <TabsTrigger value="inbox">الواردة للوكيل{pendingCount ? ` (${pendingCount})` : ""}</TabsTrigger>}<TabsTrigger value="records">السجلات</TabsTrigger>{canSeeSaved && <TabsTrigger value="saved" className="gap-1"><FolderLock className="size-4" />المحفوظة لدى المعلم ({savedWithTeacher.length})</TabsTrigger>}<TabsTrigger value="repeat-offenders" className="gap-1"><ShieldAlert className="size-4" />الأكثر مخالفات · بطاقة المتابعة</TabsTrigger><TabsTrigger value="degrees">سجل الدرجات</TabsTrigger><TabsTrigger value="types">أنواع المخالفات</TabsTrigger></TabsList>
       {canRespond && <TabsContent value="inbox"><ViolationInbox records={(records.data ?? []).filter((r) => !r.is_cancelled && (r as { sent_to_vice?: boolean | null }).sent_to_vice !== false)} studentName={studentName} userId={userId} onSaved={invalidate} /></TabsContent>}
       {canSeeSaved && <TabsContent value="saved"><SavedWithTeacher records={savedWithTeacher} studentName={studentName} staffName={staffName} /></TabsContent>}
-      <TabsContent value="repeat-offenders"><RepeatOffendersRegister records={(records.data ?? []).filter((r) => !r.is_cancelled)} students={students.data ?? []} /></TabsContent>
+      <TabsContent value="repeat-offenders"><BehaviorFollowupTab records={records.data ?? []} students={students.data ?? []} userId={userId} roles={roles} /></TabsContent>
       <TabsContent value="degrees"><DegreeRegister records={(records.data ?? []).filter((r) => !r.is_cancelled)} students={students.data ?? []} /></TabsContent>
       <TabsContent value="records">
         <div className="mb-3 flex justify-end"><Button variant={showCancelled ? "secondary" : "outline"} size="sm" onClick={() => setShowCancelled(!showCancelled)}>{showCancelled ? "إخفاء الملغاة" : "عرض السجلات الملغاة"}</Button></div>

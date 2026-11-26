@@ -14,6 +14,7 @@ import { Route as AuthenticatedRouteRouteImport } from './routes/_authenticated/
 import { Route as LoginRouteImport } from './routes/login'
 import { Route as StarsRouteImport } from './routes/stars'
 import { Route as AuthenticatedDashboardRouteImport } from './routes/_authenticated/dashboard'
+import { Route as BehaviorCardTokenRouteImport } from './routes/behavior-card/$token'
 import { Route as ApiPublicSsoSultanCallbackRouteImport } from './routes/api/public/sso/sultan/callback'
 import { Route as ApiPublicSsoSultanStartRouteImport } from './routes/api/public/sso/sultan/start'
 
@@ -41,6 +42,11 @@ const AuthenticatedDashboardRoute = AuthenticatedDashboardRouteImport.update({
   path: '/dashboard',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
+const BehaviorCardTokenRoute = BehaviorCardTokenRouteImport.update({
+  id: '/behavior-card/$token',
+  path: '/behavior-card/$token',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiPublicSsoSultanCallbackRoute =
   ApiPublicSsoSultanCallbackRouteImport.update({
     id: '/api/public/sso/sultan/callback',
@@ -58,6 +64,7 @@ export interface FileRoutesByFullPath {
   '/login': typeof LoginRoute
   '/stars': typeof StarsRoute
   '/dashboard': typeof AuthenticatedDashboardRoute
+  '/behavior-card/$token': typeof BehaviorCardTokenRoute
   '/api/public/sso/sultan/callback': typeof ApiPublicSsoSultanCallbackRoute
   '/api/public/sso/sultan/start': typeof ApiPublicSsoSultanStartRoute
 }
@@ -66,6 +73,7 @@ export interface FileRoutesByTo {
   '/login': typeof LoginRoute
   '/stars': typeof StarsRoute
   '/dashboard': typeof AuthenticatedDashboardRoute
+  '/behavior-card/$token': typeof BehaviorCardTokenRoute
   '/api/public/sso/sultan/callback': typeof ApiPublicSsoSultanCallbackRoute
   '/api/public/sso/sultan/start': typeof ApiPublicSsoSultanStartRoute
 }
@@ -76,6 +84,7 @@ export interface FileRoutesById {
   '/login': typeof LoginRoute
   '/stars': typeof StarsRoute
   '/_authenticated/dashboard': typeof AuthenticatedDashboardRoute
+  '/behavior-card/$token': typeof BehaviorCardTokenRoute
   '/api/public/sso/sultan/callback': typeof ApiPublicSsoSultanCallbackRoute
   '/api/public/sso/sultan/start': typeof ApiPublicSsoSultanStartRoute
 }
@@ -86,6 +95,7 @@ export interface FileRouteTypes {
     | '/login'
     | '/stars'
     | '/dashboard'
+    | '/behavior-card/$token'
     | '/api/public/sso/sultan/callback'
     | '/api/public/sso/sultan/start'
   fileRoutesByTo: FileRoutesByTo
@@ -94,6 +104,7 @@ export interface FileRouteTypes {
     | '/login'
     | '/stars'
     | '/dashboard'
+    | '/behavior-card/$token'
     | '/api/public/sso/sultan/callback'
     | '/api/public/sso/sultan/start'
   id:
@@ -103,6 +114,7 @@ export interface FileRouteTypes {
     | '/login'
     | '/stars'
     | '/_authenticated/dashboard'
+    | '/behavior-card/$token'
     | '/api/public/sso/sultan/callback'
     | '/api/public/sso/sultan/start'
   fileRoutesById: FileRoutesById
@@ -112,6 +124,7 @@ export interface RootRouteChildren {
   AuthenticatedRouteRoute: typeof AuthenticatedRouteRouteWithChildren
   LoginRoute: typeof LoginRoute
   StarsRoute: typeof StarsRoute
+  BehaviorCardTokenRoute: typeof BehaviorCardTokenRoute
   ApiPublicSsoSultanCallbackRoute: typeof ApiPublicSsoSultanCallbackRoute
   ApiPublicSsoSultanStartRoute: typeof ApiPublicSsoSultanStartRoute
 }
@@ -153,6 +166,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedDashboardRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
+    '/behavior-card/$token': {
+      id: '/behavior-card/$token'
+      path: '/behavior-card/$token'
+      fullPath: '/behavior-card/$token'
+      preLoaderRoute: typeof BehaviorCardTokenRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/public/sso/sultan/callback': {
       id: '/api/public/sso/sultan/callback'
       path: '/api/public/sso/sultan/callback'
@@ -186,6 +206,7 @@ const rootRouteChildren: RootRouteChildren = {
   AuthenticatedRouteRoute: AuthenticatedRouteRouteWithChildren,
   LoginRoute: LoginRoute,
   StarsRoute: StarsRoute,
+  BehaviorCardTokenRoute: BehaviorCardTokenRoute,
   ApiPublicSsoSultanCallbackRoute: ApiPublicSsoSultanCallbackRoute,
   ApiPublicSsoSultanStartRoute: ApiPublicSsoSultanStartRoute,
 }
