@@ -1,4 +1,5 @@
 import { createServerFn } from '@tanstack/react-start';
+import { setResponseHeader } from '@tanstack/react-start/server';
 import { requireSupabaseAuth } from '@/integrations/supabase/auth-middleware';
 import { z } from 'zod';
 import { cardSnapshotSchema, shareIsActive } from './behavior-card';
@@ -12,6 +13,8 @@ export const createBehaviorShare = createServerFn({ method: 'POST' }).middleware
   return { token, expiresAt, id: saved.id };
 });
 export const readBehaviorShare = createServerFn({ method: 'POST' }).inputValidator((input: unknown) => tokenSchema.parse(input)).handler(async ({ data }) => {
+  setResponseHeader('Cache-Control','private, no-store');
+  setResponseHeader('X-Robots-Tag','noindex, nofollow, noarchive');
   const hash = await hashToken(data);
   // The random capability is verified before projecting exactly one saved report.
   const { supabaseAdmin } = await import('@/integrations/supabase/client.server');
