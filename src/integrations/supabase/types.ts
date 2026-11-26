@@ -411,6 +411,117 @@ export type Database = {
           },
         ]
       }
+      behavior_card_shares: {
+        Row: {
+          card_id: string
+          created_at: string
+          created_by: string
+          expires_at: string
+          id: string
+          revoked_at: string | null
+          token_hash: string
+        }
+        Insert: {
+          card_id: string
+          created_at?: string
+          created_by: string
+          expires_at: string
+          id?: string
+          revoked_at?: string | null
+          token_hash: string
+        }
+        Update: {
+          card_id?: string
+          created_at?: string
+          created_by?: string
+          expires_at?: string
+          id?: string
+          revoked_at?: string | null
+          token_hash?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "behavior_card_shares_card_id_fkey"
+            columns: ["card_id"]
+            isOneToOne: false
+            referencedRelation: "behavior_followup_cards"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      behavior_followup_actions: {
+        Row: {
+          action_type: string
+          card_id: string
+          created_at: string
+          created_by: string
+          id: string
+          notes: string
+        }
+        Insert: {
+          action_type: string
+          card_id: string
+          created_at?: string
+          created_by: string
+          id?: string
+          notes: string
+        }
+        Update: {
+          action_type?: string
+          card_id?: string
+          created_at?: string
+          created_by?: string
+          id?: string
+          notes?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "behavior_followup_actions_card_id_fkey"
+            columns: ["card_id"]
+            isOneToOne: false
+            referencedRelation: "behavior_followup_cards"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      behavior_followup_cards: {
+        Row: {
+          academic_year_id: string
+          created_at: string
+          created_by: string
+          id: string
+          school_id: string
+          snapshot: Json
+          student_id: string
+        }
+        Insert: {
+          academic_year_id: string
+          created_at?: string
+          created_by: string
+          id?: string
+          school_id: string
+          snapshot: Json
+          student_id: string
+        }
+        Update: {
+          academic_year_id?: string
+          created_at?: string
+          created_by?: string
+          id?: string
+          school_id?: string
+          snapshot?: Json
+          student_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "behavior_followup_cards_school_id_fkey"
+            columns: ["school_id"]
+            isOneToOne: false
+            referencedRelation: "schools"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       behavior_types: {
         Row: {
           created_at: string
@@ -3697,6 +3808,7 @@ export type Database = {
         Args: { _created: string; _owner: string }
         Returns: boolean
       }
+      can_manage_behavior_cards: { Args: { _school: string }; Returns: boolean }
       can_manage_records: { Args: { _user_id: string }; Returns: boolean }
       can_read_school_archive: { Args: { _school: string }; Returns: boolean }
       can_read_school_catalog: { Args: never; Returns: boolean }
@@ -3801,6 +3913,16 @@ export type Database = {
       revoke_student_badge: {
         Args: { _id: string; _reason: string }
         Returns: undefined
+      }
+      save_behavior_followup_card: {
+        Args: {
+          _recommendation: string
+          _records: string[]
+          _responsible: string
+          _review_date?: string
+          _student: string
+        }
+        Returns: string
       }
       seal_school_archive: { Args: { _entry: string }; Returns: undefined }
       set_record_cancelled: {
