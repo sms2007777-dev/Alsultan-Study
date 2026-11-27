@@ -10,8 +10,8 @@ export type Letterhead = {
   academicYear: string;
   principalName: string;
   vicePrincipalName: string;
-  counselorName: string;
-  rulesUrl: string;
+  counselorName?: string;
+  rulesUrl?: string;
   ministryLogoPath: string | null;
   ministryLogoUrl: string | null;
 };
