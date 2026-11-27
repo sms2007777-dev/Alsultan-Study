@@ -161,7 +161,7 @@ export function buildBehaviorFormHtml(opts: BehaviorFormRenderOptions): string {
 *{box-sizing:border-box}
 :root{--hd:#0d3b49;--bl:#3b79b6;--gr:#3fb67a;--gy:#f0f2f2;--line:#11262d;--ink:#11262d}
 body{margin:0;background:#fff;color:var(--ink);font-family:"ThmanyahForm",Tahoma,Arial,sans-serif;font-size:13px;line-height:1.65;letter-spacing:0}
-.sheet{width:100%;max-width:794px;margin:0 auto;background:#fff;border:1px solid #d4dde0;overflow:hidden}
+.sheet{width:794px;min-height:1123px;margin:0 auto;background:#fff;overflow:hidden;display:flex;flex-direction:column}
 .hd{background:var(--hd);color:#fff;border-radius:0 0 28px 28px;padding:16px 20px 26px;border-top:6px solid transparent;background-image:linear-gradient(var(--hd),var(--hd)),linear-gradient(90deg,var(--bl),var(--gr));background-origin:border-box;background-clip:padding-box,border-box}
 .hd-in{display:flex;align-items:center;justify-content:center;gap:18px}
 .hd-txt{display:flex;flex-direction:column;text-align:right;font-size:14px;line-height:1.5}
@@ -169,7 +169,7 @@ body{margin:0;background:#fff;color:var(--ink);font-family:"ThmanyahForm",Tahoma
 .hd-sep{width:1px;height:46px;background:#3f7a87}
 .hd-logo img{max-height:48px;max-width:140px;object-fit:contain;filter:brightness(0) invert(1)}
 .pill{width:fit-content;margin:-14px 24px 0 auto;position:relative;background:var(--hd);color:#fff;border:1px solid var(--bl);border-radius:8px;padding:3px 16px;font-size:12.5px;font-weight:700}
-.body{padding:12px 20px 16px;display:flex;flex-direction:column;gap:10px}
+.body{flex:1;padding:14px 26px 18px;display:flex;flex-direction:column;gap:12px}
 .secret{text-align:center;font-weight:700;font-size:16px;text-decoration:underline;color:#b42335}
 .ttl{text-align:center;font-size:20px;font-weight:700;text-decoration:underline;text-underline-offset:6px;margin:2px 0 4px}
 h3{margin:4px 0 0;font-size:13.5px;font-weight:700;text-decoration:underline;text-underline-offset:4px}
@@ -212,9 +212,9 @@ td.cell{min-height:24px}
 .qrimg{width:76px;height:76px;border:1px solid #d4dde0;border-radius:6px;flex:none}
 .qrbox{width:76px;height:76px;border:1.5px dashed #9fb2b8;display:grid;place-items:center;font-size:10px;color:#55696f;text-align:center;flex:none}
 .qrlink{color:#0d6b5c;direction:ltr;unicode-bidi:embed}
-.ft{margin-top:8px;border-radius:16px 16px 0 0;background:linear-gradient(90deg,var(--bl),var(--gr));color:#fff;text-align:center;padding:8px 12px;font-size:12.5px;font-weight:700}
-@page{size:A4;margin:8mm}
-@media print{body{margin:0}.sheet{border:0;max-width:none}*{print-color-adjust:exact;-webkit-print-color-adjust:exact}}
+.ft{margin-top:auto;border-radius:16px 16px 0 0;background:linear-gradient(90deg,var(--bl),var(--gr));color:#fff;text-align:center;padding:8px 12px;font-size:12.5px;font-weight:700}
+@page{size:A4;margin:0}
+@media print{html,body{margin:0;width:210mm}.sheet{width:210mm;height:297mm;min-height:0;page-break-after:avoid}*{print-color-adjust:exact;-webkit-print-color-adjust:exact}}
 </style></head><body>
 <article class="sheet">
   <header class="hd">
@@ -298,13 +298,13 @@ export async function downloadBehaviorFormPdf(opts: BehaviorFormRenderOptions): 
       height: target.scrollHeight,
     });
     const pdf = new jsPDF({ orientation: "portrait", unit: "mm", format: "a4" });
-    const pageW = 194;
-    const pageH = 281;
+    const pageW = 210;
+    const pageH = 297;
     const imgH = (canvas.height * pageW) / canvas.width;
 
     if (imgH <= pageH + 10) {
       const fit = Math.min(1, pageH / imgH);
-      pdf.addImage(canvas.toDataURL("image/jpeg", 0.95), "JPEG", (210 - pageW * fit) / 2, 8, pageW * fit, imgH * fit);
+      pdf.addImage(canvas.toDataURL("image/jpeg", 0.95), "JPEG", (210 - pageW * fit) / 2, 0, pageW * fit, imgH * fit);
     } else {
       const slicePx = Math.floor((pageH / imgH) * canvas.height);
       let y = 0;
@@ -321,7 +321,7 @@ export async function downloadBehaviorFormPdf(opts: BehaviorFormRenderOptions): 
           ctx.drawImage(canvas, 0, y, canvas.width, h, 0, 0, canvas.width, h);
         }
         if (page > 0) pdf.addPage();
-        pdf.addImage(slice.toDataURL("image/jpeg", 0.95), "JPEG", 8, 8, pageW, (h * pageW) / canvas.width);
+        pdf.addImage(slice.toDataURL("image/jpeg", 0.95), "JPEG", 0, 0, pageW, (h * pageW) / canvas.width);
         y += slicePx;
         page += 1;
       }
