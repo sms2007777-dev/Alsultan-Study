@@ -73,3 +73,14 @@ describe("behavior rules and attendance forms", () => {
     expect(resolveHijriYearLabel("1447 / 1448")).toBe("1447 / 1448");
   });
 });
+import { teacherViolationsToWatchValues as tw, tableRowCount as trc } from "./behavior-forms";
+describe("teacher violation register in watch form", () => {
+  it("lists every student the teacher recorded, one row each, and grows the table past 10 rows", () => {
+    const rows = Array.from({ length: 12 }, (_, i) => ({ studentName: `طالب ${i}`, className: "سادس / أ", category: "النوم داخل الفصل", degree: 1, occurredAt: `2026-11-${String(10 + i).padStart(2, "0")}T08:00:00Z`, period: 2, occurrence: 1, status: "open" }));
+    const v = tw("مسعود", rows);
+    expect(v["b0.0"]).toBe("مسعود");
+    expect(v["b1t11_1"]).toBe("طالب 11");
+    expect(v["b1t0_4"]).toBe("الأولى");
+    expect(trc({ rows: 10 }, "b1", v)).toBe(12);
+  });
+});

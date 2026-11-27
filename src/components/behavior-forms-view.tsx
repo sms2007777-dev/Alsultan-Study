@@ -10,10 +10,10 @@ import { Badge } from "@/components/ui/badge";
 import { Module, Loading } from "@/components/shared-ui";
 import {
   BEHAVIOR_FORMS, applyViolationToForm, countRowChecks, emptyStudentInfo, formatViolationDegree,
-  getUmAlQuraHijri, resolveAutoValue, smartListFor, PERIOD_OPTIONS, STATIC_LISTS, actionsForDegree, degreeNumberFromLabel, formatArabicWeekday, type SmartList, resolveHijriYearLabel, stripSchoolPrefix,
+  getUmAlQuraHijri, resolveAutoValue, smartListFor, PERIOD_OPTIONS, STATIC_LISTS, actionsForDegree, degreeNumberFromLabel, formatArabicWeekday, type SmartList, resolveHijriYearLabel, stripSchoolPrefix, tableRowCount, teacherViolationsToWatchValues,
   type BehaviorFormId, type FormBlock, type FormSchoolInfo, type FormStudentInfo, type FormValues, type TableSpec,
 } from "@/lib/behavior-forms";
-import { deleteBehaviorFormEntry, getBehaviorFormEntries, getBehaviorFormsDirectory, getStudentViolationsForForms, saveBehaviorFormEntry, getBehaviorFormLookups } from "@/lib/behavior-forms-data";
+import { deleteBehaviorFormEntry, getBehaviorFormEntries, getBehaviorFormsDirectory, getStudentViolationsForForms, saveBehaviorFormEntry, getBehaviorFormLookups, getTeacherViolationsForForms, type SavedBehaviorFormEntry } from "@/lib/behavior-forms-data";
 import { downloadBehaviorFormPdf, printBehaviorForm } from "@/lib/behavior-forms-export";
 import { getLetterhead, saveLetterhead } from "@/lib/letterhead";
 import ministryLogo from "@/assets/ministry-of-education-logo-transparent.png.asset.json";
@@ -96,6 +96,32 @@ export function BehaviorFormsView({ userId, schoolId, roles }: { userId?: string
 
   const violations = useQuery({ queryKey: ["behavior-forms-violations", studentId], queryFn: () => getStudentViolationsForForms(studentId), enabled: Boolean(studentId) });
   const entries = useQuery({ queryKey: ["behavior-form-entries", studentId], queryFn: () => getBehaviorFormEntries(studentId || null), enabled: canFill });
+  const register = useQuery({ queryKey: ["behavior-form-entries", "all"], queryFn: () => getBehaviorFormEntries(null), enabled: canFill });
+  const [regForm, setRegForm] = useState("all");
+  const [regSearch, setRegSearch] = useState("");
+  const monthStart = todayIso().slice(0, 8) + "01";
+  const [tFrom, setTFrom] = useState(monthStart);
+  const [tTo, setTTo] = useState(todayIso());
+  const [teacherId, setTeacherId] = useState("");
+  useEffect(() => { if (!teacherId && userId && roles.includes("teacher")) setTeacherId(userId); }, [teacherId, userId, roles]);
+  const [filling, setFilling] = useState(false);
+  async function fillFromTeacher() {
+    const t = lookups.data?.teacherPeople.find((p) => p.id === teacherId);
+    if (!t) { toast.error("اختر المعلم"); return; }
+    setFilling(true);
+    try {
+      const rows = await getTeacherViolationsForForms(t.id, tFrom, tTo);
+      if (!rows.length) { toast.info("لا توجد مخالفات رصدها هذا المعلم في الفترة المحددة"); return; }
+      setStudentId(""); setOverrides({});
+      setValues(teacherViolationsToWatchValues(t.name, rows)); setEntryId(null);
+      toast.success(`تمت تعبئة ${rows.length} مخالفة لـ ${new Set(rows.map((r) => r.studentName)).size} طالب`);
+    } catch (e) { toast.error(e instanceof Error ? e.message : "تعذر جلب المخالفات"); } finally { setFilling(false); }
+  }
+  function openEntry(e: SavedBehaviorFormEntry) {
+    setFormId(e.formId); setStudentId(e.studentId ?? ""); setOverrides({});
+    setValues(e.fieldValues); setEntryId(e.id); setEntryDate(e.entryDate);
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  }
 
   function newForm() { setValues({}); setEntryId(null); setEntryDate(todayIso()); }
   function pickStudent(id: string) { setStudentId(id); setOverrides({}); newForm(); }
@@ -194,7 +220,7 @@ export function BehaviorFormsView({ userId, schoolId, roles }: { userId?: string
   function Table({ T, k }: { T: TableSpec; k: string }) {
     const degCol = T.head.findIndex((h) => h.includes("درجة"));
     return <div className="tw"><table><thead><tr>{T.head.map((h, i) => <th key={i}>{h}</th>)}</tr></thead><tbody>
-      {Array.from({ length: T.rows }, (_, r) => <tr key={r}>{T.cols.map((col, c) => {
+      {Array.from({ length: tableRowCount(T, k, values) }, (_, r) => <tr key={r}>{T.cols.map((col, c) => {
         const fx = T.fx?.[r]?.[c]; const key = `${k}t${r}_${c}`;
         if (fx?.s) return <td key={c} className="st">{fx.s}</td>;
         if (col === "n") return <td key={c} className="num">{r + 1}</td>;
@@ -230,7 +256,12 @@ export function BehaviorFormsView({ userId, schoolId, roles }: { userId?: string
   const save = useMutation({
     mutationFn: async () => {
       if (!schoolId || !userId) throw new Error("تعذر تحديد المدرسة أو المستخدم");
-      return saveBehaviorFormEntry({ id: entryId, schoolId, studentId: studentId || null, formId, entryDate, summary: student.name ? `${form.t} — ${student.name}` : form.t, fieldValues: values, createdBy: userId });
+      const teacherName = formId === "watch" && typeof values["b0.0"] === "string" ? values["b0.0"] : "";
+      const summary = student.name ? `${form.t} — ${student.name}` : teacherName ? `${form.t} — المعلم ${teacherName}` : form.t;
+      const id = await saveBehaviorFormEntry({ id: entryId, schoolId, studentId: studentId || null, formId, entryDate, summary, fieldValues: values, createdBy: userId });
+      const check = await getBehaviorFormEntries(studentId || null);
+      if (!check.some((x) => x.id === id && Object.keys(values).length === Object.keys(x.fieldValues).length && Object.entries(values).every(([key, v]) => x.fieldValues[key] === v))) throw new Error("لم يتم التحقق من الحفظ، أعد المحاولة");
+      return id;
     },
     onSuccess: (id) => { setEntryId(id); toast.success("تم حفظ النموذج"); qc.invalidateQueries({ queryKey: ["behavior-form-entries"] }); },
     onError: (e) => toast.error(e instanceof Error ? e.message : "تعذر الحفظ"),
@@ -285,6 +316,16 @@ export function BehaviorFormsView({ userId, schoolId, roles }: { userId?: string
         {BEHAVIOR_FORMS.map((f, i) => <Button key={f.id} size="sm" variant={f.id === formId ? "default" : "outline"} className="shrink-0 rounded-full" onClick={() => pickForm(f.id)}>{i + 1}. {f.t.replace("نموذج ", "")}</Button>)}
       </nav>
 
+      {formId === "watch" && canFill && <div className="rounded-xl border bg-card p-3">
+        <p className="mb-2 flex items-center gap-2 text-sm font-bold"><Wand2 className="size-4" /> سجل رصد المعلم — تعبئة جميع الطلاب الذين رصد عليهم مخالفات</p>
+        <div className="grid gap-3 sm:grid-cols-4">
+          <div><Label>المعلم</Label><select className="mt-1 h-10 w-full rounded-md border bg-background px-2" value={teacherId} onChange={(e) => setTeacherId(e.target.value)}><option value="">اختر المعلم</option>{(lookups.data?.teacherPeople ?? []).map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}</select></div>
+          <div><Label>من</Label><Input className="mt-1" type="date" value={tFrom} onChange={(e) => setTFrom(e.target.value)} /></div>
+          <div><Label>إلى</Label><Input className="mt-1" type="date" value={tTo} onChange={(e) => setTTo(e.target.value)} /></div>
+          <div className="flex items-end"><Button className="w-full" onClick={fillFromTeacher} disabled={filling || !teacherId}>{filling ? "جارٍ الجلب…" : "تعبئة النموذج"}</Button></div>
+        </div>
+      </div>}
+
       {studentId && (violations.data?.length ?? 0) > 0 && !["commit", "agree", "invite", "committee"].includes(formId) && <div className="rounded-xl border bg-card p-3">
         <p className="mb-2 flex items-center gap-2 text-sm font-bold"><Wand2 className="size-4" /> تعبئة من مخالفة مسجلة</p>
         <div className="flex flex-wrap gap-2">{violations.data!.slice(0, 8).map((v) => <Button key={v.id} size="sm" variant="secondary" onClick={() => { setValues((p) => ({ ...p, ...applyViolationToForm(formId, v, student.name) })); toast.success("تمت التعبئة"); }}>
@@ -320,10 +361,27 @@ export function BehaviorFormsView({ userId, schoolId, roles }: { userId?: string
           <ul className="space-y-2">{formEntries.map((e) => <li key={e.id} className={`flex flex-wrap items-center justify-between gap-2 rounded-lg border p-2 text-sm ${e.id === entryId ? "border-primary" : ""}`}>
             <span>{e.entryDate} · {e.summary ?? ""} · <span className="text-muted-foreground">{e.createdByName}</span></span>
             <span className="flex gap-2">
-              <Button size="sm" variant="secondary" onClick={() => { setValues(e.fieldValues); setEntryId(e.id); setEntryDate(e.entryDate); }}>فتح</Button>
+              <Button size="sm" variant="secondary" onClick={() => openEntry(e)}>فتح</Button>
               <Button size="sm" variant="ghost" aria-label="حذف النسخة" onClick={() => { if (window.confirm("حذف هذه النسخة؟")) remove.mutate(e.id); }}><Trash2 className="size-4" /></Button>
             </span>
           </li>)}</ul>}
+      </div>}
+      {canFill && <div className="rounded-xl border bg-card p-3">
+        <p className="mb-2 font-bold">سجل النماذج المحفوظة ({(register.data ?? []).length})</p>
+        <div className="mb-3 grid gap-2 sm:grid-cols-2">
+          <select className="h-10 rounded-md border bg-background px-2" value={regForm} onChange={(e) => setRegForm(e.target.value)} aria-label="نوع النموذج"><option value="all">كل النماذج</option>{BEHAVIOR_FORMS.map((f) => <option key={f.id} value={f.id}>{f.t}</option>)}</select>
+          <Input value={regSearch} onChange={(e) => setRegSearch(e.target.value)} placeholder="بحث باسم الطالب أو المعلم أو المدخل" />
+        </div>
+        {(() => {
+          const q = regSearch.trim();
+          const items = (register.data ?? []).filter((e) => (regForm === "all" || e.formId === regForm) && (!q || `${e.summary ?? ""} ${e.createdByName}`.includes(q)));
+          if (register.isLoading) return <Loading />;
+          if (!items.length) return <p className="text-sm text-muted-foreground">لا توجد نسخ محفوظة مطابقة.</p>;
+          return <ul className="max-h-96 space-y-2 overflow-y-auto">{items.map((e) => <li key={e.id} className={`flex flex-wrap items-center justify-between gap-2 rounded-lg border p-2 text-sm ${e.id === entryId ? "border-primary" : ""}`}>
+            <span>{e.entryDate} · {e.summary ?? BEHAVIOR_FORMS.find((f) => f.id === e.formId)?.t} · <span className="text-muted-foreground">{e.createdByName}</span></span>
+            <Button size="sm" variant="secondary" onClick={() => openEntry(e)}>فتح</Button>
+          </li>)}</ul>;
+        })()}
       </div>}
     </div>
   </Module>;

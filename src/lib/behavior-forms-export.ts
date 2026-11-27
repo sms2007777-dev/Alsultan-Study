@@ -2,7 +2,7 @@ import QRCode from "qrcode";
 import regularFont from "@/assets/fonts/thmanyahsans-Regular.woff2.asset.json";
 import boldFont from "@/assets/fonts/thmanyahsans-Bold.woff2.asset.json";
 import ministryLogo from "@/assets/ministry-of-education-logo-transparent.png.asset.json";
-import {
+import { tableRowCount,
   countRowChecks,
   resolveAutoValue,
   resolveHijriYearLabel,
@@ -61,7 +61,7 @@ function renderTable(T: TableSpec, k: string, opts: BehaviorFormRenderOptions): 
   const fx = T.fx ?? [];
   const head = T.head.map((h) => `<th>${esc(h)}</th>`).join("");
   let rowsHtml = "";
-  for (let r = 0; r < T.rows; r += 1) {
+  for (let r = 0, n = tableRowCount(T, k, opts.values); r < n; r += 1) {
     rowsHtml += "<tr>";
     T.cols.forEach((col, c) => {
       const fixed = fx[r]?.[c];

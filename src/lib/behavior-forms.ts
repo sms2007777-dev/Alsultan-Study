@@ -543,3 +543,34 @@ export const STATIC_LISTS: Partial<Record<SmartList, string[]>> = {
   jobs: ["معلم", "وكيل شؤون الطلاب", "وكيل الشؤون التعليمية", "الموجه الطلابي", "رائد النشاط", "إداري", "حارس"],
   places: ["الفصل الدراسي", "الساحة", "المقصف", "دورات المياه", "الممرات", "المصلى", "الملعب", "النقل المدرسي"],
 };
+
+/** Rows a form table shows: its printed minimum, grown to fit every filled row (e.g. a teacher's full violation register). */
+export function tableRowCount(T: { rows: number }, tableKey: string, values: FormValues): number {
+  let max = T.rows;
+  const re = new RegExp(`^${tableKey}t(\\d+)_`);
+  for (const [key, v] of Object.entries(values)) {
+    const m = re.exec(key);
+    if (m && v !== "" && v !== false) max = Math.max(max, Number(m[1]) + 1);
+  }
+  return max;
+}
+
+export type TeacherViolationRow = { studentName: string; className: string; category: string; degree: number | null; occurredAt: string; period: number | null; occurrence: number | null; status: string };
+
+/** Fills the "watch" form with every violation a teacher recorded (one row each, oldest first) plus the teacher header. */
+export function teacherViolationsToWatchValues(teacherName: string, rows: TeacherViolationRow[]): FormValues {
+  const out: FormValues = { "b0.0": teacherName };
+  const sorted = [...rows].sort((a, b) => a.occurredAt.localeCompare(b.occurredAt) || a.studentName.localeCompare(b.studentName, "ar"));
+  const classes = [...new Set(sorted.map((r) => r.className).filter(Boolean))];
+  if (classes.length === 1) out["b0.2"] = classes[0]!;
+  sorted.forEach((r, i) => {
+    const k = `b1t${i}_`;
+    out[`${k}1`] = r.studentName;
+    if (r.period) out[`${k}2`] = `الحصة ${["الأولى","الثانية","الثالثة","الرابعة","الخامسة","السادسة","السابعة","الثامنة"][r.period - 1] ?? r.period}`;
+    out[`${k}3`] = r.category;
+    out[`${k}4`] = formatViolationDegree(r.degree);
+    if (r.occurrence) out[`${k}7`] = String(r.occurrence);
+    out[`${k}8`] = [formatArabicWeekday(r.occurredAt), formatHijriDateFromIso(r.occurredAt)].filter(Boolean).join(" / ");
+  });
+  return out;
+}

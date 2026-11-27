@@ -5,6 +5,7 @@ import {
   type FormStudentInfo,
   type FormValues,
   type FormViolationSummary,
+  type TeacherViolationRow,
 } from "@/lib/behavior-forms";
 import { gradeOrderOf } from "@/lib/school-data";
 
@@ -115,13 +116,32 @@ export async function getStudentViolationsForForms(studentId: string): Promise<F
   }));
 }
 
+/** Every non-cancelled violation one teacher recorded in a date range — the teacher's violation register. */
+export async function getTeacherViolationsForForms(teacherId: string, from: string, to: string): Promise<TeacherViolationRow[]> {
+  const { data, error } = await supabase
+    .from("behavior_violations")
+    .select("category,violation_degree,occurred_at,period_number,occurrence,status,students(full_name,classes(name,grades(name)))")
+    .eq("reported_by", teacherId)
+    .eq("is_cancelled", false)
+    .gte("occurred_at", `${from}T00:00:00+03:00`)
+    .lte("occurred_at", `${to}T23:59:59+03:00`)
+    .order("occurred_at", { ascending: true })
+    .limit(1000);
+  if (error) throw error;
+  return (data ?? []).map((r) => {
+    const st = r.students as unknown as { full_name?: string; classes?: { name?: string; grades?: { name?: string } | null } | null } | null;
+    const g = st?.classes?.grades?.name ?? ""; const c = st?.classes?.name ?? "";
+    return { studentName: st?.full_name ?? "—", className: g && c ? `${g} / ${c}` : g || c, category: r.category, degree: r.violation_degree, occurredAt: r.occurred_at, period: r.period_number, occurrence: r.occurrence, status: r.status };
+  });
+}
+
 export async function getBehaviorFormEntries(studentId?: string | null): Promise<SavedBehaviorFormEntry[]> {
   let query = supabase
     .from("behavior_form_entries")
     .select("id,school_id,student_id,form_id,entry_date,summary,field_values,created_by,created_at,updated_at,profiles:created_by(full_name)")
     .order("entry_date", { ascending: false })
     .order("created_at", { ascending: false })
-    .limit(100);
+    .limit(500);
   if (studentId) query = query.eq("student_id", studentId);
   const { data, error } = await query;
   if (error) throw error;
@@ -191,7 +211,7 @@ export async function deleteBehaviorFormEntry(id: string): Promise<void> {
   const { error } = await supabase.from("behavior_form_entries").delete().eq("id", id);
   if (error) throw error;
 }
-export type BehaviorFormLookups = { staff: string[]; teachers: string[]; subjects: string[]; violations: { name: string; degree: number | null }[] };
+export type BehaviorFormLookups = { staff: string[]; teacherPeople: { id: string; name: string }[]; teachers: string[]; subjects: string[]; violations: { name: string; degree: number | null }[] };
 
 /** Platform names offered as pick lists inside the forms (staff, teachers, subjects). */
 export async function getBehaviorFormLookups(): Promise<BehaviorFormLookups> {
@@ -203,10 +223,11 @@ export async function getBehaviorFormLookups(): Promise<BehaviorFormLookups> {
   ]);
   const roleMap = new Map<string, string[]>();
   for (const r of roles.data ?? []) roleMap.set(r.user_id, [...(roleMap.get(r.user_id) ?? []), r.role]);
-  const people = (profiles.data ?? []).map((p) => ({ name: p.full_name, roles: roleMap.get(p.id) ?? [] })).filter((p) => p.name && p.roles.some((r) => r !== "student"));
+  const people = (profiles.data ?? []).map((p) => ({ id: p.id, name: p.full_name, roles: roleMap.get(p.id) ?? [] })).filter((p) => p.name && p.roles.some((r) => r !== "student"));
   const uniq = (a: string[]) => [...new Set(a)].sort((x, y) => x.localeCompare(y, "ar"));
   return {
     staff: uniq(people.map((p) => p.name)),
+    teacherPeople: people.filter((p) => p.roles.includes("teacher")).map((p) => ({ id: p.id, name: p.name })).sort((a, b) => a.name.localeCompare(b.name, "ar")),
     teachers: uniq(people.filter((p) => p.roles.includes("teacher")).map((p) => p.name)),
     subjects: uniq((subjects.data ?? []).map((s) => s.name)),
     violations: (types.data ?? []).map((t) => ({ name: t.name, degree: t.violation_degree })),
