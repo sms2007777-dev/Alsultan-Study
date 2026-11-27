@@ -219,7 +219,7 @@ td.cell{min-height:24px}
 <article class="sheet">
   <header class="hd">
     <div class="hd-in">
-      <div class="hd-txt"><b>${esc(opts.school.edara || "وزارة التعليم")}</b><span>${esc(opts.school.school)}</span></div>
+      <div class="hd-txt"><b>${esc(opts.school.edara || "وزارة التعليم")}</b></div>
       <div class="hd-sep"></div>
       <div class="hd-logo"><img src="${esc(logoUrl)}" alt="شعار وزارة التعليم" /></div>
     </div>

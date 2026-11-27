@@ -228,7 +228,7 @@ export function BehaviorFormsView({ userId, schoolId, roles }: { userId?: string
       </div>
 
       <article className="bf" dir="rtl">
-        <header className="hd"><div className="hd-in"><div className="hd-txt"><b>{school.edara || "وزارة التعليم"}</b><span>{school.school}</span></div><div className="hd-sep" /><img src={school.logo} alt="شعار وزارة التعليم" /></div></header>
+        <header className="hd"><div className="hd-in"><div className="hd-txt"><b>{school.edara || "وزارة التعليم"}</b></div><div className="hd-sep" /><img src={school.logo} alt="شعار وزارة التعليم" /></div></header>
         {short && <div className="pill">مدرسة: {short}</div>}
         <div className="body">
           {form.secret && <div className="secret">سري</div>}
