@@ -60,6 +60,7 @@ const TanafasView = lazy(() => import("@/components/tanafas-view").then((module)
 const AlertsView = lazy(() => import("@/components/alerts-view").then((module) => ({ default: module.AlertsView })));
 import { NotificationBody } from "@/components/notification-body";
 import { CalendarNowBadge, SchoolCalendarManager } from "@/components/school-calendar";
+import { BehaviorFormsView } from "@/components/behavior-forms-view";
 import { DisciplineView, DisciplineSummaryCard } from "@/components/discipline-view";
 import { LetterheadSettings } from "@/components/letterhead-settings";
 const CommunicationsView = lazy(() => import("@/components/communications-view").then((module) => ({ default: module.CommunicationsView })));
@@ -75,7 +76,7 @@ import { logicalFullDayAbsences, logicalPeriodAbsences } from "@/lib/attendance-
 import officialLogoAsset from "@/assets/sultan-smart-official-logo.png.asset.json";
 import { downloadOfficialReport } from "@/lib/official-pdf";
 
-type Section = "archive" | "dashboard" | "teacher" | "teacher-activity" | "vice-inbox" | "students" | "teachers" | "staff" | "classes" | "alerts" | "attendance" | "permits" | "participation" | "exams" | "wheel" | "follow-up" | "initiatives" | "tanafas" | "positive" | "violations" | "boards" | "motivation" | "badges" | "leaderboard" | "cases" | "communications" | "directorate" | "reports" | "my-reports" | "student-file" | "rules" | "settings" | "audit" | "cancelled";
+type Section = "behavior-forms" | "archive" | "dashboard" | "teacher" | "teacher-activity" | "vice-inbox" | "students" | "teachers" | "staff" | "classes" | "alerts" | "attendance" | "permits" | "participation" | "exams" | "wheel" | "follow-up" | "initiatives" | "tanafas" | "positive" | "violations" | "boards" | "motivation" | "badges" | "leaderboard" | "cases" | "communications" | "directorate" | "reports" | "my-reports" | "student-file" | "rules" | "settings" | "audit" | "cancelled";
 const navigation = [
   { id: "dashboard" as const, label: "نظرة عامة", icon: Activity },
   { id: "alerts" as const, label: "التنبيهات", icon: Bell },
@@ -86,6 +87,7 @@ const navigation = [
   { id: "attendance" as const, label: "الحضور والتأخر", icon: ClipboardCheck },
   { id: "permits" as const, label: "الاستئذان والملاحظات", icon: ClipboardCheck },
   { id: "violations" as const, label: "المخالفات", icon: AlertTriangle },
+  { id: "behavior-forms" as const, label: "نماذج قواعد السلوك والمواظبة", icon: FileSpreadsheet },
   { id: "boards" as const, label: "لوحة السلوك والانضباط", icon: Award },
   { id: "motivation" as const, label: "لوحة التحفيز", icon: Trophy },
   { id: "badges" as const, label: "الشارات", icon: Medal },
@@ -115,7 +117,7 @@ const navigation = [
 /** تجميع الأيقونات في مجموعات مرتبة داخل القائمة الجانبية */
 const navGroups: { id: string; label: string; icon: typeof Activity; items: Section[] }[] = [
   { id: "g-users", label: "إدارة المستخدمين", icon: Users, items: ["students", "teachers", "staff", "classes"] },
-  { id: "g-discipline", label: "الانضباط المدرسي", icon: ShieldCheck, items: ["attendance", "permits", "violations"] },
+  { id: "g-discipline", label: "الانضباط المدرسي", icon: ShieldCheck, items: ["attendance", "permits", "violations", "behavior-forms"] },
   { id: "g-motivation", label: "التحفيز", icon: Trophy, items: ["positive", "boards", "motivation", "badges", "leaderboard"] },
   { id: "g-records", label: "الملفات والسجلات", icon: FolderKanban, items: ["archive", "rules", "cancelled", "audit"] },
 ];
@@ -276,6 +278,7 @@ export function SchoolPlatform() {
           {section === "teacher-activity" && <TeacherActivityView />}
           {section === "positive" && <PositiveModule userId={profile?.id} roles={roles} canManage={roles.includes("main_admin") || roles.includes("principal")} />}
           {section === "violations" && <ViolationsView userId={profile?.id} roles={roles} canManage={roles.includes("main_admin") || roles.includes("principal")} />}
+          {section === "behavior-forms" && <BehaviorFormsView userId={profile?.id} schoolId={profile?.school_id ?? undefined} roles={roles} />}
           {section === "vice-inbox" && <ViceInboxView userId={profile?.id} />}
           {section === "boards" && <BoardsView canSeeViolations={!roles.includes("student") || roles.length > 1} />}
           {section === "motivation" && <MotivationWithDiscipline roles={roles} />}
@@ -353,9 +356,9 @@ function Sidebar({ schoolName, profileName, role, roleCode, roles, canTanafas = 
     if(code==="student")return ["dashboard","boards","motivation","leaderboard","tanafas"].includes(item.id);
     if(item.id==="teacher")return code==="teacher";
     if(item.id==="vice-inbox")return ["vice_principal","main_admin","principal"].includes(code);
-    if(item.id==="rules")return code!=="student";
+    if(item.id==="rules"||item.id==="behavior-forms")return code!=="student";
     if(item.id==="teacher-activity")return ["main_admin","principal","vice_principal","counselor","activity_leader","teacher","administrative_staff"].includes(code);
-    if(code==="teacher")return ["dashboard","teacher","attendance","participation","exams","wheel","positive","violations","boards","motivation","badges","leaderboard","cases","reports","student-file","rules","tanafas"].includes(item.id);
+    if(code==="teacher")return ["dashboard","teacher","attendance","participation","exams","wheel","positive","violations","behavior-forms","boards","motivation","badges","leaderboard","cases","reports","student-file","rules","tanafas"].includes(item.id);
     if(item.id==="alerts")return code==="main_admin"||code==="principal";
     if(item.id==="participation"||item.id==="exams")return code==="main_admin"||code==="principal";
     if(item.id==="audit"||item.id==="cancelled")return code==="main_admin"||code==="principal";
