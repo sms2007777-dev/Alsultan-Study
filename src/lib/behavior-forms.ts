@@ -1,0 +1,418 @@
+export type BehaviorFormId =
+  | "commit"
+  | "agree"
+  | "plan"
+  | "watch"
+  | "refer"
+  | "pledge"
+  | "notice"
+  | "invite"
+  | "record"
+  | "committee"
+  | "guidance";
+
+export type FieldSpec = readonly [label: string, src: string, flags?: string];
+export type CheckOption = string | { t: string; x?: boolean };
+export type FixedCell = { s?: string; src?: string };
+
+export type TableSpec = {
+  head: string[];
+  cols: ("n" | "in" | "chk5" | "tot")[];
+  rows: number;
+  list?: number;
+  fx?: Record<number, FixedCell>[];
+};
+
+export type FormBlock = {
+  h?: string;
+  p?: string;
+  f?: FieldSpec[];
+  cols?: { h?: string; f: FieldSpec[] }[];
+  sec?: string;
+  b?: FormBlock[];
+  lines?: number;
+  chk?: { l: string; o: CheckOption[]; radio?: boolean };
+  table?: TableSpec;
+  note?: string[];
+  qr?: boolean;
+};
+
+export type BehaviorFormDef = {
+  id: BehaviorFormId;
+  t: string;
+  secret?: boolean;
+  b: FormBlock[];
+};
+
+export type FormSchoolInfo = {
+  edara: string;
+  school: string;
+  year: string;
+  principal: string;
+  agent: string;
+  counselor: string;
+  link: string;
+  logo: string;
+};
+
+export type FormStudentInfo = {
+  id?: string;
+  name: string;
+  stage: string;
+  grade: string;
+  dob: string;
+  guardian: string;
+  mobile: string;
+  home: string;
+  work: string;
+  workphone: string;
+  other: string;
+};
+
+export type FormValues = Record<string, string | boolean>;
+
+export type FormViolationSummary = {
+  id: string;
+  category: string;
+  degree: number | null;
+  description: string;
+  occurredAt: string;
+};
+
+const SG = (h: string, src: string) => ({
+  h,
+  f: [["الاسم", src], ["التوقيع", ""], ["التاريخ", "date"]] as FieldSpec[],
+});
+const PR = "sch.principal";
+const AG = "sch.agent";
+const CO = "sch.counselor";
+const freq = (): FormBlock => ({
+  table: {
+    head: ["اليوم", "التاريخ", "فترة الملاحظة", "التكرار", "المجموع"],
+    cols: ["in", "in", "in", "chk5", "tot"],
+    rows: 4,
+  },
+});
+
+export const BEHAVIOR_FORMS: BehaviorFormDef[] = [
+  {
+    id: "commit",
+    t: "نموذج الالتزام المدرسي",
+    b: [
+      { sec: "بيانات الطالب", b: [{ f: [["الاسم", "stu.name", "full"], ["المرحلة", "stu.stage"], ["الصف", "stu.grade"]] }] },
+      {
+        sec: "خاص بإدارة المدرسة",
+        b: [
+          {
+            cols: [
+              { h: "وكيل شؤون الطلاب", f: [["الاسم", AG], ["المرحلة", "stu.stage"], ["الصف", "stu.grade"], ["التوقيع", ""], ["التاريخ", "date"]] },
+              { h: "مدير المدرسة", f: [["الاسم", PR], ["المرحلة", "stu.stage"], ["الصف", "stu.grade"], ["التوقيع", ""], ["التاريخ", "date"]] },
+            ],
+          },
+        ],
+      },
+      {
+        sec: "خاص لولي الأمر",
+        b: [
+          { p: "نعم أنا ولي أمر الطالب الموضح اسمه وبياناته أدناه. قد اطلعت على محتوى قواعد السلوك والمواظبة وبناء عليه أتعهد أن أتعاون مع إدارة المدرسة في سبيل مصلحة ابني، ليكون ملتزماً بالأنظمة والتعليمات الخاصة بقواعد السلوك والمواظبة، وأتحمل مسؤولية صحة أرقام التواصل التالية :" },
+          { f: [["الاسم", "stu.guardian", "full"], ["التوقيع", ""], ["التاريخ", "date"], ["العمل", "stu.work"], ["هاتف العمل", "stu.workphone"], ["هاتف المنزل", "stu.home"], ["رقم الجوال", "stu.mobile"], ["رقم آخر", "stu.other"]] },
+        ],
+      },
+      { note: ["يؤخذ توقيع ولي الأمر في بداية العام الدراسي.", "تحفظ النماذج في ملف خاص لدى وكيل شؤون الطلاب."] },
+      { qr: true },
+    ],
+  },
+  {
+    id: "agree",
+    t: "نموذج الاتفاق السلوكي",
+    b: [
+      { f: [["هذه الاتفاقية بين الطالب", "stu.name"], ["و", ""], ["وتبدأ هذه الاتفاقية في يوم", ""], ["وتنتهي في يوم", ""]] },
+      { h: "وبنود هذه الاتفاقية :" },
+      { f: [["المهمة التي سيؤديها الطالب", "", "full"], ["المكافأة التي سيحصل عليها", "", "full"]] },
+      { h: "ملاحظات :" },
+      { f: [["أ )", "", "full"], ["ب )", "", "full"]] },
+      { cols: [{ h: "الطالب", f: [["الاسم", "stu.name"], ["التوقيع", ""]] }, { h: "المعلم – الموجه الطلابي", f: [["الاسم", CO], ["التوقيع", ""]] }] },
+    ],
+  },
+  {
+    id: "plan",
+    t: "نموذج خطة تعديل السلوك",
+    b: [
+      { h: "أولاً / البيانات الأولية:" },
+      { f: [["اسم الطالب", "stu.name"], ["المرحلة", "stu.stage"], ["اسم المدرسة", "sch.name"], ["الفصل", "stu.grade"], ["تاريخ الميلاد", "stu.dob"], ["العمر الزمني", ""], ["تاريخ البداية", "date"], ["تاريخ النهاية", ""]] },
+      { h: "ثانياً / تحديد المشكلة السلوكية:" },
+      { f: [["المشكلة السلوكية", ""], ["درجتها", ""], ["وصف السلوك غير المرغوب فيه", "", "full ta"], ["المظاهر السلوكية التي تبدو عند الطالب", "", "full ta"]] },
+      { h: "ثالثاً / قياس شدة أو تكرار السلوك:" },
+      freq(),
+      { h: "رابعاً / التحليل الوظيفي للسلوك:" },
+      {
+        f: [
+          ["1) المثيرات القبلية للسلوك: اذكر الأسباب التي تسبب السلوك غير المرغوب فيه من خلال ملاحظتك للسلوك؟", "", "full ta"],
+          ["2) المثيرات البعدية: ماذا يحدث بعد السلوك غير المرغوب فيه؟", "", "full ta"],
+          ["3) ما الذي يحققه الطالب من خلال السلوك غير المرغوب فيه؟", "", "full ta"],
+          ["4) الإجراءات السابقة التي تم استخدامها للحد من السلوك من قبل المعلم؟", "", "full ta"],
+        ],
+      },
+      { h: "خامساً / تصميم خطة تعديل السلوك:" },
+      { f: [["تعريف السلوك المرغوب في إكسابه للطالب إجرائياً", "", "full ta"]] },
+      { p: "الإجراءات المستخدمة للحد من السلوك غير المرغوب فيه وتساعد على تحقيق السلوك المرغوب." },
+      { f: [["الإجراء الأول", ""], ["الإجراء الرابع", ""], ["الإجراء الثاني", ""], ["الإجراء الخامس", ""], ["الإجراء الثالث", ""], ["الإجراء السادس", ""]] },
+      { h: "متابعة السلوك:" },
+      freq(),
+      { h: "سادساً / تقييم فاعلية الخطة أو البرنامج:" },
+      { f: [["رأي وكيل المدرسة", "", "full"], ["رأي معلم الفصل", "", "full"], ["رأي ولي الأمر", "", "full"], ["رأي مشرف التوجيه الطلابي", "", "full"]] },
+      { cols: [SG("القائم بتعديل السلوك (معلم - موجه)", CO)] },
+    ],
+  },
+  {
+    id: "watch",
+    t: "نموذج رصد السلوك المخالف",
+    b: [
+      { f: [["اسم المعلم", ""], ["المادة", ""], ["الصف", "stu.grade"], ["التاريخ", "date"], ["التوقيع", ""]] },
+      {
+        table: {
+          head: ["م", "اسم الطالب", "زمن الحدوث", "السلوك غير المرغوب فيه", "درجة المشكلة", "الإجراء المتخذ", "مدى استجابة الطالب", "عدد مرات تكرار السلوك غير المرغوب فيه", "اليوم / التاريخ"],
+          cols: ["n", "in", "in", "in", "in", "in", "in", "in", "in"],
+          rows: 10,
+          list: 1,
+        },
+      },
+    ],
+  },
+  {
+    id: "refer",
+    t: "إحالة طالب/ة",
+    secret: true,
+    b: [
+      { p: "المكرم الموجه الطلابي\nالسلام عليكم ورحمة الله وبركاته" },
+      { f: [["نحيل إليكم الطالب", "stu.name"], ["بالصف", "stu.grade"], ["ذي المشكلة السلوكية من الدرجة", ""], ["وهي", "", "full"]] },
+      { p: "يرجى منكم متابعة الطالب ودراسة حالته، ووضع الحلول التربوية والعلاجية المناسبة.\nوالسلام عليكم ورحمة الله وبركاته،،،" },
+      { cols: [{ h: "وكيل شؤون الطلاب", f: [["الاسم", AG], ["الختم", ""], ["التوقيع", ""], ["التاريخ", "date"]] }] },
+    ],
+  },
+  {
+    id: "pledge",
+    t: "تعهد",
+    b: [
+      { f: [["أنا الطالب", "stu.name", "full"], ["بالصف", "stu.grade", "full"], ["أنني قمت في يوم", ""], ["الموافق", "date"], ["بمشكلة سلوكية من الدرجة", ""], ["وهي", "", "full"]] },
+      { p: "وأتعهد بعدم تكرار أي مشكلة سلوكية مستقبلاً.\nوعلى ذلك جرى التوقيع،،،" },
+      { cols: [SG("الطالب", "stu.name"), SG("ولي الأمر", "stu.guardian"), SG("مدير المدرسة", PR)] },
+    ],
+  },
+  {
+    id: "notice",
+    t: "إشعار ولي أمر الطالب",
+    secret: true,
+    b: [
+      { f: [["المكرم ولي أمر الطالب", "stu.guardian"], ["بالصف", "stu.grade"]] },
+      { p: "السلام عليكم ورحمة الله وبركاته" },
+      { f: [["نشعركم بأن الطالب قام بمشكلة سلوكية من الدرجة", ""], ["وهي", "", "full"]] },
+      { p: "وقد قررت الإجراءات التالية حياله وفق ما ورد في قواعد السلوك والمواظبة:" },
+      { lines: 5 },
+      { p: "لذا يرجى منكم المتابعة والتعاون مع المدرسة بما يسهم في انضباط سلوك ابنكم." },
+      { cols: [SG("مدير المدرسة", PR)] },
+    ],
+  },
+  {
+    id: "invite",
+    t: "خطاب دعوة",
+    b: [
+      { f: [["المكرم ولي أمر الطالب", "stu.guardian"], ["بالصف", "stu.grade"]] },
+      { p: "السلام عليكم ورحمة الله وبركاته" },
+      { f: [["نأمل منكم الحضور إلى المدرسة في يوم", ""], ["الموافق", ""]] },
+      { p: "لمقابلة مدير المدرسة لأمر مهم يتصل بابنكم.\nشاكرين لكم تعاونكم وحسن تجاوبكم معنا لتحقيق مصلحة الطالب." },
+      { cols: [SG("مدير المدرسة", PR)] },
+    ],
+  },
+  {
+    id: "record",
+    t: "محضر ضبط الواقعة",
+    secret: true,
+    b: [
+      { f: [["اسم الطالب", "stu.name"], ["المرحلة", "stu.stage"], ["الصف", "stu.grade"], ["المشكلة السلوكية", ""], ["درجتها", ""]] },
+      { chk: { l: "نوع المشاهدة المضبوطة :", o: ["صور", "مقاطع فيديو", "محادثات", { t: "أخرى", x: true }] } },
+      { f: [["مكان ضبط الواقعة", "", "full"]] },
+      { h: "شهود الواقعة:" },
+      { table: { head: ["م", "الاسم", "الوظيفة", "العمل المسند إليه", "التوقيع"], cols: ["n", "in", "in", "in", "in"], rows: 5 } },
+      { cols: [SG("الطالب", "stu.name"), { h: "ولي الأمر", f: [["الاسم", "stu.guardian"], ["التوقيع بالعلم", ""], ["التاريخ", "date"]] }, SG("مدير المدرسة", PR)] },
+    ],
+  },
+  {
+    id: "committee",
+    t: "محضر اجتماع لجنة التوجيه الطلابي بالمدرسة",
+    b: [
+      { h: "قرارات اللجنة :" },
+      { lines: 3 },
+      { h: "أعضاء لجنة التوجيه الطلابي" },
+      {
+        table: {
+          head: ["م", "اسم العضو المشارك", "الوظيفة", "العمل المسند إليه", "التوقيع"],
+          cols: ["n", "in", "in", "in", "in"],
+          rows: 6,
+          fx: [
+            { 1: { src: AG }, 2: { s: "وكيل المدرسة لشؤون الطلبة" }, 3: { s: "رئيس" } },
+            { 2: { s: "وكيل المدرسة للشؤون التعليمية" }, 3: { s: "عضو" } },
+            { 1: { src: CO }, 2: { s: "الموجه الطلابي" }, 3: { s: "مقرر" } },
+            { 2: { s: "معلم متميز" }, 3: { s: "عضو" } },
+            { 2: { s: "معلم متميز" }, 3: { s: "عضو" } },
+            { 2: { s: "معلم متميز" }, 3: { s: "عضو" } },
+          ],
+        },
+      },
+      { cols: [SG("مدير المدرسة", PR)] },
+    ],
+  },
+  {
+    id: "guidance",
+    t: "نموذج إحالة لإدارة / قسم التوجيه الطلابي",
+    b: [
+      { f: [["اسم الطالب", "stu.name"], ["الصف الدراسي", "stu.grade"], ["سبب الإحالة", "", "full ta"], ["المشكلة السلوكية", "", "full"], ["درجتها", "", "full"]] },
+      { h: "الإجراءات المتخذة من قبل لجنة التوجيه الطلابي:" },
+      { f: [["الإجراء الأول", "", "full"], ["الإجراء الثاني", "", "full"], ["أسباب عدم استجابة الطالب لإجراء تعديل السلوك", "", "full ta"]] },
+      { chk: { l: "إرفاق دراسة الحالة وخطة تعديل السلوك: مرفقة /", o: ["نعم", "لا"], radio: true } },
+      { f: [["اذكر سبب عدم الإرفاق", "", "full"], ["أرقام مهمة للتواصل", "stu.mobile", "full"]] },
+      { cols: [SG("رئيس لجنة التوجيه الطلابي", AG), SG("مدير المدرسة", PR)] },
+    ],
+  },
+];
+
+export function getUmAlQuraHijri(now = new Date()): { d: string; m: string; y: string; formatted: string } {
+  try {
+    const parts = new Intl.DateTimeFormat("en-u-ca-islamic-umalqura-nu-latn", {
+      day: "2-digit",
+      month: "2-digit",
+      year: "numeric",
+      timeZone: "Asia/Riyadh",
+    }).formatToParts(now);
+    const get = (t: string) => parts.find((p) => p.type === t)?.value ?? "";
+    const d = get("day");
+    const m = get("month");
+    const y = get("year").replace(/\D/g, "");
+    return { d, m, y: y || "1448", formatted: d && m && y ? `${d} / ${m} / ${y}هـ` : "" };
+  } catch {
+    return { d: "", m: "", y: "1448", formatted: "" };
+  }
+}
+
+export function formatHijriDateFromIso(iso: string | null | undefined): string {
+  if (!iso) return "";
+  const parsed = new Date(iso.length === 10 ? `${iso}T12:00:00Z` : iso);
+  if (Number.isNaN(parsed.getTime())) return iso;
+  return getUmAlQuraHijri(parsed).formatted;
+}
+
+export function formatArabicWeekday(iso: string): string {
+  const parsed = new Date(iso.length === 10 ? `${iso}T12:00:00Z` : iso);
+  if (Number.isNaN(parsed.getTime())) return "";
+  try {
+    return new Intl.DateTimeFormat("ar-SA", { weekday: "long", timeZone: "Asia/Riyadh" }).format(parsed);
+  } catch {
+    return "";
+  }
+}
+
+export function stripSchoolPrefix(schoolName: string): string {
+  const clean = schoolName.trim();
+  if (!clean) return "";
+  return clean.replace(/^مدرسة\s*[:：-]?\s*/u, "").trim() || clean;
+}
+
+export function resolveHijriYearLabel(yearSetting: string, now = new Date()): string {
+  const trimmed = yearSetting.trim();
+  if (!trimmed) return getUmAlQuraHijri(now).y;
+  return trimmed.replace(/هـ$/u, "").trim() || getUmAlQuraHijri(now).y;
+}
+
+export function resolveAutoValue(
+  src: string,
+  school: FormSchoolInfo,
+  student: FormStudentInfo,
+  todayHijri: string,
+): string {
+  if (!src) return "";
+  if (src === "date") return todayHijri;
+  if (src === "sch.name") return school.school;
+  const [scope, key] = src.split(".");
+  if (scope === "sch") {
+    if (key === "principal") return school.principal;
+    if (key === "agent") return school.agent;
+    if (key === "counselor") return school.counselor;
+    return "";
+  }
+  if (scope === "stu") {
+    const map: Record<string, string> = {
+      name: student.name,
+      stage: student.stage,
+      grade: student.grade,
+      dob: student.dob,
+      guardian: student.guardian,
+      mobile: student.mobile,
+      home: student.home,
+      work: student.work,
+      workphone: student.workphone,
+      other: student.other,
+    };
+    return map[key ?? ""] ?? "";
+  }
+  return "";
+}
+
+export function countRowChecks(values: FormValues, tableKey: string, rowIndex: number, colCount: number): number {
+  let count = 0;
+  for (let col = 0; col < colCount; col += 1) {
+    for (let n = 1; n <= 5; n += 1) {
+      if (values[`${tableKey}t${rowIndex}_${col}_${n}`] === true) count += 1;
+    }
+  }
+  return count;
+}
+
+const DEGREE_LABELS: Record<number, string> = {
+  1: "الأولى",
+  2: "الثانية",
+  3: "الثالثة",
+  4: "الرابعة",
+  5: "الخامسة",
+  6: "السادسة",
+};
+
+export function formatViolationDegree(degree: number | null): string {
+  if (!degree) return "";
+  return DEGREE_LABELS[degree] ?? String(degree);
+}
+
+/** Maps a recorded student violation into the matching manual fields of the active form. */
+export function applyViolationToForm(formId: BehaviorFormId, v: FormViolationSummary, studentName = ""): FormValues {
+  const deg = formatViolationDegree(v.degree);
+  const fullText = v.description && v.description !== v.category ? `${v.category} — ${v.description}` : v.category;
+  const hijriDate = formatHijriDateFromIso(v.occurredAt);
+  const dayName = formatArabicWeekday(v.occurredAt);
+
+  switch (formId) {
+    case "plan":
+      return { "b3.0": v.category, "b3.1": deg, "b3.2": v.description || v.category };
+    case "watch":
+      return {
+        b1t0_1: studentName,
+        b1t0_3: fullText,
+        b1t0_4: deg,
+        b1t0_8: [dayName, hijriDate].filter(Boolean).join(" / "),
+      };
+    case "refer":
+      return { "b1.2": deg, "b1.3": fullText };
+    case "pledge":
+      return { "b0.2": dayName, "b0.3": hijriDate, "b0.4": deg, "b0.5": fullText };
+    case "notice":
+      return { "b2.0": deg, "b2.1": fullText };
+    case "record":
+      return { "b0.3": fullText, "b0.4": deg };
+    case "guidance":
+      return { "b0.2": `تكرار المخالفة السلوكية (${v.category})`, "b0.3": fullText, "b0.4": deg };
+    default:
+      return {};
+  }
+}
+
+export function emptyStudentInfo(): FormStudentInfo {
+  return { name: "", stage: "", grade: "", dob: "", guardian: "", mobile: "", home: "", work: "", workphone: "", other: "" };
+}

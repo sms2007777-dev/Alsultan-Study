@@ -522,6 +522,67 @@ export type Database = {
           },
         ]
       }
+      behavior_form_entries: {
+        Row: {
+          created_at: string
+          created_by: string
+          entry_date: string
+          field_values: Json
+          form_id: string
+          id: string
+          school_id: string
+          student_id: string | null
+          summary: string | null
+          updated_at: string
+        }
+        Insert: {
+          created_at?: string
+          created_by: string
+          entry_date?: string
+          field_values?: Json
+          form_id: string
+          id?: string
+          school_id: string
+          student_id?: string | null
+          summary?: string | null
+          updated_at?: string
+        }
+        Update: {
+          created_at?: string
+          created_by?: string
+          entry_date?: string
+          field_values?: Json
+          form_id?: string
+          id?: string
+          school_id?: string
+          student_id?: string | null
+          summary?: string | null
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "behavior_form_entries_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "behavior_form_entries_school_id_fkey"
+            columns: ["school_id"]
+            isOneToOne: false
+            referencedRelation: "schools"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "behavior_form_entries_student_id_fkey"
+            columns: ["student_id"]
+            isOneToOne: false
+            referencedRelation: "students"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       behavior_types: {
         Row: {
           created_at: string
@@ -1988,12 +2049,14 @@ export type Database = {
       report_letterhead: {
         Row: {
           academic_year: string | null
+          counselor_name: string | null
           created_at: string
           department: string | null
           education_directorate: string | null
           id: string
           ministry_logo_path: string | null
           principal_name: string | null
+          rules_url: string | null
           school_id: string
           school_name: string | null
           updated_at: string
@@ -2002,12 +2065,14 @@ export type Database = {
         }
         Insert: {
           academic_year?: string | null
+          counselor_name?: string | null
           created_at?: string
           department?: string | null
           education_directorate?: string | null
           id?: string
           ministry_logo_path?: string | null
           principal_name?: string | null
+          rules_url?: string | null
           school_id: string
           school_name?: string | null
           updated_at?: string
@@ -2016,12 +2081,14 @@ export type Database = {
         }
         Update: {
           academic_year?: string | null
+          counselor_name?: string | null
           created_at?: string
           department?: string | null
           education_directorate?: string | null
           id?: string
           ministry_logo_path?: string | null
           principal_name?: string | null
+          rules_url?: string | null
           school_id?: string
           school_name?: string | null
           updated_at?: string

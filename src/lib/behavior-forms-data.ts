@@ -1,0 +1,193 @@
+import { supabase } from "@/integrations/supabase/client";
+import {
+  formatHijriDateFromIso,
+  type BehaviorFormId,
+  type FormStudentInfo,
+  type FormValues,
+  type FormViolationSummary,
+} from "@/lib/behavior-forms";
+import { gradeOrderOf } from "@/lib/school-data";
+
+export type DirectoryStudent = FormStudentInfo & {
+  id: string;
+  gradeName: string;
+  className: string;
+  classId: string | null;
+};
+
+export type SavedBehaviorFormEntry = {
+  id: string;
+  schoolId: string;
+  studentId: string | null;
+  formId: BehaviorFormId;
+  entryDate: string;
+  summary: string | null;
+  fieldValues: FormValues;
+  createdBy: string;
+  createdByName: string;
+  createdAt: string;
+  updatedAt: string;
+};
+
+type StudentRow = {
+  id: string;
+  full_name: string;
+  date_of_birth: string | null;
+  phone: string | null;
+  class_id: string | null;
+  classes: {
+    id: string;
+    name: string;
+    grades: {
+      name: string;
+      school_stages: { name: string } | null;
+    } | null;
+  } | null;
+  student_parents: {
+    is_primary: boolean;
+    parents: {
+      full_name: string;
+      phone: string;
+      whatsapp_phone: string | null;
+    } | null;
+  }[] | null;
+};
+
+export async function getBehaviorFormsDirectory(): Promise<DirectoryStudent[]> {
+  const { data, error } = await supabase
+    .from("students")
+    .select("id,full_name,date_of_birth,phone,class_id,classes(id,name,grades(name,school_stages(name))),student_parents(is_primary,parents(full_name,phone,whatsapp_phone))")
+    .eq("status", "active")
+    .order("full_name", { ascending: true });
+  if (error) throw error;
+
+  const rows = (data ?? []) as unknown as StudentRow[];
+  return rows
+    .map((row) => {
+      const gradeName = row.classes?.grades?.name ?? "";
+      const className = row.classes?.name ?? "";
+      const stage = row.classes?.grades?.school_stages?.name ?? "";
+      const links = row.student_parents ?? [];
+      const primary = links.find((l) => l.is_primary && l.parents)?.parents ?? links.find((l) => l.parents)?.parents ?? null;
+      const mobile = primary?.phone ?? row.phone ?? "";
+      const other = primary?.whatsapp_phone && primary.whatsapp_phone !== mobile ? primary.whatsapp_phone : "";
+      return {
+        id: row.id,
+        name: row.full_name,
+        stage,
+        grade: gradeName && className ? `${gradeName} / ${className}` : gradeName || className,
+        gradeName,
+        className,
+        classId: row.class_id,
+        dob: formatHijriDateFromIso(row.date_of_birth),
+        guardian: primary?.full_name ?? "",
+        mobile,
+        home: "",
+        work: "",
+        workphone: "",
+        other,
+      };
+    })
+    .sort((a, b) => {
+      const gDiff = gradeOrderOf(a.gradeName) - gradeOrderOf(b.gradeName);
+      if (gDiff !== 0) return gDiff;
+      const cDiff = a.className.localeCompare(b.className, "ar");
+      if (cDiff !== 0) return cDiff;
+      return a.name.localeCompare(b.name, "ar");
+    });
+}
+
+export async function getStudentViolationsForForms(studentId: string): Promise<FormViolationSummary[]> {
+  const { data, error } = await supabase
+    .from("behavior_violations")
+    .select("id,category,violation_degree,description,occurred_at")
+    .eq("student_id", studentId)
+    .eq("is_cancelled", false)
+    .order("occurred_at", { ascending: false })
+    .limit(30);
+  if (error) throw error;
+  return (data ?? []).map((row) => ({
+    id: row.id,
+    category: row.category,
+    degree: row.violation_degree,
+    description: row.description,
+    occurredAt: row.occurred_at,
+  }));
+}
+
+export async function getBehaviorFormEntries(studentId?: string | null): Promise<SavedBehaviorFormEntry[]> {
+  let query = supabase
+    .from("behavior_form_entries")
+    .select("id,school_id,student_id,form_id,entry_date,summary,field_values,created_by,created_at,updated_at,profiles:created_by(full_name)")
+    .order("entry_date", { ascending: false })
+    .order("created_at", { ascending: false })
+    .limit(100);
+  if (studentId) query = query.eq("student_id", studentId);
+  const { data, error } = await query;
+  if (error) throw error;
+  return (data ?? []).map((row) => {
+    const creator = row.profiles as unknown as { full_name?: string } | null;
+    const rawValues = row.field_values && typeof row.field_values === "object" && !Array.isArray(row.field_values)
+      ? (row.field_values as FormValues)
+      : {};
+    return {
+      id: row.id,
+      schoolId: row.school_id,
+      studentId: row.student_id,
+      formId: row.form_id as BehaviorFormId,
+      entryDate: row.entry_date,
+      summary: row.summary,
+      fieldValues: rawValues,
+      createdBy: row.created_by,
+      createdByName: creator?.full_name ?? "—",
+      createdAt: row.created_at,
+      updatedAt: row.updated_at,
+    };
+  });
+}
+
+export async function saveBehaviorFormEntry(input: {
+  id?: string | null;
+  schoolId: string;
+  studentId: string | null;
+  formId: BehaviorFormId;
+  entryDate: string;
+  summary: string | null;
+  fieldValues: FormValues;
+  createdBy: string;
+}): Promise<string> {
+  if (input.id) {
+    const { error } = await supabase
+      .from("behavior_form_entries")
+      .update({
+        student_id: input.studentId,
+        form_id: input.formId,
+        entry_date: input.entryDate,
+        summary: input.summary,
+        field_values: input.fieldValues,
+      })
+      .eq("id", input.id);
+    if (error) throw error;
+    return input.id;
+  }
+  const { data, error } = await supabase
+    .from("behavior_form_entries")
+    .insert({
+      school_id: input.schoolId,
+      student_id: input.studentId,
+      form_id: input.formId,
+      entry_date: input.entryDate,
+      summary: input.summary,
+      field_values: input.fieldValues,
+      created_by: input.createdBy,
+    })
+    .select("id")
+    .single();
+  if (error) throw error;
+  return data.id;
+}
+
+export async function deleteBehaviorFormEntry(id: string): Promise<void> {
+  const { error } = await supabase.from("behavior_form_entries").delete().eq("id", id);
+  if (error) throw error;
+}

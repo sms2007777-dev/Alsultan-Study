@@ -10,6 +10,8 @@ export type Letterhead = {
   academicYear: string;
   principalName: string;
   vicePrincipalName: string;
+  counselorName: string;
+  rulesUrl: string;
   ministryLogoPath: string | null;
   ministryLogoUrl: string | null;
 };
@@ -21,6 +23,8 @@ export const emptyLetterhead: Letterhead = {
   academicYear: "",
   principalName: "",
   vicePrincipalName: "",
+  counselorName: "",
+  rulesUrl: "",
   ministryLogoPath: null,
   ministryLogoUrl: defaultMinistryLogoUrl,
 };
@@ -39,7 +43,7 @@ export async function getLetterhead(): Promise<Letterhead & { schoolId: string |
   const { data: school } = await supabase.from("schools").select("id,name,academic_year_label").limit(1).maybeSingle();
   const { data } = await supabase
     .from("report_letterhead")
-    .select("education_directorate,school_name,department,academic_year,principal_name,vice_principal_name,ministry_logo_path")
+    .select("education_directorate,school_name,department,academic_year,principal_name,vice_principal_name,counselor_name,rules_url,ministry_logo_path")
     .limit(1)
     .maybeSingle();
   return {
@@ -50,6 +54,8 @@ export async function getLetterhead(): Promise<Letterhead & { schoolId: string |
     academicYear: data?.academic_year ?? school?.academic_year_label ?? "",
     principalName: data?.principal_name ?? "",
     vicePrincipalName: data?.vice_principal_name ?? "",
+    counselorName: data?.counselor_name ?? "",
+    rulesUrl: data?.rules_url ?? "",
     ministryLogoPath: data?.ministry_logo_path ?? null,
     ministryLogoUrl: (await signedLogo(data?.ministry_logo_path)) ?? defaultMinistryLogoUrl,
   };
@@ -63,6 +69,8 @@ export async function saveLetterhead(input: {
   academicYear: string;
   principalName: string;
   vicePrincipalName: string;
+  counselorName?: string;
+  rulesUrl?: string;
   ministryLogoPath?: string | null;
 }) {
   const payload = {
@@ -73,6 +81,8 @@ export async function saveLetterhead(input: {
     academic_year: input.academicYear.trim() || null,
     principal_name: input.principalName.trim() || null,
     vice_principal_name: input.vicePrincipalName.trim() || null,
+    ...(input.counselorName === undefined ? {} : { counselor_name: input.counselorName.trim() || null }),
+    ...(input.rulesUrl === undefined ? {} : { rules_url: input.rulesUrl.trim() || null }),
     ...(input.ministryLogoPath === undefined ? {} : { ministry_logo_path: input.ministryLogoPath }),
   };
   const { error } = await supabase.from("report_letterhead").upsert(payload, { onConflict: "school_id" });
