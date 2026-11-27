@@ -191,3 +191,36 @@ export async function deleteBehaviorFormEntry(id: string): Promise<void> {
   const { error } = await supabase.from("behavior_form_entries").delete().eq("id", id);
   if (error) throw error;
 }
+export type BehaviorFormLookups = { staff: string[]; teachers: string[]; subjects: string[] };
+
+/** Platform names offered as pick lists inside the forms (staff, teachers, subjects). */
+export async function getBehaviorFormLookups(): Promise<BehaviorFormLookups> {
+  const [profiles, roles, subjects] = await Promise.all([
+    supabase.from("profiles").select("id,full_name").eq("is_active", true).order("full_name"),
+    supabase.rpc("get_staff_roles"),
+    supabase.from("subjects").select("name").eq("is_active", true).order("name"),
+  ]);
+  const roleMap = new Map<string, string[]>();
+  for (const r of roles.data ?? []) roleMap.set(r.user_id, [...(roleMap.get(r.user_id) ?? []), r.role]);
+  const people = (profiles.data ?? []).map((p) => ({ name: p.full_name, roles: roleMap.get(p.id) ?? [] })).filter((p) => p.name && p.roles.some((r) => r !== "student"));
+  const uniq = (a: string[]) => [...new Set(a)].sort((x, y) => x.localeCompare(y, "ar"));
+  return {
+    staff: uniq(people.map((p) => p.name)),
+    teachers: uniq(people.filter((p) => p.roles.includes("teacher")).map((p) => p.name)),
+    subjects: uniq((subjects.data ?? []).map((s) => s.name)),
+  };
+}
+
+/** Which pick list a form field label should offer. */
+export function lookupListFor(label: string): string | undefined {
+  const l = label.trim();
+  if (l === "اسم المعلم") return "bf-teachers";
+  if (l === "المادة") return "bf-subjects";
+  if (["الصف", "بالصف", "الصف الدراسي", "الفصل"].includes(l)) return "bf-classes";
+  if (["اسم الطالب", "أنا الطالب", "نحيل إليكم الطالب", "هذه الاتفاقية بين الطالب"].includes(l)) return "bf-students";
+  if (["الاسم", "اسم العضو المشارك", "و"].includes(l)) return "bf-staff";
+  if (l.includes("درج")) return "bf-degrees";
+  if (l === "الوظيفة") return "bf-jobs";
+  if (l === "اليوم" || l.includes("في يوم")) return "bf-days";
+  return undefined;
+}

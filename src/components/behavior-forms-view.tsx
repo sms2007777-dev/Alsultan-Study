@@ -13,7 +13,7 @@ import {
   getUmAlQuraHijri, resolveAutoValue, resolveHijriYearLabel, stripSchoolPrefix,
   type BehaviorFormId, type FormBlock, type FormSchoolInfo, type FormStudentInfo, type FormValues, type TableSpec,
 } from "@/lib/behavior-forms";
-import { deleteBehaviorFormEntry, getBehaviorFormEntries, getBehaviorFormsDirectory, getStudentViolationsForForms, saveBehaviorFormEntry } from "@/lib/behavior-forms-data";
+import { deleteBehaviorFormEntry, getBehaviorFormEntries, getBehaviorFormsDirectory, getStudentViolationsForForms, saveBehaviorFormEntry, getBehaviorFormLookups, lookupListFor } from "@/lib/behavior-forms-data";
 import { downloadBehaviorFormPdf, printBehaviorForm } from "@/lib/behavior-forms-export";
 import { getLetterhead, saveLetterhead } from "@/lib/letterhead";
 import ministryLogo from "@/assets/ministry-of-education-logo-transparent.png.asset.json";
@@ -60,6 +60,7 @@ export function BehaviorFormsView({ userId, schoolId, roles }: { userId?: string
   const canFill = roles.some((r) => MANAGE.includes(r));
   const head = useQuery({ queryKey: ["letterhead"], queryFn: getLetterhead });
   const dir = useQuery({ queryKey: ["behavior-forms-directory"], queryFn: getBehaviorFormsDirectory });
+  const lookups = useQuery({ queryKey: ["behavior-form-lookups"], queryFn: getBehaviorFormLookups });
   const [formId, setFormId] = useState<BehaviorFormId>("commit");
   const [grade, setGrade] = useState("all");
   const [cls, setCls] = useState("all");
@@ -105,13 +106,13 @@ export function BehaviorFormsView({ userId, schoolId, roles }: { userId?: string
   }
   const setFlag = (key: string, v: string | boolean) => setValues((p) => ({ ...p, [key]: v }));
 
-  function Field({ k, label, src, flags = "", bare = false, list: useList = false }: { k: string; label: string; src: string; flags?: string; bare?: boolean; list?: boolean }) {
+  function Field({ k, label, src, flags = "", bare = false, list: useList = false, hint = "" }: { k: string; label: string; src: string; flags?: string; bare?: boolean; list?: boolean; hint?: string }) {
     const v = val(k, src);
     const isAuto = Boolean(src) && typeof values[k] !== "string" && v !== "";
     const cn = `fld${isAuto ? " auto" : ""}`;
     const input = flags.includes("ta")
       ? <textarea className={cn} rows={2} defaultValue={v} key={`${k}:${v}`} onBlur={(e) => setText(k, src, e.target.value)} aria-label={label || k} />
-      : <input className={cn} defaultValue={v} key={`${k}:${v}`} list={useList ? "bf-students" : undefined} onBlur={(e) => setText(k, src, e.target.value)} aria-label={label || k} />;
+      : <input className={cn} defaultValue={v} key={`${k}:${v}`} list={useList ? "bf-students" : lookupListFor(label || hint)} placeholder={lookupListFor(label || hint) ? "اختر أو اكتب" : undefined} onBlur={(e) => setText(k, src, e.target.value)} aria-label={label || k} />;
     if (bare) return input;
     return <label className={`f ${flags}`}><span>{label}</span>{input}</label>;
   }
@@ -124,7 +125,7 @@ export function BehaviorFormsView({ userId, schoolId, roles }: { userId?: string
         if (col === "n") return <td key={c} className="num">{r + 1}</td>;
         if (col === "chk5") return <td key={c}><span className="c5">{[1, 2, 3, 4, 5].map((n) => <label key={n}><input type="checkbox" checked={values[`${key}_${n}`] === true} onChange={(e) => setFlag(`${key}_${n}`, e.target.checked)} /><i>{n}</i></label>)}</span></td>;
         if (col === "tot") return <td key={c} className="tot">{countRowChecks(values, k, r, T.cols.length) || ""}</td>;
-        return <td key={c}><Field k={key} label="" src={fx?.src ?? ""} bare list={T.list === c} /></td>;
+        return <td key={c}><Field k={key} label="" hint={T.head[c] ?? ""} src={fx?.src ?? ""} bare list={T.list === c} /></td>;
       })}</tr>)}
     </tbody></table></div>;
   }
@@ -238,6 +239,13 @@ export function BehaviorFormsView({ userId, schoolId, roles }: { userId?: string
         <footer className="ft">نماذج قواعد السلوك والمواظبة للعام الدراسي {resolveHijriYearLabel(head.data?.academicYear ?? "")}هـ</footer>
       </article>
       <datalist id="bf-students">{all.map((s) => <option key={s.id} value={s.name} />)}</datalist>
+      <datalist id="bf-teachers">{(lookups.data?.teachers.length ? lookups.data.teachers : lookups.data?.staff ?? []).map((n) => <option key={n} value={n} />)}</datalist>
+      <datalist id="bf-staff">{(lookups.data?.staff ?? []).map((n) => <option key={n} value={n} />)}</datalist>
+      <datalist id="bf-subjects">{(lookups.data?.subjects ?? []).map((n) => <option key={n} value={n} />)}</datalist>
+      <datalist id="bf-classes">{[...new Set(all.map((s) => s.grade).filter(Boolean))].map((n) => <option key={n} value={n} />)}</datalist>
+      <datalist id="bf-degrees">{["الأولى", "الثانية", "الثالثة", "الرابعة", "الخامسة", "السادسة"].map((n) => <option key={n} value={n} />)}</datalist>
+      <datalist id="bf-jobs">{["معلم", "وكيل شؤون الطلاب", "وكيل الشؤون التعليمية", "الموجه الطلابي", "رائد النشاط", "إداري"].map((n) => <option key={n} value={n} />)}</datalist>
+      <datalist id="bf-days">{["الأحد", "الاثنين", "الثلاثاء", "الأربعاء", "الخميس"].map((n) => <option key={n} value={n} />)}</datalist>
 
       {canFill && <div className="rounded-xl border bg-card p-3">
         <p className="mb-2 font-bold">النسخ المحفوظة لهذا النموذج {student.name ? `— ${student.name}` : ""}</p>
