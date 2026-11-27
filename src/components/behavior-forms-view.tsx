@@ -10,10 +10,10 @@ import { Badge } from "@/components/ui/badge";
 import { Module, Loading } from "@/components/shared-ui";
 import {
   BEHAVIOR_FORMS, applyViolationToForm, countRowChecks, emptyStudentInfo, formatViolationDegree,
-  getUmAlQuraHijri, resolveAutoValue, resolveHijriYearLabel, stripSchoolPrefix,
+  getUmAlQuraHijri, resolveAutoValue, smartListFor, PERIOD_OPTIONS, STATIC_LISTS, actionsForDegree, degreeNumberFromLabel, formatArabicWeekday, type SmartList, resolveHijriYearLabel, stripSchoolPrefix,
   type BehaviorFormId, type FormBlock, type FormSchoolInfo, type FormStudentInfo, type FormValues, type TableSpec,
 } from "@/lib/behavior-forms";
-import { deleteBehaviorFormEntry, getBehaviorFormEntries, getBehaviorFormsDirectory, getStudentViolationsForForms, saveBehaviorFormEntry, getBehaviorFormLookups, lookupListFor } from "@/lib/behavior-forms-data";
+import { deleteBehaviorFormEntry, getBehaviorFormEntries, getBehaviorFormsDirectory, getStudentViolationsForForms, saveBehaviorFormEntry, getBehaviorFormLookups } from "@/lib/behavior-forms-data";
 import { downloadBehaviorFormPdf, printBehaviorForm } from "@/lib/behavior-forms-export";
 import { getLetterhead, saveLetterhead } from "@/lib/letterhead";
 import ministryLogo from "@/assets/ministry-of-education-logo-transparent.png.asset.json";
@@ -34,6 +34,7 @@ const css = `
 .bf .f{display:flex;align-items:flex-end;gap:.45rem;min-width:0}.bf .f.full{grid-column:1/-1}.bf .f.ta{flex-direction:column;align-items:stretch}
 .bf .f>span{font-weight:700;font-size:.88rem;flex:none;max-width:62%}
 .bf .fld{flex:1;min-width:0;width:100%;font:inherit;color:inherit;background:transparent;border:0;border-bottom:1.5px dotted var(--line);padding:.15rem .35rem;outline-color:var(--bl)}
+.bf select.fld{appearance:none;-webkit-appearance:none;cursor:pointer;padding-left:4px;border-radius:0}.bf select.fld.auto{background-color:var(--auto)}.bf td select.fld{font-size:.78rem}.bf td select.fld:hover,.bf td select.fld:focus{background-color:#eef4fa}
 .bf textarea.fld{border:1.5px dotted var(--line);resize:vertical}.bf .fld.auto{background:var(--auto)}
 .bf .sec{display:grid;grid-template-columns:5rem minmax(0,1fr);border:2.5px solid var(--line)}.bf .sec+.sec{border-top-width:0}
 .bf .sl{background:var(--bl);color:#fff;font-weight:700;display:flex;align-items:center;justify-content:center;text-align:center;padding:.4rem}
@@ -61,6 +62,7 @@ export function BehaviorFormsView({ userId, schoolId, roles }: { userId?: string
   const head = useQuery({ queryKey: ["letterhead"], queryFn: getLetterhead });
   const dir = useQuery({ queryKey: ["behavior-forms-directory"], queryFn: getBehaviorFormsDirectory });
   const lookups = useQuery({ queryKey: ["behavior-form-lookups"], queryFn: getBehaviorFormLookups });
+  const periodCount = 7;
   const [formId, setFormId] = useState<BehaviorFormId>("commit");
   const [grade, setGrade] = useState("all");
   const [cls, setCls] = useState("all");
@@ -106,18 +108,91 @@ export function BehaviorFormsView({ userId, schoolId, roles }: { userId?: string
   }
   const setFlag = (key: string, v: string | boolean) => setValues((p) => ({ ...p, [key]: v }));
 
-  function Field({ k, label, src, flags = "", bare = false, list: useList = false, hint = "" }: { k: string; label: string; src: string; flags?: string; bare?: boolean; list?: boolean; hint?: string }) {
+  const degreeKeys = useMemo(() => {
+    const keys: string[] = [];
+    const walk = (blocks: FormBlock[], prefix: string) => blocks.forEach((x, i) => {
+      const k = `${prefix}${i}`;
+      x.f?.forEach((f, j) => { if (f[0].includes("درج")) keys.push(`${k}.${j}`); });
+      if (x.b) walk(x.b, `${k}s`);
+    });
+    walk(form.b, "b");
+    return keys;
+  }, [form]);
+  const recentDays = useMemo(() => {
+    const out: string[] = []; const d = new Date();
+    for (let i = 0; out.length < 15 && i < 30; i += 1) {
+      const day = new Date(d.getTime() - i * 86400000);
+      const wd = day.getUTCDay(); if (wd === 5 || wd === 6) continue;
+      out.push(`${formatArabicWeekday(day.toISOString())} / ${getUmAlQuraHijri(day).formatted}`);
+    }
+    return out;
+  }, []);
+  const violationDegree = (name: string) => lookups.data?.violations.find((t) => t.name === name)?.degree ?? null;
+
+  function optionsFor(kind: SmartList, degreeLabel: string): { label?: string; items: string[] }[] {
+    const L = lookups.data;
+    switch (kind) {
+      case "students": return [{ items: (grade === "all" && cls === "all" ? all : list).map((s) => s.name) }];
+      case "teachers": return [{ items: L?.teachers.length ? L.teachers : L?.staff ?? [] }];
+      case "staff": return [{ items: L?.staff ?? [] }];
+      case "subjects": return [{ items: L?.subjects ?? [] }];
+      case "classes": return [{ items: [...new Set(all.map((s) => s.grade).filter(Boolean))] }];
+      case "violations": {
+        const n = degreeNumberFromLabel(degreeLabel);
+        return (n ? [n, ...[1, 2, 3, 4].filter((d) => d !== n)] : [1, 2, 3, 4]).map((d) => ({ label: `الدرجة ${formatViolationDegree(d)}`, items: (L?.violations ?? []).filter((t) => t.degree === d).map((t) => t.name) })).filter((g) => g.items.length);
+      }
+      case "periods": return [{ items: PERIOD_OPTIONS(periodCount) }];
+      case "actions": return [{ items: actionsForDegree(degreeLabel) }];
+      case "recentDays": return [{ items: recentDays }];
+      default: return [{ items: STATIC_LISTS[kind] ?? [] }];
+    }
+  }
+
+  function pick(k: string, src: string, list: SmartList, value: string, degKey: string | undefined, label: string, bare: boolean) {
+    let next = value;
+    if (value === "__other") {
+      const typed = window.prompt(label || "اكتب القيمة", val(k, src));
+      if (typed === null) return;
+      next = typed;
+    }
+    if (list === "students" && !bare && src === "stu.name") {
+      const found = all.find((s) => s.name === next);
+      if (found) { setStudentId(found.id); setOverrides({}); setValues((p) => { const c = { ...p }; delete c[k]; return c; }); return; }
+    }
+    setText(k, src, next);
+    if (list === "violations" && degKey) {
+      const d = violationDegree(next);
+      if (d) setValues((p) => ({ ...p, [degKey]: formatViolationDegree(d) }));
+    }
+  }
+
+  function Field({ k, label, src, flags = "", bare = false, list: useList = false, hint = "", degKey }: { k: string; label: string; src: string; flags?: string; bare?: boolean; list?: boolean; hint?: string; degKey?: string | undefined }) {
     const v = val(k, src);
     const isAuto = Boolean(src) && typeof values[k] !== "string" && v !== "";
     const cn = `fld${isAuto ? " auto" : ""}`;
-    const input = flags.includes("ta")
-      ? <textarea className={cn} rows={2} defaultValue={v} key={`${k}:${v}`} onBlur={(e) => setText(k, src, e.target.value)} aria-label={label || k} />
-      : <input className={cn} defaultValue={v} key={`${k}:${v}`} list={useList ? "bf-students" : lookupListFor(label || hint)} placeholder={lookupListFor(label || hint) ? "اختر أو اكتب" : undefined} onBlur={(e) => setText(k, src, e.target.value)} aria-label={label || k} />;
+    const smart = flags.includes("ta") ? undefined : useList ? "students" : smartListFor(label || hint, src);
+    let input;
+    if (smart) {
+      const dk = degKey ?? degreeKeys.find((key) => val(key, "")) ?? degreeKeys[0];
+      const groups = optionsFor(smart, dk ? val(dk, "") : "");
+      const known = groups.some((g) => g.items.includes(v));
+      input = <select className={`${cn} sel`} value={v} onChange={(e) => pick(k, src, smart, e.target.value, dk, label || hint, bare)} aria-label={label || hint || k}>
+        <option value="">{bare ? "" : "اختر ▾"}</option>
+        {v && !known && <option value={v}>{v}</option>}
+        {groups.map((g, gi) => g.label ? <optgroup key={gi} label={g.label}>{g.items.map((o) => <option key={o} value={o}>{o}</option>)}</optgroup> : g.items.map((o) => <option key={o} value={o}>{o}</option>))}
+        <option value="__other">✎ كتابة يدوية…</option>
+      </select>;
+    } else {
+      input = flags.includes("ta")
+        ? <textarea className={cn} rows={2} defaultValue={v} key={`${k}:${v}`} onBlur={(e) => setText(k, src, e.target.value)} aria-label={label || k} />
+        : <input className={cn} defaultValue={v} key={`${k}:${v}`} onBlur={(e) => setText(k, src, e.target.value)} aria-label={label || k} />;
+    }
     if (bare) return input;
     return <label className={`f ${flags}`}><span>{label}</span>{input}</label>;
   }
 
   function Table({ T, k }: { T: TableSpec; k: string }) {
+    const degCol = T.head.findIndex((h) => h.includes("درجة"));
     return <div className="tw"><table><thead><tr>{T.head.map((h, i) => <th key={i}>{h}</th>)}</tr></thead><tbody>
       {Array.from({ length: T.rows }, (_, r) => <tr key={r}>{T.cols.map((col, c) => {
         const fx = T.fx?.[r]?.[c]; const key = `${k}t${r}_${c}`;
@@ -125,7 +200,7 @@ export function BehaviorFormsView({ userId, schoolId, roles }: { userId?: string
         if (col === "n") return <td key={c} className="num">{r + 1}</td>;
         if (col === "chk5") return <td key={c}><span className="c5">{[1, 2, 3, 4, 5].map((n) => <label key={n}><input type="checkbox" checked={values[`${key}_${n}`] === true} onChange={(e) => setFlag(`${key}_${n}`, e.target.checked)} /><i>{n}</i></label>)}</span></td>;
         if (col === "tot") return <td key={c} className="tot">{countRowChecks(values, k, r, T.cols.length) || ""}</td>;
-        return <td key={c}><Field k={key} label="" hint={T.head[c] ?? ""} src={fx?.src ?? ""} bare list={T.list === c} /></td>;
+        return <td key={c}><Field k={key} label="" hint={T.head[c] ?? ""} src={fx?.src ?? ""} bare list={T.list === c} degKey={degCol >= 0 ? `${k}t${r}_${degCol}` : undefined} /></td>;
       })}</tr>)}
     </tbody></table></div>;
   }
@@ -136,10 +211,10 @@ export function BehaviorFormsView({ userId, schoolId, roles }: { userId?: string
       return <div key={k} className="contents">
         {x.h && <h3>{x.h}</h3>}
         {x.p && <p className="para">{x.p}</p>}
-        {x.f && <div className="row">{x.f.map((f, j) => <Field key={j} k={`${k}.${j}`} label={f[0]} src={f[1]} flags={f[2] ?? ""} />)}</div>}
+        {x.f && <div className="row">{x.f.map((f, j) => { const di = x.f!.findIndex((g) => g[0].includes("درج")); return <Field key={j} k={`${k}.${j}`} label={f[0]} src={f[1]} flags={f[2] ?? ""} degKey={di >= 0 ? `${k}.${di}` : undefined} />; })}</div>}
         {x.cols && <div className="cols">{x.cols.map((c, j) => <div key={j} className="col">{c.h && <h4>{c.h}</h4>}<div className="row one">{c.f.map((f, m) => <Field key={m} k={`${k}c${j}.${m}`} label={f[0]} src={f[1]} flags={f[2] ?? ""} />)}</div></div>)}</div>}
         {x.sec && x.b && <div className="sec"><div className="sl">{x.sec}</div><div className="sb"><Blocks blocks={x.b} prefix={`${k}s`} /></div></div>}
-        {x.lines && <ol className="ln">{Array.from({ length: x.lines }, (_, n) => <li key={n}><Field k={`${k}l${n}`} label="" src="" bare /></li>)}</ol>}
+        {x.lines && <ol className="ln">{Array.from({ length: x.lines }, (_, n) => <li key={n}><Field k={`${k}l${n}`} label="" hint={formId === "notice" ? "الإجراء" : ""} src="" bare /></li>)}</ol>}
         {x.chk && <div className="chk"><b>{x.chk.l}</b>{x.chk.o.map((o, idx) => {
           const t = typeof o === "string" ? o : o.t; const radio = x.chk?.radio; const key = radio ? k : `${k}o${idx}`;
           const on = radio ? String(values[key] ?? "") === String(idx) : values[key] === true;
@@ -238,14 +313,6 @@ export function BehaviorFormsView({ userId, schoolId, roles }: { userId?: string
         </div>
         <footer className="ft">نماذج قواعد السلوك والمواظبة للعام الدراسي {resolveHijriYearLabel(head.data?.academicYear ?? "")}هـ</footer>
       </article>
-      <datalist id="bf-students">{all.map((s) => <option key={s.id} value={s.name} />)}</datalist>
-      <datalist id="bf-teachers">{(lookups.data?.teachers.length ? lookups.data.teachers : lookups.data?.staff ?? []).map((n) => <option key={n} value={n} />)}</datalist>
-      <datalist id="bf-staff">{(lookups.data?.staff ?? []).map((n) => <option key={n} value={n} />)}</datalist>
-      <datalist id="bf-subjects">{(lookups.data?.subjects ?? []).map((n) => <option key={n} value={n} />)}</datalist>
-      <datalist id="bf-classes">{[...new Set(all.map((s) => s.grade).filter(Boolean))].map((n) => <option key={n} value={n} />)}</datalist>
-      <datalist id="bf-degrees">{["الأولى", "الثانية", "الثالثة", "الرابعة", "الخامسة", "السادسة"].map((n) => <option key={n} value={n} />)}</datalist>
-      <datalist id="bf-jobs">{["معلم", "وكيل شؤون الطلاب", "وكيل الشؤون التعليمية", "الموجه الطلابي", "رائد النشاط", "إداري"].map((n) => <option key={n} value={n} />)}</datalist>
-      <datalist id="bf-days">{["الأحد", "الاثنين", "الثلاثاء", "الأربعاء", "الخميس"].map((n) => <option key={n} value={n} />)}</datalist>
 
       {canFill && <div className="rounded-xl border bg-card p-3">
         <p className="mb-2 font-bold">النسخ المحفوظة لهذا النموذج {student.name ? `— ${student.name}` : ""}</p>

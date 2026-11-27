@@ -416,3 +416,66 @@ export function applyViolationToForm(formId: BehaviorFormId, v: FormViolationSum
 export function emptyStudentInfo(): FormStudentInfo {
   return { name: "", stage: "", grade: "", dob: "", guardian: "", mobile: "", home: "", work: "", workphone: "", other: "" };
 }
+export type SmartList = "students" | "teachers" | "staff" | "subjects" | "classes" | "violations" | "degrees" | "periods" | "actions" | "responses" | "counts" | "days" | "recentDays" | "jobs" | "places";
+
+/** Decides which platform/official pick list a form field offers, from its label and auto-source. */
+export function smartListFor(label: string, src = ""): SmartList | undefined {
+  const l = label.trim();
+  if (src === "stu.name") return "students";
+  if (src === "stu.grade") return "classes";
+  if (src.startsWith("stu.")) return undefined;
+  if (l === "اسم المعلم") return "teachers";
+  if (l === "المادة") return "subjects";
+  if (["الصف", "بالصف", "الصف الدراسي", "الفصل"].includes(l)) return "classes";
+  if (l === "اسم الطالب") return "students";
+  if (["السلوك غير المرغوب فيه", "المشكلة السلوكية", "وهي"].includes(l)) return "violations";
+  if (l.includes("درج")) return "degrees";
+  if (l === "زمن الحدوث") return "periods";
+  if (l.startsWith("الإجراء")) return "actions";
+  if (l === "مدى استجابة الطالب") return "responses";
+  if (l.includes("تكرار")) return "counts";
+  if (l === "اليوم / التاريخ") return "recentDays";
+  if (l === "اليوم" || l.includes("في يوم")) return "days";
+  if (l === "الوظيفة") return "jobs";
+  if (l === "مكان ضبط الواقعة") return "places";
+  if (["الاسم", "اسم العضو المشارك", "و"].includes(l)) return "staff";
+  return undefined;
+}
+
+export const PERIOD_OPTIONS = (count = 7) => [
+  "الطابور الصباحي",
+  ...["الأولى", "الثانية", "الثالثة", "الرابعة", "الخامسة", "السادسة", "السابعة", "الثامنة"].slice(0, count).map((n) => `الحصة ${n}`),
+  "الفسحة", "وقت الصلاة", "الانصراف", "النقل المدرسي",
+];
+
+export const DEGREE_OPTIONS = ["الأولى", "الثانية", "الثالثة", "الرابعة"];
+
+/** Official procedures from the behavior & attendance rules, grouped by violation degree. */
+export const ACTIONS_BY_DEGREE: Record<number, string[]> = {
+  1: ["تنبيه الطالب شفهيًا", "تدوين المخالفة وتوقيع الطالب", "التواصل هاتفيًا مع ولي الأمر", "إحالة الطالب إلى الموجه الطلابي"],
+  2: ["تدوين المخالفة وتوقيع الطالب", "استدعاء ولي الأمر وإشعاره", "أخذ تعهد خطي على الطالب", "حسم درجات من السلوك", "إحالة الطالب إلى الموجه الطلابي"],
+  3: ["استدعاء ولي الأمر وأخذ تعهد خطي", "حسم درجات من السلوك", "نقل الطالب إلى فصل آخر", "إحالة الطالب إلى لجنة التوجيه الطلابي", "إلزام الطالب بإصلاح ما أتلفه"],
+  4: ["استدعاء ولي الأمر فورًا وإشعاره", "حسم درجات من السلوك", "إحالة الطالب إلى لجنة التوجيه الطلابي", "إبلاغ الجهات المختصة عند الحاجة", "نقل الطالب إلى مدرسة أخرى بتوصية اللجنة"],
+};
+
+export function degreeNumberFromLabel(label: string): number | null {
+  const i = DEGREE_OPTIONS.indexOf(label.trim());
+  if (i >= 0) return i + 1;
+  const n = Number(label.replace(/\D/g, ""));
+  return n >= 1 && n <= 4 ? n : null;
+}
+
+export function actionsForDegree(degreeLabel: string): string[] {
+  const n = degreeNumberFromLabel(degreeLabel);
+  if (n) return ACTIONS_BY_DEGREE[n] ?? [];
+  return [...new Set(Object.values(ACTIONS_BY_DEGREE).flat())];
+}
+
+export const STATIC_LISTS: Partial<Record<SmartList, string[]>> = {
+  degrees: DEGREE_OPTIONS,
+  responses: ["استجاب", "استجاب جزئيًا", "لم يستجب"],
+  counts: ["1", "2", "3", "4", "5", "6", "7", "8", "9", "10"],
+  days: ["الأحد", "الاثنين", "الثلاثاء", "الأربعاء", "الخميس"],
+  jobs: ["معلم", "وكيل شؤون الطلاب", "وكيل الشؤون التعليمية", "الموجه الطلابي", "رائد النشاط", "إداري", "حارس"],
+  places: ["الفصل الدراسي", "الساحة", "المقصف", "دورات المياه", "الممرات", "المصلى", "الملعب", "النقل المدرسي"],
+};

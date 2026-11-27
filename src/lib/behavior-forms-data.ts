@@ -191,14 +191,15 @@ export async function deleteBehaviorFormEntry(id: string): Promise<void> {
   const { error } = await supabase.from("behavior_form_entries").delete().eq("id", id);
   if (error) throw error;
 }
-export type BehaviorFormLookups = { staff: string[]; teachers: string[]; subjects: string[] };
+export type BehaviorFormLookups = { staff: string[]; teachers: string[]; subjects: string[]; violations: { name: string; degree: number | null }[] };
 
 /** Platform names offered as pick lists inside the forms (staff, teachers, subjects). */
 export async function getBehaviorFormLookups(): Promise<BehaviorFormLookups> {
-  const [profiles, roles, subjects] = await Promise.all([
+  const [profiles, roles, subjects, types] = await Promise.all([
     supabase.from("profiles").select("id,full_name").eq("is_active", true).order("full_name"),
     supabase.rpc("get_staff_roles"),
     supabase.from("subjects").select("name").eq("is_active", true).order("name"),
+    supabase.from("behavior_types").select("name,violation_degree").eq("kind", "violation").eq("is_active", true).order("violation_degree").order("name"),
   ]);
   const roleMap = new Map<string, string[]>();
   for (const r of roles.data ?? []) roleMap.set(r.user_id, [...(roleMap.get(r.user_id) ?? []), r.role]);
@@ -208,6 +209,7 @@ export async function getBehaviorFormLookups(): Promise<BehaviorFormLookups> {
     staff: uniq(people.map((p) => p.name)),
     teachers: uniq(people.filter((p) => p.roles.includes("teacher")).map((p) => p.name)),
     subjects: uniq((subjects.data ?? []).map((s) => s.name)),
+    violations: (types.data ?? []).map((t) => ({ name: t.name, degree: t.violation_degree })),
   };
 }
 
