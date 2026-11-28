@@ -562,7 +562,7 @@ export function teacherViolationsToWatchValues(teacherName: string, rows: Teache
   const out: FormValues = { "b0.0": teacherName };
   const sorted = [...rows].sort((a, b) => a.occurredAt.localeCompare(b.occurredAt) || a.studentName.localeCompare(b.studentName, "ar"));
   const classes = [...new Set(sorted.map((r) => r.className).filter(Boolean))];
-  if (classes.length === 1) out["b0.2"] = classes[0]!;
+  if (classes.length === 1 && classes[0]) out["b0.2"] = classes[0];
   sorted.forEach((r, i) => {
     const k = `b1t${i}_`;
     out[`${k}1`] = r.studentName;
@@ -573,4 +573,23 @@ export function teacherViolationsToWatchValues(teacherName: string, rows: Teache
     out[`${k}8`] = [formatArabicWeekday(r.occurredAt), formatHijriDateFromIso(r.occurredAt)].filter(Boolean).join(" / ");
   });
   return out;
+}
+
+/** Preserve auto-filled student/staff/date fields at save time, not only handwritten values. */
+export function snapshotBehaviorFormValues(form: BehaviorFormDef, values: FormValues, resolve: (source: string) => string): FormValues {
+  const result = { ...values };
+  const capture = (key: string, source: string) => {
+    if (source && typeof result[key] !== "string") result[key] = resolve(source);
+  };
+  const walk = (blocks: FormBlock[], prefix: string) => blocks.forEach((block, i) => {
+    const key = `${prefix}${i}`;
+    block.f?.forEach((field, j) => capture(`${key}.${j}`, field[1]));
+    block.cols?.forEach((column, j) => column.f.forEach((field, m) => capture(`${key}c${j}.${m}`, field[1])));
+    block.table?.fx?.forEach((row, r) => Object.entries(row).forEach(([c, cell]) => {
+      if (cell.src) capture(`${key}t${r}_${c}`, cell.src);
+    }));
+    if (block.b) walk(block.b, `${key}s`);
+  });
+  walk(form.b, "b");
+  return result;
 }

@@ -10,10 +10,10 @@ import { Badge } from "@/components/ui/badge";
 import { Module, Loading } from "@/components/shared-ui";
 import {
   BEHAVIOR_FORMS, applyViolationToForm, countRowChecks, emptyStudentInfo, formatViolationDegree,
-  getUmAlQuraHijri, resolveAutoValue, smartListFor, PERIOD_OPTIONS, STATIC_LISTS, actionsForDegree, degreeNumberFromLabel, formatArabicWeekday, type SmartList, resolveHijriYearLabel, stripSchoolPrefix, tableRowCount, teacherViolationsToWatchValues,
+  getUmAlQuraHijri, resolveAutoValue, smartListFor, PERIOD_OPTIONS, STATIC_LISTS, actionsForDegree, degreeNumberFromLabel, formatArabicWeekday, type SmartList, resolveHijriYearLabel, stripSchoolPrefix, tableRowCount, teacherViolationsToWatchValues, snapshotBehaviorFormValues,
   type BehaviorFormId, type FormBlock, type FormSchoolInfo, type FormStudentInfo, type FormValues, type TableSpec,
 } from "@/lib/behavior-forms";
-import { deleteBehaviorFormEntry, getBehaviorFormEntries, getBehaviorFormsDirectory, getStudentViolationsForForms, saveBehaviorFormEntry, getBehaviorFormLookups, getTeacherViolationsForForms, type SavedBehaviorFormEntry } from "@/lib/behavior-forms-data";
+import { deleteBehaviorFormEntry, getBehaviorFormEntries, getBehaviorFormsDirectory, getStudentViolationsForForms, saveBehaviorFormEntry, verifyBehaviorFormEntry, getBehaviorFormLookups, getTeacherViolationsForForms, type SavedBehaviorFormEntry } from "@/lib/behavior-forms-data";
 import { downloadBehaviorFormPdf, printBehaviorForm } from "@/lib/behavior-forms-export";
 import { getLetterhead, saveLetterhead } from "@/lib/letterhead";
 import ministryLogo from "@/assets/ministry-of-education-logo-transparent.png.asset.json";
@@ -71,6 +71,7 @@ export function BehaviorFormsView({ userId, schoolId, roles }: { userId?: string
   const [overrides, setOverrides] = useState<Partial<FormStudentInfo>>({});
   const [values, setValues] = useState<FormValues>({});
   const [entryId, setEntryId] = useState<string | null>(null);
+  const [watchPage, setWatchPage] = useState(0);
   const [entryDate, setEntryDate] = useState(todayIso());
   const [qr, setQr] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -92,12 +93,13 @@ export function BehaviorFormsView({ userId, schoolId, roles }: { userId?: string
   const list = all.filter((s) => (grade === "all" || s.gradeName === grade) && (cls === "all" || s.className === cls) && (!search.trim() || s.name.includes(search.trim())));
   const base = all.find((s) => s.id === studentId);
   const student: FormStudentInfo = { ...(base ?? emptyStudentInfo()), ...overrides };
-  const form = BEHAVIOR_FORMS.find((f) => f.id === formId) ?? BEHAVIOR_FORMS[0]!;
+  const form = BEHAVIOR_FORMS.find((f) => f.id === formId) ?? BEHAVIOR_FORMS[0];
 
   const violations = useQuery({ queryKey: ["behavior-forms-violations", studentId], queryFn: () => getStudentViolationsForForms(studentId), enabled: Boolean(studentId) });
   const entries = useQuery({ queryKey: ["behavior-form-entries", studentId], queryFn: () => getBehaviorFormEntries(studentId || null), enabled: canFill });
   const register = useQuery({ queryKey: ["behavior-form-entries", "all"], queryFn: () => getBehaviorFormEntries(null), enabled: canFill });
   const [regForm, setRegForm] = useState("all");
+  const [regTeacher, setRegTeacher] = useState("all");
   const [regSearch, setRegSearch] = useState("");
   const monthStart = todayIso().slice(0, 8) + "01";
   const [tFrom, setTFrom] = useState(monthStart);
@@ -113,17 +115,17 @@ export function BehaviorFormsView({ userId, schoolId, roles }: { userId?: string
       const rows = await getTeacherViolationsForForms(t.id, tFrom, tTo);
       if (!rows.length) { toast.info("لا توجد مخالفات رصدها هذا المعلم في الفترة المحددة"); return; }
       setStudentId(""); setOverrides({});
-      setValues(teacherViolationsToWatchValues(t.name, rows)); setEntryId(null);
+      setValues({ ...teacherViolationsToWatchValues(t.name, rows), __teacherId: t.id }); setEntryId(null); setWatchPage(0);
       toast.success(`تمت تعبئة ${rows.length} مخالفة لـ ${new Set(rows.map((r) => r.studentName)).size} طالب`);
     } catch (e) { toast.error(e instanceof Error ? e.message : "تعذر جلب المخالفات"); } finally { setFilling(false); }
   }
   function openEntry(e: SavedBehaviorFormEntry) {
     setFormId(e.formId); setStudentId(e.studentId ?? ""); setOverrides({});
-    setValues(e.fieldValues); setEntryId(e.id); setEntryDate(e.entryDate);
+    setValues(e.fieldValues); setEntryId(e.id); setEntryDate(e.entryDate); setWatchPage(0);
     window.scrollTo({ top: 0, behavior: "smooth" });
   }
 
-  function newForm() { setValues({}); setEntryId(null); setEntryDate(todayIso()); }
+  function newForm() { setValues({}); setEntryId(null); setEntryDate(todayIso()); setWatchPage(0); }
   function pickStudent(id: string) { setStudentId(id); setOverrides({}); newForm(); }
   function pickForm(id: BehaviorFormId) { setFormId(id); newForm(); }
 
@@ -141,7 +143,7 @@ export function BehaviorFormsView({ userId, schoolId, roles }: { userId?: string
       x.f?.forEach((f, j) => { if (f[0].includes("درج")) keys.push(`${k}.${j}`); });
       if (x.b) walk(x.b, `${k}s`);
     });
-    walk(form.b, "b");
+    walk(form?.b ?? [], "b");
     return keys;
   }, [form]);
   const recentDays = useMemo(() => {
@@ -165,7 +167,7 @@ export function BehaviorFormsView({ userId, schoolId, roles }: { userId?: string
       case "classes": return [{ items: [...new Set(all.map((s) => s.grade).filter(Boolean))] }];
       case "violations": {
         const n = degreeNumberFromLabel(degreeLabel);
-        return (n ? [n, ...[1, 2, 3, 4].filter((d) => d !== n)] : [1, 2, 3, 4]).map((d) => ({ label: `الدرجة ${formatViolationDegree(d)}`, items: (L?.violations ?? []).filter((t) => t.degree === d).map((t) => t.name) })).filter((g) => g.items.length);
+        return (n ? [n, ...[1, 2, 3, 4, 5].filter((d) => d !== n)] : [1, 2, 3, 4, 5]).map((d) => ({ label: `الدرجة ${formatViolationDegree(d)}`, items: (L?.violations ?? []).filter((t) => t.degree === d).map((t) => t.name) })).filter((g) => g.items.length);
       }
       case "periods": return [{ items: PERIOD_OPTIONS(periodCount) }];
       case "actions": return [{ items: actionsForDegree(degreeLabel) }];
@@ -219,15 +221,18 @@ export function BehaviorFormsView({ userId, schoolId, roles }: { userId?: string
 
   function Table({ T, k }: { T: TableSpec; k: string }) {
     const degCol = T.head.findIndex((h) => h.includes("درجة"));
+    const total = tableRowCount(T, k, values);
+    const start = formId === "watch" ? Math.min(watchPage, Math.max(0, Math.ceil(total / 20) - 1)) * 20 : 0;
+    const count = formId === "watch" ? Math.min(20, total - start) : total;
     return <div className="tw"><table><thead><tr>{T.head.map((h, i) => <th key={i}>{h}</th>)}</tr></thead><tbody>
-      {Array.from({ length: tableRowCount(T, k, values) }, (_, r) => <tr key={r}>{T.cols.map((col, c) => {
+      {Array.from({ length: count }, (_, index) => { const r = start + index; return <tr key={r}>{T.cols.map((col, c) => {
         const fx = T.fx?.[r]?.[c]; const key = `${k}t${r}_${c}`;
         if (fx?.s) return <td key={c} className="st">{fx.s}</td>;
         if (col === "n") return <td key={c} className="num">{r + 1}</td>;
         if (col === "chk5") return <td key={c}><span className="c5">{[1, 2, 3, 4, 5].map((n) => <label key={n}><input type="checkbox" checked={values[`${key}_${n}`] === true} onChange={(e) => setFlag(`${key}_${n}`, e.target.checked)} /><i>{n}</i></label>)}</span></td>;
         if (col === "tot") return <td key={c} className="tot">{countRowChecks(values, k, r, T.cols.length) || ""}</td>;
         return <td key={c}><Field k={key} label="" hint={T.head[c] ?? ""} src={fx?.src ?? ""} bare list={T.list === c} degKey={degCol >= 0 ? `${k}t${r}_${degCol}` : undefined} /></td>;
-      })}</tr>)}
+      })}</tr>; })}
     </tbody></table></div>;
   }
 
@@ -237,7 +242,7 @@ export function BehaviorFormsView({ userId, schoolId, roles }: { userId?: string
       return <div key={k} className="contents">
         {x.h && <h3>{x.h}</h3>}
         {x.p && <p className="para">{x.p}</p>}
-        {x.f && <div className="row">{x.f.map((f, j) => { const di = x.f!.findIndex((g) => g[0].includes("درج")); return <Field key={j} k={`${k}.${j}`} label={f[0]} src={f[1]} flags={f[2] ?? ""} degKey={di >= 0 ? `${k}.${di}` : undefined} />; })}</div>}
+        {x.f && <div className="row">{x.f.map((f, j) => { const di = x.f?.findIndex((g) => g[0].includes("درج")) ?? -1; return <Field key={j} k={`${k}.${j}`} label={f[0]} src={f[1]} flags={f[2] ?? ""} degKey={di >= 0 ? `${k}.${di}` : undefined} />; })}</div>}
         {x.cols && <div className="cols">{x.cols.map((c, j) => <div key={j} className="col">{c.h && <h4>{c.h}</h4>}<div className="row one">{c.f.map((f, m) => <Field key={m} k={`${k}c${j}.${m}`} label={f[0]} src={f[1]} flags={f[2] ?? ""} />)}</div></div>)}</div>}
         {x.sec && x.b && <div className="sec"><div className="sl">{x.sec}</div><div className="sb"><Blocks blocks={x.b} prefix={`${k}s`} /></div></div>}
         {x.lines && <ol className="ln">{Array.from({ length: x.lines }, (_, n) => <li key={n}><Field k={`${k}l${n}`} label="" hint={formId === "notice" ? "الإجراء" : ""} src="" bare /></li>)}</ol>}
@@ -255,12 +260,13 @@ export function BehaviorFormsView({ userId, schoolId, roles }: { userId?: string
 
   const save = useMutation({
     mutationFn: async () => {
-      if (!schoolId || !userId) throw new Error("تعذر تحديد المدرسة أو المستخدم");
+      if (!schoolId || !userId || !form) throw new Error("تعذر تحديد المدرسة أو المستخدم");
       const teacherName = formId === "watch" && typeof values["b0.0"] === "string" ? values["b0.0"] : "";
       const summary = student.name ? `${form.t} — ${student.name}` : teacherName ? `${form.t} — المعلم ${teacherName}` : form.t;
-      const id = await saveBehaviorFormEntry({ id: entryId, schoolId, studentId: studentId || null, formId, entryDate, summary, fieldValues: values, createdBy: userId });
-      const check = await getBehaviorFormEntries(studentId || null);
-      if (!check.some((x) => x.id === id && Object.keys(values).length === Object.keys(x.fieldValues).length && Object.entries(values).every(([key, v]) => x.fieldValues[key] === v))) throw new Error("لم يتم التحقق من الحفظ، أعد المحاولة");
+      const snapshot = snapshotBehaviorFormValues(form, values, auto);
+      const id = await saveBehaviorFormEntry({ id: entryId, schoolId, studentId: studentId || null, formId, entryDate, summary, fieldValues: snapshot, createdBy: userId });
+      setEntryId(id);
+      await verifyBehaviorFormEntry(id, snapshot);
       return id;
     },
     onSuccess: (id) => { setEntryId(id); toast.success("تم حفظ النموذج"); qc.invalidateQueries({ queryKey: ["behavior-form-entries"] }); },
@@ -280,10 +286,10 @@ export function BehaviorFormsView({ userId, schoolId, roles }: { userId?: string
     onError: (e) => toast.error(e instanceof Error ? e.message : "تعذر الحفظ"),
   });
 
-  const renderOpts = () => ({ form, school: { ...school, year: head.data?.academicYear ?? "" }, student, values, todayHijri: hijri.formatted, qrDataUrl: qr });
+  const renderOpts = () => { if (!form) throw new Error("النموذج غير موجود"); return { form, school: { ...school, year: head.data?.academicYear ?? "" }, student, values, todayHijri: hijri.formatted, qrDataUrl: qr }; };
   async function run(fn: typeof printBehaviorForm) { setBusy(true); try { await fn(renderOpts()); } catch (e) { toast.error(e instanceof Error ? e.message : "تعذر التجهيز"); } finally { setBusy(false); } }
 
-  if (head.isLoading || dir.isLoading) return <Loading />;
+  if (head.isLoading || dir.isLoading || !form) return <Loading />;
   const formEntries = (entries.data ?? []).filter((e) => e.formId === formId);
   const short = stripSchoolPrefix(school.school);
 
@@ -328,7 +334,7 @@ export function BehaviorFormsView({ userId, schoolId, roles }: { userId?: string
 
       {studentId && (violations.data?.length ?? 0) > 0 && !["commit", "agree", "invite", "committee"].includes(formId) && <div className="rounded-xl border bg-card p-3">
         <p className="mb-2 flex items-center gap-2 text-sm font-bold"><Wand2 className="size-4" /> تعبئة من مخالفة مسجلة</p>
-        <div className="flex flex-wrap gap-2">{violations.data!.slice(0, 8).map((v) => <Button key={v.id} size="sm" variant="secondary" onClick={() => { setValues((p) => ({ ...p, ...applyViolationToForm(formId, v, student.name) })); toast.success("تمت التعبئة"); }}>
+        <div className="flex flex-wrap gap-2">{(violations.data ?? []).slice(0, 8).map((v) => <Button key={v.id} size="sm" variant="secondary" onClick={() => { setValues((p) => ({ ...p, ...applyViolationToForm(formId, v, student.name) })); toast.success("تمت التعبئة"); }}>
           {v.category}{v.degree ? ` · الدرجة ${formatViolationDegree(v.degree)}` : ""} · {v.occurredAt.slice(0, 10)}
         </Button>)}</div>
       </div>}
@@ -344,6 +350,11 @@ export function BehaviorFormsView({ userId, schoolId, roles }: { userId?: string
         <Button size="sm" variant="outline" disabled={busy} onClick={() => run(downloadBehaviorFormPdf)}><FileDown className="size-4" /> PDF</Button>
       </div>
 
+      {formId === "watch" && tableRowCount({ rows: 10 }, "b1", values) > 20 && <div className="flex flex-wrap items-center justify-center gap-3">
+        <Button size="sm" variant="outline" disabled={watchPage === 0} onClick={() => setWatchPage((p) => Math.max(0, p - 1))}>السابق</Button>
+        <span className="text-sm">صفحة {watchPage + 1} من {Math.ceil(tableRowCount({ rows: 10 }, "b1", values) / 20)} · {tableRowCount({ rows: 10 }, "b1", values)} سجل</span>
+        <Button size="sm" variant="outline" disabled={(watchPage + 1) * 20 >= tableRowCount({ rows: 10 }, "b1", values)} onClick={() => setWatchPage((p) => p + 1)}>التالي</Button>
+      </div>}
       <article className="bf" dir="rtl">
         <header className="hd"><div className="hd-in"><div className="hd-txt"><b>{school.edara || "وزارة التعليم"}</b></div><div className="hd-sep" /><img src={school.logo} alt="شعار وزارة التعليم" /></div></header>
         {short && <div className="pill">مدرسة: {short}</div>}
@@ -368,13 +379,14 @@ export function BehaviorFormsView({ userId, schoolId, roles }: { userId?: string
       </div>}
       {canFill && <div className="rounded-xl border bg-card p-3">
         <p className="mb-2 font-bold">سجل النماذج المحفوظة ({(register.data ?? []).length})</p>
-        <div className="mb-3 grid gap-2 sm:grid-cols-2">
+        <div className="mb-3 grid gap-2 sm:grid-cols-3">
           <select className="h-10 rounded-md border bg-background px-2" value={regForm} onChange={(e) => setRegForm(e.target.value)} aria-label="نوع النموذج"><option value="all">كل النماذج</option>{BEHAVIOR_FORMS.map((f) => <option key={f.id} value={f.id}>{f.t}</option>)}</select>
           <Input value={regSearch} onChange={(e) => setRegSearch(e.target.value)} placeholder="بحث باسم الطالب أو المعلم أو المدخل" />
+          <select className="h-10 rounded-md border bg-background px-2" aria-label="معلم السجل المحفوظ" value={regTeacher} onChange={(e) => setRegTeacher(e.target.value)}><option value="all">كل المعلمين</option>{(lookups.data?.teacherPeople ?? []).map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}</select>
         </div>
         {(() => {
           const q = regSearch.trim();
-          const items = (register.data ?? []).filter((e) => (regForm === "all" || e.formId === regForm) && (!q || `${e.summary ?? ""} ${e.createdByName}`.includes(q)));
+          const items = (register.data ?? []).filter((e) => (regForm === "all" || e.formId === regForm) && (regTeacher === "all" || e.fieldValues["__teacherId"] === regTeacher || e.createdBy === regTeacher) && (!q || `${e.summary ?? ""} ${e.createdByName} ${Object.values(e.fieldValues).join(" ")}`.includes(q)));
           if (register.isLoading) return <Loading />;
           if (!items.length) return <p className="text-sm text-muted-foreground">لا توجد نسخ محفوظة مطابقة.</p>;
           return <ul className="max-h-96 space-y-2 overflow-y-auto">{items.map((e) => <li key={e.id} className={`flex flex-wrap items-center justify-between gap-2 rounded-lg border p-2 text-sm ${e.id === entryId ? "border-primary" : ""}`}>

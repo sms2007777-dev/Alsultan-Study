@@ -1,4 +1,5 @@
 import { supabase } from "@/integrations/supabase/client";
+import { fetchAllRows } from "@/lib/fetch-all";
 import {
   formatHijriDateFromIso,
   type BehaviorFormId,
@@ -118,7 +119,8 @@ export async function getStudentViolationsForForms(studentId: string): Promise<F
 
 /** Every non-cancelled violation one teacher recorded in a date range — the teacher's violation register. */
 export async function getTeacherViolationsForForms(teacherId: string, from: string, to: string): Promise<TeacherViolationRow[]> {
-  const { data, error } = await supabase
+  if (!from || !to || from > to) throw new Error("حدد فترة صحيحة للرصد");
+  const { data, error } = await fetchAllRows((start, end) => supabase
     .from("behavior_violations")
     .select("category,violation_degree,occurred_at,period_number,occurrence,status,students(full_name,classes(name,grades(name)))")
     .eq("reported_by", teacherId)
@@ -126,7 +128,8 @@ export async function getTeacherViolationsForForms(teacherId: string, from: stri
     .gte("occurred_at", `${from}T00:00:00+03:00`)
     .lte("occurred_at", `${to}T23:59:59+03:00`)
     .order("occurred_at", { ascending: true })
-    .limit(1000);
+    .order("id", { ascending: true })
+    .range(start, end));
   if (error) throw error;
   return (data ?? []).map((r) => {
     const st = r.students as unknown as { full_name?: string; classes?: { name?: string; grades?: { name?: string } | null } | null } | null;
@@ -136,14 +139,17 @@ export async function getTeacherViolationsForForms(teacherId: string, from: stri
 }
 
 export async function getBehaviorFormEntries(studentId?: string | null): Promise<SavedBehaviorFormEntry[]> {
-  let query = supabase
+  const { data, error } = await fetchAllRows((start, end) => {
+    let query = supabase
     .from("behavior_form_entries")
     .select("id,school_id,student_id,form_id,entry_date,summary,field_values,created_by,created_at,updated_at,profiles:created_by(full_name)")
     .order("entry_date", { ascending: false })
     .order("created_at", { ascending: false })
-    .limit(500);
+    .order("id", { ascending: false })
+    .range(start, end);
   if (studentId) query = query.eq("student_id", studentId);
-  const { data, error } = await query;
+    return query;
+  });
   if (error) throw error;
   return (data ?? []).map((row) => {
     const creator = row.profiles as unknown as { full_name?: string } | null;
@@ -186,7 +192,9 @@ export async function saveBehaviorFormEntry(input: {
         summary: input.summary,
         field_values: input.fieldValues,
       })
-      .eq("id", input.id);
+      .eq("id", input.id)
+      .select("id")
+      .single();
     if (error) throw error;
     return input.id;
   }
@@ -205,6 +213,17 @@ export async function saveBehaviorFormEntry(input: {
     .single();
   if (error) throw error;
   return data.id;
+}
+
+export async function verifyBehaviorFormEntry(id: string, expected: FormValues): Promise<void> {
+  const { data, error } = await supabase.from("behavior_form_entries").select("field_values").eq("id", id).single();
+  if (error) throw error;
+  const actual = data.field_values;
+  if (!actual || typeof actual !== "object" || Array.isArray(actual) ||
+      Object.keys(actual).length !== Object.keys(expected).length ||
+      !Object.entries(expected).every(([key, value]) => actual[key] === value)) {
+    throw new Error("تعذر التحقق من النسخة المحفوظة؛ أعد حفظ التعديل");
+  }
 }
 
 export async function deleteBehaviorFormEntry(id: string): Promise<void> {
