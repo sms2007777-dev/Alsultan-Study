@@ -1,6 +1,7 @@
 import { notifySuccess } from "@/lib/action-feedback";
 import { DeletedStudentsDialog } from "@/components/deleted-students-dialog";
 import { studentDeletionError } from "@/lib/student-deletion";
+import { sectionCodeOf } from "@/lib/class-section-code";
 import { useMemo, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
@@ -50,11 +51,6 @@ const importInstructions = [
 function gradeCodeOf(gradeName: string) {
   const entry = Object.entries(gradeCodeMap).find(([, level]) => gradeName.includes(["", "الأول", "الثاني", "الثالث", "الرابع", "الخامس", "السادس"][level] ?? "@"));
   return entry?.[0] ?? "";
-}
-function sectionCodeOf(className: string) {
-  const letter = className.split("/").pop()?.trim() ?? "";
-  const index = sectionLetters.indexOf(letter);
-  return index < 0 ? "" : String(index + 1);
 }
 
 
@@ -132,7 +128,7 @@ export function StudentsView() {
   }
   /** معرّف الفصل المطابق لسطر المعاينة (إن وُجد ضمن الفصول الحالية) */
   function rowClassId(row: ImportRow) {
-    return classList.find((c) => c.grade_id === row.gradeId && c.name.split("/").pop()?.trim() === row.letter)?.id ?? "";
+    return classList.find((c) => c.grade_id === row.gradeId && sectionLetter(sectionCodeOf(c.name)) === row.letter)?.id ?? "";
   }
 
 
