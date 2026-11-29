@@ -27,7 +27,32 @@ describe("student watch form cases", () => {
   });
 });
 
-import { slotForClock } from "./behavior-forms";
+import { slotForClock, SUMMER_SLOTS } from "./behavior-forms";
+describe("summer timetable", () => {
+  it.each([
+    ["06:45", "07:00", "الطابور"],
+    ["07:00", "07:45", "الحصة الأولى"],
+    ["07:45", "08:30", "الحصة الثانية"],
+    ["08:30", "09:15", "الحصة الثالثة"],
+    ["09:15", "09:35", "الفسحة"],
+    ["09:35", "10:20", "الحصة الرابعة"],
+    ["10:20", "11:05", "الحصة الخامسة"],
+    ["11:05", "11:50", "الحصة السادسة"],
+    ["11:50", "12:35", "الحصة السابعة"],
+  ])("uses official interval %s–%s", (from, to, label) => {
+    const minutes = (clock: string) => {
+      const [h = 0, m = 0] = clock.split(":").map(Number);
+      return h * 60 + m;
+    };
+    expect(SUMMER_SLOTS.find((slot) => slot.label === label)).toEqual({ label, from: minutes(from), to: minutes(to) });
+    expect(slotForClock(from, SUMMER_SLOTS)).toBe(label);
+    expect(slotForClock(to, SUMMER_SLOTS)).not.toBe(label);
+  });
+  it("does not infer a period outside summer hours", () => {
+    expect(slotForClock("06:44", SUMMER_SLOTS)).toBe("");
+    expect(slotForClock("12:35", SUMMER_SLOTS)).toBe("");
+  });
+});
 describe("winter timetable", () => {
   it("maps clock times to official winter slots", () => {
     expect(slotForClock("07:20")).toBe("الحصة الأولى");

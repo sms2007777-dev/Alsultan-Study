@@ -670,7 +670,26 @@ export const WINTER_SLOTS: { label: string; from: number; to: number }[] = [
   ["الطابور", "7:00", "7:15"], ["الحصة الأولى", "7:15", "8:00"], ["الحصة الثانية", "8:00", "8:45"], ["الحصة الثالثة", "8:45", "9:30"],
   ["الفسحة", "9:30", "9:50"], ["الحصة الرابعة", "9:50", "10:35"], ["الحصة الخامسة", "10:35", "11:20"], ["الحصة السادسة", "11:20", "12:05"],
   ["الصلاة", "12:05", "12:15"], ["الحصة السابعة", "12:15", "12:55"],
-].map(([label, a, b]) => { const m = (t: string) => { const [h, mm] = t.split(":").map(Number); return h! * 60 + mm!; }; return { label: label!, from: m(a!), to: m(b!) }; });
+].map(([label = "", a = "", b = ""]) => {
+  const minutes = (time: string) => {
+    const [hour = 0, minute = 0] = time.split(":").map(Number);
+    return hour * 60 + minute;
+  };
+  return { label, from: minutes(a), to: minutes(b) };
+});
+
+/** Official summer timetable; season selection awaits the confirmed transition date. */
+export const SUMMER_SLOTS: { label: string; from: number; to: number }[] = [
+  { label: "الطابور", from: 405, to: 420 },
+  { label: "الحصة الأولى", from: 420, to: 465 },
+  { label: "الحصة الثانية", from: 465, to: 510 },
+  { label: "الحصة الثالثة", from: 510, to: 555 },
+  { label: "الفسحة", from: 555, to: 575 },
+  { label: "الحصة الرابعة", from: 575, to: 620 },
+  { label: "الحصة الخامسة", from: 620, to: 665 },
+  { label: "الحصة السادسة", from: 665, to: 710 },
+  { label: "الحصة السابعة", from: 710, to: 755 },
+];
 
 /** Maps an HH:mm clock time to its official slot, or "" outside school hours. */
 export function slotForClock(clock: string, slots = WINTER_SLOTS): string {
