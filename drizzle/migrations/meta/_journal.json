@@ -190,6 +190,13 @@
       "when": 1795982692832,
       "tag": "0026_enforce_school_holidays_across_records",
       "breakpoints": true
+    },
+    {
+      "idx": 27,
+      "version": "7",
+      "when": 1795985153935,
+      "tag": "0027_security_hardening_selected",
+      "breakpoints": true
     }
   ]
 }

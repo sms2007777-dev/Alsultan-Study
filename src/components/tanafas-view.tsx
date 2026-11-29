@@ -388,7 +388,7 @@ function RecordTab({ data, computed, userId }: { data: TanafasData; computed: Ta
           </Button>)}
         </div>
         <div className="flex flex-wrap items-end gap-2 rounded-lg border bg-card p-3">
-          <div className="min-w-32"><Label>نقاط يدوية</Label><Input type="number" min={1} value={manualPoints} onChange={(e) => setManualPoints(Number(e.target.value) || 0)} /></div>
+          <div className="min-w-32"><Label>نقاط يدوية</Label><Input type="number" min={1} max={10} value={manualPoints} onChange={(e) => setManualPoints(Math.min(10, Math.max(1, Number(e.target.value) || 1)))} /></div>
           <Button size="sm" disabled={saving || !targets.length} onClick={() => submit(targets, manualPoints)}><Sparkles className="size-4" /> منح {manualPoints} نقطة{selected.size ? ` (${selected.size})` : " للجميع"}</Button>
           <p className="w-full text-xs text-muted-foreground">{activeIndicator ? `النقاط تُمنح على المؤشر المحدد وحده (افتراضيًا ${activeIndicator.points || 5} نقاط).` : "النقاط تُمنح على جميع مؤشرات الناتج — اختر مؤشرًا لرصده وحده."}</p>
         </div>

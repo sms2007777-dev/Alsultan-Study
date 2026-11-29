@@ -739,7 +739,7 @@ function QuickTab({ classes, students, grades, userId, onSaved, attendance, late
       {((kind === "absence" && absenceType === "period") || (kind === "late" && lateType === "class")) &&
         <div><Label>الحصة</Label><Select value={String(period)} onValueChange={(v) => setPeriod(Number(v))}><SelectTrigger className="mt-2"><SelectValue /></SelectTrigger><SelectContent>{periods.map((p) => <SelectItem key={p} value={String(p)}>{periodLabels[p]}</SelectItem>)}</SelectContent></Select></div>}
       {kind === "late" && <div><Label>مدة التأخر (دقيقة)</Label><LateMinutesPicker value={minutes} onChange={setMinutes} /></div>}
-      <div><Label>درجة الحسم</Label><Input className="mt-2" type="number" min={0} max={100} value={deduction} onChange={(e) => setDeduction(Number(e.target.value))} /></div>
+      <div><Label>درجة الحسم</Label><Input className="mt-2" type="number" min={0} max={10} value={deduction} onChange={(e) => setDeduction(Number(e.target.value))} /></div>
       <div className="sm:col-span-2 lg:col-span-4"><Label>ملاحظات (تُطبق على جميع المحددين)</Label><Textarea className="mt-2" value={notes} onChange={(e) => setNotes(e.target.value)} /></div>
     </div>
 
@@ -981,7 +981,7 @@ function RecordDialog({ kind, form, setForm, onClose, grades, classes, students,
     if (kind === "late" && (totalMinutes <= 0 || totalMinutes > 600 || form.minutes > 59 || form.minutes < 0 || form.hours < 0)) {
       toast.error("أدخل مدة تأخر صحيحة (الدقائق من 0 إلى 59)"); return;
     }
-    if (form.deduction < 0) { toast.error("درجة الحسم يجب ألا تكون سالبة"); return; }
+    if (form.deduction < 0 || form.deduction > 10) { toast.error("درجة الحسم يجب أن تكون بين 0 و10"); return; }
     if (form.id) {
       
       if (!(await confirmAction({ destructive: true, title: "هل أنت متأكد من تعديل هذا السجل؟ سيتم تحديث البيانات والإحصائيات المرتبطة به." }))) return;
