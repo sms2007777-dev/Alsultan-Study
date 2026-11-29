@@ -4002,6 +4002,10 @@ export type Database = {
         Returns: undefined
       }
       student_badge_points: { Args: { _student_id: string }; Returns: number }
+      user_in_student_school: {
+        Args: { _student: string; _user: string }
+        Returns: boolean
+      }
     }
     Enums: {
       app_role:
