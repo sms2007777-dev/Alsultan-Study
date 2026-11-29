@@ -50,6 +50,7 @@ export function MonthlyAbsenceRegisterTab({ classes, terms, weeks, holidays, cal
   const [gradeId, setGradeId] = useState("");
   const [classId, setClassId] = useState("");
   const [calendarOnly, setCalendarOnly] = useState(true);
+  const [fitOnePage, setFitOnePage] = useState(true);
   const [previewOpen, setPreviewOpen] = useState(false);
   const [busy, setBusy] = useState<"print" | "pdf" | "excel" | null>(null);
 
@@ -127,14 +128,14 @@ export function MonthlyAbsenceRegisterTab({ classes, terms, weeks, holidays, cal
     principalName: principalQuery.data ?? "",
   };
   const title = monthlyRegisterTitle(meta.gradeName, meta.monthLabel || "—");
-  const previewHtml = useMemo(() => (previewOpen && report ? buildMonthlyRegisterHtml(report, meta) : ""), [previewOpen, report, meta.schoolName, meta.gradeName, meta.className, meta.monthLabel, meta.yearLabel, meta.termLabel, meta.principalName]);
+  const previewHtml = useMemo(() => (previewOpen && report ? buildMonthlyRegisterHtml(report, meta, { fitOnePage }) : ""), [previewOpen, report, fitOnePage, meta.schoolName, meta.gradeName, meta.className, meta.monthLabel, meta.yearLabel, meta.termLabel, meta.principalName]);
 
   async function runExport(kind: "print" | "pdf" | "excel") {
     if (!report) return;
     setBusy(kind);
     try {
-      if (kind === "print") await printMonthlyRegister(report, meta);
-      else if (kind === "pdf") await downloadMonthlyRegisterPdf(report, meta);
+      if (kind === "print") await printMonthlyRegister(report, meta, { fitOnePage });
+      else if (kind === "pdf") await downloadMonthlyRegisterPdf(report, meta, { fitOnePage });
       else await downloadMonthlyRegisterExcel(report, meta);
     } catch {
       notifyError("تعذر إصدار سجل الغياب الشهري؛ حاول مرة أخرى");
@@ -190,10 +191,16 @@ export function MonthlyAbsenceRegisterTab({ classes, terms, weeks, holidays, cal
     </div>
 
     <div className="flex flex-wrap items-center justify-between gap-3">
-      <label className="flex items-center gap-2 text-sm">
-        <Checkbox checked={calendarOnly} onCheckedChange={v => setCalendarOnly(Boolean(v))} />
-        <span>عرض أيام التقويم الدراسي المعتمد فقط</span>
-      </label>
+      <div className="flex flex-wrap items-center gap-4">
+        <label className="flex items-center gap-2 text-sm">
+          <Checkbox checked={calendarOnly} onCheckedChange={v => setCalendarOnly(Boolean(v))} />
+          <span>عرض أيام التقويم الدراسي المعتمد فقط</span>
+        </label>
+        <label className="flex items-center gap-2 text-sm">
+          <Checkbox checked={fitOnePage} onCheckedChange={v => setFitOnePage(Boolean(v))} />
+          <span>طباعة الكشف في صفحة واحدة (A4 أفقي)</span>
+        </label>
+      </div>
       <div className="flex flex-wrap gap-2">
         <Button disabled={!canExport || busy !== null} variant="outline" onClick={() => setPreviewOpen(true)}><Eye /> معاينة الطباعة</Button>
         <Button disabled={!canExport || busy !== null} variant="outline" onClick={() => runExport("print")}><Printer /> طباعة الكشف</Button>

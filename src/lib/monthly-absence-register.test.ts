@@ -92,7 +92,12 @@ describe("monthly absence register", () => {
     };
     expect(monthlyRegisterTitle(meta.gradeName, meta.monthLabel)).toContain("سجل غياب طلاب الصف الثالث الابتدائي – شهر ربيع الأول");
 
-    const html = buildMonthlyRegisterHtml(report, meta);
+    const onePageHtml = buildMonthlyRegisterHtml(report, meta, { fitOnePage: true });
+    expect((onePageHtml.match(/class="sheet/g) ?? []).length).toBe(1);
+    expect(onePageHtml).toContain("صفحة 1 من 1");
+    expect(onePageHtml).toContain("طالب اختبار رقم 35 العتيبي");
+
+    const html = buildMonthlyRegisterHtml(report, meta, { fitOnePage: false });
     expect((html.match(/class="sheet"/g) ?? []).length).toBe(pages.length);
     expect(html).toContain("صفحة 1 من " + pages.length);
     expect(html).toContain(`صفحة ${pages.length} من ${pages.length}`);
