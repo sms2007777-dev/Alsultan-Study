@@ -68,6 +68,12 @@
 }
 
 :root {
+  --report-paper: oklch(1 0 0);
+  --report-ink: oklch(0.205 0.032 252);
+  --report-line: oklch(0.62 0.018 234);
+  --report-accent: oklch(0.43 0.08 197);
+  --report-wash: oklch(0.95 0.025 211);
+  --report-absence: oklch(0.94 0.04 77);
   --app-font-family: "Manrope", "Cairo", ui-sans-serif, system-ui, sans-serif;
   --app-font-scale: 1;
   font-size: calc(16px * var(--app-font-scale));
