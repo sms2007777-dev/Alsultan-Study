@@ -58,6 +58,101 @@ export function nonSchoolDayLabel(holidayMap: Map<string, string>, date: string)
   return holidayMap.get(date.slice(0, 10)) ?? weekendLabel(date);
 }
 
+/** رسالة المنع الواضحة عند محاولة الرصد في يوم إجازة أو عطلة أسبوعية. */
+export function holidayBlockMessage(holidayMap: Map<string, string>, date: string): string | null {
+  const reason = nonSchoolDayLabel(holidayMap, date);
+  return reason ? `لا يمكن الرصد في هذا التاريخ — السبب: ${reason}` : null;
+}
+
+/** الإجازات الواقعة داخل أسبوع دراسي (بالربط المباشر أو بالتاريخ). */
+export function holidaysInWeek(
+  holidays: SchoolHoliday[],
+  week: Pick<SchoolWeek, "id" | "starts_on" | "ends_on">,
+): SchoolHoliday[] {
+  return holidays.filter(
+    (h) => h.week_id === week.id || (h.holiday_date >= week.starts_on && h.holiday_date <= week.ends_on),
+  );
+}
+
+export type HolidayPeriod = {
+  key: string;
+  label: string;
+  startsOn: string;
+  endsOn: string;
+  daysCount: number;
+  ids: string[];
+  dates: string[];
+};
+
+/** تجميع أيام الإجازات المتتابعة لنفس المناسبة (مع تجاوز الجمعة والسبت) لعرضها بوضوح في التقويم. */
+export function groupSchoolHolidays(holidays: SchoolHoliday[]): HolidayPeriod[] {
+  const sorted = [...holidays].sort((a, b) => a.holiday_date.localeCompare(b.holiday_date));
+  const groups: HolidayPeriod[] = [];
+  const dayDiff = (a: string, b: string) =>
+    Math.round((new Date(`${b}T12:00:00Z`).getTime() - new Date(`${a}T12:00:00Z`).getTime()) / 86_400_000);
+
+  for (const h of sorted) {
+    const last = groups[groups.length - 1];
+    if (last && last.label === h.label) {
+      const diff = dayDiff(last.endsOn, h.holiday_date);
+      const prevDay = new Date(`${last.endsOn}T12:00:00Z`).getUTCDay();
+      const isConsecutiveWorkday = diff === 1 || (prevDay === 4 && diff === 3);
+      if (isConsecutiveWorkday) {
+        last.endsOn = h.holiday_date;
+        last.daysCount += 1;
+        last.ids.push(h.id);
+        last.dates.push(h.holiday_date);
+        continue;
+      }
+    }
+    groups.push({
+      key: `${h.holiday_date}:${h.label}`,
+      label: h.label,
+      startsOn: h.holiday_date,
+      endsOn: h.holiday_date,
+      daysCount: 1,
+      ids: [h.id],
+      dates: [h.holiday_date],
+    });
+  }
+  return groups;
+}
+
+export async function saveHolidayRange(input: {
+  schoolId: string;
+  startDate: string;
+  endDate: string;
+  label: string;
+  weeks: SchoolWeek[];
+}) {
+  const start = new Date(`${input.startDate}T12:00:00Z`);
+  const end = new Date(`${input.endDate}T12:00:00Z`);
+  if (Number.isNaN(start.getTime()) || Number.isNaN(end.getTime()) || end < start) {
+    throw new Error("تحقق من تاريخي بداية ونهاية الإجازة");
+  }
+  const rows: { school_id: string; week_id: string | null; holiday_date: string; label: string }[] = [];
+  const cursor = new Date(start);
+  while (cursor <= end) {
+    const day = cursor.getUTCDay();
+    if (day >= 0 && day <= 4) {
+      const iso = cursor.toISOString().slice(0, 10);
+      const week = input.weeks.find((w) => w.starts_on <= iso && w.ends_on >= iso) ?? null;
+      rows.push({ school_id: input.schoolId, week_id: week?.id ?? null, holiday_date: iso, label: input.label.trim() || "إجازة" });
+    }
+    cursor.setUTCDate(cursor.getUTCDate() + 1);
+  }
+  if (!rows.length) throw new Error("الفترة المختارة لا تحتوي على أيام دوام (الأحد–الخميس)");
+  const { error } = await supabase.from("school_holidays").upsert(rows, { onConflict: "school_id,holiday_date" });
+  if (error) throw error;
+  return rows.length;
+}
+
+export async function deleteHolidaysByIds(ids: string[]) {
+  if (!ids.length) return;
+  const { error } = await supabase.from("school_holidays").delete().in("id", ids);
+  if (error) throw error;
+}
+
 /** أسبوع بداية احتساب الانضباط المدرسي (يختاره المدير من الإعدادات). */
 export async function getDisciplineStartWeek(schoolId?: string): Promise<number | null> {
   let query = supabase.from("schools").select("discipline_start_week").limit(1);
@@ -151,7 +246,16 @@ export async function generateTermWeeks(input: { schoolId: string; term: SchoolT
   return rows.length;
 }
 
-export function currentCalendarPosition(terms: SchoolTerm[], weeks: SchoolWeek[], today = new Date().toISOString().slice(0, 10)) {
+export function riyadhTodayIso() {
+  return new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Riyadh", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date());
+}
+
+export function currentCalendarPosition(
+  terms: SchoolTerm[],
+  weeks: SchoolWeek[],
+  today = riyadhTodayIso(),
+  holidays: SchoolHoliday[] = [],
+) {
   const term = terms.find((t) => t.starts_on <= today && t.ends_on >= today) ?? null;
   // الأسبوع الحالي، وإن كان اليوم في إجازة نهاية الأسبوع (جمعة/سبت) يُعرض الأسبوع القادم
   const week =
@@ -159,5 +263,6 @@ export function currentCalendarPosition(terms: SchoolTerm[], weeks: SchoolWeek[]
     weeks.find((w) => w.starts_on > today) ??
     weeks[weeks.length - 1] ??
     null;
-  return { term, week };
+  const holiday = holidays.find((h) => h.holiday_date === today) ?? null;
+  return { term, week, holiday };
 }

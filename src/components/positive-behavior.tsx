@@ -23,6 +23,8 @@ import {
   updatePositiveRecord,
 } from "@/lib/people-data";
 import { confirmAction } from "@/components/ui/confirm-dialog";
+import { useHolidayMap } from "@/components/school-calendar";
+import { holidayBlockMessage } from "@/lib/school-calendar";
 
 const periods = [1, 2, 3, 4, 5, 6, 7];
 const today = () => new Date().toISOString().slice(0, 10);
@@ -136,8 +138,13 @@ export function PositiveModule({ userId, canManage = false, roles = [] }: { user
     setQuickOpen(true);
   }
 
+  const holidayMap = useHolidayMap();
+  const formHolidayBlock = holidayBlockMessage(holidayMap, form.occurredOn);
+  const quickHolidayBlock = holidayBlockMessage(holidayMap, quick.occurredOn);
+
   async function saveQuick() {
     if (!userId) return;
+    if (quickHolidayBlock) { toast.error(quickHolidayBlock); return; }
     if (!quick.studentIds.length) { toast.error("اختر طالبًا واحدًا على الأقل"); return; }
     if (!quick.category.trim()) { toast.error("اختر نوع السلوك الإيجابي"); return; }
     if (quick.points < 1 || quick.points > 5) { toast.error("أعلى نقطة في السلوك الإيجابي هي 5 نقاط"); return; }
@@ -174,6 +181,7 @@ export function PositiveModule({ userId, canManage = false, roles = [] }: { user
 
   async function save() {
     if (!userId) return;
+    if (formHolidayBlock) { toast.error(formHolidayBlock); return; }
     if (!editId && !form.studentId) { toast.error("اختر الطالب"); return; }
     if (!form.category.trim()) { toast.error("اختر نوع السلوك الإيجابي"); return; }
     if (form.points < 1 || form.points > 5) { toast.error("أعلى نقطة في السلوك الإيجابي هي 5 نقاط"); return; }
@@ -371,7 +379,7 @@ export function PositiveModule({ userId, canManage = false, roles = [] }: { user
             </div>
           </>}
           <div className="grid gap-3 sm:grid-cols-2">
-            <div><Label>التاريخ</Label><Input className="mt-2" type="date" value={form.occurredOn} onChange={(e) => setForm({ ...form, occurredOn: e.target.value })} /></div>
+            <div><Label>التاريخ</Label><Input className="mt-2" type="date" value={form.occurredOn} onChange={(e) => setForm({ ...form, occurredOn: e.target.value })} />{formHolidayBlock && <p className="mt-1 rounded-md border border-destructive/40 bg-destructive/10 px-2 py-1 text-xs font-semibold text-destructive">{formHolidayBlock}</p>}</div>
             <div><Label>الحصة (اختياري)</Label>
               <Select value={form.periodNumber || "none"} onValueChange={(v) => setForm({ ...form, periodNumber: v === "none" ? "" : v })}>
                 <SelectTrigger className="mt-2"><SelectValue placeholder="بدون حصة" /></SelectTrigger>
@@ -404,7 +412,7 @@ export function PositiveModule({ userId, canManage = false, roles = [] }: { user
             <Input className="mt-2" type="file" accept="image/*,.pdf" onChange={(e) => { const file = e.target.files?.[0]; if (file) void upload(file); }} />
             {form.attachmentPath && <p className="mt-1 text-xs text-muted-foreground">تم إرفاق ملف</p>}
           </div>
-          <Button className="w-full" disabled={saving} onClick={save}>{saving ? "جارٍ الحفظ…" : "حفظ"}</Button>
+          <Button className="w-full" disabled={saving || Boolean(formHolidayBlock)} onClick={save}>{saving ? "جارٍ الحفظ…" : "حفظ"}</Button>
         </div>
       </DialogContent>
     </Dialog>
@@ -451,7 +459,7 @@ export function PositiveModule({ userId, canManage = false, roles = [] }: { user
                 </div>}
           </div>
           <div className="grid gap-3 sm:grid-cols-2">
-            <div><Label>التاريخ</Label><Input className="mt-2" type="date" value={quick.occurredOn} onChange={(e) => setQuick({ ...quick, occurredOn: e.target.value })} /></div>
+            <div><Label>التاريخ</Label><Input className="mt-2" type="date" value={quick.occurredOn} onChange={(e) => setQuick({ ...quick, occurredOn: e.target.value })} />{quickHolidayBlock && <p className="mt-1 rounded-md border border-destructive/40 bg-destructive/10 px-2 py-1 text-xs font-semibold text-destructive">{quickHolidayBlock}</p>}</div>
             <div><Label>الحصة (اختياري)</Label>
               <Select value={quick.periodNumber || "none"} onValueChange={(v) => setQuick({ ...quick, periodNumber: v === "none" ? "" : v })}>
                 <SelectTrigger className="mt-2"><SelectValue placeholder="بدون حصة" /></SelectTrigger>
@@ -467,7 +475,7 @@ export function PositiveModule({ userId, canManage = false, roles = [] }: { user
           </div>
           <div><Label>النقاط لكل طالب (الحد الأقصى 5)</Label><Input className="mt-2" type="number" min={1} max={5} value={quick.points} onChange={(e) => setQuick({ ...quick, points: Math.min(5, Math.max(1, Number(e.target.value) || 1)) })} /></div>
           <div><Label>وصف الموقف (يُطبّق على جميع الطلاب المحددين)</Label><Textarea className="mt-2" value={quick.description} onChange={(e) => setQuick({ ...quick, description: e.target.value })} /></div>
-          <Button className="w-full" disabled={quickSaving} onClick={saveQuick}>
+          <Button className="w-full" disabled={quickSaving || Boolean(quickHolidayBlock)} onClick={saveQuick}>
             {quickSaving ? "جارٍ الحفظ…" : `منح ${quick.points} نقاط لـ ${quick.studentIds.length} طالب`}
           </Button>
         </div>

@@ -1,6 +1,6 @@
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { CalendarDays, CalendarRange, Pencil, Plus, Sparkles, Trash2 } from "lucide-react";
+import { CalendarDays, CalendarOff, CalendarRange, Pencil, Plus, Sparkles, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -12,8 +12,8 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { DataTable, Empty, Loading, formatDate } from "@/components/shared-ui";
 import { notifySuccess } from "@/lib/action-feedback";
 import {
-  currentCalendarPosition, deleteTerm, deleteWeek, generateTermWeeks, getDisciplineStartWeek, getSchoolCalendar,
-   saveDisciplineStartWeek, saveTerm, saveWeek, saveWeekHolidays,
+  currentCalendarPosition, deleteHolidaysByIds, deleteTerm, deleteWeek, generateTermWeeks, getDisciplineStartWeek, getSchoolCalendar,
+  groupSchoolHolidays, holidaysInWeek, saveDisciplineStartWeek, saveHolidayRange, saveTerm, saveWeek, saveWeekHolidays,
   type SchoolTerm, type SchoolWeek,
 } from "@/lib/school-calendar";
 
@@ -21,16 +21,30 @@ export function useSchoolCalendar() {
   return useQuery({ queryKey: ["school-calendar"], queryFn: getSchoolCalendar, staleTime: 60_000 });
 }
 
+export function useHolidayMap() {
+  const calendar = useSchoolCalendar();
+  return useMemo(
+    () => new Map((calendar.data?.holidays ?? []).map((holiday) => [holiday.holiday_date, holiday.label])),
+    [calendar.data?.holidays],
+  );
+}
+
 /** شارة تظهر أعلى الإحصائيات والجداول: الفترة الحالية والأسبوع الحالي. */
 export function CalendarNowBadge() {
   const calendar = useSchoolCalendar();
-  const { term, week } = currentCalendarPosition(calendar.data?.terms ?? [], calendar.data?.weeks ?? []);
-  if (!term && !week) return null;
+  const { term, week, holiday } = currentCalendarPosition(
+    calendar.data?.terms ?? [],
+    calendar.data?.weeks ?? [],
+    undefined,
+    calendar.data?.holidays ?? [],
+  );
+  if (!term && !week && !holiday) return null;
   return (
     <div className="flex flex-wrap items-center gap-2 rounded-xl border bg-card px-4 py-2.5 text-sm shadow-sm">
       <CalendarDays className="size-4 text-primary" />
       {term && <Badge variant="secondary">{term.name}</Badge>}
       {week && <Badge>{week.label}</Badge>}
+      {holiday && <Badge variant="destructive">إجازة اليوم: {holiday.label}</Badge>}
       {week && <span className="text-xs text-muted-foreground">{formatDate(week.starts_on)} — {formatDate(week.ends_on)}</span>}
       {!week && term && <span className="text-xs text-muted-foreground">{formatDate(term.starts_on)} — {formatDate(term.ends_on)}</span>}
     </div>
@@ -54,6 +68,9 @@ export function SchoolCalendarManager({ schoolId, canManage }: { schoolId: strin
   const [weekStart, setWeekStart] = useState("");
   const [weekEnd, setWeekEnd] = useState("");
   const [weekTerm, setWeekTerm] = useState<string>("none");
+  const [holidayLabel, setHolidayLabel] = useState("");
+  const [holidayStart, setHolidayStart] = useState("");
+  const [holidayEnd, setHolidayEnd] = useState("");
   const [busy, setBusy] = useState(false);
   const [editingWeek, setEditingWeek] = useState<SchoolWeek | null>(null);
   const [editNumber, setEditNumber] = useState("");
@@ -63,6 +80,8 @@ export function SchoolCalendarManager({ schoolId, canManage }: { schoolId: strin
   const [editTerm, setEditTerm] = useState("none");
   const [editHolidays, setEditHolidays] = useState<Record<string, string>>({});
   const startWeek = useQuery({ queryKey: ["discipline-start-week", schoolId], queryFn: () => getDisciplineStartWeek(schoolId) });
+
+  const holidayPeriods = useMemo(() => groupSchoolHolidays(holidays), [holidays]);
 
   async function refresh() { await qc.invalidateQueries({ queryKey: ["school-calendar"] }); }
 
@@ -127,6 +146,31 @@ export function SchoolCalendarManager({ schoolId, canManage }: { schoolId: strin
     catch { toast.error("تعذر الحذف"); }
   }
 
+  async function addHoliday() {
+    if (!holidayLabel.trim() || !holidayStart) { toast.error("أدخل اسم الإجازة وتاريخ البداية"); return; }
+    const end = holidayEnd || holidayStart;
+    if (end < holidayStart) { toast.error("تاريخ نهاية الإجازة قبل بدايتها"); return; }
+    setBusy(true);
+    try {
+      const count = await saveHolidayRange({ schoolId, startDate: holidayStart, endDate: end, label: holidayLabel.trim(), weeks });
+      notifySuccess(`تمت إضافة «${holidayLabel.trim()}» (${count} يوم دوام)`);
+      setHolidayLabel(""); setHolidayStart(""); setHolidayEnd("");
+      await refresh();
+    } catch (error) { toast.error(error instanceof Error ? error.message : "تعذر حفظ الإجازة"); }
+    finally { setBusy(false); }
+  }
+
+  async function removeHolidayPeriod(label: string, ids: string[]) {
+    if (!window.confirm(`حذف إجازة «${label}»؟`)) return;
+    setBusy(true);
+    try {
+      await deleteHolidaysByIds(ids);
+      notifySuccess("تم حذف الإجازة");
+      await refresh();
+    } catch { toast.error("تعذر حذف الإجازة"); }
+    finally { setBusy(false); }
+  }
+
   function openWeekEditor(week: SchoolWeek) {
     setEditingWeek(week);
     setEditNumber(String(week.week_number));
@@ -134,7 +178,7 @@ export function SchoolCalendarManager({ schoolId, canManage }: { schoolId: strin
     setEditStart(week.starts_on);
     setEditEnd(week.ends_on);
     setEditTerm(week.term_id ?? "none");
-    setEditHolidays(Object.fromEntries(holidays.filter((holiday) => holiday.week_id === week.id).map((holiday) => [holiday.holiday_date, holiday.label])));
+    setEditHolidays(Object.fromEntries(holidaysInWeek(holidays, week).map((holiday) => [holiday.holiday_date, holiday.label])));
   }
 
   function weekDays(start: string, end: string) {
@@ -248,6 +292,39 @@ export function SchoolCalendarManager({ schoolId, canManage }: { schoolId: strin
         </div>
       )}
 
+      <div className="space-y-3 rounded-lg border bg-muted/20 p-4">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex items-center gap-2">
+            <CalendarOff className="size-4 text-primary" />
+            <h4 className="font-bold">الإجازات الرسمية في التقويم الدراسي</h4>
+          </div>
+          <Badge variant="secondary">{holidayPeriods.length} إجازة · {holidays.length} يوم دوام</Badge>
+        </div>
+        <p className="text-xs text-muted-foreground">يتوقف الرصد تلقائيًا في جميع أيام الإجازات المسجلة مع إظهار سبب الإجازة في شاشات الرصد والتقارير.</p>
+
+        {canManage && (
+          <div className="grid gap-3 rounded-lg border bg-background p-3 sm:grid-cols-2 lg:grid-cols-4">
+            <div><Label>اسم الإجازة</Label><Input className="mt-1.5" placeholder="مثال: إجازة إضافية" value={holidayLabel} onChange={(e) => setHolidayLabel(e.target.value)} /></div>
+            <div><Label>من تاريخ</Label><Input className="mt-1.5" type="date" value={holidayStart} onChange={(e) => setHolidayStart(e.target.value)} /></div>
+            <div><Label>إلى تاريخ (اختياري)</Label><Input className="mt-1.5" type="date" value={holidayEnd} onChange={(e) => setHolidayEnd(e.target.value)} /></div>
+            <div className="flex items-end"><Button className="w-full" variant="outline" onClick={addHoliday} disabled={busy || !holidayLabel.trim() || !holidayStart}><Plus /> إضافة إجازة</Button></div>
+          </div>
+        )}
+
+        {holidayPeriods.length > 0 ? (
+          <DataTable
+            headers={["الإجازة", "من تاريخ", "إلى تاريخ", "أيام الدوام", ...(canManage ? ["إجراءات"] : [])]}
+            rows={holidayPeriods.map((period) => [
+              <span className="font-semibold">{period.label}</span>,
+              formatDate(period.startsOn),
+              formatDate(period.endsOn),
+              <Badge variant="secondary">{period.daysCount} {period.daysCount === 1 ? "يوم" : period.daysCount === 2 ? "يومان" : "أيام"}</Badge>,
+              ...(canManage ? [<Button size="sm" variant="ghost" disabled={busy} onClick={() => removeHolidayPeriod(period.label, period.ids)} aria-label="حذف الإجازة"><Trash2 className="text-destructive" /></Button>] : []),
+            ])}
+          />
+        ) : <Empty title="لا توجد إجازات مسجلة" subtitle="أضف الإجازات الرسمية هنا أو داخل الأسابيع الدراسية." />}
+      </div>
+
       {weeks.length > 0 && (
         <DataTable
           headers={["#", "الأسبوع", "من", "إلى", "أيام الإجازة", "الفترة", ...(canManage ? ["إجراءات"] : [])]}
@@ -256,7 +333,7 @@ export function SchoolCalendarManager({ schoolId, canManage }: { schoolId: strin
             <span className="font-semibold">{week.label}</span>,
             <span><span className="font-semibold">{new Intl.DateTimeFormat("ar-SA", { weekday: "long" }).format(new Date(`${week.starts_on}T00:00:00`))}</span> {formatDate(week.starts_on)}</span>,
             <span><span className="font-semibold">{new Intl.DateTimeFormat("ar-SA", { weekday: "long" }).format(new Date(`${week.ends_on}T00:00:00`))}</span> {formatDate(week.ends_on)}</span>,
-            <div className="flex max-w-xs flex-wrap gap-1">{holidays.filter((holiday) => holiday.week_id === week.id).map((holiday) => <Badge key={holiday.id} variant="secondary">{formatDate(holiday.holiday_date)} · {holiday.label}</Badge>)}{!holidays.some((holiday) => holiday.week_id === week.id) && "—"}</div>,
+            <div className="flex max-w-xs flex-wrap gap-1">{holidaysInWeek(holidays, week).map((holiday) => <Badge key={holiday.id} variant="secondary">{formatDate(holiday.holiday_date)} · {holiday.label}</Badge>)}{!holidaysInWeek(holidays, week).length && "—"}</div>,
             terms.find((t) => t.id === week.term_id)?.name ?? "—",
             ...(canManage ? [<div className="flex gap-1"><Button size="sm" variant="outline" onClick={() => openWeekEditor(week)}><Pencil className="size-4" /> تعديل</Button><Button size="sm" variant="ghost" onClick={() => removeWeek(week)} aria-label="حذف الأسبوع"><Trash2 className="text-destructive" /></Button></div>] : []),
           ])}

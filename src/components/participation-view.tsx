@@ -17,6 +17,8 @@ import {
   levelFromScore, saveParticipation, scoreStars, type ParticipationRecord,
 } from "@/lib/participation-data";
 import { downloadOfficialReport, printOfficialReport } from "@/lib/official-pdf";
+import { useHolidayMap } from "@/components/school-calendar";
+import { holidayBlockMessage } from "@/lib/school-calendar";
 
 const todayIso = () => new Date().toISOString().slice(0, 10);
 const scores = [0, 1, 2, 3, 4, 5];
@@ -95,9 +97,12 @@ function RecordTab({ userId, canSeeAll, teacherName }: { userId: string; canSeeA
   const percent = assigned ? Math.round((done / assigned) * 100) : 0;
 
   const setAll = (score: number) => setValues(Object.fromEntries(students.map((s) => [s.id, score])));
+  const holidayMap = useHolidayMap();
+  const holidayBlock = holidayBlockMessage(holidayMap, date);
 
   async function save() {
     if (!classId) { toast.error("اختر الصف والفصل أولًا"); return; }
+    if (holidayBlock) { toast.error(holidayBlock); return; }
     if (!students.length) { toast.error("لا يوجد طلاب في هذا الفصل"); return; }
     if (saving) return;
     setSaving(true);
@@ -136,7 +141,7 @@ function RecordTab({ userId, canSeeAll, teacherName }: { userId: string; canSeeA
     <div className="grid gap-3 md:grid-cols-4">
       <div><Label>الصف</Label><Select value={gradeName} onValueChange={(v) => { setGradeName(v); setClassId(""); }}><SelectTrigger className="mt-2"><SelectValue placeholder="اختر الصف" /></SelectTrigger><SelectContent>{grades.map((g) => <SelectItem key={g} value={g}>{g}</SelectItem>)}</SelectContent></Select></div>
       <div><Label>الفصل</Label><Select value={classId} onValueChange={setClassId}><SelectTrigger className="mt-2"><SelectValue placeholder="اختر الفصل" /></SelectTrigger><SelectContent>{classOptions.map((c) => <SelectItem key={c.id} value={c.id}>{c.gradeName ? `${c.gradeName} / ${c.name}` : c.name}</SelectItem>)}</SelectContent></Select></div>
-      <div><Label>التاريخ</Label><Input className="mt-2" type="date" value={date} onChange={(e) => setDate(e.target.value)} /></div>
+      <div><Label>التاريخ</Label><Input className="mt-2" type="date" value={date} onChange={(e) => setDate(e.target.value)} />{holidayBlock && <p className="mt-1 rounded-md border border-destructive/40 bg-destructive/10 px-2 py-1 text-xs font-semibold text-destructive">{holidayBlock}</p>}</div>
       <div><Label>بحث عن طالب</Label><SearchField className="mt-2" value={search} onChange={setSearch} placeholder="الاسم أو رقم الطالب" /></div>
     </div>
 
@@ -145,7 +150,7 @@ function RecordTab({ userId, canSeeAll, teacherName }: { userId: string; canSeeA
         <Button size="sm" variant="outline" onClick={() => setAll(3)}><Hand className="size-4" /> الجميع مشاركون</Button>
         <Button size="sm" variant="outline" onClick={() => setAll(5)}><Sparkles className="size-4" /> الجميع بتميز</Button>
         <Button size="sm" variant="ghost" onClick={() => setAll(0)}><RotateCcw className="size-4" /> تصفير الرصد</Button>
-        <Button size="sm" className="ms-auto" onClick={save} disabled={saving}><Save className="size-4" /> {saving ? "جارٍ الحفظ…" : "حفظ المشاركة الصفية"}</Button>
+        <Button size="sm" className="ms-auto" onClick={save} disabled={saving || Boolean(holidayBlock)}><Save className="size-4" /> {saving ? "جارٍ الحفظ…" : "حفظ المشاركة الصفية"}</Button>
       </div>
 
       <div className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-6">

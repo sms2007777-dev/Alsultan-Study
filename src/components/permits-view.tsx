@@ -17,6 +17,8 @@ import { Loading, Module, SearchField } from "@/components/shared-ui";
 import { BulkDeleteBar } from "@/components/record-actions";
 import { getStudentList, getClassList } from "@/lib/people-data";
 import { listPermits, savePermit, deletePermit, permitKindLabels, permitTypeLabels, type PermitKind, type PermitType } from "@/lib/permits-data";
+import { useHolidayMap } from "@/components/school-calendar";
+import { holidayBlockMessage } from "@/lib/school-calendar";
 
 const today = () => {
   const d = new Date();
@@ -104,10 +106,14 @@ export function PermitsView({ userId }: { userId?: string | undefined }) {
     setOpen(true);
   }
 
+  const holidayMap = useHolidayMap();
+  const holidayBlock = holidayBlockMessage(holidayMap, form.date);
+
   async function save() {
     if (!userId) { toast.error("تعذر التعرف على المستخدم"); return; }
     if (!form.studentId) { toast.error("اختر الطالب"); return; }
     if (!form.date) { toast.error("اختر التاريخ"); return; }
+    if (holidayBlock) { toast.error(holidayBlock); return; }
     if (form.kind === "note" && !form.note.trim()) { toast.error("اكتب نص الملاحظة"); return; }
     if (form.kind === "permit" && !form.permitType) { toast.error("اختر نوع الإذن"); return; }
     if (form.kind === "permit" && !form.exitTime) { toast.error("حدد وقت خروج الطالب"); return; }
@@ -277,7 +283,7 @@ export function PermitsView({ userId }: { userId?: string | undefined }) {
             <div><Label>الفصل</Label><Select value={form.classId} onValueChange={(v) => setForm((f) => ({ ...f, classId: v, studentId: "" }))}><SelectTrigger className="mt-2"><SelectValue placeholder="اختر الفصل" /></SelectTrigger><SelectContent>{formClasses.map((c) => <SelectItem key={c.id} value={c.id}>{c.name}</SelectItem>)}</SelectContent></Select></div>
             <div><Label>الطالب</Label><Select value={form.studentId} onValueChange={(v) => setForm((f) => ({ ...f, studentId: v }))}><SelectTrigger className="mt-2"><SelectValue placeholder="اختر الطالب" /></SelectTrigger><SelectContent>{formStudents.map((s) => <SelectItem key={s.id} value={s.id}>{s.full_name}</SelectItem>)}</SelectContent></Select></div>
             <div className="grid gap-3 sm:grid-cols-2">
-              <div><Label>التاريخ</Label><Input type="date" className="mt-2" value={form.date} onChange={(e) => setForm((f) => ({ ...f, date: e.target.value }))} /></div>
+              <div><Label>التاريخ</Label><Input type="date" className="mt-2" value={form.date} onChange={(e) => setForm((f) => ({ ...f, date: e.target.value }))} />{holidayBlock && <p className="mt-1 rounded-md border border-destructive/40 bg-destructive/10 px-2 py-1 text-xs font-semibold text-destructive">{holidayBlock}</p>}</div>
               {form.kind === "permit" && <div><Label>وقت خروج الطالب</Label><Input type="time" className="mt-2" value={form.exitTime} onChange={(e) => setForm((f) => ({ ...f, exitTime: e.target.value }))} /></div>}
             </div>
             <div><Label>النوع</Label><Select value={form.kind} onValueChange={(v) => setForm((f) => ({ ...f, kind: v as PermitKind, permitType: "", note: "" }))}><SelectTrigger className="mt-2"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="note">ملاحظة</SelectItem><SelectItem value="permit">إذن</SelectItem></SelectContent></Select></div>
@@ -289,7 +295,7 @@ export function PermitsView({ userId }: { userId?: string | undefined }) {
               </>}
           </div>
           <DialogFooter className="gap-2">
-            <Button onClick={save} disabled={busy}>حفظ</Button>
+            <Button onClick={save} disabled={busy || Boolean(holidayBlock)}>حفظ</Button>
             <Button variant="outline" onClick={() => setOpen(false)}>إلغاء</Button>
           </DialogFooter>
         </DialogContent>

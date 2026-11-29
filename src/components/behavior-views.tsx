@@ -23,6 +23,8 @@ import {
 } from "@/lib/people-data";
 import { logicalAbsenceDays } from "@/lib/attendance-analytics";
 import { confirmAction } from "@/components/ui/confirm-dialog";
+import { useHolidayMap } from "@/components/school-calendar";
+import { holidayBlockMessage } from "@/lib/school-calendar";
 
 function useStudents() {
   return useQuery({ queryKey: ["student-list"], queryFn: getStudentList });
@@ -271,12 +273,15 @@ function ViolationBulkDialog({ userId: accountId, teachers = [], students, types
 
   const toggle = (id: string) => setSelected((prev) => prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]);
   const eligible = filteredStudents.filter((s) => !hasSameDay(s.id) && saveStatus.get(s.id)?.state !== "saved");
+  const holidayMap = useHolidayMap();
+  const holidayBlock = holidayBlockMessage(holidayMap, date);
 
   async function save(sendToVice: boolean, ids?: string[]) {
     const targets = ids ?? selected;
     const finalCategory = degree === 1 && manualCategory.trim() ? manualCategory.trim() : category;
     if (!finalCategory) { toast.error("اختر وصف السلوك أو اكتبه يدويًا"); return; }
     if (!userId) return;
+    if (holidayBlock) { toast.error(holidayBlock); return; }
     if (!targets.length) { toast.error("حدد الطلاب أولًا"); return; }
     const chosen = manualCategory.trim() ? undefined : options.find((t) => t.name === category);
     setBusy(true);
@@ -326,7 +331,7 @@ function ViolationBulkDialog({ userId: accountId, teachers = [], students, types
           {degree === 1 && <div className="sm:col-span-2"><Label>أو اكتب وصف السلوك يدويًا</Label><Input className="mt-2" value={manualCategory} onChange={(e) => setManualCategory(e.target.value)} placeholder="اكتب وصف السلوك للدرجة الأولى" /></div>}
           <div><Label>مرة التكرار</Label><Select value={String(occurrence)} onValueChange={(v) => setOccurrence(Number(v))}><SelectTrigger className="mt-2"><SelectValue /></SelectTrigger><SelectContent>{[1,2,3,4].map((o) => <SelectItem key={o} value={String(o)}>{occurrenceLabels[o]}</SelectItem>)}</SelectContent></Select></div>
           <div><Label>رقم الحصة (اختياري)</Label><Select value={periodNumber == null ? "none" : String(periodNumber)} onValueChange={(v) => setPeriodNumber(v === "none" ? null : Number(v))}><SelectTrigger className="mt-2"><SelectValue placeholder="اختر الحصة" /></SelectTrigger><SelectContent><SelectItem value="none">بدون تحديد</SelectItem>{[1,2,3,4,5,6,7,8].map((p) => <SelectItem key={p} value={String(p)}>الحصة {p}</SelectItem>)}</SelectContent></Select></div>
-          <div><Label>التاريخ</Label><Input className="mt-2" type="date" value={date} onChange={(e) => setDate(e.target.value)} /></div>
+          <div><Label>التاريخ</Label><Input className="mt-2" type="date" value={date} onChange={(e) => setDate(e.target.value)} />{holidayBlock && <p className="mt-1 rounded-md border border-destructive/40 bg-destructive/10 px-2 py-1 text-xs font-semibold text-destructive">{holidayBlock}</p>}</div>
           <div className="sm:col-span-2"><Label>ملاحظات (تُطبق على جميع المحددين)</Label><Textarea className="mt-2" value={notes} onChange={(e) => setNotes(e.target.value)} /></div>
         </div>
 
@@ -373,8 +378,8 @@ function ViolationBulkDialog({ userId: accountId, teachers = [], students, types
           </div>; })()}
 
         <div className="grid gap-2 sm:grid-cols-2">
-          <Button variant="outline" className="w-full" onClick={() => save(false)} disabled={busy || selected.length === 0}>{busy ? "جارٍ الحفظ..." : `حفظ لدى المعلم فقط (${selected.length})`}</Button>
-          <Button className="w-full" onClick={() => save(true)} disabled={busy || selected.length === 0}>{busy ? "جارٍ الإرسال..." : `إضافة وإرسال للوكيل (${selected.length})`}</Button>
+          <Button variant="outline" className="w-full" onClick={() => save(false)} disabled={busy || selected.length === 0 || Boolean(holidayBlock)}>{busy ? "جارٍ الحفظ..." : `حفظ لدى المعلم فقط (${selected.length})`}</Button>
+          <Button className="w-full" onClick={() => save(true)} disabled={busy || selected.length === 0 || Boolean(holidayBlock)}>{busy ? "جارٍ الإرسال..." : `إضافة وإرسال للوكيل (${selected.length})`}</Button>
         </div>
         <p className="text-xs text-muted-foreground">تُطبَّق القواعد نفسها على كل طالب: إجراء واحد في اليوم، واستكمال إجراءات الدرجة قبل إرساله للوكيل — ومن لم يستوفِ يُحفظ لديك تلقائيًا.</p>
       </div>
@@ -461,8 +466,12 @@ function ViolationComposer({ userId: accountId, teachers = [], students, types, 
     };
   }
 
+  const holidayMap = useHolidayMap();
+  const holidayBlock = holidayBlockMessage(holidayMap, date);
+
   async function save(sendToVice: boolean) {
     if (!userId) return;
+    if (holidayBlock) { toast.error(holidayBlock); return; }
     const current = buildCurrent();
     const list = current ? [current] : [];
     if (!list.length) {
@@ -505,7 +514,7 @@ function ViolationComposer({ userId: accountId, teachers = [], students, types, 
     <div><Label>درجة الحسم (ثابتة)</Label><Input className="mt-2" type="number" min={0} max={100} value={deduction ?? 0} readOnly disabled /><p className="mt-1 text-xs text-muted-foreground">تُحدَّد تلقائيًا حسب وصف السلوك ولا يمكن تغييرها عند الإدخال، وتُعدَّل بعد الإدخال من قبل المدير أو وكيل شؤون الطلاب فقط.</p></div>
     <div><Label>مرة التكرار</Label><Select value={String(occurrence)} onValueChange={(v) => setOccurrence(Number(v))}><SelectTrigger className="mt-2"><SelectValue /></SelectTrigger><SelectContent>{[1,2,3,4].map((o) => <SelectItem key={o} value={String(o)}>{occurrenceLabels[o]}</SelectItem>)}</SelectContent></Select></div>
     <div><Label>رقم الحصة (اختياري)</Label><Select value={periodNumber == null ? "none" : String(periodNumber)} onValueChange={(v) => setPeriodNumber(v === "none" ? null : Number(v))}><SelectTrigger className="mt-2"><SelectValue placeholder="اختر الحصة" /></SelectTrigger><SelectContent><SelectItem value="none">بدون تحديد</SelectItem>{[1,2,3,4,5,6,7,8].map((p) => <SelectItem key={p} value={String(p)}>الحصة {p}</SelectItem>)}</SelectContent></Select></div>
-    <div><Label>التاريخ</Label><Input className="mt-2" type="date" value={date} onChange={(e) => setDate(e.target.value)} /></div>
+    <div><Label>التاريخ</Label><Input className="mt-2" type="date" value={date} onChange={(e) => setDate(e.target.value)} />{holidayBlock && <p className="mt-1 rounded-md border border-destructive/40 bg-destructive/10 px-2 py-1 text-xs font-semibold text-destructive">{holidayBlock}</p>}</div>
     <div><Label>ملاحظات (اختياري)</Label><Textarea className="mt-2" value={notes} onChange={(e) => setNotes(e.target.value)} /></div>
     {requiredActions > 0 && studentId && <div className={`rounded-xl border p-3 text-xs ${canSendToVice ? "border-primary/40 bg-primary/5" : "border-amber-500/40 bg-amber-500/5"}`}>
       <b>إجراءات المعلم:</b> {violationDegreeLabels[degree]} تتطلب {requiredActions} إجراءات من المعلم قبل التحويل لوكيل شؤون الطلاب.
@@ -514,8 +523,8 @@ function ViolationComposer({ userId: accountId, teachers = [], students, types, 
     </div>}
     {hasSameDayAction && studentId && <div className="rounded-xl border border-destructive/40 bg-destructive/5 p-3 text-xs text-destructive">سُجّلت هذه المخالفة نفسها لهذا الطالب في هذا التاريخ — يمكنك تسجيل مخالفة مختلفة أو اختيار تاريخ آخر.</div>}
     <div className="grid gap-2 sm:grid-cols-2">
-      <Button variant="outline" className="w-full" onClick={() => save(false)} disabled={busy || hasSameDayAction}>{busy ? "جارٍ الحفظ..." : "حفظ لدى المعلم فقط"}</Button>
-      <Button className="w-full" onClick={() => save(true)} disabled={busy || !canSendToVice || hasSameDayAction}>{busy ? "جارٍ الإرسال..." : canSendToVice ? "إضافة وإرسال للوكيل" : `أكمل الإجراءات (${actionNumber}/${requiredActions})`}</Button>
+      <Button variant="outline" className="w-full" onClick={() => save(false)} disabled={busy || hasSameDayAction || Boolean(holidayBlock)}>{busy ? "جارٍ الحفظ..." : "حفظ لدى المعلم فقط"}</Button>
+      <Button className="w-full" onClick={() => save(true)} disabled={busy || !canSendToVice || hasSameDayAction || Boolean(holidayBlock)}>{busy ? "جارٍ الإرسال..." : canSendToVice ? "إضافة وإرسال للوكيل" : `أكمل الإجراءات (${actionNumber}/${requiredActions})`}</Button>
 
     </div>
     <p className="text-xs text-muted-foreground">«حفظ لدى المعلم فقط» يحفظ المخالفة في سجلاتك دون أن تظهر لوكيل شؤون الطلاب، و«إضافة وإرسال للوكيل» تُظهرها في صندوق وارد الوكيل مباشرة.</p>
