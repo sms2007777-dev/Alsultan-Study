@@ -27,7 +27,35 @@ describe("student watch form cases", () => {
   });
 });
 
-import { slotForClock, SUMMER_SLOTS } from "./behavior-forms";
+import { slotForClock, slotForOccurrence, SUMMER_SLOTS, WINTER_START_DATE } from "./behavior-forms";
+describe("season selection from the original occurrence", () => {
+  it("starts winter on Sunday 28 Jumada I 1448 (8 November 2026)", () => {
+    expect(WINTER_START_DATE).toBe("2026-11-08");
+    const parts = new Intl.DateTimeFormat("en-u-ca-islamic-umalqura", {
+      timeZone: "Asia/Riyadh", year: "numeric", month: "numeric", day: "numeric", weekday: "long",
+    }).formatToParts(new Date(`${WINTER_START_DATE}T09:00:00Z`));
+    for (const [type, value] of [["year", "1448"], ["month", "5"], ["day", "28"], ["weekday", "Sunday"]]) {
+      expect(parts.find((p) => p.type === type)?.value).toBe(value);
+    }
+    expect(slotForOccurrence("2026-11-08T06:40:00Z")).toBe("الفسحة");
+  });
+  it("uses summer before the confirmed start", () => {
+    expect(slotForOccurrence("2026-11-07T06:40:00Z")).toBe("الحصة الرابعة");
+  });
+  it("uses Riyadh time regardless of timestamp offset", () => {
+    expect(slotForOccurrence("2026-11-08T09:40:00+03:00")).toBe("الفسحة");
+  });
+  it("fills a missing period in the actual student form without changing the record", () => {
+    const r = row("a", "2026-11-08T06:40:00Z", "مسعود");
+    expect(studentCasesToWatchValues("أحمد", [r])["b1t0_2"]).toBe("الفسحة — 09:40");
+    expect(r.period).toBeNull();
+    expect(r.occurredAt).toBe("2026-11-08T06:40:00Z");
+  });
+  it("keeps only the clock outside school hours and tolerates invalid dates", () => {
+    expect(studentCasesToWatchValues("أحمد", [row("a", "2026-11-08T15:00:00Z", "م")])["b1t0_2"]).toBe("18:00");
+    expect(slotForOccurrence("invalid")).toBe("");
+  });
+});
 describe("summer timetable", () => {
   it.each([
     ["06:45", "07:00", "الطابور"],

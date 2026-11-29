@@ -634,7 +634,7 @@ export function studentCasesToWatchValues(studentName: string, rows: StudentCase
   sorted.forEach((r, i) => {
     const k = `b1t${i}_`;
     const n = (perCategory.get(r.category) ?? 0) + 1; perCategory.set(r.category, n);
-    const period = r.period ? `الحصة ${PERIOD_AR[r.period - 1] ?? r.period}` : "";
+    const period = r.period ? `الحصة ${PERIOD_AR[r.period - 1] ?? r.period}` : slotForOccurrence(r.occurredAt);
     const clock = riyadhClock(r.occurredAt);
     const text = r.description && r.description !== r.category ? `${r.category} — ${r.description}` : r.category;
     const who = [r.teacherName && `المعلم: ${r.teacherName}`, r.subject && `المادة: ${r.subject}`].filter(Boolean).join(" · ");
@@ -678,7 +678,7 @@ export const WINTER_SLOTS: { label: string; from: number; to: number }[] = [
   return { label, from: minutes(a), to: minutes(b) };
 });
 
-/** Official summer timetable; season selection awaits the confirmed transition date. */
+/** Official summer timetable. */
 export const SUMMER_SLOTS: { label: string; from: number; to: number }[] = [
   { label: "الطابور", from: 405, to: 420 },
   { label: "الحصة الأولى", from: 420, to: 465 },
@@ -697,4 +697,19 @@ export function slotForClock(clock: string, slots = WINTER_SLOTS): string {
   if (h === undefined || m === undefined || Number.isNaN(h) || Number.isNaN(m)) return "";
   const t = h * 60 + m;
   return slots.find((s) => t >= s.from && t < s.to)?.label ?? "";
+}
+
+/** 28 Jumada I 1448, verified against Umm al-Qura and the school's Sunday start. */
+export const WINTER_START_DATE = "2026-11-08";
+
+/** Use the occurrence's Riyadh date and clock, preserving the original timestamp. */
+export function slotForOccurrence(iso: string): string {
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) return "";
+  const parts = new Intl.DateTimeFormat("en-GB", {
+    timeZone: "Asia/Riyadh", year: "numeric", month: "2-digit", day: "2-digit",
+  }).formatToParts(date);
+  const part = (type: Intl.DateTimeFormatPartTypes) => parts.find((p) => p.type === type)?.value ?? "";
+  const localDate = `${part("year")}-${part("month")}-${part("day")}`;
+  return slotForClock(riyadhClock(iso), localDate >= WINTER_START_DATE ? WINTER_SLOTS : SUMMER_SLOTS);
 }
