@@ -1,5 +1,5 @@
 import { notifyError, notifySuccess } from "@/lib/action-feedback";
-import { useEffect, useMemo, useState } from "react";
+import { Suspense, lazy, useEffect, useMemo, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { CalendarDays, CheckCircle2, Clock3, FileDown, FileSpreadsheet, Paperclip, Pencil, Plus, Printer, Repeat2, Search, ShieldCheck, Users } from "lucide-react";
 import { toast } from "sonner";
@@ -34,6 +34,9 @@ import { PagedRecordTable } from "@/components/paged-record-table";
 import { ClassAbsenceReportTab } from "@/components/class-absence-report-tab";
 import { sortAbsenceNames } from "@/lib/absence-name-order";
 import { DisciplineRecognitionTab } from "@/components/discipline-recognition-tab";
+import { canAccessMonthlyRegister } from "@/lib/monthly-absence-register";
+
+const MonthlyAbsenceRegisterTab = lazy(() => import("@/components/monthly-absence-register-tab").then(m => ({ default: m.MonthlyAbsenceRegisterTab })));
 
 const periods = [1, 2, 3, 4, 5, 6, 7];
 const periodLabels: Record<number, string> = { 1: "الحصة الأولى", 2: "الحصة الثانية", 3: "الحصة الثالثة", 4: "الحصة الرابعة", 5: "الحصة الخامسة", 6: "الحصة السادسة", 7: "الحصة السابعة" };
@@ -78,6 +81,7 @@ export function AttendanceModule({ userId, role }: { userId?: string | undefined
 
   const isManagement = Boolean(role && managementRoles.includes(role));
   const canSeeRepeated = Boolean(role && ["vice_principal", "counselor", "main_admin"].includes(role));
+  const canSeeMonthlyRegister = canAccessMonthlyRegister(role);
   const policy = useRecordPolicy(role ? [role] : [], userId);
   const canModify = (recordedBy: string, createdAt?: string | null) =>
     policy.canEdit(recordedBy, createdAt ?? null) || (isManagement && !createdAt);
@@ -143,6 +147,7 @@ export function AttendanceModule({ userId, role }: { userId?: string | undefined
   const refresh = () => {
     queryClient.invalidateQueries({ queryKey: ["attendance-records"] });
     queryClient.invalidateQueries({ queryKey: ["class-attendance-observations"] });
+    queryClient.invalidateQueries({ queryKey: ["monthly-register-sources"] });
     queryClient.invalidateQueries({ queryKey: ["lateness-records"] });
     queryClient.invalidateQueries({ queryKey: ["dashboard"] });
     queryClient.invalidateQueries({ queryKey: ["student-profile"] });
@@ -218,6 +223,7 @@ export function AttendanceModule({ userId, role }: { userId?: string | undefined
         <TabsList className="w-max min-w-full justify-start gap-1">
           <TabsTrigger className="shrink-0 whitespace-nowrap text-xs sm:text-sm" value="quick"><Users className="me-1 size-4" /> رصد سريع</TabsTrigger>
           <TabsTrigger className="shrink-0 whitespace-nowrap text-xs sm:text-sm" value="absence"><CalendarDays className="me-1 size-4" /> الغياب</TabsTrigger>
+          {canSeeMonthlyRegister && <TabsTrigger className="shrink-0 whitespace-nowrap text-xs sm:text-sm" value="monthly-register">سجل الغياب الشهري</TabsTrigger>}
           <TabsTrigger className="shrink-0 whitespace-nowrap text-xs sm:text-sm" value="periods">غياب الحصص</TabsTrigger>
           <TabsTrigger className="shrink-0 whitespace-nowrap text-xs sm:text-sm" value="daily">الغياب اليومي للفصول</TabsTrigger>
           <TabsTrigger className="shrink-0 whitespace-nowrap text-xs sm:text-sm" value="class-report">تقرير غياب الفصل</TabsTrigger>
@@ -243,6 +249,12 @@ export function AttendanceModule({ userId, role }: { userId?: string | undefined
           grades={grades} classes={classes.data ?? []}
         />
       </TabsContent>
+
+      {canSeeMonthlyRegister && tab === "monthly-register" && <TabsContent value="monthly-register">
+        <Suspense fallback={<Loading />}>
+          <MonthlyAbsenceRegisterTab classes={classes.data ?? []} terms={calendar.data?.terms ?? []} weeks={calendar.data?.weeks ?? []} holidays={calendar.data?.holidays ?? []} calendarLoading={calendar.isLoading} />
+        </Suspense>
+      </TabsContent>}
 
       <TabsContent value="periods">
         <PeriodAbsenceTab records={attendance.data ?? []} loading={attendance.isLoading} policy={policy} />

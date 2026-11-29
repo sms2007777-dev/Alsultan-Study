@@ -5,8 +5,19 @@ export type DateRange = { starts_on: string; ends_on: string };
 export type RegisterDay = { date: string; label: string; weekday: string; recording: "observed" | "unobserved" | "future" };
 export type RegisterRow = { id: string; name: string; number: number; absentDates: string[]; total: number };
 export type MonthlyRegister = { days: RegisterDay[]; rows: RegisterRow[]; absentStudents: number; withoutAbsence: number; totalAbsences: number; mostAbsent: RegisterRow[]; unobservedDates: string[] };
+export type MonthlyRegisterMeta = { schoolName: string; gradeName: string; className: string; monthLabel: string; yearLabel: string; termLabel: string; principalName?: string; vicePrincipalName?: string; issueDate?: string };
 const hijri = new Intl.DateTimeFormat("en-u-ca-islamic-umalqura", { timeZone: "UTC", year: "numeric", month: "numeric", day: "numeric" });
-const weekday = new Intl.DateTimeFormat("ar-SA", { timeZone: "UTC", weekday: "long" });
+const weekday = new Intl.DateTimeFormat("ar-SA", { timeZone: "UTC", weekday: "short" });
+
+export function todayRiyadh(): string {
+  return new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Riyadh", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date());
+}
+
+export function monthlyRegisterTitle(gradeName: string, monthLabel: string): string {
+  const grade = gradeName.trim() || "الفصل";
+  return `سجل غياب طلاب ${grade} – شهر ${monthLabel}`;
+}
+
 export function hijriDateParts(iso: string) {
   const date = new Date(`${iso}T12:00:00Z`);
   if (!Number.isFinite(date.getTime())) return { year: 0, month: 0, day: 0 };
@@ -65,15 +76,32 @@ export function buildMonthlyRegister(input: {
   const max = Math.max(0, ...rows.map(r => r.total));
   return { days, rows, absentStudents, withoutAbsence: rows.length - absentStudents, totalAbsences: rows.reduce((sum, r) => sum + r.total, 0), mostAbsent: max ? rows.filter(r => r.total === max) : [], unobservedDates: days.filter(d => d.recording === "unobserved").map(d => d.date) };
 }
-export function paginateMonthlyRegister(report: MonthlyRegister, rowsPerPage = 22, daysPerPage = 14) {
+export function paginateMonthlyRegister(report: MonthlyRegister, rowsPerPage = 18, maxDaysPerPage = 13) {
   const pages: { rows: RegisterRow[]; days: RegisterDay[]; dayPart: number; dayParts: number }[] = [];
-  const rowSize = Math.max(1, Math.floor(rowsPerPage)); const daySize = Math.max(1, Math.floor(daysPerPage));
-  const dayParts = Math.ceil(report.days.length / daySize);
-  for (let d = 0; d < report.days.length; d += daySize) for (let r = 0; r < report.rows.length; r += rowSize) {
-    pages.push({ rows: report.rows.slice(r, r + rowSize), days: report.days.slice(d, d + daySize), dayPart: Math.floor(d / daySize) + 1, dayParts });
+  if (!report.days.length || !report.rows.length) return pages;
+  const rowSize = Math.max(1, Math.floor(rowsPerPage));
+  const maxDays = Math.max(1, Math.floor(maxDaysPerPage));
+  const dayParts = Math.ceil(report.days.length / maxDays);
+  const daySize = Math.ceil(report.days.length / dayParts);
+  for (let d = 0; d < report.days.length; d += daySize) {
+    for (let r = 0; r < report.rows.length; r += rowSize) {
+      pages.push({ rows: report.rows.slice(r, r + rowSize), days: report.days.slice(d, d + daySize), dayPart: Math.floor(d / daySize) + 1, dayParts });
+    }
   }
   return pages;
 }
-export function monthlyRegisterExcelRows(report: MonthlyRegister) {
-  return [["م", "اسم الطالب", ...report.days.map(d => `${d.weekday} ${d.label}`), "إجمالي الغياب"], ["", "حالة رصد الفصل", ...report.days.map(d => d.recording === "observed" ? "مكتمل" : d.recording === "future" ? "لم يحن موعده" : "لم يتم الرصد"), ""], ...report.rows.map(r => [r.number, r.name, ...report.days.map(d => r.absentDates.includes(d.date) ? "غائب" : ""), r.total])];
+export function monthlyRegisterExcelRows(report: MonthlyRegister, meta?: Partial<MonthlyRegisterMeta>) {
+  const headerRows: (string | number)[][] = meta?.gradeName && meta?.monthLabel
+    ? [
+        [monthlyRegisterTitle(meta.gradeName, meta.monthLabel)],
+        [`المدرسة: ${meta.schoolName || "—"}`, `الفصل: ${meta.className || "—"}`, `العام الدراسي: ${meta.yearLabel || "—"}`, `الفصل الدراسي: ${meta.termLabel || "—"}`],
+        [],
+      ]
+    : [];
+  return [
+    ...headerRows,
+    ["م", "اسم الطالب", ...report.days.map(d => `${d.weekday} ${d.label}`), "إجمالي الغياب"],
+    ["", "حالة رصد الفصل", ...report.days.map(d => d.recording === "observed" ? "مكتمل" : d.recording === "future" ? "لم يحن موعده" : "لم يتم الرصد"), ""],
+    ...report.rows.map(r => [r.number, r.name, ...report.days.map(d => r.absentDates.includes(d.date) ? "غائب" : ""), r.total]),
+  ];
 }

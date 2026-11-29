@@ -5,6 +5,12 @@ export async function getMonthlyRegisterYears(schoolId: string) {
   if (error) throw error;
   return data ?? [];
 }
+
+export async function getMonthlyRegisterPrincipal(schoolId: string): Promise<string> {
+  const { data, error } = await supabase.from("schools").select("principal_name").eq("id", schoolId).maybeSingle();
+  if (error) throw error;
+  return (data as { principal_name?: string | null } | null)?.principal_name ?? "";
+}
 /** Narrow, paged reads of the original records; never seed or copy attendance. */
 export async function getMonthlyRegisterSources(classId: string, from: string, to: string) {
   const [students, records, observations] = await Promise.all([
