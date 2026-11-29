@@ -664,3 +664,18 @@ export function captureCaseManualEdits(values: FormValues): FormValues {
   }
   return out;
 }
+
+/** Official winter timetable (Riyadh time, minutes from midnight). */
+export const WINTER_SLOTS: { label: string; from: number; to: number }[] = [
+  ["الطابور", "7:00", "7:15"], ["الحصة الأولى", "7:15", "8:00"], ["الحصة الثانية", "8:00", "8:45"], ["الحصة الثالثة", "8:45", "9:30"],
+  ["الفسحة", "9:30", "9:50"], ["الحصة الرابعة", "9:50", "10:35"], ["الحصة الخامسة", "10:35", "11:20"], ["الحصة السادسة", "11:20", "12:05"],
+  ["الصلاة", "12:05", "12:15"], ["الحصة السابعة", "12:15", "12:55"],
+].map(([label, a, b]) => { const m = (t: string) => { const [h, mm] = t.split(":").map(Number); return h! * 60 + mm!; }; return { label: label!, from: m(a!), to: m(b!) }; });
+
+/** Maps an HH:mm clock time to its official slot, or "" outside school hours. */
+export function slotForClock(clock: string, slots = WINTER_SLOTS): string {
+  const [h, m] = clock.split(":").map(Number);
+  if (h === undefined || m === undefined || Number.isNaN(h) || Number.isNaN(m)) return "";
+  const t = h * 60 + m;
+  return slots.find((s) => t >= s.from && t < s.to)?.label ?? "";
+}

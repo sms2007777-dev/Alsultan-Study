@@ -26,3 +26,14 @@ describe("student watch form cases", () => {
     expect(next["b1t1_5"]).toBe("تنبيه شفهي");
   });
 });
+
+import { slotForClock } from "./behavior-forms";
+describe("winter timetable", () => {
+  it("maps clock times to official winter slots", () => {
+    expect(slotForClock("07:20")).toBe("الحصة الأولى");
+    expect(slotForClock("09:40")).toBe("الفسحة");
+    expect(slotForClock("12:10")).toBe("الصلاة");
+    expect(slotForClock("12:54")).toBe("الحصة السابعة");
+    expect(slotForClock("13:30")).toBe("");
+  });
+});
