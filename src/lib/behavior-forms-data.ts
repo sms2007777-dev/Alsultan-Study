@@ -7,6 +7,7 @@ import {
   type FormValues,
   type FormViolationSummary,
   type TeacherViolationRow,
+  type StudentCaseRow,
 } from "@/lib/behavior-forms";
 import { gradeOrderOf } from "@/lib/school-data";
 
@@ -265,4 +266,40 @@ export function lookupListFor(label: string): string | undefined {
   if (l === "الوظيفة") return "bf-jobs";
   if (l === "اليوم" || l.includes("في يوم")) return "bf-days";
   return undefined;
+}
+
+/** All of one student's violations from every teacher and both registers, with the recorder's name and assigned subject (only when the teacher has exactly one). */
+export async function getStudentCasesForForms(studentId: string): Promise<StudentCaseRow[]> {
+  const { data, error } = await fetchAllRows((start, end) => supabase
+    .from("behavior_violations")
+    .select("id,category,description,violation_degree,occurred_at,period_number,occurrence,status,resolution,reported_by,students(classes(name,grades(name)))")
+    .eq("student_id", studentId)
+    .eq("is_cancelled", false)
+    .order("occurred_at", { ascending: true })
+    .order("id", { ascending: true })
+    .range(start, end));
+  if (error) throw error;
+  const rows = data ?? [];
+  const ids = [...new Set(rows.map((r) => r.reported_by).filter(Boolean))] as string[];
+  const [profiles, subjects] = ids.length ? await Promise.all([
+    supabase.from("profiles").select("id,full_name").in("id", ids),
+    supabase.from("staff_subjects").select("staff_id,subjects(name)").in("staff_id", ids),
+  ]) : [{ data: [] }, { data: [] }];
+  const names = new Map((profiles.data ?? []).map((p) => [p.id, p.full_name ?? ""]));
+  const subj = new Map<string, Set<string>>();
+  for (const s of (subjects.data ?? []) as unknown as { staff_id: string; subjects: { name?: string } | null }[]) {
+    if (!s.subjects?.name) continue;
+    const set = subj.get(s.staff_id) ?? new Set<string>(); set.add(s.subjects.name); subj.set(s.staff_id, set);
+  }
+  return rows.map((r) => {
+    const st = r.students as unknown as { classes?: { name?: string; grades?: { name?: string } | null } | null } | null;
+    const g = st?.classes?.grades?.name ?? ""; const c = st?.classes?.name ?? "";
+    const own = subj.get(r.reported_by ?? "");
+    return {
+      id: r.id, category: r.category, description: r.description ?? "", degree: r.violation_degree, occurredAt: r.occurred_at,
+      period: r.period_number, occurrence: r.occurrence, status: r.status, resolution: r.resolution,
+      teacherName: names.get(r.reported_by ?? "") ?? "", subject: own && own.size === 1 ? [...own][0]! : "",
+      className: g && c ? `${g} / ${c}` : g || c,
+    };
+  });
 }

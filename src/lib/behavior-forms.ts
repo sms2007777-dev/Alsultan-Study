@@ -593,3 +593,74 @@ export function snapshotBehaviorFormValues(form: BehaviorFormDef, values: FormVa
   walk(form.b, "b");
   return result;
 }
+
+/** One original violation row of a student, gathered from every teacher and both registers (teacher-held and sent to the vice principal). */
+export type StudentCaseRow = {
+  id: string; category: string; description: string; degree: number | null; occurredAt: string;
+  period: number | null; occurrence: number | null; status: string; resolution: string | null;
+  teacherName: string; subject: string; className: string;
+};
+
+const STATUS_AR: Record<string, string> = { open: "قيد المتابعة", referred: "محالة", resolved: "تمت المعالجة" };
+const PERIOD_AR = ["الأولى", "الثانية", "الثالثة", "الرابعة", "الخامسة", "السادسة", "السابعة", "الثامنة"];
+
+/** Riyadh clock time of the recorded occurrence, never the time the form is opened or printed. */
+export function riyadhClock(iso: string): string {
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return "";
+  return new Intl.DateTimeFormat("en-GB", { timeZone: "Asia/Riyadh", hour: "2-digit", minute: "2-digit", hour12: false }).format(d);
+}
+
+/** Manual column keys (action taken / student response) stored per original violation id so new cases never shift them. */
+export const caseManualKey = (violationId: string, col: 5 | 6) => `__m_${violationId}_${col}`;
+
+/**
+ * Builds one student's "watch" form: every non-cancelled violation becomes a numbered case, oldest first,
+ * deduplicated by the original violation id. Header teacher/subject list every distinct recorder.
+ */
+export function studentCasesToWatchValues(studentName: string, rows: StudentCaseRow[], saved: FormValues = {}): FormValues {
+  const seen = new Set<string>();
+  const sorted = [...rows].filter((r) => (seen.has(r.id) ? false : (seen.add(r.id), true)))
+    .sort((a, b) => a.occurredAt.localeCompare(b.occurredAt) || a.id.localeCompare(b.id));
+  const out: FormValues = {};
+  for (const [k, v] of Object.entries(saved)) if (k.startsWith("__m_")) out[k] = v;
+  const teachers = [...new Set(sorted.map((r) => r.teacherName).filter(Boolean))];
+  const subjects = [...new Set(sorted.map((r) => r.subject).filter(Boolean))];
+  const classes = [...new Set(sorted.map((r) => r.className).filter(Boolean))];
+  if (teachers.length) out["b0.0"] = teachers.join("، ");
+  if (subjects.length) out["b0.1"] = subjects.join("، ");
+  if (classes.length === 1 && classes[0]) out["b0.2"] = classes[0];
+  const perCategory = new Map<string, number>();
+  sorted.forEach((r, i) => {
+    const k = `b1t${i}_`;
+    const n = (perCategory.get(r.category) ?? 0) + 1; perCategory.set(r.category, n);
+    const period = r.period ? `الحصة ${PERIOD_AR[r.period - 1] ?? r.period}` : "";
+    const clock = riyadhClock(r.occurredAt);
+    const text = r.description && r.description !== r.category ? `${r.category} — ${r.description}` : r.category;
+    const who = [r.teacherName && `المعلم: ${r.teacherName}`, r.subject && `المادة: ${r.subject}`].filter(Boolean).join(" · ");
+    out[`${k}1`] = studentName;
+    out[`${k}2`] = [period, clock].filter(Boolean).join(" — ");
+    out[`${k}3`] = who ? `${text} (${who})` : text;
+    out[`${k}4`] = formatViolationDegree(r.degree);
+    const m5 = saved[caseManualKey(r.id, 5)]; const m6 = saved[caseManualKey(r.id, 6)];
+    out[`${k}5`] = typeof m5 === "string" ? m5 : [r.resolution?.trim(), STATUS_AR[r.status] ?? r.status].filter(Boolean).join(" — ");
+    if (typeof m6 === "string") out[`${k}6`] = m6;
+    out[`${k}7`] = String(r.occurrence ?? n);
+    out[`${k}8`] = [formatArabicWeekday(r.occurredAt), formatHijriDateFromIso(r.occurredAt)].filter(Boolean).join(" / ");
+    out[`__case${i}`] = r.id;
+  });
+  out["__cases"] = String(sorted.length);
+  return out;
+}
+
+/** Moves edited action/response cells back onto their violation ids before saving. */
+export function captureCaseManualEdits(values: FormValues): FormValues {
+  const out = { ...values };
+  const total = Number(values["__cases"] ?? 0);
+  for (let i = 0; i < total; i += 1) {
+    const id = values[`__case${i}`];
+    if (typeof id !== "string") continue;
+    for (const c of [5, 6] as const) { const v = values[`b1t${i}_${c}`]; if (typeof v === "string") out[caseManualKey(id, c)] = v; }
+  }
+  return out;
+}
