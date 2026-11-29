@@ -183,6 +183,13 @@
       "when": 1795771403211,
       "tag": "0025_add_official_staff_and_remote_violations",
       "breakpoints": true
+    },
+    {
+      "idx": 26,
+      "version": "7",
+      "when": 1795982692832,
+      "tag": "0026_enforce_school_holidays_across_records",
+      "breakpoints": true
     }
   ]
 }
