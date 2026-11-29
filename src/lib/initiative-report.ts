@@ -52,7 +52,7 @@ export function buildInitiativeReport(input: InitiativeReportInput) {
   ${impactTable}<h2>تحليل النتائج</h2>${input.analysis.map((l) => `<p class="li">• ${escape(l)}</p>`).join("")}<h2>المتابعة المقترحة</h2>${recommendations.map((l) => `<p class="li">• ${escape(l)}</p>`).join("")}
 
   ${input.detailed ? `<div class="detail-start"><h2>السجل اليومي — مرتّب من الأحدث</h2>${dailyTable(r.daysAfter, "بعد — أيام التنفيذ")}${dailyTable(r.daysBefore, "قبل — الأيام السابقة")}${!input.focusKeys.includes("violations") || r.violationsIncluded === false ? "" : violationTable(r.violationDaysAfter ?? [], "المخالفات بعد — الإدخالات المحتسبة") + violationTable(r.violationDaysBefore ?? [], "المخالفات قبل — الإدخالات المحتسبة")}</div>` : ""}
-  <div class="signatures"><div>وكيل المدرسة<br>${escape(h.vicePrincipalName)}</div><div>مدير المدرسة<br>${escape(h.principalName)}</div></div></body></html>`;
+  <div class="signatures"><div>وكيل الشؤون التعليمية<br>${escape(h.vicePrincipalName)}</div><div>مدير المدرسة<br>${escape(h.principalName)}</div></div></body></html>`;
 }
 
 async function openReportFrame(html: string, cssWidth?: number) {

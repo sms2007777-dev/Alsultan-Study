@@ -88,7 +88,7 @@ describe("monthly absence register", () => {
       monthLabel: month!.label,
       yearLabel: "1448 هـ",
       termLabel: "الفترة الأولى",
-      principalName: "سلطان الخيبري",
+      principalName: "عبدالحكيم الأحمري",
     };
     expect(monthlyRegisterTitle(meta.gradeName, meta.monthLabel)).toContain("سجل غياب طلاب الصف الثالث الابتدائي – شهر ربيع الأول");
 
@@ -101,7 +101,7 @@ describe("monthly absence register", () => {
     expect((html.match(/class="sheet"/g) ?? []).length).toBe(pages.length);
     expect(html).toContain("صفحة 1 من " + pages.length);
     expect(html).toContain(`صفحة ${pages.length} من ${pages.length}`);
-    expect(html).toContain("إعداد وكيل الشؤون المدرسية");
+    expect(html).toContain("إعداد وكيل الشؤون التعليمية");
     expect(html).toContain("اعتماد مدير المدرسة");
     expect(html).toContain("غائب");
 

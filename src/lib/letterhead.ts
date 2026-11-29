@@ -1,5 +1,6 @@
 import { supabase } from "@/integrations/supabase/client";
 import ministryLogoAsset from "@/assets/ministry-of-education-logo-transparent.png.asset.json";
+import { resolveSchoolLeadership } from "@/lib/school-leadership";
 
 export const defaultMinistryLogoUrl = ministryLogoAsset.url;
 
@@ -21,8 +22,7 @@ export const emptyLetterhead: Letterhead = {
   schoolName: "",
   department: "",
   academicYear: "",
-  principalName: "",
-  vicePrincipalName: "",
+  ...resolveSchoolLeadership({}),
   counselorName: "",
   rulesUrl: "",
   ministryLogoPath: null,
@@ -40,7 +40,7 @@ async function signedLogo(path?: string | null) {
 }
 
 export async function getLetterhead(): Promise<Letterhead & { schoolId: string | null }> {
-  const { data: school } = await supabase.from("schools").select("id,name,academic_year_label").limit(1).maybeSingle();
+  const { data: school } = await supabase.from("schools").select("id,name,academic_year_label,principal_name").limit(1).maybeSingle();
   const { data } = await supabase
     .from("report_letterhead")
     .select("education_directorate,school_name,department,academic_year,principal_name,vice_principal_name,counselor_name,rules_url,ministry_logo_path")
@@ -52,8 +52,7 @@ export async function getLetterhead(): Promise<Letterhead & { schoolId: string |
     schoolName: data?.school_name ?? school?.name ?? "",
     department: data?.department ?? "",
     academicYear: data?.academic_year ?? school?.academic_year_label ?? "",
-    principalName: data?.principal_name ?? "",
-    vicePrincipalName: data?.vice_principal_name ?? "",
+    ...resolveSchoolLeadership({ principalName: data?.principal_name || school?.principal_name || null, vicePrincipalName: data?.vice_principal_name ?? null }),
     counselorName: data?.counselor_name ?? "",
     rulesUrl: data?.rules_url ?? "",
     ministryLogoPath: data?.ministry_logo_path ?? null,

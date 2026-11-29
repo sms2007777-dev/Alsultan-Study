@@ -44,7 +44,7 @@ export function buildMonthlyRegisterHtml(report: MonthlyRegister, meta: MonthlyR
 
     const signatures = isLast ? `
       <div class="sigs">
-        <div class="sig"><span>إعداد وكيل الشؤون المدرسية</span><strong>${esc(meta.vicePrincipalName || "........................")}</strong><i>التوقيع: ........................</i></div>
+        <div class="sig"><span>إعداد وكيل الشؤون التعليمية</span><strong>${esc(meta.vicePrincipalName || "........................")}</strong><i>التوقيع: ........................</i></div>
         <div class="sig"><span>اعتماد مدير المدرسة</span><strong>${esc(meta.principalName || "........................")}</strong><i>التوقيع: ........................</i></div>
         <div class="sig"><span>التاريخ</span><strong>${esc(issueDate)}</strong><i>الختم الرسمي</i></div>
       </div>` : "";

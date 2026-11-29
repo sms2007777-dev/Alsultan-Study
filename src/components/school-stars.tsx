@@ -12,6 +12,7 @@ import { DataTable, Empty, Loading, Module, SearchField } from "@/components/sha
 import { getBadgeData } from "@/lib/badges-data";
 import { logicalPeriodAbsences, type AttendanceAnalyticsRow } from "@/lib/attendance-analytics";
 import { printStarCertificates, type CertificateStudent } from "@/lib/star-certificates";
+import { getLetterhead } from "@/lib/letterhead";
 
 /** زر نسخ رابط شاشة العرض العامة /stars لمشاركتها مع أولياء الأمور */
 function CopyPublicStarsLink() {
@@ -40,6 +41,7 @@ function CopyPublicStarsLink() {
 /** نجوم المدرسة: ترتيب الطلاب بمجموع نقاط السلوك الإيجابي + نقاط الشارات */
 export function SchoolStarsBoard({ canPrintCertificates = false }: { canPrintCertificates?: boolean }) {
   const query = useQuery({ queryKey: ["school-stars"], queryFn: getBadgeData, refetchInterval: 60000 });
+  const letterhead = useQuery({ queryKey: ["report-letterhead"], queryFn: getLetterhead, enabled: canPrintCertificates });
   const [search, setSearch] = useState("");
   const [certificateGroup, setCertificateGroup] = useState<{ label: string; students: CertificateStudent[] } | null>(null);
   const [schoolName, setSchoolName] = useState("");
@@ -94,6 +96,9 @@ export function SchoolStarsBoard({ canPrintCertificates = false }: { canPrintCer
   const upperCertificates = certificateRows(["الرابع", "الخامس", "السادس"]);
 
   function openCertificates(students: typeof primaryCertificates, label: string) {
+    setSchoolName(letterhead.data?.schoolName ?? "");
+    setVicePrincipalName(letterhead.data?.vicePrincipalName ?? "");
+    setPrincipalName(letterhead.data?.principalName ?? "");
     setCertificateGroup({ students, label });
   }
 
@@ -166,7 +171,7 @@ export function SchoolStarsBoard({ canPrintCertificates = false }: { canPrintCer
           <DialogHeader><DialogTitle>بيانات شهادات {certificateGroup?.label}</DialogTitle></DialogHeader>
           <div className="space-y-4">
             <div><Label htmlFor="certificate-school">اسم المدرسة</Label><Input id="certificate-school" className="mt-2" value={schoolName} onChange={(event) => setSchoolName(event.target.value)} maxLength={120} placeholder="اكتب اسم المدرسة" /></div>
-            <div><Label htmlFor="certificate-vice">اسم وكيل المدرسة</Label><Input id="certificate-vice" className="mt-2" value={vicePrincipalName} onChange={(event) => setVicePrincipalName(event.target.value)} maxLength={120} placeholder="اكتب اسم الوكيل" /></div>
+            <div><Label htmlFor="certificate-vice">اسم وكيل الشؤون التعليمية</Label><Input id="certificate-vice" className="mt-2" value={vicePrincipalName} onChange={(event) => setVicePrincipalName(event.target.value)} maxLength={120} placeholder="اكتب اسم الوكيل" /></div>
             <div><Label htmlFor="certificate-principal">اسم مدير المدرسة</Label><Input id="certificate-principal" className="mt-2" value={principalName} onChange={(event) => setPrincipalName(event.target.value)} maxLength={120} placeholder="اكتب اسم المدير" /></div>
           </div>
           <DialogFooter><Button variant="outline" onClick={() => setCertificateGroup(null)}>إلغاء</Button><Button onClick={exportCertificates}><Printer />إصدار الشهادات</Button></DialogFooter>

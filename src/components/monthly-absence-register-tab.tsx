@@ -17,7 +17,8 @@ import {
   todayRiyadh,
   type MonthlyRegisterMeta,
 } from "@/lib/monthly-absence-register";
-import { getMonthlyRegisterPrincipal, getMonthlyRegisterSources, getMonthlyRegisterYears } from "@/lib/monthly-absence-register-data";
+import { getMonthlyRegisterSources, getMonthlyRegisterYears } from "@/lib/monthly-absence-register-data";
+import { getLetterhead } from "@/lib/letterhead";
 import {
   buildMonthlyRegisterHtml,
   downloadMonthlyRegisterExcel,
@@ -35,7 +36,7 @@ export function MonthlyAbsenceRegisterTab({ classes, terms, weeks, holidays, cal
   const context = useQuery({ queryKey: ["school-context"], queryFn: getSchoolContext });
   const schoolId = context.data?.school?.id ?? "";
   const yearsQuery = useQuery({ queryKey: ["monthly-register-years", schoolId], queryFn: () => getMonthlyRegisterYears(schoolId), enabled: Boolean(schoolId) });
-  const principalQuery = useQuery({ queryKey: ["monthly-register-principal", schoolId], queryFn: () => getMonthlyRegisterPrincipal(schoolId), enabled: Boolean(schoolId) });
+  const headQuery = useQuery({ queryKey: ["report-letterhead"], queryFn: getLetterhead, enabled: Boolean(schoolId) });
 
   const years = yearsQuery.data ?? [];
   const grades = useMemo(() => {
@@ -125,10 +126,11 @@ export function MonthlyAbsenceRegisterTab({ classes, terms, weeks, holidays, cal
     monthLabel: selectedMonth?.label ?? "",
     yearLabel: selectedYear?.label ?? context.data?.school?.academic_year_label ?? "",
     termLabel: selectedTerm?.name ?? "جميع الفترات",
-    principalName: principalQuery.data ?? "",
+    principalName: headQuery.data?.principalName ?? "",
+    vicePrincipalName: headQuery.data?.vicePrincipalName ?? "",
   };
   const title = monthlyRegisterTitle(meta.gradeName, meta.monthLabel || "—");
-  const previewHtml = useMemo(() => (previewOpen && report ? buildMonthlyRegisterHtml(report, meta, { fitOnePage }) : ""), [previewOpen, report, fitOnePage, meta.schoolName, meta.gradeName, meta.className, meta.monthLabel, meta.yearLabel, meta.termLabel, meta.principalName]);
+  const previewHtml = useMemo(() => (previewOpen && report ? buildMonthlyRegisterHtml(report, meta, { fitOnePage }) : ""), [previewOpen, report, fitOnePage, meta.schoolName, meta.gradeName, meta.className, meta.monthLabel, meta.yearLabel, meta.termLabel, meta.principalName, meta.vicePrincipalName]);
 
   async function runExport(kind: "print" | "pdf" | "excel") {
     if (!report) return;

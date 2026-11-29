@@ -52,7 +52,7 @@ export function printStarCertificates(students: CertificateStudent[], groupLabel
         <p class="copy">لحصوله على المركز <strong>${escapeHtml(student.rank)}</strong> ضمن <strong>${escapeHtml(groupLabel)}</strong><br />
         برصيد <strong>${escapeHtml(student.points)} نقطة</strong>، تقديرًا لتميّزه، مع أطيب الأمنيات له بدوام النجاح والتألق.</p>
         <div class="footer">
-          <div class="signature"><span>وكيل المدرسة</span><strong>${escapeHtml(letterhead.vicePrincipalName)}</strong><small>التوقيع: ..............................</small></div>
+          <div class="signature"><span>وكيل الشؤون التعليمية</span><strong>${escapeHtml(letterhead.vicePrincipalName)}</strong><small>التوقيع: ..............................</small></div>
           <div class="issued"><span>تاريخ الإصدار</span><strong>${escapeHtml(issuedOn)}</strong></div>
           <div class="signature"><span>مدير المدرسة</span><strong>${escapeHtml(letterhead.principalName)}</strong><small>التوقيع: ..............................</small></div>
         </div>

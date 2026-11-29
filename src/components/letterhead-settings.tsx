@@ -16,7 +16,7 @@ const fields = [
   { key: "department", label: "القسم أو الجهة" },
   { key: "academicYear", label: "العام الدراسي" },
   { key: "principalName", label: "اسم مدير المدرسة" },
-  { key: "vicePrincipalName", label: "اسم وكيل المدرسة" },
+  { key: "vicePrincipalName", label: "اسم وكيل الشؤون التعليمية" },
 ] as const;
 
 type FormState = Record<(typeof fields)[number]["key"], string>;
@@ -173,7 +173,7 @@ export function LetterheadPreview({ form, logoUrl }: { form: FormState; logoUrl:
           <tbody>
             <tr>
               <td className="w-1/2 border-0 p-2 align-top">
-                {form.vicePrincipalName && (<><p className="font-semibold">وكيل المدرسة</p><p className="mt-1">{form.vicePrincipalName}</p><p className="mt-6 text-muted-foreground">التوقيع: ..........................</p></>)}
+                {form.vicePrincipalName && (<><p className="font-semibold">وكيل الشؤون التعليمية</p><p className="mt-1">{form.vicePrincipalName}</p><p className="mt-6 text-muted-foreground">التوقيع: ..........................</p></>)}
               </td>
               <td className="w-1/2 border-0 p-2 align-top">
                 {form.principalName && (<><p className="font-semibold">مدير المدرسة</p><p className="mt-1">{form.principalName}</p><p className="mt-6 text-muted-foreground">التوقيع: ..........................</p></>)}

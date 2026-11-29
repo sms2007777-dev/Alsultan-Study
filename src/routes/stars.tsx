@@ -5,6 +5,7 @@ import { Award, Check, Copy, Medal, RefreshCw, Search, ShieldCheck, Sparkles, St
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { schoolLeadership } from "@/lib/school-leadership";
 
 /**
  * شاشة عرض عامة مستقلة «نجوم السلوك الإيجابي» — للعرض والمشاركة فقط.
@@ -196,7 +197,8 @@ function StarsPage() {
           </div>
           <div className="mt-4 space-y-1 text-sm font-bold text-emerald-50 sm:text-base">
             <p>مدرسة طارق بن زياد الإبتدائية</p>
-            <p>وكيل المدرسة / سلطان الخيبري</p>
+            <p>مدير المدرسة / {schoolLeadership.principalName}</p>
+            <p>{schoolLeadership.vicePrincipalTitle} / {schoolLeadership.vicePrincipalName} — مسؤول المنصة</p>
           </div>
         </div>
       </header>

@@ -171,7 +171,7 @@ export async function buildOfficialReport(options: OfficialReportOptions) {
 
   // Official signature area (vice principal on the right, principal on the left).
   const signatures = options.signatures ?? [
-    { role: "وكيل المدرسة", name: letterhead.vicePrincipalName },
+    { role: "وكيل الشؤون التعليمية", name: letterhead.vicePrincipalName },
     { role: "مدير المدرسة", name: letterhead.principalName },
   ].filter((s) => s.name);
   const hasSignatures = signatures.length > 0;

@@ -51,7 +51,7 @@ td.name{font-weight:700;white-space:nowrap}td.txt{text-align:right}tr{break-insi
 ${table("طلاب الدعم العاجل", "bad", urgent)}${table("طلاب يحتاجون دعمًا", "warn", support)}
 ${result.needsSupport.length ? "" : `<div class="box ok">لا يوجد طلاب يحتاجون إلى دعم في هذا الاختبار.</div>`}
 <div class="box"><h2>التدخلات العامة المقترحة للفصل</h2>${list(result.generalInterventions)}</div>
-<div class="sign"><div>معلم المادة<span>الاسم والتوقيع</span></div><div>وكيل المدرسة<span>${esc(head.vicePrincipalName) || "الاسم والتوقيع"}</span></div><div>مدير المدرسة<span>${esc(head.principalName) || "الاسم والتوقيع"}</span></div></div>
+<div class="sign"><div>معلم المادة<span>الاسم والتوقيع</span></div><div>وكيل الشؤون التعليمية<span>${esc(head.vicePrincipalName) || "الاسم والتوقيع"}</span></div><div>مدير المدرسة<span>${esc(head.principalName) || "الاسم والتوقيع"}</span></div></div>
 <p class="foot">تحليل استرشادي يساعد في بناء الخطة العلاجية، والقرار النهائي للمعلم.</p>
 <script>window.onload=()=>document.fonts.ready.then(()=>window.print())</script></body></html>`;
   win.document.open(); win.document.write(html); win.document.close();
