@@ -13,6 +13,7 @@ import { getGuardianCommunications } from "@/lib/school-data";
 import { getStudentList, getTeacherList } from "@/lib/people-data";
 import { getTeacherMessages, logTeacherMessages } from "@/lib/teacher-messages";
 import { Input } from "@/components/ui/input";
+import { guardianWhatsAppUrl } from "@/lib/guardian-whatsapp";
 
 /** تحويل الرقم إلى الصيغة الدولية المقبولة في واتساب */
 function normalizePhone(raw: string | null | undefined) {
@@ -93,6 +94,7 @@ function GuardiansTab() {
   const [search, setSearch] = useState("");
   const [studentId, setStudentId] = useState("");
   const [body, setBody] = useState("");
+  const [guardianPhone, setGuardianPhone] = useState<string | null>(null);
 
   const grades = useMemo(() => {
     const map = new Map<string, string>();
@@ -121,18 +123,22 @@ function GuardiansTab() {
     .map((l) => (l.parents && !Array.isArray(l.parents) ? { ...l.parents, relationship: l.relationship } : null))
     .filter(Boolean) as { id: string; full_name: string; phone: string; whatsapp_phone: string | null; relationship: string }[],
   [comms.data, studentId]);
+  const contactPhone = guardianPhone ?? guardians[0]?.whatsapp_phone ?? guardians[0]?.phone ?? student?.phone ?? "";
+  const contactUrl = guardianWhatsAppUrl(contactPhone, body);
+  const selectStudent = (id: string) => { setStudentId(id); setGuardianPhone(null); };
 
   if (students.isLoading || comms.isLoading) return <Loading />;
 
   return <div className="grid gap-5 lg:grid-cols-[1fr_1.2fr]">
     <div className="space-y-4 rounded-lg border bg-card p-5">
-      <div><Label>الصف</Label><Select value={gradeId} onValueChange={(v) => { setGradeId(v); setClassId(""); setStudentId(""); }}><SelectTrigger className="mt-2"><SelectValue placeholder="اختر الصف" /></SelectTrigger><SelectContent><SelectItem value="">الكل</SelectItem>{grades.map((g) => <SelectItem key={g.id} value={g.id}>{g.name}</SelectItem>)}</SelectContent></Select></div>
-      <div><Label>الفصل</Label><Select value={classId} onValueChange={(v) => { setClassId(v); setStudentId(""); }}><SelectTrigger className="mt-2"><SelectValue placeholder="اختر الفصل" /></SelectTrigger><SelectContent><SelectItem value="">الكل</SelectItem>{classes.map((c) => <SelectItem key={c.id} value={c.id}>{c.name}</SelectItem>)}</SelectContent></Select></div>
+      <div><Label>الصف</Label><Select value={gradeId || "all"} onValueChange={(v) => { setGradeId(v === "all" ? "" : v); setClassId(""); selectStudent(""); }}><SelectTrigger className="mt-2"><SelectValue placeholder="اختر الصف" /></SelectTrigger><SelectContent><SelectItem value="all">الكل</SelectItem>{grades.map((g) => <SelectItem key={g.id} value={g.id}>{g.name}</SelectItem>)}</SelectContent></Select></div>
+      <div><Label>الفصل</Label><Select value={classId || "all"} onValueChange={(v) => { setClassId(v === "all" ? "" : v); selectStudent(""); }}><SelectTrigger className="mt-2"><SelectValue placeholder="اختر الفصل" /></SelectTrigger><SelectContent><SelectItem value="all">الكل</SelectItem>{classes.map((c) => <SelectItem key={c.id} value={c.id}>{c.name}</SelectItem>)}</SelectContent></Select></div>
       <div><Label>اسم الطالب</Label><SearchField className="mt-2" value={search} onChange={setSearch} placeholder="اكتب اسم الطالب أو رقمه" /></div>
-      <div><Label>الطالب</Label><Select value={studentId} onValueChange={setStudentId}><SelectTrigger className="mt-2"><SelectValue placeholder="اختر الطالب" /></SelectTrigger><SelectContent>{filtered.map((s) => <SelectItem key={s.id} value={s.id}>{s.full_name} — {s.student_number}{s.classes?.name ? ` (${s.classes.name})` : ""}</SelectItem>)}{!filtered.length && <div className="p-3 text-center text-sm text-muted-foreground">لا يوجد طلاب مطابقون</div>}</SelectContent></Select></div>
+      <div><Label>الطالب</Label><Select value={studentId} onValueChange={selectStudent}><SelectTrigger className="mt-2"><SelectValue placeholder="اختر الطالب" /></SelectTrigger><SelectContent>{filtered.map((s) => <SelectItem key={s.id} value={s.id}>{s.full_name} — {s.student_number}{s.classes?.name ? ` (${s.classes.name})` : ""}</SelectItem>)}{!filtered.length && <div className="p-3 text-center text-sm text-muted-foreground">لا يوجد طلاب مطابقون</div>}</SelectContent></Select></div>
+      <div><Label htmlFor="guardian-whatsapp-phone">رقم واتساب ولي الأمر</Label><Input id="guardian-whatsapp-phone" type="tel" dir="ltr" className="mt-2" value={contactPhone} onChange={(e) => setGuardianPhone(e.target.value)} placeholder="05xxxxxxxx" /></div>
       <div><Label>نص الرسالة</Label><Textarea className="mt-2" rows={5} maxLength={700} value={body} onChange={(e) => setBody(e.target.value)} placeholder="اكتب رسالتك لولي الأمر" /></div>
+      {contactUrl && body.trim() ? <Button asChild className="w-full"><a href={contactUrl} target="_blank" rel="noopener noreferrer"><MessageCircle className="size-4" />فتح واتساب ولي الأمر</a></Button> : <Button className="w-full" disabled><MessageCircle className="size-4" />فتح واتساب ولي الأمر</Button>}
       <Button variant="outline" size="sm" onClick={() => copyText(body)}><Copy className="size-4" /> نسخ الرسالة</Button>
-      <WhatsAppHint />
     </div>
     <div className="space-y-4">
       {!studentId && <p className="text-muted-foreground">اختر الصف ثم الفصل ثم اسم الطالب لعرض أرقام التواصل.</p>}
@@ -143,12 +149,13 @@ function GuardiansTab() {
           const phone = normalizePhone(g.whatsapp_phone || g.phone);
           return <div key={g.id} className="flex flex-wrap items-center justify-between gap-3 rounded-md border p-3">
             <div><p className="font-semibold">{g.full_name}</p><p className="text-xs text-muted-foreground">{g.relationship} — {g.whatsapp_phone || g.phone}</p></div>
-            <SendButtons phone={phone} body={body} />
+            <Button size="sm" variant="outline" onClick={() => setGuardianPhone(g.whatsapp_phone || g.phone)}>اختيار رقم ولي الأمر</Button>
+            {guardianWhatsAppUrl(phone, body) && body.trim() && <Button asChild size="sm"><a href={guardianWhatsAppUrl(phone, body) ?? ""} target="_blank" rel="noopener noreferrer"><MessageCircle className="size-4" />فتح واتساب</a></Button>}
           </div>;
         })}
         {student?.phone && <div className="flex flex-wrap items-center justify-between gap-3 rounded-md border p-3">
           <div><p className="font-semibold">جوال الطالب</p><p className="text-xs text-muted-foreground">{student.phone}</p></div>
-          <SendButtons phone={normalizePhone(student.phone)} body={body} />
+          <Button size="sm" variant="outline" onClick={() => setGuardianPhone(student.phone)}>استخدام الرقم المسجّل</Button>
         </div>}
       </div>}
       <div>
