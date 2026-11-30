@@ -43,4 +43,4 @@
 - Keep motivation settings in a lazy-loaded dedicated section of general school settings, loading saved values before mounting its form so defaults cannot overwrite existing settings.
 - Public stars must apply each student's school motivation start date to positive behavior, badges, normalized exam points and reward deductions inside the database RPC, so published displays follow saved seasons without deleting historical records.
 - Derive teacher Nafes reports from distinct teacher-owned student/indicator records in eligible assigned or previously recorded classes; include every active grade/subject indicator so missing submissions stay visible, and reuse the official PDF font and letterhead with report-specific signatures.
-- Student watch forms derive cases live from behavior_violations; one entry per student stores only manual edits by violation id, preventing copies or duplicates.
+- Watch forms use live violations; unique teacher/student entries store edits by violation id, preventing mixed teachers and duplicate forms.

@@ -1,8 +1,8 @@
 import { BehaviorFollowupTab } from "@/components/behavior-followup-tab";
 import { notifyError, notifySuccess } from "@/lib/action-feedback";
-import { useMemo, useRef, useState } from "react";
+import { lazy, Suspense, useMemo, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { AlertTriangle, Award, FolderLock, Medal, Pencil, Plus, ShieldAlert, Sparkles, Trash2, Users } from "lucide-react";
+import { AlertTriangle, Award, FileText, FolderLock, Medal, Pencil, Plus, ShieldAlert, Sparkles, Trash2, Users } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -25,6 +25,7 @@ import { logicalAbsenceDays } from "@/lib/attendance-analytics";
 import { confirmAction } from "@/components/ui/confirm-dialog";
 import { useHolidayMap } from "@/components/school-calendar";
 import { holidayBlockMessage } from "@/lib/school-calendar";
+const TeacherWatchRegister = lazy(() => import("@/components/teacher-watch-register").then((module) => ({ default: module.TeacherWatchRegister })));
 
 function useStudents() {
   return useQuery({ queryKey: ["student-list"], queryFn: getStudentList });
@@ -38,6 +39,7 @@ type PendingViolation = {
 
 export function ViolationsView({ userId, canManage = false, roles = [] }: { userId: string | undefined; canManage?: boolean; roles?: string[] }) {
   const qc = useQueryClient();
+  const [activeTab, setActiveTab] = useState(roles.some((r) => ["vice_principal", "main_admin", "principal"].includes(r)) ? "inbox" : "records");
   const students = useStudents();
   const types = useQuery({ queryKey: ["behavior-types"], queryFn: getBehaviorTypes });
   const records = useQuery({ queryKey: ["violation-records"], queryFn: getViolationRecords });
@@ -121,9 +123,10 @@ export function ViolationsView({ userId, canManage = false, roles = [] }: { user
     .sort((a, b) => b.occurred_at.localeCompare(a.occurred_at));
 
   if (records.isLoading) return <Loading />;
-  return <Module title="المخالفات" subtitle="تسجيل المخالفات حسب النظام والدرجة وسلوك الدليل ومرة التكرار" actions={<div className="flex flex-wrap gap-2"><Button variant="outline" onClick={() => setBulkOpen(true)}><Users /> رصد جماعي</Button><Button onClick={() => { setEditId(null); setOpen(true); }}><Plus /> تسجيل مخالفة</Button></div>}>
-    <Tabs defaultValue={canRespond ? "inbox" : "records"} dir="rtl">
-      <TabsList className="flex h-auto flex-wrap">{canRespond && <TabsTrigger value="inbox">الواردة للوكيل{pendingCount ? ` (${pendingCount})` : ""}</TabsTrigger>}<TabsTrigger value="records">السجلات</TabsTrigger>{canSeeSaved && <TabsTrigger value="saved" className="gap-1"><FolderLock className="size-4" />المحفوظة لدى المعلم ({savedWithTeacher.length})</TabsTrigger>}<TabsTrigger value="repeat-offenders" className="gap-1"><ShieldAlert className="size-4" />الأكثر مخالفات · بطاقة المتابعة</TabsTrigger><TabsTrigger value="degrees">سجل الدرجات</TabsTrigger><TabsTrigger value="types">أنواع المخالفات</TabsTrigger></TabsList>
+  return <Module title="المخالفات" subtitle="تسجيل المخالفات حسب النظام والدرجة وسلوك الدليل ومرة التكرار" actions={<div className="flex flex-wrap gap-2"><Button variant="outline" onClick={() => setActiveTab("watch-register")}><FileText />رصد السلوك المخالف</Button><Button variant="outline" onClick={() => setBulkOpen(true)}><Users /> رصد جماعي</Button><Button onClick={() => { setEditId(null); setOpen(true); }}><Plus /> تسجيل مخالفة</Button></div>}>
+    <Tabs value={activeTab} onValueChange={setActiveTab} dir="rtl">
+      <TabsList className="flex h-auto flex-wrap">{canRespond && <TabsTrigger value="inbox">الواردة للوكيل{pendingCount ? ` (${pendingCount})` : ""}</TabsTrigger>}<TabsTrigger value="records">السجلات</TabsTrigger><TabsTrigger value="watch-register" className="gap-1"><FileText className="size-4" />رصد السلوك المخالف</TabsTrigger>{canSeeSaved && <TabsTrigger value="saved" className="gap-1"><FolderLock className="size-4" />المحفوظة لدى المعلم ({savedWithTeacher.length})</TabsTrigger>}<TabsTrigger value="repeat-offenders" className="gap-1"><ShieldAlert className="size-4" />الأكثر مخالفات · بطاقة المتابعة</TabsTrigger><TabsTrigger value="degrees">سجل الدرجات</TabsTrigger><TabsTrigger value="types">أنواع المخالفات</TabsTrigger></TabsList>
+      <TabsContent value="watch-register"><Suspense fallback={<Loading />}><TeacherWatchRegister records={records.data ?? []} students={students.data ?? []} staff={staff.data ?? []} schoolId={context.data?.school?.id} userId={userId} roles={roles} /></Suspense></TabsContent>
       {canRespond && <TabsContent value="inbox"><ViolationInbox records={(records.data ?? []).filter((r) => !r.is_cancelled && (r as { sent_to_vice?: boolean | null }).sent_to_vice !== false)} studentName={studentName} userId={userId} onSaved={invalidate} /></TabsContent>}
       {canSeeSaved && <TabsContent value="saved"><SavedWithTeacher records={savedWithTeacher} studentName={studentName} staffName={staffName} /></TabsContent>}
       <TabsContent value="repeat-offenders"><BehaviorFollowupTab records={records.data ?? []} students={students.data ?? []} userId={userId} roles={roles} /></TabsContent>
