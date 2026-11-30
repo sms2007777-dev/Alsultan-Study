@@ -598,7 +598,7 @@ export function snapshotBehaviorFormValues(form: BehaviorFormDef, values: FormVa
 export type StudentCaseRow = {
   id: string; category: string; description: string; degree: number | null; occurredAt: string;
   period: number | null; occurrence: number | null; status: string; resolution: string | null;
-  teacherName: string; subject: string; className: string;
+  teacherName: string; teacherId?: string; subject: string; className: string;
 };
 
 const STATUS_AR: Record<string, string> = { open: "قيد المتابعة", referred: "محالة", resolved: "تمت المعالجة" };

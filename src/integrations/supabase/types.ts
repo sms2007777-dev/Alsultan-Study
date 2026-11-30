@@ -533,6 +533,7 @@ export type Database = {
           school_id: string
           student_id: string | null
           summary: string | null
+          teacher_id: string | null
           updated_at: string
         }
         Insert: {
@@ -545,6 +546,7 @@ export type Database = {
           school_id: string
           student_id?: string | null
           summary?: string | null
+          teacher_id?: string | null
           updated_at?: string
         }
         Update: {
@@ -557,6 +559,7 @@ export type Database = {
           school_id?: string
           student_id?: string | null
           summary?: string | null
+          teacher_id?: string | null
           updated_at?: string
         }
         Relationships: [
@@ -579,6 +582,13 @@ export type Database = {
             columns: ["student_id"]
             isOneToOne: false
             referencedRelation: "students"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "behavior_form_entries_teacher_id_fkey"
+            columns: ["teacher_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
             referencedColumns: ["id"]
           },
         ]
