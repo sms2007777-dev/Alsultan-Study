@@ -1,0 +1,2 @@
+ALTER TABLE public.behavior_form_entries DROP CONSTRAINT IF EXISTS behavior_form_entries_form_id_check;
+ALTER TABLE public.behavior_form_entries ADD CONSTRAINT behavior_form_entries_form_id_check CHECK (form_id = ANY (ARRAY['commit'::text, 'agree'::text, 'plan'::text, 'watch'::text, 'refer'::text, 'pledge'::text, 'notice'::text, 'invite'::text, 'record'::text, 'committee'::text, 'guidance'::text, 'transfer'::text]));
