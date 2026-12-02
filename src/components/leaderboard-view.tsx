@@ -1,4 +1,5 @@
 import { notifySuccess } from "@/lib/action-feedback";
+import { StudentWhatsAppName } from "@/components/guardian-whatsapp-button";
 import { useMemo, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Bar, BarChart, CartesianGrid, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
@@ -159,7 +160,7 @@ export function LeaderboardView({ userId, roles }: { userId?: string | undefined
       <TabsContent value="students">
         <div className="mb-6 grid gap-3 sm:grid-cols-3">
           {podium.map((s, i) => <div key={s.id} className={`rounded-lg border bg-card p-5 text-center ${i === 0 ? "border-primary shadow-sm sm:-translate-y-2" : ""}`}>
-            <p className="text-4xl">{medals[i]}</p><p className="mt-2 font-black">{s.name}</p>
+            <p className="text-4xl">{medals[i]}</p><p className="mt-2 font-black"><StudentWhatsAppName studentId={s.id} studentName={s.name} details={`نبارك للطالب تميزه وحصوله على ${s.points} نقطة و${s.badges} شارة.`} /></p>
             <p className="text-xs text-muted-foreground">{s.gradeName} — {s.className}</p>
             <p className="mt-2 text-2xl font-black text-primary">{s.points}</p>
             <p className="text-xs text-muted-foreground">نقطة · {s.badges} شارة · {s.positives} سلوك إيجابي</p>
@@ -167,12 +168,12 @@ export function LeaderboardView({ userId, roles }: { userId?: string | undefined
         </div>
         {reportBar(studentsReport)}
         <DataTable headers={["الترتيب", "الطالب", "الصف", "الفصل", "صافي النقاط", "نقاط الاختبارات", "نقاط الشارات", "نقاط السلوك الإيجابي", "المحسوم من المخالفات", "المحسوم من غياب الحصص", "عدد الشارات", "آخر تكريم"]}
-          rows={stats.byPoints.map((s, i) => [i + 1, s.name, s.gradeName, s.className, <Badge>{s.points}</Badge>, s.examPoints, s.badgePoints, s.positivePoints, s.violationDeducted ? `- ${s.violationDeducted}` : "—", s.absenceDeducted ? `- ${s.absenceDeducted} (${s.periodAbsences} حصة)` : "—", s.badges, s.last])} />
+          rows={stats.byPoints.map((s, i) => [i + 1, <StudentWhatsAppName key="student" studentId={s.id} studentName={s.name} details={`نبارك للطالب تميزه وحصوله على ${s.points} نقطة و${s.badges} شارة.\nآخر تكريم: ${s.last}`} />, s.gradeName, s.className, <Badge>{s.points}</Badge>, s.examPoints, s.badgePoints, s.positivePoints, s.violationDeducted ? `- ${s.violationDeducted}` : "—", s.absenceDeducted ? `- ${s.absenceDeducted} (${s.periodAbsences} حصة)` : "—", s.badges, s.last])} />
       </TabsContent>
 
       <TabsContent value="badges">
         <DataTable headers={["الترتيب", "الطالب", "الفصل", "عدد الشارات", "النقاط", "آخر شارة"]}
-          rows={stats.byBadges.map((s, i) => [i + 1, s.name, s.className, s.badges, s.points, s.last])} />
+          rows={stats.byBadges.map((s, i) => [i + 1, <StudentWhatsAppName key="student" studentId={s.id} studentName={s.name} details={`نبارك للطالب حصوله على ${s.badges} شارة.\nآخر شارة: ${s.last}`} />, s.className, s.badges, s.points, s.last])} />
       </TabsContent>
 
       <TabsContent value="classes">

@@ -1,3 +1,4 @@
+import { GuardianWhatsAppButton, StudentWhatsAppName } from "@/components/guardian-whatsapp-button";
 import { errorReason, notifyError, notifySuccess } from "@/lib/action-feedback";
 import { lazy, Suspense, useEffect, useMemo, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -286,7 +287,7 @@ export function PositiveModule({ userId, canManage = false, roles = [] }: { user
               <DataTable hideUnder2xl={["الحصة", "مرفق", "الاعتماد"]} headers={[...(deletableIds.length > 0 ? ["تحديد"] : []), "التاريخ", "الطالب", "الفصل", "السلوك", "الحصة", "النقاط", "المسجِّل", "مرفق", "الاعتماد", "إجراءات"]} rows={visibleRows.map((r) => [
                 ...(deletableIds.length > 0 ? [<Checkbox key="s" aria-label="تحديد السجل" checked={selected.includes(r.id)}
                   onCheckedChange={(v) => setSelected((prev) => (v ? [...new Set([...prev, r.id])] : prev.filter((id) => id !== r.id)))} />] : []),
-                formatDate(r.occurred_on), r.students?.full_name ?? "طالب",
+                formatDate(r.occurred_on), <StudentWhatsAppName key="student" studentId={r.student_id} studentName={r.students?.full_name ?? "طالب"} details={`نبارك للطالب سلوكه الإيجابي: ${r.category}\nالتاريخ: ${formatDate(r.occurred_on)}\nالنقاط: ${r.points}\n${r.encouragement_message ?? r.description}`} />,
                 r.students?.classes ? `${r.students.classes.grades?.name ?? ""} / ${r.students.classes.name}` : "—",
                 r.category, r.period_number ? `الحصة ${r.period_number}` : "—",
                 <Badge key="p">+{r.points}</Badge>, teacherName(r.awarded_by),
@@ -311,7 +312,7 @@ export function PositiveModule({ userId, canManage = false, roles = [] }: { user
                       {deletableIds.length > 0 && <Checkbox className="mt-1" aria-label="تحديد السجل" checked={selected.includes(r.id)}
                         onCheckedChange={(v) => setSelected((prev) => (v ? [...new Set([...prev, r.id])] : prev.filter((id) => id !== r.id)))} />}
                       <div className="min-w-0 flex-1">
-                        <p className="break-words font-bold">{student?.full_name ?? "طالب"}</p>
+                        <p className="break-words font-bold"><StudentWhatsAppName studentId={r.student_id} studentName={student?.full_name ?? "طالب"} details={`نبارك للطالب سلوكه الإيجابي: ${r.category}\nالتاريخ: ${formatDate(r.occurred_on)}\nالنقاط: ${r.points}\n${r.encouragement_message ?? r.description}`} /></p>
                         <p className="text-xs text-muted-foreground break-words">{clsLabel}</p>
                       </div>
                     </div>
@@ -492,11 +493,11 @@ function medal(index: number) {
 
 function StudentLeaders({ records }: { records: Rec[] }) {
   const totals = useMemo(() => {
-    const map = new Map<string, { name: string; className: string; gradeName: string; points: number; count: number }>();
+    const map = new Map<string, { id: string; name: string; className: string; gradeName: string; points: number; count: number }>();
     for (const r of records) {
       const key = r.student_id;
       const prev = map.get(key) ?? {
-        name: r.students?.full_name ?? "طالب",
+        id: r.student_id, name: r.students?.full_name ?? "طالب",
         className: r.students?.classes?.name ?? "—",
         gradeName: r.students?.classes?.grades?.name ?? "—",
         points: 0, count: 0,
@@ -508,10 +509,10 @@ function StudentLeaders({ records }: { records: Rec[] }) {
 
   const improved = useMemo(() => {
     const now = Date.now(); const month = 30 * 24 * 3600 * 1000;
-    const map = new Map<string, { name: string; current: number; previous: number }>();
+    const map = new Map<string, { id: string; name: string; current: number; previous: number }>();
     for (const r of records) {
       const time = new Date(r.occurred_on).getTime();
-      const prev = map.get(r.student_id) ?? { name: r.students?.full_name ?? "طالب", current: 0, previous: 0 };
+      const prev = map.get(r.student_id) ?? { id: r.student_id, name: r.students?.full_name ?? "طالب", current: 0, previous: 0 };
       if (time >= now - month) prev.current += r.points;
       else if (time >= now - 2 * month) prev.previous += r.points;
       map.set(r.student_id, prev);
@@ -525,19 +526,19 @@ function StudentLeaders({ records }: { records: Rec[] }) {
     <div className="grid gap-4 sm:grid-cols-3">
       {totals.slice(0, 3).map((s, index) => <div key={s.name} className="rounded-xl border bg-card p-5 text-center shadow-sm">
         <div className="text-3xl">{medal(index)}</div>
-        <p className="mt-2 font-bold">{s.name}</p>
+        <p className="mt-2 font-bold"><StudentWhatsAppName studentId={s.id} studentName={s.name} details={`نبارك للطالب تميزه في السلوك الإيجابي وحصوله على ${s.points} نقطة.`} /></p>
         <p className="text-sm text-muted-foreground">{s.gradeName} / {s.className}</p>
         <p className="mt-2 text-2xl font-bold text-primary">{s.points} نقطة</p>
         <p className="text-xs text-muted-foreground">{s.count} سلوك إيجابي</p>
       </div>)}
     </div>
     <DataTable headers={["الترتيب", "الطالب", "الصف", "الفصل", "النقاط", "عدد السلوكيات"]}
-      rows={totals.slice(0, 10).map((s, index) => [medal(index), s.name, s.gradeName, s.className, <Badge key="p">{s.points}</Badge>, s.count])} />
+      rows={totals.slice(0, 10).map((s, index) => [medal(index), <StudentWhatsAppName key="student" studentId={s.id} studentName={s.name} details={`نبارك للطالب تميزه في السلوك الإيجابي وحصوله على ${s.points} نقطة.`} />, s.gradeName, s.className, <Badge key="p">{s.points}</Badge>, s.count])} />
     <div>
       <h3 className="mb-3 flex items-center gap-2 font-bold"><TrendingUp className="size-4" /> الطلاب الأكثر تحسنًا</h3>
       {improved.length === 0 ? <Empty title="لا توجد بيانات كافية" subtitle="يظهر التحسن بعد مرور شهر من التسجيلات" />
         : <DataTable headers={["الطالب", "الشهر الماضي", "الشهر الحالي", "مقدار التحسن"]}
-            rows={improved.map((s) => [s.name, s.previous, s.current, <Badge key="g" variant="outline">+{s.growth}</Badge>])} />}
+            rows={improved.map((s) => [<StudentWhatsAppName key="student" studentId={s.id} studentName={s.name} details={`نشكر الطالب على تحسن سلوكه الإيجابي وارتفاع نقاطه بمقدار ${s.growth} نقطة.`} />, s.previous, s.current, <Badge key="g" variant="outline">+{s.growth}</Badge>])} />}
     </div>
   </div>;
 }

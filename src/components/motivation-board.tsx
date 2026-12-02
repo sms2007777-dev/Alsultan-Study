@@ -1,3 +1,4 @@
+import { GuardianWhatsAppButton, StudentWhatsAppName } from "@/components/guardian-whatsapp-button";
 import { useEffect, useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Award, Crown, Medal, Monitor, Sparkles, Target, Trophy, Users, X } from "lucide-react";
@@ -97,7 +98,7 @@ export function MotivationBoardView() {
       {stats.star?.id && <div className="rounded-lg border bg-card p-5">
         <div className="flex flex-wrap items-center gap-4">
           <div className="grid size-14 place-items-center rounded-full bg-primary/10 text-primary"><Crown className="size-7" /></div>
-          <div><p className="text-sm text-muted-foreground">نجم الأسبوع</p><p className="text-2xl font-black">{stats.star.name}</p></div>
+          <div><p className="text-sm text-muted-foreground">نجم الأسبوع</p><p className="text-2xl font-black"><StudentWhatsAppName studentId={stats.star.id} studentName={stats.star.name ?? "طالب"} details={`نبارك للطالب حصوله على لقب نجم الأسبوع بـ${stats.star.weekPoints} نقطة.`} /></p></div>
           <Badge className="mr-auto text-base">+{stats.star.weekPoints} نقطة هذا الأسبوع</Badge>
         </div>
       </div>}
@@ -119,7 +120,7 @@ export function MotivationBoardView() {
                   <span className={`grid size-8 shrink-0 place-items-center rounded-full text-sm font-black ${i < 3 ? "bg-primary/15 text-primary" : "bg-muted text-muted-foreground"}`}>{i + 1}</span>
                   <div className="min-w-0 flex-1">
                     <div className="flex items-baseline justify-between gap-2">
-                      <p className="truncate text-sm font-bold">{s.name}</p>
+                      <p className="min-w-0 text-sm font-bold"><StudentWhatsAppName studentId={s.id} studentName={s.name} details={`نبارك للطالب حصوله على ${s.points} نقطة تحفيز.`} /></p>
                       <p className="shrink-0 text-sm font-black text-primary">{s.points} <span className="text-xs font-normal text-muted-foreground">نقطة</span></p>
                     </div>
                     <div className="mt-1.5 flex items-center gap-2">
@@ -152,7 +153,7 @@ export function MotivationBoardView() {
       <section>
         <h3 className="mb-3 font-bold">جدار التميز والشارات</h3>
         <DataTable headers={["#", "الطالب", "الفصل", "النقاط", "الحسم", "الصافي", "الشارة"]} rows={stats.ranked.slice(0, 20).map((s, i) => [
-          i + 1, s.name, stats.className(s.class_id), <Badge key="p">+{s.points}</Badge>, s.deduction || "—", s.net,
+          i + 1, <StudentWhatsAppName key="student" studentId={s.id} studentName={s.name} details={`نبارك للطالب حصوله على ${s.points} نقطة تحفيز.`} />, stats.className(s.class_id), <Badge key="p">+{s.points}</Badge>, s.deduction || "—", s.net,
           <span key="b" className={`rounded-md px-2 py-1 text-xs font-bold ${badgeFor(s.points)?.className ?? ""}`}>{badgeFor(s.points)?.label ?? "—"}</span>,
         ])} />
       </section>

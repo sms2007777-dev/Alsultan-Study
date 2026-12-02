@@ -1,4 +1,5 @@
 import { useMemo, useState } from "react";
+import { StudentWhatsAppName } from "@/components/guardian-whatsapp-button";
 import { useQuery } from "@tanstack/react-query";
 import { FileDown, FileSpreadsheet, Printer, RotateCcw } from "lucide-react";
 import { toast } from "sonner";
@@ -124,7 +125,7 @@ export function MyReportsView({ userId, canSeeAll, teacherName }: { userId: stri
     <p className="mt-4 text-sm text-muted-foreground">النتائج: {rows.length} سجل — {criteria}</p>
 
     {rows.length === 0 ? <div className="mt-4"><Empty title="لا توجد سجلات مطابقة" subtitle="غيّر معايير البحث أو امسح الفلاتر لعرض جميع سجلاتك." /></div> : <div className="mt-3">
-      <DataTable headers={headers} rows={rows.slice(0, visible).map((r) => exportRow(r))} />
+      <DataTable headers={headers} rows={rows.slice(0, visible).map((r) => exportRow(r).map((cell, column) => column === 1 && r.kind !== "referral" ? <StudentWhatsAppName key="student" studentId={r.studentId} studentName={r.studentName} details={`${myRecordKindLabels[r.kind]}\nالتاريخ: ${r.date}\n${r.detail}\n${r.excuse !== "—" ? `العذر: ${r.excuse}` : ""}${r.minutes != null ? `\nمدة التأخر: ${r.minutes} دقيقة` : ""}${r.points != null ? `\nالنقاط: ${r.points}` : ""}`} /> : cell))} />
       {rows.length > visible && <Button variant="outline" className="mt-4 w-full" onClick={() => setVisible(visible + PAGE)}>عرض المزيد ({rows.length - visible})</Button>}
     </div>}
   </Module>;

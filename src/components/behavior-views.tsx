@@ -1,3 +1,4 @@
+import { GuardianWhatsAppButton, StudentWhatsAppName } from "@/components/guardian-whatsapp-button";
 import { BehaviorFollowupTab } from "@/components/behavior-followup-tab";
 import { notifyError, notifySuccess } from "@/lib/action-feedback";
 import { lazy, Suspense, useMemo, useRef, useState } from "react";
@@ -161,7 +162,7 @@ export function ViolationsView({ userId, canManage = false, roles = [] }: { user
           r.deduction_points != null ? `حسم ${r.deduction_points} درجة` : "بدون حسم",
           r.occurrence ? occurrenceLabels[r.occurrence] : "—",
           r.period_number ? `الحصة ${r.period_number}` : "—",
-          studentName(r.student_id), staffName(r.reported_by),
+          <StudentWhatsAppName key="student" studentId={r.student_id} studentName={studentName(r.student_id)} details={`المخالفة: ${r.category}\nالتاريخ: ${formatDate(r.occurred_at)}\n${r.description}`} />, staffName(r.reported_by),
           r.status === "open" ? "مفتوحة" : r.status === "referred" ? "محوّلة للموجه الطلابي" : "تمت المعالجة", formatDate(r.occurred_at),
           r.is_cancelled ? <CancelledBadge key="c" reason={r.cancel_reason} /> : <Badge key="c" variant="secondary">معتمد</Badge>,
           <div key="a" className="flex gap-1">
@@ -510,6 +511,7 @@ function ViolationComposer({ userId: accountId, teachers = [], students, types, 
     <div><Label>الفصل</Label><Select value={classId} onValueChange={(v) => { setClassId(v); setStudentId(""); }}><SelectTrigger className="mt-2"><SelectValue placeholder={gradeId ? "اختر الفصل" : "اختر الصف أولًا"} /></SelectTrigger><SelectContent><SelectItem value="">الكل</SelectItem>{classOptions.map((c) => <SelectItem key={c.id} value={c.id}>{c.name}</SelectItem>)}</SelectContent></Select></div>
     <div><Label>البحث بالاسم أو الرقم</Label><Input className="mt-2" value={nameSearch} onChange={(e) => setNameSearch(e.target.value)} placeholder="اكتب اسم الطالب أو رقمه" /></div>
     <div><Label>الطالب</Label><Select value={studentId} onValueChange={setStudentId}><SelectTrigger className="mt-2"><SelectValue placeholder={gradeId || classId || nameSearch ? "اختر الطالب" : "اختر الصف أو الفصل أو اكتب اسمًا"} /></SelectTrigger><SelectContent>{filteredStudents.map((s) => <SelectItem key={s.id} value={s.id}>{s.full_name} — {s.student_number}{s.classes?.name ? ` (${s.classes.name})` : ""}</SelectItem>)}{!filteredStudents.length && <div className="p-3 text-center text-sm text-muted-foreground">لا يوجد طلاب مطابقون</div>}</SelectContent></Select></div>
+    {studentId && <StudentWhatsAppName studentId={studentId} studentName={students.find(s => s.id === studentId)?.full_name ?? "طالب"} details={`متابعة بشأن السلوك: ${manualCategory.trim() || category || "يُحدد عند التسجيل"}\nالتاريخ: ${date}${notes ? `\n${notes}` : ""}`} />}
     <div><Label>النظام</Label><Select value={system} onValueChange={(v) => { setSystem(v); setCategory(""); setManualCategory(""); setDeduction(null); }}><SelectTrigger className="mt-2"><SelectValue /></SelectTrigger><SelectContent>{violationSystems.map((s) => <SelectItem key={s} value={s}>{s}</SelectItem>)}</SelectContent></Select></div>
     <div><Label>الدرجة</Label><Select value={String(degree)} onValueChange={(v) => { setDegree(Number(v)); setCategory(""); setManualCategory(""); setDeduction(null); }}><SelectTrigger className="mt-2"><SelectValue /></SelectTrigger><SelectContent>{[1,2,3,4,5,6,7].map((d) => <SelectItem key={d} value={String(d)}>{violationDegreeLabels[d]}</SelectItem>)}</SelectContent></Select></div>
     <div><Label>وصف السلوك</Label><Select value={category} onValueChange={(v) => { setCategory(v); setDeduction(options.find((t) => t.name === v)?.deduction_points ?? null); }}><SelectTrigger className="mt-2"><SelectValue placeholder={options.length ? "اختر وصف السلوك" : "لا توجد بنود لهذه الدرجة"} /></SelectTrigger><SelectContent>{options.map((t) => <SelectItem key={t.id} value={t.name}>{behaviorTypeLabel(t)}</SelectItem>)}</SelectContent></Select></div>
@@ -644,7 +646,7 @@ function ViolationInbox({ records, studentName, userId, onSaved }: { records: Vi
       {pending.length === 0
         ? <Empty title="لا توجد مخالفات بانتظار الرد" subtitle="جميع المخالفات المسجلة تمت معالجتها." />
         : <DataTable headers={["الطالب", "المخالفة", "الدرجة", "المعلم المدخل", "التاريخ", "إجراء الوكيل"]} rows={pending.map((r) => [
-          studentName(r.student_id), r.category,
+          <StudentWhatsAppName key="student" studentId={r.student_id} studentName={studentName(r.student_id)} details={`المخالفة: ${r.category}\nالتاريخ: ${formatDate(r.occurred_at)}\n${r.description}`} />, r.category,
           violationDegreeLabels[r.violation_degree ?? 1] ?? `الدرجة ${r.violation_degree ?? 1}`,
           staffName(r.reported_by),
           formatDate(r.occurred_at),
@@ -657,7 +659,7 @@ function ViolationInbox({ records, studentName, userId, onSaved }: { records: Vi
         ? <Empty title="لا توجد مخالفات معالجة بعد" subtitle="ستظهر هنا المخالفات بعد رد وكيل شؤون الطلاب." />
         : <div className="grid gap-3">{handled.map((r) => <div key={r.id} className="rounded-xl border bg-card p-4">
           <div className="flex flex-wrap items-center gap-2">
-            <p className="font-bold">{studentName(r.student_id)}</p>
+            <p className="font-bold"><StudentWhatsAppName studentId={r.student_id} studentName={studentName(r.student_id)} details={`المخالفة: ${r.category}\nالتاريخ: ${formatDate(r.occurred_at)}\n${r.resolution ?? r.description}`} /></p>
             <Badge variant={r.status === "referred" ? "default" : "secondary"}>{r.status === "referred" ? "محوّلة للموجه الطلابي" : "تمت المعالجة"}</Badge>
           </div>
           <p className="mt-1 text-sm text-muted-foreground">{r.category} · المعلم المدخل: {staffName(r.reported_by)} · {formatDate(r.occurred_at)}</p>
@@ -674,7 +676,7 @@ function ViolationInbox({ records, studentName, userId, onSaved }: { records: Vi
         ? <Empty title="لا توجد مخالفات مغلقة" subtitle="ستظهر هنا المخالفات بعد إغلاقها من الوكيل." />
         : <div className="grid gap-3">{closedRows.map((r) => <div key={r.id} className="rounded-xl border bg-muted/30 p-4">
           <div className="flex flex-wrap items-center gap-2">
-            <p className="font-bold">{studentName(r.student_id)}</p>
+            <p className="font-bold"><StudentWhatsAppName studentId={r.student_id} studentName={studentName(r.student_id)} details={`المخالفة: ${r.category}\nالتاريخ: ${formatDate(r.occurred_at)}\n${r.resolution ?? r.description}`} /></p>
             <Badge variant="secondary">تم الإغلاق</Badge>
           </div>
           <p className="mt-1 text-sm text-muted-foreground">{r.category} · المعلم المدخل: {staffName(r.reported_by)} · {formatDate(r.occurred_at)}</p>
@@ -688,7 +690,7 @@ function ViolationInbox({ records, studentName, userId, onSaved }: { records: Vi
         <DialogHeader><DialogTitle>الرد على المخالفة</DialogTitle></DialogHeader>
         {current && <div className="space-y-4">
           <div className="rounded-lg border bg-muted/40 p-3 text-sm">
-            <p className="font-bold">{studentName(current.student_id)}</p>
+            <p className="font-bold"><StudentWhatsAppName studentId={current.student_id} studentName={studentName(current.student_id)} details={`المخالفة: ${current.category}\n${current.description}`} /></p>
             <p className="mt-1 text-muted-foreground">{current.category} · {violationDegreeLabels[current.violation_degree ?? 1] ?? ""} · {formatDate(current.occurred_at)}</p>
             {current.description && <p className="mt-2">{current.description}</p>}
           </div>
@@ -805,13 +807,13 @@ export function BoardsView({ canSeeViolations }: { canSeeViolations: boolean }) 
   return <Module title="لوحات الشرف والمتابعة" subtitle="الأكثر انضباطًا وتميزًا سلوكيًا في المدرسة">
     <div className="grid gap-5 xl:grid-cols-2">
       <Board title="المتميزون في الانضباط" icon={Medal} subtitle="حسب نسبة الحضور وقلة التأخر">
-        <DataTable headers={["#", "الطالب", "الفصل", "نسبة الحضور", "مرات التأخر"]} rows={discipline.map((s, i) => [i + 1, s.name, className(s.class_id), `${s.rate}%`, s.late])} />
+        <DataTable headers={["#", "الطالب", "الفصل", "نسبة الحضور", "مرات التأخر"]} rows={discipline.map((s, i) => [i + 1, <StudentWhatsAppName key="student" studentId={s.id} studentName={s.name} />, className(s.class_id), `${s.rate}%`, s.late])} />
       </Board>
       <Board title="المتميزون في السلوك الإيجابي" icon={Award} subtitle="حسب مجموع النقاط">
-        <DataTable headers={["#", "الطالب", "الفصل", "النقاط"]} rows={positives.map((s, i) => [i + 1, s.name, className(s.class_id), <Badge key="p">+{s.points}</Badge>])} />
+        <DataTable headers={["#", "الطالب", "الفصل", "النقاط"]} rows={positives.map((s, i) => [i + 1, <StudentWhatsAppName key="student" studentId={s.id} studentName={s.name} />, className(s.class_id), <Badge key="p">+{s.points}</Badge>])} />
       </Board>
       {canSeeViolations && <Board title="الطلاب المخالفون" icon={ShieldAlert} subtitle="للإدارة والمرشد الطلابي فقط">
-        <DataTable headers={["#", "الطالب", "الفصل", "عدد المخالفات", "أعلى خطورة"]} rows={offenders.map((s, i) => [i + 1, s.name, className(s.class_id), s.count, <Badge key="s" variant="destructive">{severityLabels[s.worst]}</Badge>])} />
+        <DataTable headers={["#", "الطالب", "الفصل", "عدد المخالفات", "أعلى خطورة"]} rows={offenders.map((s, i) => [i + 1, <StudentWhatsAppName key="student" studentId={s.id} studentName={s.name} />, className(s.class_id), s.count, <Badge key="s" variant="destructive">{severityLabels[s.worst]}</Badge>])} />
       </Board>}
     </div>
   </Module>;

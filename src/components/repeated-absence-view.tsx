@@ -1,3 +1,4 @@
+import { GuardianWhatsAppButton, StudentWhatsAppName } from "@/components/guardian-whatsapp-button";
 import { useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Clock3, FileDown, Printer } from "lucide-react";
@@ -89,7 +90,7 @@ export function RepeatedAbsenceTab({ attendance, lateness, loading }: { attendan
       <div><Label>اسم الطالب</Label><Input className="mt-2" value={search} onChange={(e) => setSearch(e.target.value)} placeholder="ابحث بالاسم" /></div>
       <div className="flex items-end gap-2"><Button variant="outline" onClick={() => void printOfficialReport(listReport)}><Printer className="size-4" />طباعة</Button><Button variant="outline" onClick={() => void downloadOfficialReport(listReport)}><FileDown className="size-4" />PDF</Button></div>
     </div>
-    {rows.length ? <DataTable headers={[...headers, "تقارير الطالب"]} rows={rows.map((s, i) => [...tableRows[i]!,
+    {rows.length ? <DataTable headers={[...headers, "تقارير الطالب"]} rows={rows.map((s, i) => [i + 1, <StudentWhatsAppName key="student" studentId={s.id} studentName={s.full_name} details={`عدد أيام الغياب: ${counts.get(s.id) ?? 0}\n${studentAbsenceReport(s).rows.map(r => `${r[1]}: ${r[4]} ${r[5]}`).join("\n")}`} />, ...(tableRows[i]?.slice(2) ?? []),
       <div key={s.id} className="flex flex-wrap gap-1">
         <Button size="sm" variant="ghost" onClick={() => void printOfficialReport(studentAbsenceReport(s))}><Printer className="size-4" />الغياب</Button>
         <Button size="sm" variant="ghost" onClick={() => void printOfficialReport(studentLateReport(s))}><Clock3 className="size-4" />التأخر</Button>

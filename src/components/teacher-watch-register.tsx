@@ -1,3 +1,4 @@
+import { GuardianWhatsAppButton, StudentWhatsAppName } from "@/components/guardian-whatsapp-button";
 import { useMemo, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { ArrowRight, FileText, RefreshCw, Search } from "lucide-react";
@@ -11,7 +12,7 @@ import { getBehaviorFormEntries } from "@/lib/behavior-forms-data";
 import { groupTeacherStudentWatch, type TeacherStudentWatchGroup, type WatchRegisterSource } from "@/lib/teacher-watch-register";
 
 type Props = {
-  records: WatchRegisterSource[];
+  records: (WatchRegisterSource & { category?: string })[];
   students: { id: string; full_name: string; classes?: { name: string } | null }[];
   staff: { id: string; full_name: string }[];
   schoolId: string | undefined;
@@ -48,6 +49,7 @@ export function TeacherWatchRegister({ records, students, staff, schoolId, userI
 
   if (selected) return <div className="space-y-3">
     <div className="flex flex-wrap items-center justify-between gap-2"><Button variant="outline" onClick={() => setSelected(null)}><ArrowRight />سجل رصد السلوك المخالف</Button><span className="font-bold">{names.get(selected.teacherId) ?? ""}</span></div>
+    <StudentWhatsAppName studentId={selected.studentId} studentName={studentMap.get(selected.studentId)?.full_name ?? "طالب"} details={`المعلم: ${names.get(selected.teacherId) ?? ""}\nعدد المخالفات: ${selected.count}\n${records.filter(r => r.student_id === selected.studentId && r.reported_by === selected.teacherId).map(r => `${formatDate(r.occurred_at)}: ${r.category}`).join("\n")}`} />
     <BehaviorFormsView key={`${selected.teacherId}:${selected.studentId}`} userId={userId} schoolId={schoolId} roles={roles} watchOnly initialTeacherId={selected.teacherId} initialStudentId={selected.studentId} />
   </div>;
 
@@ -60,7 +62,7 @@ export function TeacherWatchRegister({ records, students, staff, schoolId, userI
     </div>
     {saved.isLoading ? <Loading /> : !teacherId ? <p className="text-sm text-muted-foreground">اختر المعلم</p> : <>
       <div className="flex flex-wrap gap-4 text-sm"><span>المعلم: <b>{names.get(teacherId) ?? "—"}</b></span><span>النماذج: <b>{items.length}</b></span><span>المخالفات: <b>{items.reduce((sum, g) => sum + g.count, 0)}</b></span></div>
-      <DataTable headers={["الطالب", "الفصل", "عدد المخالفات", "آخر رصد", "حفظ النموذج", "النموذج"]} rows={items.slice(currentPage * 20, currentPage * 20 + 20).map((g) => [studentMap.get(g.studentId)?.full_name ?? "طالب غير متاح", studentMap.get(g.studentId)?.classes?.name ?? "—", g.count, formatDate(g.lastDate), savedKeys.has(`${g.teacherId}:${g.studentId}`) ? "محفوظ" : "المخالفات مسجلة", <Button key="open" size="sm" variant="outline" onClick={() => setSelected(g)}><FileText className="size-4" />فتح النموذج</Button>])} />
+      <DataTable headers={["الطالب", "الفصل", "عدد المخالفات", "آخر رصد", "حفظ النموذج", "النموذج"]} rows={items.slice(currentPage * 20, currentPage * 20 + 20).map((g) => [<StudentWhatsAppName key="student" studentId={g.studentId} studentName={studentMap.get(g.studentId)?.full_name ?? "طالب غير متاح"} details={`المعلم: ${names.get(g.teacherId) ?? ""}\nعدد المخالفات: ${g.count}\n${records.filter(r => r.student_id === g.studentId && r.reported_by === g.teacherId).map(r => `${formatDate(r.occurred_at)}: ${r.category}`).join("\n")}`} />, studentMap.get(g.studentId)?.classes?.name ?? "—", g.count, formatDate(g.lastDate), savedKeys.has(`${g.teacherId}:${g.studentId}`) ? "محفوظ" : "المخالفات مسجلة", <Button key="open" size="sm" variant="outline" onClick={() => setSelected(g)}><FileText className="size-4" />فتح النموذج</Button>])} />
       {items.length > 20 && <div className="flex items-center justify-center gap-3"><Button variant="outline" size="sm" disabled={currentPage === 0} onClick={() => setPage(currentPage - 1)}>السابق</Button><span className="text-sm">{currentPage + 1} / {Math.ceil(items.length / 20)}</span><Button variant="outline" size="sm" disabled={(currentPage + 1) * 20 >= items.length} onClick={() => setPage(currentPage + 1)}>التالي</Button></div>}
     </>}
   </div>;

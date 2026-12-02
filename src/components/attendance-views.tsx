@@ -1,3 +1,4 @@
+import { GuardianWhatsAppButton, StudentWhatsAppName } from "@/components/guardian-whatsapp-button";
 import { notifyError, notifySuccess } from "@/lib/action-feedback";
 import { Suspense, lazy, useEffect, useMemo, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -452,7 +453,7 @@ function AbsenceTab({ records, loading, onCreate, onEdit, onToggleExcuse, canMod
         return [
           ...(deletableIds.length > 0 ? [canDeleteRow(r) ? <Checkbox key="s" aria-label="تحديد السجل" checked={selected.includes(r.id)}
             onCheckedChange={(v) => setSelected((prev) => (v ? [...new Set([...prev, r.id])] : prev.filter((id) => id !== r.id)))} /> : <span key="s" />] : []),
-          <span key="n"><span className="flex flex-wrap items-center gap-1.5"><span className={`font-medium ${(absenceDaysByStudent.get(r.student_id) ?? 0) > 10 ? "text-destructive" : ""}`}>{info.name}</span>{(absenceDaysByStudent.get(r.student_id) ?? 0) > 10 && <Badge variant="destructive">تجاوز حد الغياب · {absenceDaysByStudent.get(r.student_id)} يومًا</Badge>}</span><span className="block text-xs text-muted-foreground">{info.number}</span></span>,
+          <span key="n"><span className="flex flex-wrap items-center gap-1.5"><span className={`font-medium ${(absenceDaysByStudent.get(r.student_id) ?? 0) > 10 ? "text-destructive" : ""}`}>{info.name}</span><GuardianWhatsAppButton studentId={r.student_id} studentName={info.name} details={`غياب بتاريخ ${r.attendance_date} — ${r.status === "excused" ? "بعذر" : "بدون عذر"}${r.reason ? `\nالملاحظات: ${r.reason}` : ""}`} />{(absenceDaysByStudent.get(r.student_id) ?? 0) > 10 && <Badge variant="destructive">تجاوز حد الغياب · {absenceDaysByStudent.get(r.student_id)} يومًا</Badge>}</span><span className="block text-xs text-muted-foreground">{info.number}</span></span>,
           `${info.grade} / ${info.className}`,
           r.attendance_date,
           <Badge key="e" variant={r.status === "excused" ? "secondary" : "destructive"}>{r.status === "excused" ? "بعذر" : "بدون عذر"}</Badge>,
@@ -538,7 +539,7 @@ function LatenessTab({ records, loading, onCreate, onEdit, onToggleExcuse, canMo
         return [
           ...(deletableIds.length > 0 ? [canDeleteRow(r) ? <Checkbox key="s" aria-label="تحديد السجل" checked={selected.includes(r.id)}
             onCheckedChange={(v) => setSelected((prev) => (v ? [...new Set([...prev, r.id])] : prev.filter((id) => id !== r.id)))} /> : <span key="s" />] : []),
-          <span key="n"><span className="font-medium">{info.name}</span><span className="block text-xs text-muted-foreground">{info.number}</span></span>,
+          <span key="n"><StudentWhatsAppName studentId={r.student_id} studentName={info.name} details={`تأخر بتاريخ ${r.late_date} لمدة ${r.minutes_late} دقيقة${r.reason ? `\nالملاحظات: ${r.reason}` : ""}`} /><span className="block text-xs text-muted-foreground">{info.number}</span></span>,
           `${info.grade} / ${info.className}`,
           r.late_date,
           <Badge key="e" variant={r.excused ? "secondary" : "destructive"}>{r.excused ? "بعذر" : "بدون عذر"}</Badge>,

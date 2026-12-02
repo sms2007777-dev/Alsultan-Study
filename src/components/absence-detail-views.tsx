@@ -1,3 +1,4 @@
+import { GuardianWhatsAppButton, StudentWhatsAppName } from "@/components/guardian-whatsapp-button";
 import { useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { FileDown, FileSpreadsheet, Printer } from "lucide-react";
@@ -135,7 +136,7 @@ export function PeriodAbsenceTab({ records, loading, policy }: { records: Attend
       return [
         ...(canDelete ? [canDeleteRow(r) ? <Checkbox key="s" aria-label="تحديد السجل" checked={selected.includes(r.id)}
           onCheckedChange={(v) => setSelected((prev) => (v ? [...new Set([...prev, r.id])] : prev.filter((id) => id !== r.id)))} /> : <span key="s" />] : []),
-        <span key="n"><span className="font-medium">{r.students?.full_name ?? "—"}</span><span className="block text-xs text-muted-foreground">{r.students?.student_number ?? "—"}</span></span>,
+        <span key="n"><StudentWhatsAppName studentId={r.student_id} studentName={r.students?.full_name ?? "—"} details={`غياب الحصة ${r.period_number ?? "—"} بتاريخ ${r.attendance_date}\n${r.reason ?? ""}`} /><span className="block text-xs text-muted-foreground">{r.students?.student_number ?? "—"}</span></span>,
         `${r.students?.classes?.grades?.name ?? "—"} / ${r.students?.classes?.name ?? "—"}`,
         r.attendance_date,
         <Badge key="p" variant="outline">{r.period_number ? periodLabels[r.period_number] ?? `الحصة ${r.period_number}` : "—"}</Badge>,
@@ -245,7 +246,7 @@ export function DailyAbsenceBoard({ records, observations, loading }: { records:
         <Badge key="f" variant={c.fullDay.length ? "destructive" : "secondary"}>{c.fullDay.length}</Badge>,
         <div key="s" className="flex max-w-md flex-wrap gap-1.5">
           {c.names.length
-            ? c.names.map((n, i) => <span key={i} className="rounded-md border bg-muted px-2.5 py-1 text-xs leading-5 text-foreground/80 transition-colors hover:bg-accent">{n}</span>)
+            ? [...c.fullDay].sort((a,b) => (a.students?.full_name ?? "").localeCompare(b.students?.full_name ?? "", "ar")).map(r => <StudentWhatsAppName key={r.student_id} studentId={r.student_id} studentName={r.students?.full_name ?? "طالب"} details={`غياب بتاريخ ${date} — ${r.status === "excused" ? "بعذر" : "بدون عذر"}\n${r.reason ?? ""}`} />)
              : <span className={c.observed ? "rounded-md border border-success/40 bg-success/10 px-2.5 py-1 text-xs font-bold leading-5 text-success" : "rounded-md border border-warning/40 bg-warning/10 px-2.5 py-1 text-xs font-bold leading-5 text-warning-foreground"}>{c.observed ? noAbsenceText : notObservedText}</span>}
         </div>,
         c.periodsMissed.length,
@@ -262,7 +263,7 @@ export function DailyAbsenceBoard({ records, observations, loading }: { records:
         {c.names.length > 0 && <div className="mt-3">
           <p className="mb-2 text-xs font-bold text-muted-foreground">الغائبون:</p>
           <div className="flex flex-wrap gap-1.5">
-            {c.names.map((n, i) => <span key={i} className="rounded-md border bg-muted px-2.5 py-1 text-xs leading-5 text-foreground/80">{n}</span>)}
+            {[...c.fullDay].sort((a,b) => (a.students?.full_name ?? "").localeCompare(b.students?.full_name ?? "", "ar")).map(r => <StudentWhatsAppName key={r.student_id} studentId={r.student_id} studentName={r.students?.full_name ?? "طالب"} details={`غياب بتاريخ ${date} — ${r.status === "excused" ? "بعذر" : "بدون عذر"}\n${r.reason ?? ""}`} />)}
           </div>
         </div>}
         <p className="mt-2 break-words text-xs leading-6 text-muted-foreground">سجلات غياب الحصص: {c.periodsMissed.length} — {c.periodsText}</p>
@@ -368,7 +369,7 @@ export function NoAbsenceTab({ records, loading }: { records: AttendanceRecord[]
     </div>
     <DataTable headers={headers} rows={rows.map((s, i) => [
       i + 1,
-      <span key="n"><span className="font-medium">{s.full_name}</span></span>,
+      <span key="n"><StudentWhatsAppName studentId={s.id} studentName={s.full_name} details={`عدد أيام الغياب: ${countOf(s.id)}\nالفترة: ${from || "البداية"} إلى ${to || "اليوم"}`} /></span>,
       s.student_number ?? "—",
       s.classes?.grades?.name ?? "—",
       s.classes?.name ?? "—",

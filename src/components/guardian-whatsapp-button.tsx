@@ -31,7 +31,7 @@ export function GuardianWhatsAppButton({ studentId, studentName, details = "" }:
       event.preventDefault(); event.stopPropagation(); setSelected("");
       setMessage(`السلام عليكم ورحمة الله وبركاته\nولي أمر الطالب ${studentName} المحترم،\n${details || "نود التواصل معكم بشأن الطالب."}\nشاكرين تعاونكم مع المدرسة.`); setOpen(true);
     }}><MessageCircle className="size-4" /></Button>
-    <Dialog open={open} onOpenChange={setOpen}><DialogContent dir="rtl" className="max-h-[90dvh] overflow-y-auto"><DialogHeader><DialogTitle>واتساب ولي أمر {studentName}</DialogTitle></DialogHeader>
+    <Dialog open={open} onOpenChange={setOpen}><DialogContent dir="rtl" className="max-h-[90dvh] overflow-y-auto"><DialogHeader><DialogTitle className="pe-8 leading-7">واتساب ولي أمر {studentName}</DialogTitle></DialogHeader>
       {contacts.isPending ? <p role="status">جارٍ تحميل رقم ولي الأمر…</p> : contacts.isError ? <div role="alert">تعذر تحميل رقم ولي الأمر.<Button variant="link" onClick={() => void contacts.refetch()}>إعادة المحاولة</Button></div> : !contact ? <p role="status">لا يوجد رقم صالح للتواصل مع ولي الأمر في بيانات الطالب.</p> : <>
         <Label>ولي الأمر</Label><Select value={contact.id} onValueChange={setSelected}><SelectTrigger aria-label="ولي الأمر للتواصل"><SelectValue /></SelectTrigger><SelectContent>{contacts.data?.map(c => <SelectItem key={c.id} value={c.id}>{c.name} — {c.phone}</SelectItem>)}</SelectContent></Select>
         <Label htmlFor={`whatsapp-message-${studentId}`}>الرسالة</Label><Textarea id={`whatsapp-message-${studentId}`} rows={7} value={message} onChange={e => setMessage(e.target.value)} />
