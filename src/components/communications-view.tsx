@@ -15,6 +15,8 @@ import { getTeacherMessages, logTeacherMessages } from "@/lib/teacher-messages";
 import { Input } from "@/components/ui/input";
 import { guardianWhatsAppUrl } from "@/lib/guardian-whatsapp";
 import { GuardianDateMessagesTab } from "@/components/guardian-date-messages";
+import { OwnWhatsAppHint, useCanSendWhatsApp } from "@/components/guardian-whatsapp-button";
+import { getCurrentProfile } from "@/lib/school-data";
 
 /** تحويل الرقم إلى الصيغة الدولية المقبولة في واتساب */
 function normalizePhone(raw: string | null | undefined) {
@@ -302,7 +304,12 @@ function MessagesReportTab() {
 }
 
 export function CommunicationsView() {
+  const profile = useQuery({ queryKey: ["profile"], queryFn: getCurrentProfile, staleTime: 60_000 });
+  const allowed = useCanSendWhatsApp();
+  if (profile.isPending) return <Loading />;
+  if (!allowed) return <Module title="التواصل" subtitle="التواصل مع أولياء الأمور والمعلمين عبر واتساب"><p role="status" className="rounded-lg border bg-card p-5 text-muted-foreground">الإرسال عبر واتساب متاح لمدير المدرسة والوكيل والإداريين فقط.</p></Module>;
   return <Module title="التواصل" subtitle="التواصل مع أولياء الأمور والمعلمين عبر واتساب">
+    <div className="mb-4"><OwnWhatsAppHint /></div>
     <Tabs defaultValue="guardians">
       <TabsList className="mb-4 flex w-full flex-wrap gap-1 sm:w-auto">
         <TabsTrigger className="flex-1 sm:flex-none" value="guardians">ولي الأمر</TabsTrigger>

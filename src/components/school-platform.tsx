@@ -27,6 +27,7 @@ import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sh
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { canSendWhatsApp } from "@/lib/whatsapp-access";
 import { getCurrentProfile, getSchoolShellData, getDashboardData, getStudentsForClass, getGuardianCommunications, getAuditLogs, getCaseActions, updateCaseStatus, saveSchoolSettings, uploadSchoolLogo, removeSchoolLogo, getSchoolLogoUrl, uploadOccasionImage, removeOccasionImage, importStudents, saveAttendance, saveLateness, addViolation, addPositive, addCase, severityLabels, roleLabels, type AttendanceStatus, type Severity, type CaseStatus } from "@/lib/school-data";
 import { updateMyAccount, changeMyPassword } from "@/lib/admin.functions";
 import { getBadgeData } from "@/lib/badges-data";
@@ -361,6 +362,7 @@ function Sidebar({ schoolName, profileName, role, roleCode, roles, canTanafas = 
     if(item.id==="rules"||item.id==="behavior-forms")return code!=="student";
     if(item.id==="teacher-activity")return ["main_admin","principal","vice_principal","counselor","activity_leader","teacher","administrative_staff"].includes(code);
     if(code==="teacher")return ["dashboard","teacher","attendance","participation","exams","wheel","positive","violations","behavior-forms","boards","motivation","badges","leaderboard","cases","reports","student-file","rules","tanafas"].includes(item.id);
+    if(item.id==="communications")return canSendWhatsApp([code]);
     if(item.id==="alerts")return code==="main_admin"||code==="principal";
     if(item.id==="participation"||item.id==="exams")return code==="main_admin"||code==="principal";
     if(item.id==="audit"||item.id==="cancelled")return code==="main_admin"||code==="principal";

@@ -45,3 +45,4 @@
 - Derive teacher Nafes reports from distinct teacher-owned student/indicator records in eligible assigned or previously recorded classes; include every active grade/subject indicator so missing submissions stay visible, and reuse the official PDF font and letterhead with report-specific signatures.
 - Watch forms use live violations; unique teacher/student entries store edits by violation id, preventing mixed teachers and duplicate forms.
 - Guardian dated messages read live records; type-specific templates include only their own record type so messages never mix types.
+- Gate every WhatsApp entry point with canSendWhatsApp (src/lib/whatsapp-access.ts) so sender roles stay in one list.
