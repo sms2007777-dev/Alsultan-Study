@@ -307,7 +307,7 @@ export function CommunicationsView() {
   const profile = useQuery({ queryKey: ["profile"], queryFn: getCurrentProfile, staleTime: 60_000 });
   const allowed = useCanSendWhatsApp();
   if (profile.isPending) return <Loading />;
-  if (!allowed) return <Module title="التواصل" subtitle="التواصل مع أولياء الأمور والمعلمين عبر واتساب"><p role="status" className="rounded-lg border bg-card p-5 text-muted-foreground">الإرسال عبر واتساب متاح لمدير المدرسة والوكيل والإداريين فقط.</p></Module>;
+  if (!allowed) return <Module title="التواصل" subtitle="التواصل مع أولياء الأمور والمعلمين عبر واتساب"><p role="status" className="rounded-lg border bg-card p-5 text-muted-foreground">الإرسال عبر واتساب متاح لمدير المدرسة والوكيل والإداريين والموجه الطلابي فقط.</p></Module>;
   return <Module title="التواصل" subtitle="التواصل مع أولياء الأمور والمعلمين عبر واتساب">
     <div className="mb-4"><OwnWhatsAppHint /></div>
     <Tabs defaultValue="guardians">
