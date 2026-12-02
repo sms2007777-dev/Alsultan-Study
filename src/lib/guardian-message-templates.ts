@@ -33,6 +33,9 @@ export function violationDetail(r: { category: string; description: string; viol
   return `${name}${r.violation_degree ? ` (الدرجة ${DEGREE_AR[r.violation_degree - 1] ?? r.violation_degree})` : ""}`;
 }
 
+const GRADE_WORDS = ["الأول", "الثاني", "الثالث", "الرابع", "الخامس", "السادس"];
+const gradeRank = (name: string) => { const i = GRADE_WORDS.findIndex((w) => name.includes(w)); return i < 0 ? 99 : i; };
+
 /** Groups records per student; students sorted by grade, class then Arabic name, records oldest first. */
 export function groupRecordsByStudent(records: DatedRecord[], students: Map<string, { name: string; grade: string; className: string }>): StudentRecordGroup[] {
   const groups = new Map<string, StudentRecordGroup>();
@@ -49,7 +52,7 @@ export function groupRecordsByStudent(records: DatedRecord[], students: Map<stri
   }
   const list = [...groups.values()];
   for (const g of list) g.records.sort((a, b) => a.date.localeCompare(b.date) || a.kind.localeCompare(b.kind));
-  return list.sort((a, b) => a.className.localeCompare(b.className, "ar") || a.studentName.localeCompare(b.studentName, "ar"));
+  return list.sort((a, b) => gradeRank(a.gradeName) - gradeRank(b.gradeName) || a.className.localeCompare(b.className, "ar") || a.studentName.localeCompare(b.studentName, "ar"));
 }
 
 const OPEN = "السلام عليكم ورحمة الله وبركاته\nالمكرم ولي أمر الطالب/ {الطالب} المحترم\n{الصف} – فصل {الفصل}";
@@ -68,7 +71,13 @@ export const GUARDIAN_TEMPLATES: MessageTemplate[] = [
 
 export function templatesFor(kinds: RecordKind[]) {
   const set = new Set(kinds);
-  return GUARDIAN_TEMPLATES.filter((t) => (t.kind === "summary" ? set.size > 1 : set.has(t.kind)));
+  const list = GUARDIAN_TEMPLATES.filter((t) => (t.kind === "summary" ? set.size > 1 : set.has(t.kind)));
+  return [...list.filter((t) => t.kind === "summary"), ...list.filter((t) => t.kind !== "summary")];
+}
+
+/** A type-specific template only mentions records of its own type; the summary mentions all selected records. */
+export function recordsForTemplate(template: MessageTemplate, records: DatedRecord[]) {
+  return template.kind === "summary" ? records : records.filter((r) => r.kind === template.kind);
 }
 
 /** Fills placeholders with the platform's student name, grade, class, school and the selected records. */

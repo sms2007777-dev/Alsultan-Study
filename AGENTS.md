@@ -44,3 +44,4 @@
 - Public stars must apply each student's school motivation start date to positive behavior, badges, normalized exam points and reward deductions inside the database RPC, so published displays follow saved seasons without deleting historical records.
 - Derive teacher Nafes reports from distinct teacher-owned student/indicator records in eligible assigned or previously recorded classes; include every active grade/subject indicator so missing submissions stay visible, and reuse the official PDF font and letterhead with report-specific signatures.
 - Watch forms use live violations; unique teacher/student entries store edits by violation id, preventing mixed teachers and duplicate forms.
+- Guardian dated messages derive live from non-cancelled absence, lateness and violation records via pure templates in src/lib/guardian-message-templates.ts; type-specific templates mention only their own record type so messages never mix unrelated records.

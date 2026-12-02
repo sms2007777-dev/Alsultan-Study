@@ -14,6 +14,7 @@ import { getStudentList, getTeacherList } from "@/lib/people-data";
 import { getTeacherMessages, logTeacherMessages } from "@/lib/teacher-messages";
 import { Input } from "@/components/ui/input";
 import { guardianWhatsAppUrl } from "@/lib/guardian-whatsapp";
+import { GuardianDateMessagesTab } from "@/components/guardian-date-messages";
 
 /** تحويل الرقم إلى الصيغة الدولية المقبولة في واتساب */
 function normalizePhone(raw: string | null | undefined) {
@@ -305,10 +306,12 @@ export function CommunicationsView() {
     <Tabs defaultValue="guardians">
       <TabsList className="mb-4 flex w-full flex-wrap gap-1 sm:w-auto">
         <TabsTrigger className="flex-1 sm:flex-none" value="guardians">ولي الأمر</TabsTrigger>
+        <TabsTrigger className="flex-1 sm:flex-none" value="dated">رسائل حسب التاريخ</TabsTrigger>
         <TabsTrigger className="flex-1 sm:flex-none" value="teachers">المعلمون</TabsTrigger>
         <TabsTrigger className="flex-1 sm:flex-none" value="report">تقرير الرسائل</TabsTrigger>
       </TabsList>
       <TabsContent value="guardians"><GuardiansTab /></TabsContent>
+      <TabsContent value="dated"><GuardianDateMessagesTab /></TabsContent>
       <TabsContent value="teachers"><TeachersTab /></TabsContent>
       <TabsContent value="report"><MessagesReportTab /></TabsContent>
     </Tabs>
