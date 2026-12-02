@@ -1,4 +1,4 @@
-export const RECORD_PAGE_SIZE = 50;
+export const RECORD_PAGE_SIZE = 30;
 
 export function tablePage<T>(records: readonly T[], requestedPage: number) {
   const count = Math.max(1, Math.ceil(records.length / RECORD_PAGE_SIZE));

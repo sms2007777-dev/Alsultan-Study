@@ -10,6 +10,7 @@ import { DataTable, Loading, formatDate } from "@/components/shared-ui";
 import { BehaviorFormsView } from "@/components/behavior-forms-view";
 import { getBehaviorFormEntries } from "@/lib/behavior-forms-data";
 import { groupTeacherStudentWatch, type TeacherStudentWatchGroup, type WatchRegisterSource } from "@/lib/teacher-watch-register";
+import { RECORD_PAGE_SIZE } from "@/lib/table-page";
 
 type Props = {
   records: (WatchRegisterSource & { category?: string })[];
@@ -44,7 +45,7 @@ export function TeacherWatchRegister({ records, students, staff, schoolId, userI
   const teacherOptions = teachers.filter((t) => !teacherSearch.trim() || t.name.includes(teacherSearch.trim()));
   const items = groups.filter((g) => g.teacherId === teacherId && (!studentSearch.trim() || (studentMap.get(g.studentId)?.full_name ?? "").includes(studentSearch.trim())))
     .sort((a, b) => (studentMap.get(a.studentId)?.full_name ?? "").localeCompare(studentMap.get(b.studentId)?.full_name ?? "", "ar"));
-  const currentPage = Math.min(page, Math.max(0, Math.ceil(items.length / 20) - 1));
+  const currentPage = Math.min(page, Math.max(0, Math.ceil(items.length / RECORD_PAGE_SIZE) - 1));
   const savedKeys = new Set((saved.data ?? []).filter((e) => e.formId === "watch" && e.teacherId && e.studentId).map((e) => `${e.teacherId}:${e.studentId}`));
 
   if (selected) return <div className="space-y-3">
@@ -62,8 +63,8 @@ export function TeacherWatchRegister({ records, students, staff, schoolId, userI
     </div>
     {saved.isLoading ? <Loading /> : !teacherId ? <p className="text-sm text-muted-foreground">اختر المعلم</p> : <>
       <div className="flex flex-wrap gap-4 text-sm"><span>المعلم: <b>{names.get(teacherId) ?? "—"}</b></span><span>النماذج: <b>{items.length}</b></span><span>المخالفات: <b>{items.reduce((sum, g) => sum + g.count, 0)}</b></span></div>
-      <DataTable headers={["الطالب", "الفصل", "عدد المخالفات", "آخر رصد", "حفظ النموذج", "النموذج"]} rows={items.slice(currentPage * 20, currentPage * 20 + 20).map((g) => [<StudentWhatsAppName key="student" studentId={g.studentId} studentName={studentMap.get(g.studentId)?.full_name ?? "طالب غير متاح"} details={`المعلم: ${names.get(g.teacherId) ?? ""}\nعدد المخالفات: ${g.count}\n${records.filter(r => !r.is_cancelled && r.student_id === g.studentId && r.reported_by === g.teacherId).map(r => `${formatDate(r.occurred_at)}: ${r.category}`).join("\n")}`} />, studentMap.get(g.studentId)?.classes?.name ?? "—", g.count, formatDate(g.lastDate), savedKeys.has(`${g.teacherId}:${g.studentId}`) ? "محفوظ" : "المخالفات مسجلة", <Button key="open" size="sm" variant="outline" onClick={() => setSelected(g)}><FileText className="size-4" />فتح النموذج</Button>])} />
-      {items.length > 20 && <div className="flex items-center justify-center gap-3"><Button variant="outline" size="sm" disabled={currentPage === 0} onClick={() => setPage(currentPage - 1)}>السابق</Button><span className="text-sm">{currentPage + 1} / {Math.ceil(items.length / 20)}</span><Button variant="outline" size="sm" disabled={(currentPage + 1) * 20 >= items.length} onClick={() => setPage(currentPage + 1)}>التالي</Button></div>}
+      <DataTable paginate={false} headers={["الطالب", "الفصل", "عدد المخالفات", "آخر رصد", "حفظ النموذج", "النموذج"]} rows={items.slice(currentPage * RECORD_PAGE_SIZE, (currentPage + 1) * RECORD_PAGE_SIZE).map((g) => [<StudentWhatsAppName key="student" studentId={g.studentId} studentName={studentMap.get(g.studentId)?.full_name ?? "طالب غير متاح"} details={`المعلم: ${names.get(g.teacherId) ?? ""}\nعدد المخالفات: ${g.count}\n${records.filter(r => !r.is_cancelled && r.student_id === g.studentId && r.reported_by === g.teacherId).map(r => `${formatDate(r.occurred_at)}: ${r.category}`).join("\n")}`} />, studentMap.get(g.studentId)?.classes?.name ?? "—", g.count, formatDate(g.lastDate), savedKeys.has(`${g.teacherId}:${g.studentId}`) ? "محفوظ" : "المخالفات مسجلة", <Button key="open" size="sm" variant="outline" onClick={() => setSelected(g)}><FileText className="size-4" />فتح النموذج</Button>])} />
+      {items.length > RECORD_PAGE_SIZE && <div className="flex items-center justify-center gap-3"><Button variant="outline" size="sm" disabled={currentPage === 0} onClick={() => setPage(currentPage - 1)}>السابق</Button><span className="text-sm">{currentPage + 1} / {Math.ceil(items.length / RECORD_PAGE_SIZE)}</span><Button variant="outline" size="sm" disabled={(currentPage + 1) * RECORD_PAGE_SIZE >= items.length} onClick={() => setPage(currentPage + 1)}>التالي</Button></div>}
     </>}
   </div>;
 }

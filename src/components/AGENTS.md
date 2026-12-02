@@ -1,0 +1,1 @@
+- Use the shared record page size and controls for on-screen record lists; paginate only once and keep exports and statistics based on the full filtered data.

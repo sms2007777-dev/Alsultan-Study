@@ -26,6 +26,7 @@ import {
 import { confirmAction } from "@/components/ui/confirm-dialog";
 import { useHolidayMap } from "@/components/school-calendar";
 import { holidayBlockMessage } from "@/lib/school-calendar";
+import { RECORD_PAGE_SIZE } from "@/lib/table-page";
 
 const periods = [1, 2, 3, 4, 5, 6, 7];
 const today = () => new Date().toISOString().slice(0, 10);
@@ -108,9 +109,9 @@ export function PositiveModule({ userId, canManage = false, roles = [] }: { user
     });
   }, [records.data, filters, showCancelled]);
   useEffect(() => { setPage(0); }, [filters, showCancelled]);
-  const pageCount = Math.max(1, Math.ceil(rows.length / 50));
+  const pageCount = Math.max(1, Math.ceil(rows.length / RECORD_PAGE_SIZE));
   const currentPage = Math.min(page, pageCount - 1);
-  const visibleRows = rows.slice(currentPage * 50, (currentPage + 1) * 50);
+  const visibleRows = rows.slice(currentPage * RECORD_PAGE_SIZE, (currentPage + 1) * RECORD_PAGE_SIZE);
   const deletableIds = policy.isAdmin ? rows.map((r) => r.id) : [];
 
   const teacherName = (id: string | null) => (teachers.data?.teachers ?? []).find((t) => t.id === id)?.full_name ?? "—";
@@ -337,7 +338,7 @@ export function PositiveModule({ userId, canManage = false, roles = [] }: { user
               })}
             </div>
             <div className="flex flex-wrap items-center justify-between gap-3" aria-label="صفحات السجلات">
-              <p className="text-sm text-muted-foreground">{currentPage * 50 + 1}–{Math.min((currentPage + 1) * 50, rows.length)} من {rows.length} سجل</p>
+              <p className="text-sm text-muted-foreground">{currentPage * RECORD_PAGE_SIZE + 1}–{Math.min((currentPage + 1) * RECORD_PAGE_SIZE, rows.length)} من {rows.length} سجل</p>
               <div className="flex items-center gap-3">
                 <Button variant="outline" size="sm" disabled={currentPage === 0} onClick={() => setPage(currentPage - 1)}>السابق</Button>
                 <span className="text-sm tabular-nums">{currentPage + 1} / {pageCount}</span>
