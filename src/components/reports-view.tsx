@@ -1,4 +1,4 @@
-import { GuardianWhatsAppButton, StudentWhatsAppName } from "@/components/guardian-whatsapp-button";
+import { StudentWhatsAppName } from "@/components/guardian-whatsapp-button";
 import { gradeOrderOf } from "@/lib/school-data";
 import { useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";

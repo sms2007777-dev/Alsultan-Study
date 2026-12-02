@@ -1,4 +1,4 @@
-import { GuardianWhatsAppButton, StudentWhatsAppName } from "@/components/guardian-whatsapp-button";
+import { StudentWhatsAppName } from "@/components/guardian-whatsapp-button";
 import { BehaviorFollowupTab } from "@/components/behavior-followup-tab";
 import { notifyError, notifySuccess } from "@/lib/action-feedback";
 import { lazy, Suspense, useMemo, useRef, useState } from "react";

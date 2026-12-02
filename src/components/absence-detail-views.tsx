@@ -1,4 +1,4 @@
-import { GuardianWhatsAppButton, StudentWhatsAppName } from "@/components/guardian-whatsapp-button";
+import { StudentWhatsAppName } from "@/components/guardian-whatsapp-button";
 import { useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { FileDown, FileSpreadsheet, Printer } from "lucide-react";
