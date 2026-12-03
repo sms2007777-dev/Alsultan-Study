@@ -1,4 +1,7 @@
+import { useState } from "react";
 import type { LucideIcon } from "lucide-react";
+import { RecordPageControls } from "@/components/record-page-controls";
+import { tablePage } from "@/lib/table-page";
 import { Badge } from "@/components/ui/badge";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -82,3 +85,11 @@ export function Note({ children, tone = "muted" }: { children: React.ReactNode; 
 }
 export const tableCls = "w-full border-collapse text-sm [&_td]:border-t [&_td]:border-border/60 [&_td]:px-3 [&_td]:py-2 [&_th]:bg-muted/60 [&_th]:px-3 [&_th]:py-2 [&_th]:text-right [&_th]:text-xs [&_th]:font-bold [&_th]:text-muted-foreground";
 export function TableWrap({ children }: { children: React.ReactNode }) { return <div className="overflow-x-auto rounded-lg border border-border/70">{children}</div>; }
+
+/** Shared 30-per-page slicing for on-screen record lists; exports and statistics keep using the full list. */
+export function usePaged<T>(list: readonly T[]) {
+  const [requested, setRequested] = useState(1);
+  const { page, count, start, rows } = tablePage(list, requested);
+  const controls = <RecordPageControls page={page} count={count} start={start} shown={rows.length} total={list.length} onPageChange={setRequested} />;
+  return { rows, start, controls };
+}
