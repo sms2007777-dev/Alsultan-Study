@@ -145,6 +145,7 @@ export async function getBehaviorFormEntries(studentId?: string | null): Promise
     let query = supabase
     .from("behavior_form_entries")
     .select("id,school_id,student_id,teacher_id,form_id,entry_date,summary,field_values,created_by,created_at,updated_at,profiles:created_by(full_name)")
+    .neq("form_id", "transfer")
     .order("entry_date", { ascending: false })
     .order("created_at", { ascending: false })
     .order("id", { ascending: false })

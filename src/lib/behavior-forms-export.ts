@@ -260,6 +260,43 @@ async function mountHiddenFrame(html: string): Promise<HTMLIFrameElement> {
   return frame;
 }
 
+/** Prints one self-contained A4 HTML sheet through a hidden frame. */
+export async function printFormHtml(html: string): Promise<void> {
+  const frame = await mountHiddenFrame(html);
+  const win = frame.contentWindow;
+  if (!win) {
+    frame.remove();
+    return;
+  }
+  const cleanup = () => {
+    win.removeEventListener("afterprint", cleanup);
+    window.setTimeout(() => frame.remove(), 300);
+  };
+  win.addEventListener("afterprint", cleanup);
+  win.focus();
+  win.print();
+  window.setTimeout(() => frame.remove(), 60_000);
+}
+
+/** Saves one self-contained A4 HTML sheet as a single-page PDF. */
+export async function downloadFormHtmlPdf(html: string, fileName: string): Promise<void> {
+  const [{ default: html2canvas }, { jsPDF }] = await Promise.all([import("html2canvas-pro"), import("jspdf")]);
+  const frame = await mountHiddenFrame(html);
+  try {
+    const doc = frame.contentDocument;
+    if (!doc) throw new Error("تعذر تجهيز ملف PDF");
+    const target = (doc.querySelector(".sheet") as HTMLElement | null) ?? doc.body;
+    const canvas = await html2canvas(target, { scale: 2, useCORS: true, logging: false, backgroundColor: "#ffffff", windowWidth: 794, windowHeight: target.scrollHeight, height: target.scrollHeight });
+    const pdf = new jsPDF({ orientation: "portrait", unit: "mm", format: "a4" });
+    const imgH = (canvas.height * 210) / canvas.width;
+    const fit = Math.min(1, 297 / imgH);
+    pdf.addImage(canvas.toDataURL("image/jpeg", 0.95), "JPEG", (210 - 210 * fit) / 2, 0, 210 * fit, imgH * fit);
+    pdf.save(fileName);
+  } finally {
+    frame.remove();
+  }
+}
+
 export async function printBehaviorForm(opts: BehaviorFormRenderOptions): Promise<void> {
   const qrDataUrl = opts.qrDataUrl ?? (opts.form.id === "commit" ? await generateRulesQrDataUrl(opts.school.link) : null);
   const html = buildBehaviorFormHtml({ ...opts, qrDataUrl });

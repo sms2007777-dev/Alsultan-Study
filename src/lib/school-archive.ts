@@ -84,7 +84,7 @@ export async function createFileArchive(year: ArchiveYear, title: string, files:
 }
 export async function saveInitiativeArchive(year: ArchiveYear, initiative: { id:string; title:string; domain:string }, reportHtml: string, results: unknown, pdf: Blob) {
   const snapshot=await captureArchive(year.id,`بيانات مبادرة — ${initiative.title}`);
-  const {data,error}=await supabase.from("school_archive_entries").insert({year_id:year.id,school_id:year.school_id,title:initiative.title,kind:"initiative",domain:initiative.domain,source_id:initiative.id,report_html:reportHtml,payload:{version:1,initiative,results,snapshot_id:snapshot.id} as unknown as Json,manifest:{expected_files:1}}).select().single(); if(error) throw error;
+  const {data,error}=await supabase.from("school_archive_entries").insert({year_id:year.id,school_id:year.school_id,title:initiative.title,kind:"initiative",domain:initiative.domain,source_id:initiative.id,report_html:reportHtml,payload:{version:1,initiative,results,snapshot_id:snapshot.id} as unknown as NonNullable<Json>,manifest:{expected_files:1}}).select().single(); if(error) throw error;
   await addArchiveFile(data,pdf,`${initiative.title}.pdf`);
   const sealed=await supabase.rpc("seal_school_archive",{_entry:data.id}); if(sealed.error) throw sealed.error;
   return data.id;
