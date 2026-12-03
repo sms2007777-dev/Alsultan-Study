@@ -1,1 +1,2 @@
 - Use the shared record page size and controls for on-screen record lists; paginate only once and keep exports and statistics based on the full filtered data.
+- Keep the student-affairs transfer form in its own module and `transfer` form id; untouched fields derive from live violations and linked referral actions while manual edits are saved as overrides, so print and screen stay in sync.

@@ -46,4 +46,3 @@
 - Watch forms use live violations; unique teacher/student entries store edits by violation id, preventing mixed teachers and duplicate forms.
 - Guardian dated messages read live records; type-specific templates include only their own record type so messages never mix types.
 - Gate every WhatsApp entry point with canSendWhatsApp (src/lib/whatsapp-access.ts) so sender roles stay in one list.
-- Keep the student-affairs transfer form in its own module and `transfer` form id; untouched fields derive from live violations and linked referral actions while manual edits are saved as overrides, so print and screen stay in sync.
