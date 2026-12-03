@@ -1737,6 +1737,655 @@ export type Database = {
           },
         ]
       }
+      nafes_question_outcomes: {
+        Row: {
+          created_at: string
+          domain_name: string | null
+          id: string
+          outcome_code: string
+          outcome_description: string | null
+          outcome_id: string
+          outcome_title: string
+          question_id: string
+          test_id: string
+          weight: number
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          domain_name?: string | null
+          id?: string
+          outcome_code?: string
+          outcome_description?: string | null
+          outcome_id: string
+          outcome_title?: string
+          question_id: string
+          test_id: string
+          weight?: number
+        }
+        Update: {
+          created_at?: string
+          domain_name?: string | null
+          id?: string
+          outcome_code?: string
+          outcome_description?: string | null
+          outcome_id?: string
+          outcome_title?: string
+          question_id?: string
+          test_id?: string
+          weight?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "nafes_question_outcomes_outcome_id_fkey"
+            columns: ["outcome_id"]
+            isOneToOne: false
+            referencedRelation: "tanafas_outcomes"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "nafes_question_outcomes_question_id_fkey"
+            columns: ["question_id"]
+            isOneToOne: false
+            referencedRelation: "nafes_test_questions"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "nafes_question_outcomes_test_id_fkey"
+            columns: ["test_id"]
+            isOneToOne: false
+            referencedRelation: "nafes_tests"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      nafes_question_scores: {
+        Row: {
+          created_at: string
+          id: string
+          question_id: string
+          result_id: string
+          score: number
+          test_id: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          id?: string
+          question_id: string
+          result_id: string
+          score: number
+          test_id: string
+          updated_at?: string
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          question_id?: string
+          result_id?: string
+          score?: number
+          test_id?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "nafes_question_scores_question_id_fkey"
+            columns: ["question_id"]
+            isOneToOne: false
+            referencedRelation: "nafes_test_questions"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "nafes_question_scores_result_id_fkey"
+            columns: ["result_id"]
+            isOneToOne: false
+            referencedRelation: "nafes_outcome_results"
+            referencedColumns: ["result_id"]
+          },
+          {
+            foreignKeyName: "nafes_question_scores_result_id_fkey"
+            columns: ["result_id"]
+            isOneToOne: false
+            referencedRelation: "nafes_result_totals"
+            referencedColumns: ["result_id"]
+          },
+          {
+            foreignKeyName: "nafes_question_scores_result_id_fkey"
+            columns: ["result_id"]
+            isOneToOne: false
+            referencedRelation: "nafes_student_results"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "nafes_question_scores_test_id_fkey"
+            columns: ["test_id"]
+            isOneToOne: false
+            referencedRelation: "nafes_tests"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      nafes_remediation_plans: {
+        Row: {
+          action: string | null
+          activities: string | null
+          baseline_test_id: string | null
+          class_id: string | null
+          created_at: string
+          created_by: string
+          executed_on: string | null
+          followup_test_id: string | null
+          grade_id: string
+          id: string
+          notes: string | null
+          outcome_id: string
+          planned_on: string | null
+          school_id: string
+          skill: string | null
+          status: string
+          subject_id: string
+          teacher_id: string | null
+          title: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          action?: string | null
+          activities?: string | null
+          baseline_test_id?: string | null
+          class_id?: string | null
+          created_at?: string
+          created_by: string
+          executed_on?: string | null
+          followup_test_id?: string | null
+          grade_id: string
+          id?: string
+          notes?: string | null
+          outcome_id: string
+          planned_on?: string | null
+          school_id: string
+          skill?: string | null
+          status?: string
+          subject_id: string
+          teacher_id?: string | null
+          title: string
+          updated_at?: string
+        }
+        Update: {
+          action?: string | null
+          activities?: string | null
+          baseline_test_id?: string | null
+          class_id?: string | null
+          created_at?: string
+          created_by?: string
+          executed_on?: string | null
+          followup_test_id?: string | null
+          grade_id?: string
+          id?: string
+          notes?: string | null
+          outcome_id?: string
+          planned_on?: string | null
+          school_id?: string
+          skill?: string | null
+          status?: string
+          subject_id?: string
+          teacher_id?: string | null
+          title?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "nafes_remediation_plans_baseline_test_id_fkey"
+            columns: ["baseline_test_id"]
+            isOneToOne: false
+            referencedRelation: "nafes_tests"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "nafes_remediation_plans_class_id_fkey"
+            columns: ["class_id"]
+            isOneToOne: false
+            referencedRelation: "classes"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "nafes_remediation_plans_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "nafes_remediation_plans_followup_test_id_fkey"
+            columns: ["followup_test_id"]
+            isOneToOne: false
+            referencedRelation: "nafes_tests"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "nafes_remediation_plans_grade_id_fkey"
+            columns: ["grade_id"]
+            isOneToOne: false
+            referencedRelation: "grades"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "nafes_remediation_plans_outcome_id_fkey"
+            columns: ["outcome_id"]
+            isOneToOne: false
+            referencedRelation: "tanafas_outcomes"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "nafes_remediation_plans_school_id_fkey"
+            columns: ["school_id"]
+            isOneToOne: false
+            referencedRelation: "schools"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "nafes_remediation_plans_subject_id_fkey"
+            columns: ["subject_id"]
+            isOneToOne: false
+            referencedRelation: "tanafas_subjects"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "nafes_remediation_plans_teacher_id_fkey"
+            columns: ["teacher_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      nafes_remediation_students: {
+        Row: {
+          created_at: string
+          plan_id: string
+          student_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          plan_id: string
+          student_id: string
+        }
+        Update: {
+          created_at?: string
+          plan_id?: string
+          student_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "nafes_remediation_students_plan_id_fkey"
+            columns: ["plan_id"]
+            isOneToOne: false
+            referencedRelation: "nafes_remediation_plans"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "nafes_remediation_students_student_id_fkey"
+            columns: ["student_id"]
+            isOneToOne: false
+            referencedRelation: "students"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      nafes_score_edits: {
+        Row: {
+          change: string
+          edited_at: string
+          edited_by: string | null
+          id: number
+          new_score: number | null
+          old_score: number | null
+          question_id: string | null
+          question_number: number | null
+          student_id: string
+          test_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          change?: string
+          edited_at?: string
+          edited_by?: string | null
+          id?: never
+          new_score?: number | null
+          old_score?: number | null
+          question_id?: string | null
+          question_number?: number | null
+          student_id: string
+          test_id: string
+        }
+        Update: {
+          change?: string
+          edited_at?: string
+          edited_by?: string | null
+          id?: never
+          new_score?: number | null
+          old_score?: number | null
+          question_id?: string | null
+          question_number?: number | null
+          student_id?: string
+          test_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "nafes_score_edits_edited_by_fkey"
+            columns: ["edited_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "nafes_score_edits_question_id_fkey"
+            columns: ["question_id"]
+            isOneToOne: false
+            referencedRelation: "nafes_test_questions"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "nafes_score_edits_student_id_fkey"
+            columns: ["student_id"]
+            isOneToOne: false
+            referencedRelation: "students"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "nafes_score_edits_test_id_fkey"
+            columns: ["test_id"]
+            isOneToOne: false
+            referencedRelation: "nafes_tests"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      nafes_settings: {
+        Row: {
+          change_points: number
+          created_at: string
+          id: string
+          mastery_min: number
+          school_id: string
+          support_below: number
+          updated_at: string
+          updated_by: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          change_points?: number
+          created_at?: string
+          id?: string
+          mastery_min?: number
+          school_id: string
+          support_below?: number
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Update: {
+          change_points?: number
+          created_at?: string
+          id?: string
+          mastery_min?: number
+          school_id?: string
+          support_below?: number
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "nafes_settings_school_id_fkey"
+            columns: ["school_id"]
+            isOneToOne: true
+            referencedRelation: "schools"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "nafes_settings_updated_by_fkey"
+            columns: ["updated_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      nafes_student_results: {
+        Row: {
+          class_id: string | null
+          class_name: string
+          created_at: string
+          id: string
+          is_absent: boolean
+          recorded_by: string | null
+          student_id: string
+          test_id: string
+          total_score: number | null
+          updated_at: string
+          updated_by: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          class_id?: string | null
+          class_name?: string
+          created_at?: string
+          id?: string
+          is_absent?: boolean
+          recorded_by?: string | null
+          student_id: string
+          test_id: string
+          total_score?: number | null
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Update: {
+          class_id?: string | null
+          class_name?: string
+          created_at?: string
+          id?: string
+          is_absent?: boolean
+          recorded_by?: string | null
+          student_id?: string
+          test_id?: string
+          total_score?: number | null
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "nafes_student_results_class_id_fkey"
+            columns: ["class_id"]
+            isOneToOne: false
+            referencedRelation: "classes"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "nafes_student_results_recorded_by_fkey"
+            columns: ["recorded_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "nafes_student_results_student_id_fkey"
+            columns: ["student_id"]
+            isOneToOne: false
+            referencedRelation: "students"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "nafes_student_results_test_id_fkey"
+            columns: ["test_id"]
+            isOneToOne: false
+            referencedRelation: "nafes_tests"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "nafes_student_results_updated_by_fkey"
+            columns: ["updated_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      nafes_test_questions: {
+        Row: {
+          correct_answer: string | null
+          created_at: string
+          id: string
+          max_score: number
+          question_number: number
+          reference: string | null
+          test_id: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          correct_answer?: string | null
+          created_at?: string
+          id?: string
+          max_score?: number
+          question_number: number
+          reference?: string | null
+          test_id: string
+          updated_at?: string
+        }
+        Update: {
+          correct_answer?: string | null
+          created_at?: string
+          id?: string
+          max_score?: number
+          question_number?: number
+          reference?: string | null
+          test_id?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "nafes_test_questions_test_id_fkey"
+            columns: ["test_id"]
+            isOneToOne: false
+            referencedRelation: "nafes_tests"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      nafes_tests: {
+        Row: {
+          answer_key_path: string | null
+          approved_at: string | null
+          approved_by: string | null
+          created_at: string
+          created_by: string
+          description: string | null
+          entry_mode: string
+          grade_id: string
+          id: string
+          question_count: number
+          school_id: string
+          status: string
+          subject_id: string
+          term_id: string | null
+          test_date: string
+          test_file_path: string | null
+          test_number: number
+          title: string
+          total_score: number
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          answer_key_path?: string | null
+          approved_at?: string | null
+          approved_by?: string | null
+          created_at?: string
+          created_by: string
+          description?: string | null
+          entry_mode?: string
+          grade_id: string
+          id?: string
+          question_count?: number
+          school_id: string
+          status?: string
+          subject_id: string
+          term_id?: string | null
+          test_date?: string
+          test_file_path?: string | null
+          test_number?: number
+          title: string
+          total_score: number
+          updated_at?: string
+        }
+        Update: {
+          answer_key_path?: string | null
+          approved_at?: string | null
+          approved_by?: string | null
+          created_at?: string
+          created_by?: string
+          description?: string | null
+          entry_mode?: string
+          grade_id?: string
+          id?: string
+          question_count?: number
+          school_id?: string
+          status?: string
+          subject_id?: string
+          term_id?: string | null
+          test_date?: string
+          test_file_path?: string | null
+          test_number?: number
+          title?: string
+          total_score?: number
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "nafes_tests_approved_by_fkey"
+            columns: ["approved_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "nafes_tests_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "nafes_tests_grade_id_fkey"
+            columns: ["grade_id"]
+            isOneToOne: false
+            referencedRelation: "grades"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "nafes_tests_school_id_fkey"
+            columns: ["school_id"]
+            isOneToOne: false
+            referencedRelation: "schools"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "nafes_tests_subject_id_fkey"
+            columns: ["subject_id"]
+            isOneToOne: false
+            referencedRelation: "tanafas_subjects"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "nafes_tests_term_id_fkey"
+            columns: ["term_id"]
+            isOneToOne: false
+            referencedRelation: "school_terms"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       notifications: {
         Row: {
           body: string
@@ -3405,6 +4054,7 @@ export type Database = {
           grade_id: string | null
           id: string
           is_active: boolean
+          official_code: string | null
           order_index: number
           subdomain_id: string | null
           subject_id: string
@@ -3419,6 +4069,7 @@ export type Database = {
           grade_id?: string | null
           id?: string
           is_active?: boolean
+          official_code?: string | null
           order_index?: number
           subdomain_id?: string | null
           subject_id: string
@@ -3432,6 +4083,7 @@ export type Database = {
           grade_id?: string | null
           id?: string
           is_active?: boolean
+          official_code?: string | null
           order_index?: number
           subdomain_id?: string | null
           subject_id?: string
@@ -3929,6 +4581,95 @@ export type Database = {
           },
         ]
       }
+      nafes_outcome_results: {
+        Row: {
+          answered_count: number | null
+          class_id: string | null
+          max_score: number | null
+          outcome_id: string | null
+          question_count: number | null
+          result_id: string | null
+          score: number | null
+          student_id: string | null
+          test_id: string | null
+        }
+        ComputedFields: never
+        Relationships: [
+          {
+            foreignKeyName: "nafes_question_outcomes_outcome_id_fkey"
+            columns: ["outcome_id"]
+            isOneToOne: false
+            referencedRelation: "tanafas_outcomes"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "nafes_student_results_class_id_fkey"
+            columns: ["class_id"]
+            isOneToOne: false
+            referencedRelation: "classes"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "nafes_student_results_student_id_fkey"
+            columns: ["student_id"]
+            isOneToOne: false
+            referencedRelation: "students"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "nafes_student_results_test_id_fkey"
+            columns: ["test_id"]
+            isOneToOne: false
+            referencedRelation: "nafes_tests"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      nafes_result_totals: {
+        Row: {
+          answered_count: number | null
+          class_id: string | null
+          class_name: string | null
+          is_absent: boolean | null
+          recorded_by: string | null
+          result_id: string | null
+          score: number | null
+          student_id: string | null
+          test_id: string | null
+          updated_at: string | null
+        }
+        ComputedFields: never
+        Relationships: [
+          {
+            foreignKeyName: "nafes_student_results_class_id_fkey"
+            columns: ["class_id"]
+            isOneToOne: false
+            referencedRelation: "classes"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "nafes_student_results_recorded_by_fkey"
+            columns: ["recorded_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "nafes_student_results_student_id_fkey"
+            columns: ["student_id"]
+            isOneToOne: false
+            referencedRelation: "students"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "nafes_student_results_test_id_fkey"
+            columns: ["test_id"]
+            isOneToOne: false
+            referencedRelation: "nafes_tests"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
     }
     Functions: {
       admin_delete_case: {
@@ -4010,6 +4751,18 @@ export type Database = {
       }
       is_management: { Args: { _user_id: string }; Returns: boolean }
       is_school_staff: { Args: { _user_id: string }; Returns: boolean }
+      nafes_can_manage: { Args: Record<PropertyKey, never>; Returns: boolean }
+      nafes_can_record: { Args: Record<PropertyKey, never>; Returns: boolean }
+      nafes_can_view_all: { Args: Record<PropertyKey, never>; Returns: boolean }
+      nafes_delete_test: {
+        Args: { _reason: string; _test_id: string }
+        Returns: undefined
+      }
+      nafes_staff_school: { Args: Record<PropertyKey, never>; Returns: string }
+      nafes_teacher_class_ids: {
+        Args: Record<PropertyKey, never>
+        Returns: string[]
+      }
       perform_case_action: {
         Args: {
           _action_type: string
