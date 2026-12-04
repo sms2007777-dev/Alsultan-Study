@@ -225,6 +225,20 @@
       "when": 1796294551477,
       "tag": "0031_nafes_test_analysis_module",
       "breakpoints": true
+    },
+    {
+      "idx": 32,
+      "version": "7",
+      "when": 1796370496293,
+      "tag": "0032_nafes_scope_history_guards",
+      "breakpoints": true
+    },
+    {
+      "idx": 33,
+      "version": "7",
+      "when": 1796370703777,
+      "tag": "0033_nafes_complete_measurements_and_delete_guard",
+      "breakpoints": true
     }
   ]
 }

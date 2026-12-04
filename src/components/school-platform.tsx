@@ -53,6 +53,7 @@ const LeaderboardView = lazy(() => import("@/components/leaderboard-view").then(
 const DetailedReportsView = lazy(() => import("@/components/reports-view").then((module) => ({ default: module.DetailedReportsView })));
 const MyReportsView = lazy(() => import("@/components/my-reports").then((module) => ({ default: module.MyReportsView })));
 const ParticipationView = lazy(() => import("@/components/participation-view").then((module) => ({ default: module.ParticipationView })));
+const NafesTestsView = lazy(() => import("@/components/nafes-tests-view").then((module) => ({ default: module.NafesTestsView })));
 const ExamsView = lazy(() => import("@/components/exams-view").then((module) => ({ default: module.ExamsView })));
 const RandomWheelView = lazy(() => import("@/components/random-wheel").then((module) => ({ default: module.RandomWheelView })));
 const FollowUpRecordsView = lazy(() => import("@/components/follow-up-records").then((module) => ({ default: module.FollowUpRecordsView })));
@@ -78,7 +79,7 @@ import { logicalFullDayAbsences, logicalPeriodAbsences } from "@/lib/attendance-
 import officialLogoAsset from "@/assets/sultan-smart-official-logo.png.asset.json";
 import { downloadOfficialReport } from "@/lib/official-pdf";
 
-type Section = "behavior-forms" | "archive" | "dashboard" | "teacher" | "teacher-activity" | "vice-inbox" | "students" | "teachers" | "staff" | "classes" | "alerts" | "attendance" | "permits" | "participation" | "exams" | "wheel" | "follow-up" | "initiatives" | "tanafas" | "positive" | "violations" | "boards" | "motivation" | "badges" | "leaderboard" | "cases" | "communications" | "directorate" | "reports" | "my-reports" | "student-file" | "rules" | "settings" | "audit" | "cancelled";
+type Section = "nafes-tests" | "behavior-forms" | "archive" | "dashboard" | "teacher" | "teacher-activity" | "vice-inbox" | "students" | "teachers" | "staff" | "classes" | "alerts" | "attendance" | "permits" | "participation" | "exams" | "wheel" | "follow-up" | "initiatives" | "tanafas" | "positive" | "violations" | "boards" | "motivation" | "badges" | "leaderboard" | "cases" | "communications" | "directorate" | "reports" | "my-reports" | "student-file" | "rules" | "settings" | "audit" | "cancelled";
 const navigation = [
   { id: "dashboard" as const, label: "نظرة عامة", icon: Activity },
   { id: "alerts" as const, label: "التنبيهات", icon: Bell },
@@ -105,6 +106,7 @@ const navigation = [
   { id: "initiatives" as const, label: "المبادرات", icon: Rocket },
   { id: "archive" as const, label: "ذاكرة المدرسة", icon: FolderKanban },
   { id: "tanafas" as const, label: "تنافس", icon: Trophy },
+  { id: "nafes-tests" as const, label: "تحليل اختبارات نافس", icon: FileSpreadsheet },
   { id: "positive" as const, label: "السلوكيات الإيجابية", icon: Sparkles },
   { id: "cases" as const, label: "الحالات والإحالات", icon: FolderKanban },
   { id: "communications" as const, label: "التواصل", icon: MessageCircle },
@@ -294,6 +296,7 @@ export function SchoolPlatform() {
           {section === "archive" && <SchoolArchiveView {...(profile?.school_id ? {schoolId:profile.school_id} : {})} roles={roles} />}
           {section === "follow-up" && <FollowUpRecordsView {...(profile?.id ? { userId: profile.id } : {})} {...(profile?.school_id ? { schoolId: profile.school_id } : {})} />}
           {section === "exams" && <ExamsView {...(profile?.id ? { userId: profile.id } : {})} {...(profile?.school_id ? { schoolId: profile.school_id } : {})} canSeeAll={roles.some((r) => ["main_admin","principal"].includes(r))} />}
+          {section === "nafes-tests" && <NafesTestsView {...(profile?.id ? { userId: profile.id } : {})} roles={roles} />}
           {section === "tanafas" && (canTanafas
             ? <TanafasView userId={profile?.id} roles={roles} />
             : <Empty title="تنافس غير متاح" subtitle="برنامج تنافس مخصص للمعلمين المسندين للصف الثالث أو السادس." />)}
@@ -353,6 +356,7 @@ function Sidebar({ schoolName, profileName, role, roleCode, roles, canTanafas = 
   const sultanReturnHref = `https://sultan-vision-platform.lovable.app/return?email=${encodeURIComponent(sultanEmail ?? "")}`;
   const codes = roles && roles.length ? roles : roleCode ? [roleCode] : [];
   const allowed=(code:string,item:typeof navigation[number])=>{
+    if(item.id==="nafes-tests")return ["main_admin","principal","vice_principal","counselor","teacher","administrative_staff","activity_leader"].includes(code);
     if(item.id==="archive")return ["main_admin","principal","vice_principal","counselor","administrative_staff","activity_leader"].includes(code);
     if(item.id==="wheel"||item.id==="follow-up")return code!=="student";
     if(item.id==="initiatives")return code!=="student";

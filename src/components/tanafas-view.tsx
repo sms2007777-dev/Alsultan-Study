@@ -727,6 +727,7 @@ function ContentManager({ data, userId, onSaved }: { data: TanafasData; userId: 
       subjectName: subject ? `${subject.icon} ${subject.name}` : "—",
       subdomainName: subdomain?.name ?? "",
       title: outcome.title,
+      officialCode: outcome.official_code ?? "",
       indicators,
       points: indicators[0]?.points ?? 5,
     };
@@ -790,7 +791,7 @@ function ContentManager({ data, userId, onSaved }: { data: TanafasData; userId: 
 
 type SavedOutcome = {
   id: string; gradeId: string; gradeName: string; subjectId: string; subjectName: string;
-  subdomainName: string; title: string; points: number;
+  subdomainName: string; title: string; points: number; officialCode: string;
   indicators: { id: string; title: string; points: number }[];
 };
 
@@ -800,6 +801,7 @@ function QuickContentBuilder({ data, userId, editing, onCancelEdit, onSaved }: {
   const [subjectId, setSubjectId] = useState("");
   const [subdomainName, setSubdomainName] = useState("");
   const [outcomeTitle, setOutcomeTitle] = useState("");
+  const [officialCode, setOfficialCode] = useState("");
   const [indicators, setIndicators] = useState<{ id?: string; title: string }[]>([{ title: "" }]);
   const [points, setPoints] = useState(5);
   const [saving, setSaving] = useState(false);
@@ -812,6 +814,7 @@ function QuickContentBuilder({ data, userId, editing, onCancelEdit, onSaved }: {
     setSubjectId(editing.subjectId);
     setSubdomainName(editing.subdomainName);
     setOutcomeTitle(editing.title);
+    setOfficialCode(editing.officialCode);
     setIndicators(editing.indicators.length ? editing.indicators.map((row) => ({ id: row.id, title: row.title })) : [{ title: "" }]);
     setPoints(editing.points);
     formRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
@@ -820,6 +823,7 @@ function QuickContentBuilder({ data, userId, editing, onCancelEdit, onSaved }: {
   function reset() {
     setSubdomainName("");
     setOutcomeTitle("");
+    setOfficialCode("");
     setIndicators([{ title: "" }]);
     setPoints(5);
   }
@@ -849,7 +853,7 @@ function QuickContentBuilder({ data, userId, editing, onCancelEdit, onSaved }: {
         { label: "عدد المؤشرات", value: filled.length },
         { label: "نقاط الناتج", value: points },
       ],
-    }, () => saveTanafasContentBundle({ ...(editing ? { outcomeId: editing.id } : {}), gradeId, subjectId, subdomainName, outcomeTitle, points, indicators: filled, userId }));
+    }, () => saveTanafasContentBundle({ ...(editing ? { outcomeId: editing.id } : {}), gradeId, subjectId, subdomainName, outcomeTitle, officialCode, points, indicators: filled, userId }));
     if (result.ok) {
       await onSaved();
       reset();
@@ -867,6 +871,7 @@ function QuickContentBuilder({ data, userId, editing, onCancelEdit, onSaved }: {
       <div><Label>المجال (خيارات متاحة)</Label><Select value={subjectId} disabled={!gradeId} onValueChange={(value) => { setSubjectId(value); if (!editing) setSubdomainName(""); }}><SelectTrigger><SelectValue placeholder="اختر المجال" /></SelectTrigger><SelectContent>{data.subjects.filter((row) => row.is_active).map((row) => <SelectItem key={row.id} value={row.id}>{row.icon} {row.name}</SelectItem>)}</SelectContent></Select></div>
       <div><Label>المجال الفرعي</Label><Input value={subdomainName} onChange={(event) => setSubdomainName(event.target.value)} placeholder="اكتب المجال الفرعي يدويًا" list="tanafas-subdomains" /><datalist id="tanafas-subdomains">{data.subdomains.filter((row) => row.subject_id === subjectId && row.is_active).map((row) => <option key={row.id} value={row.name} />)}</datalist></div>
       <div><Label>ناتج التعلم</Label><Input value={outcomeTitle} onChange={(event) => setOutcomeTitle(event.target.value)} placeholder="اكتب ناتج التعلم يدويًا" /></div>
+      <div><Label>الرمز الرسمي للناتج (اختياري)</Label><Input value={officialCode} onChange={(event) => setOfficialCode(event.target.value)} placeholder="اتركه فارغًا لاستخدام الرمز التلقائي في تحليل نافس" /></div>
       <div className="space-y-2"><Label>المؤشر (يمكن إضافة أكثر من مؤشر)</Label>{indicators.map((row, index) => <div key={index} className="flex gap-2"><Input value={row.title} onChange={(event) => setIndicators(indicators.map((item, itemIndex) => itemIndex === index ? { ...item, title: event.target.value } : item))} placeholder={`المؤشر ${index + 1}`} /><Button type="button" size="icon" variant="ghost" disabled={indicators.length === 1} onClick={() => setIndicators(indicators.filter((_, itemIndex) => itemIndex !== index))}><Trash2 className="size-4 text-destructive" /></Button></div>)}<Button type="button" size="sm" variant="outline" onClick={() => setIndicators([...indicators, { title: "" }])}><Plus className="size-4" /> إضافة مؤشر آخر</Button></div>
       <div><Label>نقاط الناتج</Label><Input type="number" min={1} value={points} onChange={(event) => setPoints(Number(event.target.value) || 0)} /></div>
       <div className="flex flex-wrap gap-2">

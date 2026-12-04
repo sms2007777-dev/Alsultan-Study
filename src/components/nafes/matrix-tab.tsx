@@ -29,7 +29,8 @@ export function MatrixTab({ ctx }: { ctx: NafesCtx }) {
 
 function Matrix({ ctx, test }: { ctx: NafesCtx; test: NafesTest }) {
   const { data } = ctx;
-  const editable = ctx.canEditTest(test);
+  const recorded = data.totals.some((r) => r.testId === test.id);
+  const editable = ctx.canEditTest(test) && !recorded;
   const questions = useMemo(() => data.questions.filter((q) => q.testId === test.id).sort((a, b) => a.number - b.number), [data.questions, test.id]);
   const links = useMemo(() => data.links.filter((l) => l.testId === test.id), [data.links, test.id]);
   const outcomes = useMemo(() => scopeOutcomes(data, test.subjectId, test.gradeId), [data, test.subjectId, test.gradeId]);

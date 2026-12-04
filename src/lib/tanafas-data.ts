@@ -8,7 +8,7 @@ export type TanafasGrade = { id: string; stage_id: string; name: string; order_i
 export type TanafasSubject = { id: string; name: string; icon: string; color: string; order_index: number; is_active: boolean };
 /** المجال الفرعي — يتفرع من المادة (المجال) */
 export type TanafasSubdomain = { id: string; subject_id: string; name: string; description: string | null; order_index: number; is_active: boolean };
-export type TanafasOutcome = { id: string; grade_id: string | null; subdomain_id: string | null; subject_id: string; title: string; description: string | null; order_index: number; is_active: boolean };
+export type TanafasOutcome = { id: string; grade_id: string | null; subdomain_id: string | null; subject_id: string; title: string; description: string | null; order_index: number; is_active: boolean; official_code?: string | null };
 export type TanafasIndicator = { id: string; outcome_id: string; title: string; description: string | null; points: number; order_index: number; is_active: boolean };
 export type TanafasBadge = { id: string; title: string; icon: string; description: string | null; condition_type: string; threshold: number; subject_id: string | null; order_index: number; is_active: boolean };
 export type TanafasLevel = { name: string; min: number; icon: string };
@@ -219,6 +219,7 @@ export async function saveTanafasContentBundle(input: {
   subjectId: string;
   subdomainName: string;
   outcomeTitle: string;
+  officialCode?: string;
   points: number;
   indicators: { id?: string; title: string }[];
   userId?: string | undefined;
@@ -286,6 +287,7 @@ export async function saveTanafasContentBundle(input: {
     subjectId: input.subjectId,
     gradeId: input.gradeId,
     title: input.outcomeTitle,
+    ...(input.officialCode !== undefined ? { officialCode: input.officialCode } : {}),
     orderIndex: (outcomeCount.count ?? 0) + 1,
     points: input.points,
     splitPoints: false,
@@ -326,6 +328,7 @@ export async function saveOutcomeWithIndicators(input: {
   gradeId?: string | null;
   title: string;
   description?: string | null;
+  officialCode?: string;
   orderIndex: number;
   points: number;
   splitPoints: boolean;
@@ -347,6 +350,7 @@ export async function saveOutcomeWithIndicators(input: {
   const outcomeRow = {
     subdomain_id: input.subdomainId, subject_id: input.subjectId, grade_id: input.gradeId ?? null,
     title: input.title.trim(), description: input.description?.trim() || null,
+    ...(input.officialCode !== undefined ? { official_code: input.officialCode.trim() || null } : {}),
     order_index: input.orderIndex, is_active: true,
   };
   if (outcomeId) {

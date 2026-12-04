@@ -93,24 +93,39 @@ function EntryGrid({ ctx, test, classId }: { ctx: NafesCtx; test: NafesTest; cla
   useEffect(() => () => { if (refreshTimer.current) { clearTimeout(refreshTimer.current); void refreshResults(); } }, [refreshResults]);
 
   const bump = useCallback((ids: string[]) => setRows((prev) => { const next = { ...prev }; for (const id of ids) { const r = next[id] ?? emptyRow(); next[id] = { ...r, rev: r.rev + 1 }; } return next; }), []);
-  const persist = useCallback(async (entries: ScoreEntry[], nextRows: Record<string, Row>) => {
-    if (!entries.length) return true;
+  // Serialize writes so fast keyboard navigation cannot race result creation or overwrite the next question.
+  const writeQueue = useRef<Promise<unknown>>(Promise.resolve());
+  const persist = useCallback((entries: ScoreEntry[], nextRows: Record<string, Row>) => {
+    if (!entries.length) return Promise.resolve(true);
     const ids = entries.map((e) => e.studentId);
+    const before = rowsRef.current;
+    rowsRef.current = { ...before, ...nextRows };
+    setRows(rowsRef.current);
     setStates((s) => ({ ...s, ...Object.fromEntries(ids.map((id) => [id, "saving" as const])) }));
-    try {
-      const saved = await saveScoreBatch({ testId: test.id, userId: ctx.userId, entries });
-      for (const id of ids) { const resultId = saved.get(id); if (resultId) idsRef.current.set(id, resultId); else idsRef.current.delete(id); }
-      setRows((prev) => ({ ...prev, ...nextRows }));
-      setStates((s) => ({ ...s, ...Object.fromEntries(ids.map((id) => [id, "saved" as const])) }));
-      scheduleRefresh();
-      return true;
-    } catch (e) {
-      toast.error(nafesError(e, "تعذر حفظ الدرجة"));
-      setStates((s) => ({ ...s, ...Object.fromEntries(ids.map((id) => [id, "error" as const])) }));
-      bump(ids);
-      return false;
-    }
-  }, [test.id, ctx.userId, scheduleRefresh, bump]);
+    const work = async () => {
+      try {
+        const current = entries.map((e) => ({ ...e, resultId: idsRef.current.get(e.studentId) ?? e.resultId }));
+        const saved = await saveScoreBatch({ testId: test.id, userId: ctx.userId, entries: current });
+        for (const id of ids) { const resultId = saved.get(id); if (resultId) idsRef.current.set(id, resultId); else idsRef.current.delete(id); }
+        setStates((s) => ({ ...s, ...Object.fromEntries(ids.map((id) => [id, "saved" as const])) }));
+        scheduleRefresh();
+        return true;
+      } catch (e) {
+        toast.error(nafesError(e, "تعذر حفظ الدرجة"));
+        setStates((s) => ({ ...s, ...Object.fromEntries(ids.map((id) => [id, "error" as const])) }));
+        setRows((prev) => {
+          const restored = { ...prev };
+          for (const id of ids) if (prev[id]?.rev === nextRows[id]?.rev) restored[id] = { ...(before[id] ?? emptyRow()), rev: (prev[id]?.rev ?? 0) + 1 };
+          rowsRef.current = restored;
+          return restored;
+        });
+        return false;
+      }
+    };
+    const pending = writeQueue.current.then(work, work);
+    writeQueue.current = pending;
+    return pending;
+  }, [test.id, ctx.userId, scheduleRefresh]);
 
   /** Turns one typed value into a pending change, or null when nothing changes. */
   const plan = useCallback((studentId: string, col: string, raw: string, base: Row): { entry: ScoreEntry; row: Row } | "invalid" | null => {
