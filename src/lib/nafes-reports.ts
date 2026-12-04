@@ -12,7 +12,7 @@ export type ReportBlock =
   | { kind: "table"; title: string; head: string[]; rows: (string | number)[][]; empty?: string }
   | { kind: "bars"; title: string; items: { label: string; pct: number | null }[] }
   | { kind: "text"; title: string; lines: string[] };
-export type ReportDoc = { title: string; subtitle: string; meta: [string, string][]; blocks: ReportBlock[]; settings: NafesSettings };
+export type ReportDoc = { title: string; subtitle: string; meta: [string, string][]; blocks: ReportBlock[]; settings: NafesSettings; unitLabel?: string; footNote?: string };
 
 export type ReportParams = NafesFilters & { studentId?: string; planId?: string };
 type Need = "test" | "student" | "class" | "subject" | "grade";
@@ -218,17 +218,17 @@ h1{font-size:21px;margin:14px 0 2px;text-align:center;color:#0f766e}.sub{text-al
 .kpis{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:10px 0;break-inside:avoid}.kpis div{border:1px solid #c8d5d8;border-radius:8px;padding:7px 10px;text-align:center}.kpis span{display:block;font-size:10.5px;color:#52636b}.kpis b{font-size:17px}
 h2{font-size:14px;margin:14px 0 6px;border-right:3px solid #0f766e;padding-right:8px;break-after:avoid}
 table{width:100%;border-collapse:collapse;font-size:11px;margin-bottom:6px}th{background:#0f766e;color:#fff;padding:5px 4px;border:1px solid #0f766e}td{border:1px solid #c8d5d8;padding:4px 5px;text-align:center;vertical-align:top}
-td:nth-child(2){text-align:right}tr{break-inside:avoid}tbody tr:nth-child(even){background:#f6fafa}
+td:nth-child(2){text-align:right}tr{break-inside:avoid}thead{display:table-header-group}.letterhead,.meta{break-inside:avoid}tbody tr:nth-child(even){background:#f6fafa}
 .bars{display:grid;gap:5px}.bar{display:grid;grid-template-columns:minmax(0,1fr) 34% 44px;gap:8px;align-items:center;break-inside:avoid}.bl{overflow:hidden;white-space:nowrap;text-overflow:ellipsis}.bt{height:9px;background:#e5ecee;border-radius:5px;overflow:hidden;direction:ltr}.bt i{display:block;height:100%;border-radius:5px}
 .li{margin:2px 0}.muted{color:#52636b}.foot{margin-top:10px;color:#52636b;font-size:10.5px}
 .sign{display:flex;justify-content:space-between;margin-top:16px;font-weight:700;break-inside:avoid}.sign div{text-align:center;min-width:190px}.sign span{display:block;margin-top:4px;font-weight:400}
 *{print-color-adjust:exact;-webkit-print-color-adjust:exact}
 </style></head><body>
-<header class="letterhead"><div>وزارة التعليم<br>${esc(h.educationDirectorate)}<br>${esc(h.schoolName)}</div>${h.ministryLogoUrl ? `<img alt="شعار وزارة التعليم" src="${esc(h.ministryLogoUrl)}">` : "<span></span>"}<div class="left">${esc(h.academicYear)}<br>تحليل اختبارات نافس<br>${esc(today)}</div></header>
+<header class="letterhead"><div>وزارة التعليم<br>${esc(h.educationDirectorate)}<br>${esc(h.schoolName)}</div>${h.ministryLogoUrl ? `<img alt="شعار وزارة التعليم" src="${esc(h.ministryLogoUrl)}">` : "<span></span>"}<div class="left">${esc(h.academicYear)}<br>${esc(doc.unitLabel ?? "تحليل اختبارات نافس")}<br>${esc(today)}</div></header>
 <h1>${esc(doc.title)}</h1><p class="sub">${esc(doc.subtitle)}</p>
 ${doc.meta.length ? `<div class="meta">${doc.meta.map(([k, v]) => `<div><span>${esc(k)}</span>${esc(v)}</div>`).join("")}</div>` : ""}
 ${doc.blocks.map((b) => blockHtml(b, doc.settings)).join("")}
-<p class="foot">مستويات الأداء: متقن ${doc.settings.masteryMin}٪ فأكثر · متوسط من ${doc.settings.supportBelow}٪ إلى أقل من ${doc.settings.masteryMin}٪ · يحتاج دعمًا أقل من ${doc.settings.supportBelow}٪.</p>
+<p class="foot">${esc(doc.footNote ?? `مستويات الأداء: متقن ${doc.settings.masteryMin}٪ فأكثر · متوسط من ${doc.settings.supportBelow}٪ إلى أقل من ${doc.settings.masteryMin}٪ · يحتاج دعمًا أقل من ${doc.settings.supportBelow}٪.`)}</p>
 <div class="sign"><div>وكيل الشؤون التعليمية<span>${esc(h.vicePrincipalName)}</span></div><div>مدير المدرسة<span>${esc(h.principalName)}</span></div></div>
 </body></html>`;
 }

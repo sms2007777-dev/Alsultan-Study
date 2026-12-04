@@ -19,7 +19,7 @@ export const CHECKLIST_DEFAULTS = [
   { category: "execution", title: "متابعة استكمال اختبارات الغائبين" },
   { category: "execution", title: "مراجعة النتائج واعتماد خطة المعالجة والتوصيات" },
 ] as const;
-export type StandardParticipation = { stage_id: string; student_id: string; class_id: string; status: keyof typeof PARTICIPATION_STATUSES };
+export type StandardParticipation = { stage_id: string; student_id: string; class_id: string; status: string };
 export type StandardScore = { stage_id: string; student_id: string; class_id: string; subject_id: string; domain: string; score: number; max_score: number };
 export type StandardStage = { id: string; phase: string; round_number: number; sequence: number };
 export const round = (v: number) => Math.round(v * 10) / 10;
@@ -73,3 +73,19 @@ export function parseStandardResults(grid: unknown[][], students: readonly Impor
   }
   return { entries, errors };
 }
+
+export const ISSUE_KINDS = ["تعذر الدخول أو الحساب", "انقطاع الاتصال", "عطل جهاز", "منصة الاختبار", "أخرى"] as const;
+const ORD = ["الأولى", "الثانية"];
+/** The reference schedule: two rounds of diagnostic, progress and impact, then eight cumulative tests. */
+export const FULL_SCHEDULE: { phase: StandardPhase; round: number; title: string; date: string; notes: string }[] = [
+  ...[["2026-12-01", "2026-12-15", "2026-12-29"], ["2027-01-19", "2027-02-02", "2027-02-16"]].flatMap((dates, i) => ([
+    { phase: "diagnostic" as const, round: i + 1, title: `القياس التشخيصي — الحلقة ${ORD[i]}`, date: dates[0] ?? "", notes: "المعالجة بعده: المعالجة الموجهة" },
+    { phase: "progress" as const, round: i + 1, title: `قياس التقدم — الحلقة ${ORD[i]}`, date: dates[1] ?? "", notes: "المعالجة بعده: المعالجة المعمقة" },
+    { phase: "impact" as const, round: i + 1, title: `قياس الأثر — الحلقة ${ORD[i]}`, date: dates[2] ?? "", notes: "" },
+  ])),
+  ...["2027-03-16", "2027-03-23", "2027-03-30", "2027-04-06", "2027-04-13", "2027-04-20", "2027-04-27", "2027-05-04"].map((date, i) => ({ phase: "cumulative" as const, round: 3, title: `الاختبار التجميعي ${i + 1} — المرحلة التراكمية`, date, notes: i < 7 ? "المعالجة بعده: تدريبات متنوعة" : "" })),
+];
+export const hijri = (date: string | null) => date ? new Intl.DateTimeFormat("ar-SA-u-ca-islamic-umalqura", { day: "numeric", month: "long", year: "numeric" }).format(new Date(`${date}T12:00:00`)) : "—";
+export const gregorian = (date: string | null) => date ? new Intl.DateTimeFormat("ar-EG-u-nu-latn", { day: "numeric", month: "long", year: "numeric" }).format(new Date(`${date}T12:00:00`)) : "لم يُحدد";
+/** A stage is applied once any student is recorded; a past date with nothing recorded is flagged, never assumed done. */
+export function stageState(date: string | null, observed: number, today: string) { return observed > 0 ? "طُبّق" : !date ? "بلا موعد" : date < today ? "مضى موعده ولم يُرصد" : date === today ? "اليوم" : "قادم"; }

@@ -1,0 +1,1 @@
+ALTER POLICY standard_cycles_read ON public.standard_cycles USING ((select public.standard_manage(school_id)) OR public.standard_access(id));

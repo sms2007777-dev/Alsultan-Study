@@ -253,6 +253,13 @@
       "when": 1796371568272,
       "tag": "0035_standard_assessment_tracking",
       "breakpoints": true
+    },
+    {
+      "idx": 36,
+      "version": "7",
+      "when": 1796372121133,
+      "tag": "0036_standard_cycles_read_for_managers",
+      "breakpoints": true
     }
   ]
 }
