@@ -29,7 +29,9 @@ export function participationMetrics(studentIds: readonly string[], rows: readon
   const unique = new Set(studentIds); const byStudent = new Map(rows.filter(r => unique.has(r.student_id)).map(r => [r.student_id, r]));
   let tested = 0, absent = 0, makeup = 0, pending = 0;
   for (const id of unique) { const s = byStudent.get(id)?.status ?? "pending"; if (s === "tested") tested++; else if (s === "absent") absent++; else if (s === "makeup") makeup++; else pending++; }
-  return { targeted: unique.size, tested: tested + makeup, absent, makeup, initialAbsent: absent + makeup, pending, participationPct: ratio(tested + makeup, unique.size), absencePct: ratio(absent, unique.size), initialAbsencePct: ratio(absent + makeup, unique.size), coveragePct: ratio(unique.size - pending, unique.size) };
+  // Nothing observed yet means "not recorded", never 0% participation.
+  const observed = unique.size - pending > 0;
+  return { targeted: unique.size, tested: tested + makeup, absent, makeup, initialAbsent: absent + makeup, pending, participationPct: observed ? ratio(tested + makeup, unique.size) : null, absencePct: observed ? ratio(absent, unique.size) : null, initialAbsencePct: observed ? ratio(absent + makeup, unique.size) : null, coveragePct: ratio(unique.size - pending, unique.size) };
 }
 export function checklistMetrics(rows: readonly { status: string }[]) {
   const applicable = rows.filter(r => r.status !== "na"); const done = applicable.filter(r => r.status === "done").length;

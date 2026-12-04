@@ -3,6 +3,7 @@ import { participationMetrics, checklistMetrics, scoreSummary, compareStages, pa
 const mark=(student_id:string,score:number,stage_id='d',subject_id='m',domain=''):StandardScore=>({student_id,score,max_score:20,stage_id,subject_id,domain,class_id:'c'});
 describe('standard assessment rules',()=>{
  it('counts every target, including unobserved students, and deduplicates student ids',()=>{expect(participationMetrics(['a','b','c','d','a'],[{stage_id:'d',student_id:'a',class_id:'c',status:'tested'},{stage_id:'d',student_id:'b',class_id:'c',status:'absent'},{stage_id:'d',student_id:'c',class_id:'c',status:'makeup'}])).toEqual({targeted:4,tested:2,absent:1,makeup:1,initialAbsent:2,pending:1,participationPct:50,absencePct:25,initialAbsencePct:50,coveragePct:75});});
+ it('reports an unobserved stage as not recorded, never 0% participation',()=>{const m=participationMetrics(['a','b'],[]);expect(m.participationPct).toBeNull();expect(m.absencePct).toBeNull();expect(m.coveragePct).toBe(0);});
  it('returns no ratio rather than zero with no targets',()=>{expect(participationMetrics([],[]).participationPct).toBeNull();});
  it('excludes inapplicable readiness actions',()=>{expect(checklistMetrics([{status:'done'},{status:'doing'},{status:'na'}])).toEqual({total:2,done:1,excluded:1,pct:50});});
  it('does not double count overall scores and domain scores',()=>{const r=scoreSummary([mark('a',16),mark('a',20,'d','m','هندسة'),mark('b',0)]);expect(r).toMatchObject({count:2,avg:40,mastered:1,needsSupport:1,masteryPct:50,gap:40});});

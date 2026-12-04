@@ -23,7 +23,7 @@ export function EvidenceTab({ ctx }: { ctx: StandardCtx }) {
   const paged = usePaged(rows); const stage = (id: string) => stages.find((s) => s.id === id);
   const count = (k: string) => all.filter((e) => linkOf(e).kind === k).length;
   return <div className="space-y-5">
-    <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-5"><Kpi label="كل الشواهد" value={all.length} /><Kpi label="الاستعداد والتنفيذ" value={count("check")} /><Kpi label="المشكلات التقنية" value={count("issue")} /><Kpi label="المعالجة التعليمية" value={count("plan")} /><Kpi label="شواهد عامة" value={count("general")} /></div>
+    <div className="grid grid-cols-2 gap-3 sm:grid-cols-2 xl:grid-cols-5"><Kpi label="كل الشواهد" value={all.length} /><Kpi label="الاستعداد والتنفيذ" value={count("check")} /><Kpi label="المشكلات التقنية" value={count("issue")} /><Kpi label="المعالجة التعليمية" value={count("plan")} /><Kpi label="شواهد عامة" value={count("general")} /></div>
     {ctx.data.canWrite && ctx.stage && <Panel title="شاهد عام للمرحلة" hint={`يُحفظ ضمن «${ctx.stage.title}». شواهد الإجراءات والمشكلات والمعالجات تُرفق من صفوفها مباشرة.`}>
       <div className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-end"><div><label className="text-xs text-muted-foreground" htmlFor="standard-evidence-title">عنوان الشاهد</label><Input id="standard-evidence-title" className="mt-1" value={title} maxLength={160} onChange={(e) => setTitle(e.target.value)} /></div>
         <Button disabled={ctx.busy || !title.trim()} onClick={() => file.current?.click()}><Upload className="size-4" />رفع صورة أو PDF</Button></div>

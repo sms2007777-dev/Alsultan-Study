@@ -25,6 +25,7 @@ export async function getStandardData(userId:string,schoolId:string){
  ]);
  for(const r of [targets,students,classes,subjects,staff,roles,ownRoles])if(r.error)throw r.error;
  const teacherIds=new Set((roles.data??[]).filter(r=>r.role==='teacher').map(r=>r.user_id));const staffIds=new Set((roles.data??[]).filter(r=>r.role!=='student').map(r=>r.user_id));const staffList=(staff.data??[]).filter(p=>staffIds.has(p.id));const own=(ownRoles.data??[]).map(r=>r.role);
+ const order=new Map<string,number>(CHECKLIST_DEFAULTS.map((c,i)=>[c.title,i]));checklist.sort((x,y)=>(order.get(x.title)??99)-(order.get(y.title)??99)||x.title.localeCompare(y.title,'ar'));
  return {cycles,stages,participation,results,checklist,issues,plans,evidence,targets:targets.data??[],students:students.data??[],classes:(classes.data??[]).map(c=>({id:c.id,name:c.name,gradeName:c.grades?.name??''})),subjects:subjects.data??[],staff:staffList,teachers:staffList.filter(p=>teacherIds.has(p.id)),canManage:own.some(r=>['main_admin','principal','vice_principal','counselor','administrative_staff'].includes(r)),canWrite:own.some(r=>['main_admin','principal','vice_principal','counselor','administrative_staff','teacher'].includes(r))};
 }
 export type StandardData=Awaited<ReturnType<typeof getStandardData>>;

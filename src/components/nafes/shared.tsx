@@ -21,13 +21,13 @@ export type NafesCtx = {
 };
 
 const ALL = "__all";
-export function Pick({ label, value, onChange, options, all, placeholder, disabled, className }: {
-  label: string; value: string; onChange: (v: string) => void; options: readonly { id: string; name: string }[]; all?: string; placeholder?: string; disabled?: boolean; className?: string;
+export function Pick({ label, value, onChange, options, all, placeholder, disabled, className, hideLabel }: {
+  label: string; value: string; onChange: (v: string) => void; options: readonly { id: string; name: string }[]; all?: string; placeholder?: string; disabled?: boolean; className?: string; hideLabel?: boolean;
 }) {
   return <div className={className}>
-    <Label className="text-xs text-muted-foreground">{label}</Label>
+    <Label className={hideLabel ? "sr-only" : "text-xs text-muted-foreground"}>{label}</Label>
     <Select value={value || (all ? ALL : "")} onValueChange={(v) => onChange(v === ALL ? "" : v)} {...(disabled ? { disabled } : {})}>
-      <SelectTrigger className="mt-1" aria-label={label}><SelectValue placeholder={placeholder ?? "اختر"} /></SelectTrigger>
+      <SelectTrigger className={hideLabel ? "" : "mt-1"} aria-label={label}><SelectValue placeholder={placeholder ?? "اختر"} /></SelectTrigger>
       <SelectContent>
         {all && <SelectItem value={ALL}>{all}</SelectItem>}
         {options.map((o) => <SelectItem key={o.id} value={o.id}>{o.name}</SelectItem>)}
