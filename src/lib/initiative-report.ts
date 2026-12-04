@@ -82,7 +82,7 @@ export async function printInitiativeReport(html: string) {
 }
 
 /** يبني ملف PDF من نفس ترويسة التقرير المعروضة، بلا أي تاريخ يضيفه المتصفح. */
-export async function exportInitiativeReportPdf(html: string): Promise<Blob> {
+export async function exportInitiativeReportPdf(html: string, options?: { unlimitedPages?: boolean }): Promise<Blob> {
   const frame = await openReportFrame(html, 794);
   try {
     const w = frame.contentWindow;
@@ -101,13 +101,13 @@ export async function exportInitiativeReportPdf(html: string): Promise<Blob> {
     const pageH = (297 - margin * 2) * (canvas.width / contentW);
     const scale = canvas.width / (body.scrollWidth || body.getBoundingClientRect().width || 794);
     const safe: number[] = [];
-    body.querySelectorAll("tr,.stat,.chart,.goal,.signatures,.notes,.warning,.meta,p").forEach((el) => {
+    body.querySelectorAll("tr,.stat,.chart,.goal,.signatures,.sign,.kpis,.notes,.warning,.meta,p").forEach((el) => {
       safe.push((el.getBoundingClientRect().bottom + (w.scrollY || 0)) * scale);
     });
     safe.sort((a, b) => a - b);
     let start = 0;
     let page = 0;
-    while (start < canvas.height - 2 && page < 14) {
+    while (start < canvas.height - 2 && (options?.unlimitedPages || page < 14)) {
       let end = Math.min(start + pageH, canvas.height);
       if (end < canvas.height) {
         let fit = start;

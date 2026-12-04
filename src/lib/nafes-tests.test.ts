@@ -152,3 +152,13 @@ describe("score entry parsing", () => {
     expect(parsePastedGrid("1\t0\t2\r\n2\t1\t\r\n")).toEqual([["1", "0", "2"], ["2", "1", ""]]);
   });
 });
+
+describe("partial recording", () => {
+  it("does not classify a partially recorded outcome as mastered or weak", () => {
+    const partial = { ...res("t1", "s1", "o1", 1, 1), questionCount: 2, answeredCount: 1 };
+    expect(trackOutcomes([partial], [test("t1", "2026-09-01")], S)).toEqual([]);
+    const analysis = analyzeTest({ test: test("t1", "2026-09-01"), questions: [q("q1", 1, 5), q("q2", 2, 5)], links: [link("q1", "o1"), link("q2", "o1")], totals: [total("t1", "s1", null, { answeredCount: 1 })], outcomeResults: [partial], settings: S, eligibleStudentIds: ["s1"] });
+    expect(analysis.outcomes[0]?.measured).toBe(0);
+    expect(analysis.outcomes[0]?.masteryPct).toBeNull();
+  });
+});

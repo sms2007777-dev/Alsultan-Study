@@ -51,7 +51,7 @@ export function Kpi({ label, value, hint, icon: Icon, tone = "primary" }: { labe
 }
 
 export function Panel({ title, hint, actions, children, className = "" }: { title?: string; hint?: string; actions?: React.ReactNode; children: React.ReactNode; className?: string }) {
-  return <section className={`rounded-xl border border-border/70 bg-card p-4 shadow-[var(--shadow-card)] sm:p-5 ${className}`}>
+  return <section className={`border-t border-border/70 py-4 sm:py-5 ${className}`}>
     {(title || actions) && <div className="mb-4 grid grid-cols-1 gap-2 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center">
       <div className="min-w-0">{title && <h3 className="font-black">{title}</h3>}{hint && <p className="mt-0.5 text-xs text-muted-foreground">{hint}</p>}</div>
       {actions && <div className="flex flex-wrap gap-2">{actions}</div>}

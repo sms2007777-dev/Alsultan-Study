@@ -148,7 +148,7 @@ export function analyzeTest(input: {
   const detailed = test.entryMode === "detailed";
   const linksByQuestion = new Map<string, NafesLink[]>();
   for (const l of input.links) linksByQuestion.set(l.questionId, [...(linksByQuestion.get(l.questionId) ?? []), l]);
-  const resultIds = new Set(scored.map((t) => t.resultId));
+  const resultIds = new Set(totals.filter((t) => !t.isAbsent).map((t) => t.resultId));
   const byQuestion = new Map<string, number[]>();
   for (const s of input.questionScores ?? []) if (resultIds.has(s.resultId)) byQuestion.set(s.questionId, [...(byQuestion.get(s.questionId) ?? []), s.score]);
   const questions: QuestionStat[] = !detailed ? [] : [...input.questions].sort((a, b) => a.number - b.number).map((q) => {
@@ -165,7 +165,7 @@ export function analyzeTest(input: {
 
   const matrix = checkMatrix({ totalScore: test.totalScore, questionCount: 0, entryMode: test.entryMode }, input.questions, input.links, []);
   const perOutcome = new Map<string, OutcomeResult[]>();
-  for (const r of input.outcomeResults) if (eligible.has(r.studentId)) perOutcome.set(r.outcomeId, [...(perOutcome.get(r.outcomeId) ?? []), r]);
+  for (const r of input.outcomeResults) if (eligible.has(r.studentId) && r.answeredCount === r.questionCount) perOutcome.set(r.outcomeId, [...(perOutcome.get(r.outcomeId) ?? []), r]);
   const outcomes: OutcomeStat[] = !detailed ? [] : matrix.rows.map((row) => {
     const list = perOutcome.get(row.outcomeId) ?? [];
     const earned = round2(list.reduce((n, r) => n + r.score, 0)); const possible = round2(list.reduce((n, r) => n + r.maxScore, 0));
@@ -199,7 +199,7 @@ export type OutcomeTrack = {
 export function trackOutcomes(outcomeResults: readonly OutcomeResult[], tests: readonly TestOrder[], settings: NafesSettings): OutcomeTrack[] {
   const order = new Map([...tests].sort(byTestOrder).map((t, i) => [t.id, { i, t }]));
   const groups = new Map<string, OutcomeResult[]>();
-  for (const r of outcomeResults) { if (!order.has(r.testId) || r.maxScore <= 0) continue; const k = `${r.studentId}|${r.outcomeId}`; groups.set(k, [...(groups.get(k) ?? []), r]); }
+  for (const r of outcomeResults) { if (!order.has(r.testId) || r.maxScore <= 0 || r.answeredCount !== r.questionCount) continue; const k = `${r.studentId}|${r.outcomeId}`; groups.set(k, [...(groups.get(k) ?? []), r]); }
   const tracks: OutcomeTrack[] = [];
   for (const list of groups.values()) {
     const measures = [...list].sort((a, b) => (order.get(a.testId)?.i ?? 0) - (order.get(b.testId)?.i ?? 0)).map((r): OutcomeMeasure => {

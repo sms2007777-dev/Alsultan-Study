@@ -209,7 +209,7 @@ export function nafesReportHtml(doc: ReportDoc, h: ReportLetterhead): string {
   const today = new Intl.DateTimeFormat("ar-SA", { dateStyle: "long" }).format(new Date());
   return `<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><title>${esc(doc.title)} — ${esc(doc.subtitle)}</title><style>
 @page{size:A4;margin:12mm}
-*{box-sizing:border-box}body{margin:0;background:#fff;color:#172a35;font-family:Tajawal,Tahoma,Arial,sans-serif;font-size:12px;line-height:1.6;padding:12mm}
+*{box-sizing:border-box}body{margin:0;background:#fff;color:#172a35;font-family:Tajawal,Tahoma,Arial,sans-serif;font-size:11.5px;line-height:1.5;padding:8mm}
 @media print{body{padding:0}}
 .letterhead{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:12px;border-bottom:3px double #0f766e;padding-bottom:8px;font-weight:700}
 .letterhead img{height:60px;max-width:150px;object-fit:contain}.letterhead .left{text-align:left;font-weight:400}
@@ -221,7 +221,7 @@ table{width:100%;border-collapse:collapse;font-size:11px;margin-bottom:6px}th{ba
 td:nth-child(2){text-align:right}tr{break-inside:avoid}tbody tr:nth-child(even){background:#f6fafa}
 .bars{display:grid;gap:5px}.bar{display:grid;grid-template-columns:minmax(0,1fr) 34% 44px;gap:8px;align-items:center;break-inside:avoid}.bl{overflow:hidden;white-space:nowrap;text-overflow:ellipsis}.bt{height:9px;background:#e5ecee;border-radius:5px;overflow:hidden;direction:ltr}.bt i{display:block;height:100%;border-radius:5px}
 .li{margin:2px 0}.muted{color:#52636b}.foot{margin-top:10px;color:#52636b;font-size:10.5px}
-.sign{display:flex;justify-content:space-between;margin-top:30px;font-weight:700;break-inside:avoid}.sign div{text-align:center;min-width:190px}.sign span{display:block;margin-top:4px;font-weight:400}
+.sign{display:flex;justify-content:space-between;margin-top:16px;font-weight:700;break-inside:avoid}.sign div{text-align:center;min-width:190px}.sign span{display:block;margin-top:4px;font-weight:400}
 *{print-color-adjust:exact;-webkit-print-color-adjust:exact}
 </style></head><body>
 <header class="letterhead"><div>وزارة التعليم<br>${esc(h.educationDirectorate)}<br>${esc(h.schoolName)}</div>${h.ministryLogoUrl ? `<img alt="شعار وزارة التعليم" src="${esc(h.ministryLogoUrl)}">` : "<span></span>"}<div class="left">${esc(h.academicYear)}<br>تحليل اختبارات نافس<br>${esc(today)}</div></header>
@@ -240,7 +240,7 @@ async function htmlFor(doc: ReportDoc) {
 const fileName = (doc: ReportDoc) => `${doc.title} - ${doc.subtitle}`.replace(/[\\/:*?"<>|]/g, " ").slice(0, 120);
 export async function printNafesReport(doc: ReportDoc) { await printInitiativeReport(await htmlFor(doc)); }
 export async function downloadNafesReportPdf(doc: ReportDoc) {
-  const blob = await exportInitiativeReportPdf(await htmlFor(doc));
+  const blob = await exportInitiativeReportPdf(await htmlFor(doc), { unlimitedPages: true });
   const url = URL.createObjectURL(blob); const a = document.createElement("a");
   a.href = url; a.download = `${fileName(doc)}.pdf`; document.body.appendChild(a); a.click(); a.remove();
   setTimeout(() => URL.revokeObjectURL(url), 10_000);

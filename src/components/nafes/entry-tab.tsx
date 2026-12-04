@@ -14,7 +14,7 @@ import { eligibleStudentIds, nameOf } from "@/lib/nafes-insights";
 import { getScoreEdits, getTestScores, nafesError, saveScoreBatch, setNafesTestStatus, type NafesStudent, type ScoreEntry, type TestScores } from "@/lib/nafes-tests-data";
 import { normalizeDigits, parsePastedGrid, parseScoreCell, percentOf, round2, type NafesQuestion, type NafesTest } from "@/lib/nafes-tests";
 import { downloadOfficialReport, printOfficialReport } from "@/lib/official-pdf";
-import { Kpi, Note, Panel, Pick, TestPick, tableCls, type NafesCtx } from "./shared";
+import { Kpi, Note, Panel, Pick, TestPick, tableCls, usePaged, type NafesCtx } from "./shared";
 
 type Row = { total: string; absent: boolean; q: Record<string, string>; rev: number };
 type SaveState = "saving" | "saved" | "error";
@@ -169,6 +169,7 @@ function EntryGrid({ ctx, test, classId }: { ctx: NafesCtx; test: NafesTest; cla
 
   const q = normalizeDigits(search.trim());
   const visible = useMemo(() => students.filter((s) => !q || s.name.includes(search.trim()) || normalizeDigits(s.number).includes(q)), [students, q, search]);
+  const paged = usePaged(visible);
   const columns = useMemo(() => (detailed ? questions.map((x) => x.id) : [TOTAL]), [detailed, questions]);
 
   /** Applies a block of values (pasted or imported) starting at one cell, validating every value before saving once. */
@@ -206,6 +207,7 @@ function EntryGrid({ ctx, test, classId }: { ctx: NafesCtx; test: NafesTest; cla
   const onKeyDown = useCallback((e: React.KeyboardEvent<HTMLTableElement>) => {
     const target = e.target as HTMLElement; const r = Number(target.dataset["r"]); const c = Number(target.dataset["c"]);
     if (Number.isNaN(r) || Number.isNaN(c) || e.altKey || e.ctrlKey || e.metaKey) return;
+    if (!target.hasAttribute("data-r")) return;
     const move = e.key === "Enter" || e.key === "ArrowDown" ? [1, 0] : e.key === "ArrowUp" ? [-1, 0] : detailed && e.key === "ArrowLeft" ? [0, 1] : detailed && e.key === "ArrowRight" ? [0, -1] : null;
     if (!move) return;
     const next = e.currentTarget.querySelector<HTMLElement>(`[data-r="${r + (move[0] ?? 0)}"][data-c="${c + (move[1] ?? 0)}"]`);
@@ -296,6 +298,7 @@ function EntryGrid({ ctx, test, classId }: { ctx: NafesCtx; test: NafesTest; cla
         </div>
       </div>
       {canWrite && <p className="mb-3 text-xs text-muted-foreground">اكتب الدرجة ثم Enter للانتقال للطالب التالي{detailed ? "، والأسهم للتنقل بين الأسئلة" : ""}. «غ» للغائب. للصق من Excel انسخ {detailed ? "أعمدة الأسئلة" : "عمود الدرجات"} بترتيب الطلاب ثم الصقها في أول خانة.</p>}
+      {paged.controls}
       <div className="max-h-[70vh] overflow-auto rounded-lg border border-border/70">
         <table className={`${tableCls} ${detailed ? "min-w-max" : "min-w-[560px]"}`} onPaste={onPaste} onKeyDown={onKeyDown} data-testid="nafes-entry-table">
           <thead className="sticky top-0 z-20"><tr>
@@ -303,10 +306,11 @@ function EntryGrid({ ctx, test, classId }: { ctx: NafesCtx; test: NafesTest; cla
             {detailed ? questions.map((x) => <th key={x.id} className="w-14 text-center"><span className="block">س{x.number}</span><span className="block font-normal">/{x.maxScore}</span></th>) : <th className="w-28">الدرجة المحصلة</th>}
             {detailed ? <th className="w-20">المجموع</th> : <th className="w-20">الكلية</th>}<th className="w-20">النسبة</th><th className="w-14">غائب</th><th className="w-28">حالة الرصد</th>{canWrite && <th className="w-10" />}
           </tr></thead>
-          <tbody>{visible.map((s, i) => <EntryRow key={s.id} index={i} student={s} row={rows[s.id]} state={states[s.id]} questions={questions} detailed={detailed} marks={marks} canWrite={canWrite}
+          <tbody>{paged.rows.map((s, i) => <EntryRow key={s.id} index={paged.start + i} student={s} row={rows[s.id]} state={states[s.id]} questions={questions} detailed={detailed} marks={marks} canWrite={canWrite}
             totalScore={test.totalScore} commit={commit} setAbsent={setAbsent} clearRow={clearRow} />)}</tbody>
         </table>
       </div>
+      {paged.controls}
       {!visible.length && <p className="py-4 text-center text-sm text-muted-foreground">لا يوجد طالب مطابق للبحث.</p>}
     </Panel>
     {showLog && <EditLog testId={test.id} close={() => { setShowLog(false); void qc.removeQueries({ queryKey: ["nafes-score-edits", test.id] }); }} />}
