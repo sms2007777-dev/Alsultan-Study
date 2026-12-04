@@ -3374,6 +3374,640 @@ export type Database = {
           },
         ]
       }
+      standard_checklist: {
+        Row: {
+          category: string
+          created_by: string
+          id: string
+          notes: string
+          responsible_id: string | null
+          school_id: string
+          stage_id: string
+          status: string
+          title: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          category: string
+          created_by: string
+          id?: string
+          notes?: string
+          responsible_id?: string | null
+          school_id: string
+          stage_id: string
+          status?: string
+          title: string
+          updated_at?: string
+        }
+        Update: {
+          category?: string
+          created_by?: string
+          id?: string
+          notes?: string
+          responsible_id?: string | null
+          school_id?: string
+          stage_id?: string
+          status?: string
+          title?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "standard_checklist_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "standard_checklist_responsible_id_fkey"
+            columns: ["responsible_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "standard_checklist_school_id_fkey"
+            columns: ["school_id"]
+            isOneToOne: false
+            referencedRelation: "schools"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "standard_checklist_stage_id_fkey"
+            columns: ["stage_id"]
+            isOneToOne: false
+            referencedRelation: "standard_stages"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      standard_cycles: {
+        Row: {
+          academic_year: string
+          created_at: string
+          created_by: string
+          id: string
+          mastery_min: number
+          recommendations: string
+          school_id: string
+          title: string
+        }
+        ComputedFields: never
+        Insert: {
+          academic_year?: string
+          created_at?: string
+          created_by: string
+          id?: string
+          mastery_min?: number
+          recommendations?: string
+          school_id: string
+          title: string
+        }
+        Update: {
+          academic_year?: string
+          created_at?: string
+          created_by?: string
+          id?: string
+          mastery_min?: number
+          recommendations?: string
+          school_id?: string
+          title?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "standard_cycles_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "standard_cycles_school_id_fkey"
+            columns: ["school_id"]
+            isOneToOne: false
+            referencedRelation: "schools"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      standard_evidence: {
+        Row: {
+          checklist_id: string | null
+          created_at: string
+          created_by: string
+          description: string
+          id: string
+          issue_id: string | null
+          mime_type: string
+          plan_id: string | null
+          school_id: string
+          stage_id: string
+          storage_path: string
+          title: string
+        }
+        ComputedFields: never
+        Insert: {
+          checklist_id?: string | null
+          created_at?: string
+          created_by: string
+          description?: string
+          id?: string
+          issue_id?: string | null
+          mime_type: string
+          plan_id?: string | null
+          school_id: string
+          stage_id: string
+          storage_path: string
+          title: string
+        }
+        Update: {
+          checklist_id?: string | null
+          created_at?: string
+          created_by?: string
+          description?: string
+          id?: string
+          issue_id?: string | null
+          mime_type?: string
+          plan_id?: string | null
+          school_id?: string
+          stage_id?: string
+          storage_path?: string
+          title?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "standard_evidence_checklist_id_fkey"
+            columns: ["checklist_id"]
+            isOneToOne: false
+            referencedRelation: "standard_checklist"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "standard_evidence_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "standard_evidence_issue_id_fkey"
+            columns: ["issue_id"]
+            isOneToOne: false
+            referencedRelation: "standard_issues"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "standard_evidence_plan_id_fkey"
+            columns: ["plan_id"]
+            isOneToOne: false
+            referencedRelation: "standard_plans"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "standard_evidence_school_id_fkey"
+            columns: ["school_id"]
+            isOneToOne: false
+            referencedRelation: "schools"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "standard_evidence_stage_id_fkey"
+            columns: ["stage_id"]
+            isOneToOne: false
+            referencedRelation: "standard_stages"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      standard_issues: {
+        Row: {
+          action: string
+          created_by: string
+          id: string
+          kind: string
+          occurred_at: string
+          responsible_id: string | null
+          school_id: string
+          stage_id: string
+          status: string
+          student_ids: string[]
+          title: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          action?: string
+          created_by: string
+          id?: string
+          kind: string
+          occurred_at?: string
+          responsible_id?: string | null
+          school_id: string
+          stage_id: string
+          status?: string
+          student_ids?: string[]
+          title: string
+          updated_at?: string
+        }
+        Update: {
+          action?: string
+          created_by?: string
+          id?: string
+          kind?: string
+          occurred_at?: string
+          responsible_id?: string | null
+          school_id?: string
+          stage_id?: string
+          status?: string
+          student_ids?: string[]
+          title?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "standard_issues_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "standard_issues_responsible_id_fkey"
+            columns: ["responsible_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "standard_issues_school_id_fkey"
+            columns: ["school_id"]
+            isOneToOne: false
+            referencedRelation: "schools"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "standard_issues_stage_id_fkey"
+            columns: ["stage_id"]
+            isOneToOne: false
+            referencedRelation: "standard_stages"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      standard_participation: {
+        Row: {
+          absence_reason: string
+          action: string
+          class_id: string
+          id: string
+          makeup_on: string | null
+          school_id: string
+          stage_id: string
+          status: string
+          student_id: string
+          updated_at: string
+          updated_by: string
+        }
+        ComputedFields: never
+        Insert: {
+          absence_reason?: string
+          action?: string
+          class_id: string
+          id?: string
+          makeup_on?: string | null
+          school_id: string
+          stage_id: string
+          status?: string
+          student_id: string
+          updated_at?: string
+          updated_by: string
+        }
+        Update: {
+          absence_reason?: string
+          action?: string
+          class_id?: string
+          id?: string
+          makeup_on?: string | null
+          school_id?: string
+          stage_id?: string
+          status?: string
+          student_id?: string
+          updated_at?: string
+          updated_by?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "standard_participation_class_id_fkey"
+            columns: ["class_id"]
+            isOneToOne: false
+            referencedRelation: "classes"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "standard_participation_school_id_fkey"
+            columns: ["school_id"]
+            isOneToOne: false
+            referencedRelation: "schools"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "standard_participation_stage_id_fkey"
+            columns: ["stage_id"]
+            isOneToOne: false
+            referencedRelation: "standard_stages"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "standard_participation_student_id_fkey"
+            columns: ["student_id"]
+            isOneToOne: false
+            referencedRelation: "students"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "standard_participation_updated_by_fkey"
+            columns: ["updated_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      standard_plans: {
+        Row: {
+          action: string
+          completed_on: string | null
+          created_by: string
+          domain: string
+          id: string
+          notes: string
+          planned_on: string | null
+          school_id: string
+          skill: string
+          stage_id: string
+          status: string
+          student_ids: string[]
+          subject_id: string
+          teacher_id: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          action?: string
+          completed_on?: string | null
+          created_by: string
+          domain?: string
+          id?: string
+          notes?: string
+          planned_on?: string | null
+          school_id: string
+          skill: string
+          stage_id: string
+          status?: string
+          student_ids?: string[]
+          subject_id: string
+          teacher_id: string
+          updated_at?: string
+        }
+        Update: {
+          action?: string
+          completed_on?: string | null
+          created_by?: string
+          domain?: string
+          id?: string
+          notes?: string
+          planned_on?: string | null
+          school_id?: string
+          skill?: string
+          stage_id?: string
+          status?: string
+          student_ids?: string[]
+          subject_id?: string
+          teacher_id?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "standard_plans_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "standard_plans_school_id_fkey"
+            columns: ["school_id"]
+            isOneToOne: false
+            referencedRelation: "schools"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "standard_plans_stage_id_fkey"
+            columns: ["stage_id"]
+            isOneToOne: false
+            referencedRelation: "standard_stages"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "standard_plans_subject_id_fkey"
+            columns: ["subject_id"]
+            isOneToOne: false
+            referencedRelation: "subjects"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "standard_plans_teacher_id_fkey"
+            columns: ["teacher_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      standard_results: {
+        Row: {
+          class_id: string
+          domain: string
+          id: string
+          max_score: number
+          school_id: string
+          score: number
+          stage_id: string
+          student_id: string
+          subject_id: string
+          updated_at: string
+          updated_by: string
+        }
+        ComputedFields: never
+        Insert: {
+          class_id: string
+          domain?: string
+          id?: string
+          max_score: number
+          school_id: string
+          score: number
+          stage_id: string
+          student_id: string
+          subject_id: string
+          updated_at?: string
+          updated_by: string
+        }
+        Update: {
+          class_id?: string
+          domain?: string
+          id?: string
+          max_score?: number
+          school_id?: string
+          score?: number
+          stage_id?: string
+          student_id?: string
+          subject_id?: string
+          updated_at?: string
+          updated_by?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "standard_results_class_id_fkey"
+            columns: ["class_id"]
+            isOneToOne: false
+            referencedRelation: "classes"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "standard_results_school_id_fkey"
+            columns: ["school_id"]
+            isOneToOne: false
+            referencedRelation: "schools"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "standard_results_stage_id_fkey"
+            columns: ["stage_id"]
+            isOneToOne: false
+            referencedRelation: "standard_stages"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "standard_results_student_id_fkey"
+            columns: ["student_id"]
+            isOneToOne: false
+            referencedRelation: "students"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "standard_results_subject_id_fkey"
+            columns: ["subject_id"]
+            isOneToOne: false
+            referencedRelation: "subjects"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "standard_results_updated_by_fkey"
+            columns: ["updated_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      standard_stages: {
+        Row: {
+          created_at: string
+          created_by: string
+          cycle_id: string
+          id: string
+          notes: string
+          phase: string
+          round_number: number
+          scheduled_on: string | null
+          school_id: string
+          sequence: number
+          title: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          created_by: string
+          cycle_id: string
+          id?: string
+          notes?: string
+          phase: string
+          round_number?: number
+          scheduled_on?: string | null
+          school_id: string
+          sequence?: number
+          title: string
+        }
+        Update: {
+          created_at?: string
+          created_by?: string
+          cycle_id?: string
+          id?: string
+          notes?: string
+          phase?: string
+          round_number?: number
+          scheduled_on?: string | null
+          school_id?: string
+          sequence?: number
+          title?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "standard_stages_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "standard_stages_cycle_id_fkey"
+            columns: ["cycle_id"]
+            isOneToOne: false
+            referencedRelation: "standard_cycles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "standard_stages_school_id_fkey"
+            columns: ["school_id"]
+            isOneToOne: false
+            referencedRelation: "schools"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      standard_target_classes: {
+        Row: {
+          class_id: string
+          cycle_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          class_id: string
+          cycle_id: string
+        }
+        Update: {
+          class_id?: string
+          cycle_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "standard_target_classes_class_id_fkey"
+            columns: ["class_id"]
+            isOneToOne: false
+            referencedRelation: "classes"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "standard_target_classes_cycle_id_fkey"
+            columns: ["cycle_id"]
+            isOneToOne: false
+            referencedRelation: "standard_cycles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       student_badges: {
         Row: {
           awarded_at: string
@@ -4832,6 +5466,15 @@ export type Database = {
           _reason?: string
         }
         Returns: undefined
+      }
+      standard_access: {
+        Args: { _class?: string; _cycle: string; _write?: boolean }
+        Returns: boolean
+      }
+      standard_manage: { Args: { _school: string }; Returns: boolean }
+      standard_stage_access: {
+        Args: { _class?: string; _stage: string; _write?: boolean }
+        Returns: boolean
       }
       student_badge_points: { Args: { _student_id: string }; Returns: number }
       user_in_student_school: {
