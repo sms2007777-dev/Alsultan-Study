@@ -1,6 +1,6 @@
-import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { lazy, Suspense, useEffect, useMemo, useState, type ReactNode } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { BrainCircuit, ClipboardPenLine, FileDown, Printer, RotateCcw, Save, Sparkles, Trash2 } from "lucide-react";
+import { BrainCircuit, ClipboardCheck, ClipboardPenLine, FileDown, Printer, RotateCcw, Save, Sparkles, Trash2 } from "lucide-react";
 import { printExamAnalysis } from "@/lib/exam-analysis-print";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -17,14 +17,19 @@ import { analyzeExamWithAI, type ExamAnalysisResult } from "@/lib/exam-analysis.
 import { downloadOfficialReport, printOfficialReport } from "@/lib/official-pdf";
 
 const localDate = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; };
-export function ExamsView({ userId, schoolId, canSeeAll }: { userId?: string; schoolId?: string | null; canSeeAll: boolean }) {
+const StandardTestsView = lazy(() => import("@/components/standard-tests-view").then((m) => ({ default: m.StandardTestsView })));
+
+export function ExamsView({ userId, schoolId, canSeeAll, standardOnly = false }: { userId?: string; schoolId?: string | null; canSeeAll: boolean; standardOnly?: boolean }) {
   if (!userId || !schoolId) return <Loading />;
+  // Roles that follow up standard tests without recording class exams see that tool only.
+  if (standardOnly) return <Module title="الاختبارات" subtitle="متابعة الاختبارات المعيارية"><Suspense fallback={<Loading />}><StandardTestsView userId={userId} schoolId={schoolId} /></Suspense></Module>;
   return <Module title="الاختبارات" subtitle="رصد درجات الاختبارات من 20 وربطها مباشرة بنقاط الطلاب">
     <Tabs defaultValue="record" dir="rtl">
-      <TabsList className="flex-wrap"><TabsTrigger value="record">رصد الدرجات</TabsTrigger><TabsTrigger value="log">سجل الاختبارات</TabsTrigger><TabsTrigger value="analyze">تحليل الدرجات</TabsTrigger></TabsList>
+      <TabsList className="flex-wrap"><TabsTrigger value="record">رصد الدرجات</TabsTrigger><TabsTrigger value="log">سجل الاختبارات</TabsTrigger><TabsTrigger value="analyze">تحليل الدرجات</TabsTrigger><TabsTrigger value="standard"><ClipboardCheck className="ml-1 size-4" />متابعة الاختبارات المعيارية</TabsTrigger></TabsList>
       <TabsContent value="record"><RecordExam userId={userId} schoolId={schoolId} canSeeAll={canSeeAll} /></TabsContent>
       <TabsContent value="log"><ExamLog userId={userId} canSeeAll={canSeeAll} /></TabsContent>
       <TabsContent value="analyze"><ExamAnalysis userId={userId} canSeeAll={canSeeAll} /></TabsContent>
+      <TabsContent value="standard"><Suspense fallback={<Loading />}><StandardTestsView userId={userId} schoolId={schoolId} /></Suspense></TabsContent>
     </Tabs>
   </Module>;
 }

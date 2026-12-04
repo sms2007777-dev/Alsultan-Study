@@ -55,7 +55,7 @@ export function compareStages(before: readonly StandardScore[], after: readonly 
   const count = pairs.length; const beforeAvg = count ? round(pairs.reduce((s, p) => s + p.before, 0) / count) : null; const afterAvg = count ? round(pairs.reduce((s, p) => s + p.after, 0) / count) : null;
   return { pairs, count, students: new Set(pairs.map(p => p.studentId)).size, before: beforeAvg, after: afterAvg, delta: beforeAvg === null || afterAvg === null ? null : round(afterAvg - beforeAvg) };
 }
-export function primaryStages(stages: readonly StandardStage[], roundNumber: number) { return (["diagnostic", "progress", "impact"] as const).map(phase => [...stages].filter(s => s.round_number === roundNumber && s.phase === phase).sort((a,b) => a.sequence - b.sequence)[0] ?? null); }
+export function primaryStages<T extends StandardStage>(stages: readonly T[], roundNumber: number): (T | null)[] { return (["diagnostic", "progress", "impact"] as const).map(phase => [...stages].filter(s => s.round_number === roundNumber && s.phase === phase).sort((a,b) => a.sequence - b.sequence)[0] ?? null); }
 export function normalizeNumber(value: unknown) { return Number(String(value ?? "").trim().replace(/[٠-٩]/g, x => String("٠١٢٣٤٥٦٧٨٩".indexOf(x))).replace(/[۰-۹]/g, x => String("۰۱۲۳۴۵۶۷۸۹".indexOf(x))).replace(/[٫,]/g, ".")); }
 export type ImportStudent = { id: string; full_name: string; student_number: string };
 /** Header: student number, subject, domain (blank=total), score, maximum. Validate everything before writing. */

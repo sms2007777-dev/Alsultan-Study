@@ -295,7 +295,7 @@ export function SchoolPlatform() {
           {section === "initiatives" && <InitiativesView {...(profile?.id ? { userId: profile.id } : {})} {...(profile?.school_id ? { schoolId: profile.school_id } : {})} />}
           {section === "archive" && <SchoolArchiveView {...(profile?.school_id ? {schoolId:profile.school_id} : {})} roles={roles} />}
           {section === "follow-up" && <FollowUpRecordsView {...(profile?.id ? { userId: profile.id } : {})} {...(profile?.school_id ? { schoolId: profile.school_id } : {})} />}
-          {section === "exams" && <ExamsView {...(profile?.id ? { userId: profile.id } : {})} {...(profile?.school_id ? { schoolId: profile.school_id } : {})} canSeeAll={roles.some((r) => ["main_admin","principal"].includes(r))} />}
+          {section === "exams" && <ExamsView {...(profile?.id ? { userId: profile.id } : {})} {...(profile?.school_id ? { schoolId: profile.school_id } : {})} canSeeAll={roles.some((r) => ["main_admin","principal"].includes(r))} standardOnly={!roles.some((r) => ["main_admin","principal","teacher"].includes(r))} />}
           {section === "nafes-tests" && <NafesTestsView {...(profile?.id ? { userId: profile.id } : {})} roles={roles} />}
           {section === "tanafas" && (canTanafas
             ? <TanafasView userId={profile?.id} roles={roles} />
@@ -368,7 +368,8 @@ function Sidebar({ schoolName, profileName, role, roleCode, roles, canTanafas = 
     if(code==="teacher")return ["dashboard","teacher","attendance","participation","exams","wheel","positive","violations","behavior-forms","boards","motivation","badges","leaderboard","cases","reports","student-file","rules","tanafas"].includes(item.id);
     if(item.id==="communications")return canSendWhatsApp([code]);
     if(item.id==="alerts")return code==="main_admin"||code==="principal";
-    if(item.id==="participation"||item.id==="exams")return code==="main_admin"||code==="principal";
+    if(item.id==="exams")return ["main_admin","principal","vice_principal","counselor","administrative_staff"].includes(code);
+    if(item.id==="participation")return code==="main_admin"||code==="principal";
     if(item.id==="audit"||item.id==="cancelled")return code==="main_admin"||code==="principal";
     if(item.id==="settings"||item.id==="staff"||item.id==="teachers")return code==="main_admin";
     return true;

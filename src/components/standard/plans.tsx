@@ -41,7 +41,7 @@ export function PlansTab({ ctx }: { ctx: StandardCtx }) {
   </div>;
 }
 function PlanRow({ ctx, row }: { ctx: StandardCtx; row: Plan }) {
-  const editable = ctx.data.canWrite && (ctx.data.canManage || row.created_by === ctx.userId || row.teacher_id === ctx.userId);
+  const editable = canEdit(ctx, row.created_by);
   const setStatus = (status: string) => void ctx.run(() => updateStandard("standard_plans", row.id, { status, completed_on: status === "done" ? row.completed_on ?? new Date().toLocaleDateString("en-CA") : null }));
   return <tr><td className="font-semibold">{row.skill}</td><td>{subjectName(ctx, row.subject_id)}<small className="block text-xs text-muted-foreground">{row.domain || "إجمالي المادة"}</small></td>
     <td title={row.student_ids.map((id) => studentName(ctx, id)).join("، ")}>{row.student_ids.length}</td><td>{personName(ctx, row.teacher_id)}</td><td className="max-w-64 whitespace-pre-wrap">{row.action || "—"}</td>
