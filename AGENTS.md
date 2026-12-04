@@ -46,3 +46,4 @@
 - Watch forms use live violations; unique teacher/student entries store edits by violation id, preventing mixed teachers and duplicate forms.
 - Guardian dated messages read live records; type-specific templates include only their own record type so messages never mix types.
 - Gate every WhatsApp entry point with canSendWhatsApp (src/lib/whatsapp-access.ts) so sender roles stay in one list.
+- Keep Nafes test scores independent of motivation and Tanafas achievements; derive only complete outcome measurements through invoker views, freeze recorded matrices, and share pure analysis with reports to preserve history and prevent double counting.

@@ -10,9 +10,9 @@ import { Switch } from "@/components/ui/switch";
 import { confirmAction } from "@/components/ui/confirm-dialog";
 import { Empty, Loading } from "@/components/shared-ui";
 import { notifySuccess } from "@/lib/action-feedback";
-import { eligibleStudentIds, nameOf } from "@/lib/nafes-insights";
+import { eligibleStudentIds, nameOf, scopeOutcomes } from "@/lib/nafes-insights";
 import { getScoreEdits, getTestScores, nafesError, saveScoreBatch, setNafesTestStatus, type NafesStudent, type ScoreEntry, type TestScores } from "@/lib/nafes-tests-data";
-import { normalizeDigits, parsePastedGrid, parseScoreCell, percentOf, round2, type NafesQuestion, type NafesTest } from "@/lib/nafes-tests";
+import { checkMatrix, normalizeDigits, parsePastedGrid, parseScoreCell, percentOf, round2, type NafesQuestion, type NafesTest } from "@/lib/nafes-tests";
 import { downloadOfficialReport, printOfficialReport } from "@/lib/official-pdf";
 import { Kpi, Note, Panel, Pick, TestPick, tableCls, usePaged, type NafesCtx } from "./shared";
 
@@ -28,17 +28,18 @@ export function EntryTab({ ctx }: { ctx: NafesCtx }) {
   const [opening, setOpening] = useState(false);
   const classes = useMemo(() => (test ? (ctx.access.canRecord ? ctx.recordClasses(test.gradeId) : data.classes.filter((c) => c.gradeId === test.gradeId)) : []), [test, ctx, data.classes]);
   const activeClass = classes.some((c) => c.id === classId) ? classId : classes.length === 1 ? classes[0]?.id ?? "" : "";
+  const matrix = test?.entryMode === "detailed" ? checkMatrix(test, data.questions.filter((q) => q.testId === test.id), data.links.filter((l) => l.testId === test.id), scopeOutcomes(data, test.subjectId, test.gradeId).map((o) => o.id)) : null;
 
   async function makeReady() {
     if (!test) return;
-    if (test.entryMode === "detailed" && !data.questions.some((q) => q.testId === test.id)) { toast.error("أضف أسئلة الاختبار في «مصفوفة الأسئلة والنواتج» أولًا"); ctx.go("matrix", test.id); return; }
+    if (matrix && !matrix.ready) { toast.error("أكمل مصفوفة الأسئلة والنواتج أولًا"); ctx.go("matrix", test.id); return; }
     setOpening(true);
     try { await setNafesTestStatus(test.id, "ready"); await ctx.refreshTests(); notifySuccess("الاختبار جاهز للرصد"); }
     catch (e) { toast.error(nafesError(e, "تعذر فتح الرصد")); } finally { setOpening(false); }
   }
 
   return <div className="space-y-4">
-    <Panel title="رصد الدرجات" hint="اختر الاختبار ثم الفصل فتظهر أسماء الطلاب، وتُحفظ كل درجة تلقائيًا عند الانتقال من خانتها.">
+    <Panel title="رصد الدرجات">
       <div className="grid gap-3 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
         <TestPick ctx={ctx} />
         <Pick label="الفصل" value={activeClass} onChange={setClassId} options={classes} placeholder={test ? (classes.length ? "اختر الفصل" : "لا توجد فصول مسندة إليك") : "اختر الاختبار أولًا"} disabled={!test || !classes.length} />
@@ -47,6 +48,7 @@ export function EntryTab({ ctx }: { ctx: NafesCtx }) {
     </Panel>
     {!test ? <Empty title="اختر اختبارًا" subtitle="اختر الاختبار ثم الفصل لبدء الرصد." />
       : test.status === "draft" ? <Note tone="warning"><div className="flex flex-wrap items-center justify-between gap-3"><span>الاختبار «قيد الإعداد» ولم يُفتح للرصد بعد.</span>{ctx.canEditTest(test) && <Button size="sm" disabled={opening} onClick={makeReady}>جعله جاهزًا للرصد</Button>}</div></Note>
+      : matrix && !matrix.ready ? <Note tone="warning"><div className="flex flex-wrap items-center justify-between gap-3"><span>المصفوفة غير مكتملة؛ لم يبدأ الرصد.</span><Button size="sm" variant="outline" onClick={() => ctx.go("matrix", test.id)}>مصفوفة الأسئلة والنواتج</Button></div></Note>
       : !classes.length ? <Note tone="warning">لا توجد فصول مسندة إليك في {nameOf(data.grades, test.gradeId)}؛ يرصد المعلم لفصوله المسندة فقط.</Note>
       : !activeClass ? <Empty title="اختر الفصل" subtitle="اختر الفصل لتظهر أسماء طلابه." />
       : <EntryGrid key={`${test.id}-${activeClass}`} ctx={ctx} test={test} classId={activeClass} />}

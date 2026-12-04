@@ -103,7 +103,7 @@ export function buildNafesReport(id: string, data: NafesData, p: ReportParams, q
       { kind: "kpis", items: [{ label: "الدرجة", value: total?.isAbsent ? "غائب" : total?.score === null || !total ? "لم تُرصد" : `${total.score} من ${test.totalScore}` }, { label: "النسبة", value: pctText(pct) }, { label: "المستوى", value: levelText(pct, s) }] },
       test.entryMode === "total"
         ? { kind: "text", title: "نواتج التعلم", lines: ["بيانات النواتج غير متوفرة لهذا الاختبار لأنه مرصود بالدرجة الإجمالية فقط."] }
-        : { kind: "table", title: "أداء الطالب في نواتج التعلم", head: ["الرمز", "ناتج التعلم", "الدرجة", "من", "النسبة", "المستوى"], rows: own.map((r) => { const l = outcomeLabel(data, r.outcomeId); const x = percentOf(r.score, r.maxScore); return [l.code, l.title, r.score, r.maxScore, pctText(x), levelText(x, s)]; }), empty: "لم تُرصد درجات الأسئلة لهذا الطالب." },
+        : { kind: "table", title: "أداء الطالب في نواتج التعلم", head: ["الرمز", "ناتج التعلم", "الدرجة", "من", "النسبة", "المستوى"], rows: own.map((r) => { const snapshot = data.links.find((link) => link.testId === test.id && link.outcomeId === r.outcomeId); const l = snapshot ? { code: snapshot.outcomeCode, title: snapshot.outcomeTitle } : outcomeLabel(data, r.outcomeId); const x = percentOf(r.score, r.maxScore); return [l.code, l.title, r.score, r.maxScore, pctText(x), levelText(x, s)]; }), empty: "لم تُرصد درجات الأسئلة لهذا الطالب." },
       ...(test.entryMode === "detailed" ? [{ kind: "table" as const, title: "درجات الأسئلة", head: ["السؤال", "الوصف", "الدرجة", "من", "النتيجة"], rows: questions.map((q) => { const m = marks.get(q.id); return [q.number, q.reference ?? "", m ?? "—", q.maxScore, m === undefined ? "لم يُرصد" : m >= q.maxScore ? "صحيحة" : m > 0 ? "جزئية" : "خاطئة"]; }) }] : []),
     ]);
   }
@@ -240,7 +240,7 @@ async function htmlFor(doc: ReportDoc) {
 const fileName = (doc: ReportDoc) => `${doc.title} - ${doc.subtitle}`.replace(/[\\/:*?"<>|]/g, " ").slice(0, 120);
 export async function printNafesReport(doc: ReportDoc) { await printInitiativeReport(await htmlFor(doc)); }
 export async function downloadNafesReportPdf(doc: ReportDoc) {
-  const blob = await exportInitiativeReportPdf(await htmlFor(doc), { unlimitedPages: true });
+  const blob = await exportInitiativeReportPdf(await htmlFor(doc), { unlimitedPages: true, fitSinglePage: true });
   const url = URL.createObjectURL(blob); const a = document.createElement("a");
   a.href = url; a.download = `${fileName(doc)}.pdf`; document.body.appendChild(a); a.click(); a.remove();
   setTimeout(() => URL.revokeObjectURL(url), 10_000);

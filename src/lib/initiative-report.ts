@@ -82,7 +82,7 @@ export async function printInitiativeReport(html: string) {
 }
 
 /** يبني ملف PDF من نفس ترويسة التقرير المعروضة، بلا أي تاريخ يضيفه المتصفح. */
-export async function exportInitiativeReportPdf(html: string, options?: { unlimitedPages?: boolean }): Promise<Blob> {
+export async function exportInitiativeReportPdf(html: string, options?: { unlimitedPages?: boolean; fitSinglePage?: boolean }): Promise<Blob> {
   const frame = await openReportFrame(html, 794);
   try {
     const w = frame.contentWindow;
@@ -99,6 +99,13 @@ export async function exportInitiativeReportPdf(html: string, options?: { unlimi
     const margin = 6;
     const contentW = 210 - margin * 2;
     const pageH = (297 - margin * 2) * (canvas.width / contentW);
+    // A small proportional reduction keeps a nearly fitting report's last rows and signatures together.
+    if (options?.fitSinglePage && canvas.height <= pageH * 1.15) {
+      const factor = Math.min(1, pageH / canvas.height);
+      const width = contentW * factor;
+      doc.addImage(canvas.toDataURL("image/jpeg", 0.95), "JPEG", margin + (contentW - width) / 2, margin, width, canvas.height / (canvas.width / width));
+      return doc.output("blob");
+    }
     const scale = canvas.width / (body.scrollWidth || body.getBoundingClientRect().width || 794);
     const safe: number[] = [];
     body.querySelectorAll("tr,.stat,.chart,.goal,.signatures,.sign,.kpis,.notes,.warning,.meta,p").forEach((el) => {

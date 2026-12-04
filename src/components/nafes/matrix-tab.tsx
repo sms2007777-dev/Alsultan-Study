@@ -68,7 +68,7 @@ function Matrix({ ctx, test }: { ctx: NafesCtx; test: NafesTest }) {
       ? <Note><span className="inline-flex items-center gap-2 font-bold text-success"><CheckCircle2 className="size-4" />المصفوفة مكتملة: كل سؤال مربوط بنواتج مجموع أوزانها ١٠٠٪ ومجموع الدرجات يطابق الدرجة الكلية ({test.totalScore}).</span></Note>
       : <Note tone="danger"><b>لا يمكن اعتماد الاختبار قبل معالجة التالي:</b><ul className="mt-1 list-disc space-y-0.5 pr-5">{matrix.issues.map((i) => <li key={i}>{i}</li>)}</ul></Note>}
     {matrix.warnings.map((w) => <Note key={w} tone="warning">{w}</Note>)}
-    {!editable && <Note>{test.status === "approved" ? "الاختبار معتمد؛ تعديل المصفوفة للمدير والوكيل فقط." : "تعديل المصفوفة لمنشئ الاختبار أو الإدارة."}</Note>}
+    {!editable && <Note>{recorded ? "بدأ الرصد؛ الأسئلة ودرجاتها وأوزان النواتج محفوظة ثابتة لهذا الاختبار." : test.status === "approved" ? "الاختبار معتمد؛ ألغِ اعتماده قبل تعديل المصفوفة." : "تعديل المصفوفة لمنشئ الاختبار أو الإدارة."}</Note>}
 
     <Panel title={`أسئلة الاختبار (${questions.length})`} hint={`مجموع درجات الأسئلة ${matrix.questionsTotal} من ${test.totalScore}${remainingMarks > 0 ? ` — المتبقي ${remainingMarks}` : ""}`}
       actions={editable && selected.length ? <Button size="sm" onClick={() => setLinking(selected)}><Link2 className="size-4" />ربط المحدد ({selected.length}) بناتج</Button> : undefined}>

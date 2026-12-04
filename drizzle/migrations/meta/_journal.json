@@ -239,6 +239,13 @@
       "when": 1796370703777,
       "tag": "0033_nafes_complete_measurements_and_delete_guard",
       "breakpoints": true
+    },
+    {
+      "idx": 34,
+      "version": "7",
+      "when": 1796370935720,
+      "tag": "0034_nafes_recording_requires_complete_matrix",
+      "breakpoints": true
     }
   ]
 }

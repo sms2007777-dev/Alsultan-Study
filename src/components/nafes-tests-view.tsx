@@ -59,7 +59,7 @@ function NafesUnit({ userId, roles }: { userId: string; roles: string[] }) {
   }) : null, [data, catalog.data, userId, access, testId, go, refreshTests, refreshResults, refreshPlans, refreshCatalog, canEditTest, recordClasses]);
   const error = catalog.error ?? tests.error ?? results.error ?? plans.error;
 
-  return <Module title="تحليل اختبارات نافس" subtitle="اختبارات محاكية، رصد درجات، إتقان نواتج التعلم، ومتابعة تراكمية لأثر المعالجة."
+  return <Module title="تحليل اختبارات نافس" subtitle={data ? `${data.tests.length} اختبار · ${data.outcomes.filter((o) => o.isActive).length} ناتج تعلم` : ""}
     actions={<Button variant="outline" size="icon" aria-label="تحديث بيانات نافس" title="تحديث البيانات" onClick={() => { void Promise.all([refreshCatalog(), refreshTests(), refreshResults(), refreshPlans()]); }}><RefreshCw className="size-4" /></Button>}>
     {error ? <Empty title="تعذر تحميل تحليل نافس" subtitle={nafesError(error, "تحقق من الاتصال ثم اضغط تحديث البيانات.")} />
       : !ctx ? <Loading />
