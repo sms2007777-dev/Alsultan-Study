@@ -260,6 +260,20 @@
       "when": 1796372121133,
       "tag": "0036_standard_cycles_read_for_managers",
       "breakpoints": true
+    },
+    {
+      "idx": 37,
+      "version": "7",
+      "when": 1796372946614,
+      "tag": "0037_standard_validate_responsible_fix",
+      "breakpoints": true
+    },
+    {
+      "idx": 38,
+      "version": "7",
+      "when": 1796373014408,
+      "tag": "0038_standard_target_guard_cascade",
+      "breakpoints": true
     }
   ]
 }
