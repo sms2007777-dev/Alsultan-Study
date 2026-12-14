@@ -6,6 +6,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { schoolLeadership } from "@/lib/school-leadership";
+import { rankStarsGroup } from "@/lib/stars-grade-groups";
 
 /**
  * شاشة عرض عامة مستقلة «نجوم السلوك الإيجابي» — للعرض والمشاركة فقط.
@@ -117,8 +118,10 @@ function StarsPage() {
   const [studentSearch, setStudentSearch] = useState("");
   const [primarySearch, setPrimarySearch] = useState("");
 
-  const top3 = useMemo(() => (query.data?.students ?? []).slice(0, 3), [query.data]);
-  const rest = useMemo(() => (query.data?.students ?? []).slice(3), [query.data]);
+  const upperStudents = useMemo(() => rankStarsGroup(query.data?.all_students ?? [], "upper"), [query.data]);
+  const upperLeaders = upperStudents.filter((student) => student.points > 0).slice(0, 30);
+  const top3 = upperLeaders.slice(0, 3);
+  const rest = upperLeaders.slice(3);
   const classes = useMemo(() => query.data?.classes ?? [], [query.data]);
   const discipline = useMemo(() => query.data?.discipline ?? [], [query.data]);
   const searchedStudents = useMemo(() => {
@@ -129,20 +132,18 @@ function StarsPage() {
       .slice(0, 20);
   }, [query.data, studentSearch]);
   const totalStudents = query.data?.all_students.length ?? 0;
-  const primaryLeaders = useMemo(
-    () => (query.data?.primary_students ?? []).filter((student) => student.points > 0).slice(0, 30),
-    [query.data],
-  );
+  const primaryStudents = useMemo(() => rankStarsGroup(query.data?.all_students ?? [], "primary"), [query.data]);
+  const primaryLeaders = primaryStudents.filter((student) => student.points > 0).slice(0, 30);
   const primaryTop3 = primaryLeaders.slice(0, 3);
   const primaryRest = primaryLeaders.slice(3);
   const searchedPrimaryStudents = useMemo(() => {
     const term = normalizeArabic(primarySearch);
     if (!term) return [];
-    return (query.data?.primary_students ?? [])
+    return primaryStudents
       .filter((student) => normalizeArabic(student.full_name ?? studentDisplayName(student)).includes(term))
       .slice(0, 20);
-  }, [query.data, primarySearch]);
-  const totalPrimaryStudents = query.data?.primary_students.length ?? 0;
+  }, [primaryStudents, primarySearch]);
+  const totalPrimaryStudents = primaryStudents.length;
   const copyLink = async () => {
     const url = window.location.href.split(/[?#]/)[0] ?? window.location.href;
     try {
@@ -282,9 +283,9 @@ function StarsPage() {
             </section>
 
             {/* منصة التتويج */}
-            <section aria-label="المراكز الثلاثة الأولى">
+            <section aria-label="نجوم الصفوف العليا">
               <h2 className="mb-5 flex items-center justify-center gap-2 text-xl font-black sm:text-2xl">
-                <Medal className="size-6 text-amber-500" /> منصة التتويج
+                <Medal className="size-6 text-amber-500" /> نجوم الصفوف العليا
               </h2>
               <div className="grid grid-cols-3 items-end gap-2 sm:gap-4">
                 {PODIUM_ORDER.map((idx) => {
@@ -325,7 +326,7 @@ function StarsPage() {
             {rest.length > 0 && (
               <section aria-label="قائمة المتصدرين">
                 <h2 className="mb-4 flex items-center gap-2 text-lg font-black sm:text-xl">
-                  <Star className="size-5 text-amber-500" /> قائمة المتصدرين
+                  <Star className="size-5 text-amber-500" /> متصدرو الصفوف العليا
                 </h2>
                 <div className="overflow-hidden rounded-2xl border bg-white shadow-sm">
                   <ul className="divide-y divide-border/60">

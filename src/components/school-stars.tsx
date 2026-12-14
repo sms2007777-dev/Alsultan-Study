@@ -13,6 +13,7 @@ import { getBadgeData } from "@/lib/badges-data";
 import { logicalPeriodAbsences, type AttendanceAnalyticsRow } from "@/lib/attendance-analytics";
 import { printStarCertificates, type CertificateStudent } from "@/lib/star-certificates";
 import { getLetterhead } from "@/lib/letterhead";
+import { starsGradeGroup } from "@/lib/stars-grade-groups";
 
 /** زر نسخ رابط شاشة العرض العامة /stars لمشاركتها مع أولياء الأمور */
 function CopyPublicStarsLink() {
@@ -87,13 +88,17 @@ export function SchoolStarsBoard({ canPrintCertificates = false }: { canPrintCer
   if (!stats) return <Empty title="لا توجد بيانات" subtitle="سجّل السلوكيات الإيجابية أو امنح الشارات لتظهر نجوم المدرسة." />;
 
   const term = search.trim();
-  const filtered = term ? stats.rows.filter((r) => r.name.includes(term) || r.className.includes(term)) : stats.rows;
-  const certificateRows = (gradeWords: string[]) => stats.rows
-    .filter((row) => gradeWords.some((grade) => row.gradeName.includes(grade)))
+  const groups = (["primary", "upper"] as const).map((group) => {
+    const rows = stats.rows.filter((row) => starsGradeGroup(row.gradeName) === group);
+    return { group, label: group === "primary" ? "نجوم الصفوف الأولية" : "نجوم الصفوف العليا", rows,
+      filtered: rows.map((row, index) => ({ ...row, rank: index + 1 })).filter((row) => !term || row.name.includes(term) || row.className.includes(term)), max: rows[0]?.total ?? 1 };
+  });
+  const certificateRows = (group: "primary" | "upper") => stats.rows
+    .filter((row) => starsGradeGroup(row.gradeName) === group)
     .slice(0, 10)
     .map((row, index) => ({ name: row.name, className: row.className, points: row.total, rank: index + 1 }));
-  const primaryCertificates = certificateRows(["الأول", "الثاني", "الثالث"]);
-  const upperCertificates = certificateRows(["الرابع", "الخامس", "السادس"]);
+  const primaryCertificates = certificateRows("primary");
+  const upperCertificates = certificateRows("upper");
 
   function openCertificates(students: typeof primaryCertificates, label: string) {
     setSchoolName(letterhead.data?.schoolName ?? "");
@@ -139,8 +144,12 @@ export function SchoolStarsBoard({ canPrintCertificates = false }: { canPrintCer
         ))}
       </div>
 
-      {stats.rows.length > 0 && <div className="grid gap-4 md:grid-cols-3">
-        {stats.rows.slice(0, 3).map((s, i) => <div key={s.id} className="rounded-xl border bg-card p-6 text-center">
+      <SearchField className="max-w-sm" value={search} onChange={setSearch} placeholder="ابحث باسم الطالب أو الفصل" />
+
+      {groups.map((group) => <section key={group.group} aria-label={group.label} className="space-y-4">
+      <h2 className="text-xl font-black">{group.label}</h2>
+      {group.rows.length > 0 && <div className="grid gap-4 md:grid-cols-3">
+        {group.rows.slice(0, 3).map((s, i) => <div key={s.id} className="rounded-xl border bg-card p-6 text-center">
           <div className="mx-auto grid size-14 place-items-center rounded-full bg-primary/10 text-2xl">{["🥇", "🥈", "🥉"][i]}</div>
           <p className="mt-3 text-lg font-black break-words leading-snug">{s.name}</p>
           <p className="text-xs text-muted-foreground break-words">{s.className}</p>
@@ -149,12 +158,10 @@ export function SchoolStarsBoard({ canPrintCertificates = false }: { canPrintCer
         </div>)}
       </div>}
 
-      <SearchField className="max-w-sm" value={search} onChange={setSearch} placeholder="ابحث باسم الطالب أو الفصل" />
-
       <DataTable
         headers={["#", "الطالب", "الفصل", "نقاط السلوك الإيجابي", "نقاط الشارات", "نقاط الاختبارات", "عدد الشارات", "المحسوم", "المجموع", "التقدم"]}
-        rows={filtered.map((s, i) => [
-          i + 1,
+        rows={group.filtered.map((s) => [
+          s.rank,
           <span key="n" className="break-words text-[.85rem] font-semibold leading-snug">{s.name}</span>,
           <span key="c" className="break-words text-[.8rem] leading-snug">{s.className}</span>,
           s.behavior,
@@ -163,9 +170,10 @@ export function SchoolStarsBoard({ canPrintCertificates = false }: { canPrintCer
           <Badge key="b" variant="secondary">{s.badges}</Badge>,
           <span key="d" className="text-destructive">{s.deducted ? `- ${s.deducted}` : "—"}</span>,
           <span key="t" className="font-black text-primary">{s.total}</span>,
-          <Progress key="p" value={Math.round((s.total / stats.max) * 100)} className="h-2 min-w-24" />,
+          <Progress key="p" value={Math.round((s.total / group.max) * 100)} className="h-2 min-w-24" />,
         ])}
       />
+      </section>)}
       <Dialog open={Boolean(certificateGroup)} onOpenChange={(open) => { if (!open) setCertificateGroup(null); }}>
         <DialogContent dir="rtl">
           <DialogHeader><DialogTitle>بيانات شهادات {certificateGroup?.label}</DialogTitle></DialogHeader>

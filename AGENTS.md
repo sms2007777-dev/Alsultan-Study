@@ -42,6 +42,7 @@
 
 - Keep motivation settings in a lazy-loaded dedicated section of general school settings, loading saved values before mounting its form so defaults cannot overwrite existing settings.
 - Public stars must apply each student's school motivation start date to positive behavior, badges, normalized exam points and reward deductions inside the database RPC, so published displays follow saved seasons without deleting historical records.
+- Use the shared stars grade classifier for independent primary (1–3) and upper (4–6) boards; rank complete groups before limiting public leaders so primary students cannot occupy upper places.
 - Derive teacher Nafes reports from distinct teacher-owned student/indicator records in eligible assigned or previously recorded classes; include every active grade/subject indicator so missing submissions stay visible, and reuse the official PDF font and letterhead with report-specific signatures.
 - Watch forms use live violations; unique teacher/student entries store edits by violation id, preventing mixed teachers and duplicate forms.
 - Guardian dated messages read live records; type-specific templates include only their own record type so messages never mix types.
