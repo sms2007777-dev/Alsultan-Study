@@ -274,6 +274,13 @@
       "when": 1796373014408,
       "tag": "0038_standard_target_guard_cascade",
       "breakpoints": true
+    },
+    {
+      "idx": 39,
+      "version": "7",
+      "when": 1797323259508,
+      "tag": "0039_guardian_message_templates",
+      "breakpoints": true
     }
   ]
 }

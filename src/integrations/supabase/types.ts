@@ -1453,6 +1453,51 @@ export type Database = {
           },
         ]
       }
+      guardian_message_templates: {
+        Row: {
+          body: string
+          category: string
+          created_at: string
+          created_by: string | null
+          id: string
+          school_id: string
+          sort_order: number
+          title: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          body: string
+          category?: string
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          school_id?: string
+          sort_order?: number
+          title: string
+          updated_at?: string
+        }
+        Update: {
+          body?: string
+          category?: string
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          school_id?: string
+          sort_order?: number
+          title?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "guardian_message_templates_school_id_fkey"
+            columns: ["school_id"]
+            isOneToOne: false
+            referencedRelation: "schools"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       initiatives: {
         Row: {
           archive_base_end: string | null
@@ -5327,6 +5372,10 @@ export type Database = {
         Returns: boolean
       }
       can_manage_behavior_cards: { Args: { _school: string }; Returns: boolean }
+      can_manage_message_templates: {
+        Args: Record<PropertyKey, never>
+        Returns: boolean
+      }
       can_manage_records: { Args: { _user_id: string }; Returns: boolean }
       can_read_school_archive: { Args: { _school: string }; Returns: boolean }
       can_read_school_catalog: {
