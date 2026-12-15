@@ -1,0 +1,2 @@
+ALTER TABLE public.notifications DROP CONSTRAINT notifications_status_check;
+ALTER TABLE public.notifications ADD CONSTRAINT notifications_status_check CHECK (status = ANY (ARRAY['pending'::text,'sent'::text,'failed'::text,'read'::text,'opened'::text]));

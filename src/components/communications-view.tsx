@@ -294,6 +294,7 @@ function TeachersTab() {
 }
 
 function MessagesReportTab() {
+  const guardianLog = useQuery({ queryKey: GUARDIAN_LOG_KEY, queryFn: getGuardianMessageLog });
   const messages = useQuery({ queryKey: ["teacher-messages"], queryFn: getTeacherMessages });
   const [from, setFrom] = useState("");
   const [to, setTo] = useState("");
@@ -335,7 +336,10 @@ function MessagesReportTab() {
       </div>)}
     </div>
     <div className="rounded-xl border bg-card p-4 shadow-sm sm:p-5">
-      <h3 className="mb-3 font-bold">سجل رسائل المعلمين</h3>
+      <h3 className="mb-1 font-bold">سجل رسائل أولياء الأمور</h3>
+      <p className="mb-3 text-xs text-muted-foreground">أحدث ٣٠٠ رسالة؛ يُسجَّل فتح واتساب، وليس تأكيد الإرسال أو القراءة.</p>
+      {guardianLog.isPending ? <Loading /> : guardianLog.isError ? <p role="alert">تعذر تحميل السجل.<Button variant="link" onClick={() => void guardianLog.refetch()}>إعادة المحاولة</Button></p> : <DataTable headers={["الطالب", "المرسل", "الرسالة", "وقت فتح واتساب"]} rows={(guardianLog.data ?? []).filter((m) => (!from || m.at.slice(0,10) >= from) && (!to || m.at.slice(0,10) <= to)).map((m) => [m.student, m.sender, <span key={m.id} className="whitespace-pre-line">{m.body}</span>, formatDate(m.at)])} />}
+      <h3 className="mb-3 mt-6 font-bold">سجل رسائل المعلمين</h3>
       <DataTable
         headers={["المعلم", "النوع", "الرسالة", "وقت الإرسال", "حالة القراءة"]}
         rows={rows.map((m) => [

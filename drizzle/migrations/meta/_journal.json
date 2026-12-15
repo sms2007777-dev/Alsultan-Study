@@ -288,6 +288,13 @@
       "when": 1797323490783,
       "tag": "0040_guardian_message_templates_active",
       "breakpoints": true
+    },
+    {
+      "idx": 41,
+      "version": "7",
+      "when": 1797325171834,
+      "tag": "0041_guardian_whatsapp_open_status",
+      "breakpoints": true
     }
   ]
 }

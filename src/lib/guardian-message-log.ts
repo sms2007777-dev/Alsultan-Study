@@ -13,11 +13,12 @@ export async function logGuardianMessage(input: { studentId: string; parentId?: 
   try {
     const sentBy = await resolveCurrentUserId();
     if (!sentBy || !input.body.trim()) return;
-    await supabase.from("notifications").insert({
+    const { error } = await supabase.from("notifications").insert({
       student_id: input.studentId, parent_id: input.parentId && UUID.test(input.parentId) ? input.parentId : null,
-      channel: "whatsapp", title: GUARDIAN_LOG_TITLE, body: input.body.trim(), status: "sent", sent_by: sentBy, sent_at: new Date().toISOString(),
+      channel: "whatsapp", title: GUARDIAN_LOG_TITLE, body: input.body.trim(), status: "opened", sent_by: sentBy, sent_at: new Date().toISOString(),
     });
-  } catch { /* السجل لا يمنع فتح واتساب */ }
+    if (error) throw error;
+  } catch { console.warn("تعذر حفظ سجل فتح واتساب"); }
 }
 
 /** Newest guardian WhatsApp messages only (teacher messages and in-app alerts are excluded). */
