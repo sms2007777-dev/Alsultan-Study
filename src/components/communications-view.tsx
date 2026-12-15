@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Copy, MessageCircle, Smartphone, Globe, Users } from "lucide-react";
 import { toast } from "sonner";
@@ -17,6 +17,9 @@ import { guardianWhatsAppUrl } from "@/lib/guardian-whatsapp";
 import { GuardianDateMessagesTab } from "@/components/guardian-date-messages";
 import { OwnWhatsAppHint, useCanSendWhatsApp } from "@/components/guardian-whatsapp-button";
 import { getCurrentProfile } from "@/lib/school-data";
+import { MessageTemplatesManager } from "@/components/message-templates-manager";
+import { activeTemplates, canManageMessageTemplates, fillMessageTemplate } from "@/lib/message-templates";
+import { MESSAGE_TEMPLATES_KEY, getMessageTemplates } from "@/lib/message-templates-data";
 
 /** تحويل الرقم إلى الصيغة الدولية المقبولة في واتساب */
 function normalizePhone(raw: string | null | undefined) {
@@ -128,7 +131,30 @@ function GuardiansTab() {
   [comms.data, studentId]);
   const contactPhone = guardianPhone ?? guardians[0]?.whatsapp_phone ?? guardians[0]?.phone ?? student?.phone ?? "";
   const contactUrl = guardianWhatsAppUrl(contactPhone, body);
-  const selectStudent = (id: string) => { setStudentId(id); setGuardianPhone(null); };
+  const templatesQuery = useQuery({ queryKey: MESSAGE_TEMPLATES_KEY, queryFn: getMessageTemplates, staleTime: 60_000 });
+  const templates = useMemo(() => activeTemplates(templatesQuery.data?.templates ?? []), [templatesQuery.data]);
+  const [templateId, setTemplateId] = useState("");
+  const lastFilled = useRef("");
+  const fillFor = (tplId: string, stuId: string) => {
+    const tpl = templates.find((t) => t.id === tplId);
+    const stu = (students.data ?? []).find((s) => s.id === stuId);
+    if (!tpl || !stu) return null;
+    return fillMessageTemplate(tpl.body, { studentName: stu.full_name, gradeName: stu.classes?.grades?.name ?? "", className: stu.classes?.name ?? "", schoolName: templatesQuery.data?.schoolName ?? "" });
+  };
+  const applyTemplate = (tplId: string) => {
+    setTemplateId(tplId);
+    const text = fillFor(tplId, studentId);
+    if (text !== null) { lastFilled.current = text; setBody(text); }
+  };
+  /** تغيير الطالب يعيد تعبئة القالب فقط إذا لم يعدّل المرسل النص، حتى لا تضيع كتابته. */
+  const selectStudent = (id: string) => {
+    setStudentId(id); setGuardianPhone(null);
+    if (!id) { if (body === lastFilled.current) { setBody(""); lastFilled.current = ""; } setTemplateId(""); return; }
+    if (templateId && (body === lastFilled.current || !body.trim())) {
+      const text = fillFor(templateId, id);
+      if (text !== null) { lastFilled.current = text; setBody(text); }
+    } else setTemplateId("");
+  };
 
   if (students.isLoading || comms.isLoading) return <Loading />;
 
@@ -139,7 +165,18 @@ function GuardiansTab() {
       <div><Label>اسم الطالب</Label><SearchField className="mt-2" value={search} onChange={setSearch} placeholder="اكتب اسم الطالب أو رقمه" /></div>
       <div><Label>الطالب</Label><Select value={studentId} onValueChange={selectStudent}><SelectTrigger className="mt-2"><SelectValue placeholder="اختر الطالب" /></SelectTrigger><SelectContent>{filtered.map((s) => <SelectItem key={s.id} value={s.id}>{s.full_name} — {s.student_number}{s.classes?.name ? ` (${s.classes.name})` : ""}</SelectItem>)}{!filtered.length && <div className="p-3 text-center text-sm text-muted-foreground">لا يوجد طلاب مطابقون</div>}</SelectContent></Select></div>
       <div><Label htmlFor="guardian-whatsapp-phone">رقم واتساب ولي الأمر</Label><Input id="guardian-whatsapp-phone" type="tel" dir="ltr" className="mt-2" value={contactPhone} onChange={(e) => setGuardianPhone(e.target.value)} placeholder="05xxxxxxxx" /></div>
-      <div><Label>نص الرسالة</Label><Textarea className="mt-2" rows={5} maxLength={700} value={body} onChange={(e) => setBody(e.target.value)} placeholder="اكتب رسالتك لولي الأمر" /></div>
+      <div>
+        <Label>قالب الرسالة</Label>
+        <Select value={templateId || "none"} disabled={!studentId} onValueChange={(v) => (v === "none" ? setTemplateId("") : applyTemplate(v))}>
+          <SelectTrigger className="mt-2" aria-label="قالب الرسالة"><SelectValue placeholder="اختر قالبًا جاهزًا" /></SelectTrigger>
+          <SelectContent>
+            <SelectItem value="none">بدون قالب (كتابة يدوية)</SelectItem>
+            {templates.map((t) => <SelectItem key={t.id} value={t.id}>{t.title} — {t.category}</SelectItem>)}
+          </SelectContent>
+        </Select>
+        <p className="mt-1 text-xs text-muted-foreground">{studentId ? "يُعبّأ اسم الطالب وصفه وفصله تلقائيًا، وأضف بقية التفاصيل في نص الرسالة قبل الإرسال." : "اختر الطالب أولًا لتظهر القوالب الجاهزة."}</p>
+      </div>
+      <div><Label>نص الرسالة</Label><Textarea className="mt-2" rows={9} maxLength={700} value={body} onChange={(e) => setBody(e.target.value)} placeholder="اكتب رسالتك لولي الأمر" /></div>
       {contactUrl && body.trim() ? <Button asChild className="w-full"><a href={contactUrl} target="_blank" rel="noopener noreferrer"><MessageCircle className="size-4" />فتح واتساب ولي الأمر</a></Button> : <Button className="w-full" disabled><MessageCircle className="size-4" />فتح واتساب ولي الأمر</Button>}
       <Button variant="outline" size="sm" onClick={() => copyText(body)}><Copy className="size-4" /> نسخ الرسالة</Button>
     </div>
@@ -306,6 +343,7 @@ function MessagesReportTab() {
 export function CommunicationsView() {
   const profile = useQuery({ queryKey: ["profile"], queryFn: getCurrentProfile, staleTime: 60_000 });
   const allowed = useCanSendWhatsApp();
+  const canManage = canManageMessageTemplates(profile.data?.roles);
   if (profile.isPending) return <Loading />;
   if (!allowed) return <Module title="التواصل" subtitle="التواصل مع أولياء الأمور والمعلمين عبر واتساب"><p role="status" className="rounded-lg border bg-card p-5 text-muted-foreground">الإرسال عبر واتساب متاح لمدير المدرسة والوكيل والإداريين والموجه الطلابي فقط.</p></Module>;
   return <Module title="التواصل" subtitle="التواصل مع أولياء الأمور والمعلمين عبر واتساب">
@@ -316,11 +354,13 @@ export function CommunicationsView() {
         <TabsTrigger className="flex-1 sm:flex-none" value="dated">رسائل حسب التاريخ</TabsTrigger>
         <TabsTrigger className="flex-1 sm:flex-none" value="teachers">المعلمون</TabsTrigger>
         <TabsTrigger className="flex-1 sm:flex-none" value="report">تقرير الرسائل</TabsTrigger>
+        {canManage && <TabsTrigger className="flex-1 sm:flex-none" value="templates">إدارة القوالب</TabsTrigger>}
       </TabsList>
       <TabsContent value="guardians"><GuardiansTab /></TabsContent>
       <TabsContent value="dated"><GuardianDateMessagesTab /></TabsContent>
       <TabsContent value="teachers"><TeachersTab /></TabsContent>
       <TabsContent value="report"><MessagesReportTab /></TabsContent>
+      {canManage && <TabsContent value="templates"><MessageTemplatesManager /></TabsContent>}
     </Tabs>
   </Module>;
 }
