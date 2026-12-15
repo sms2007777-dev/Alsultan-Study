@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { activeTemplates, canManageMessageTemplates, fillMessageTemplate } from "./message-templates";
+import { activeTemplates, canManageMessageTemplates, fillMessageTemplate, nextUnsentRecipient } from "./message-templates";
 
 const ctx = { studentName: "محمد علي", gradeName: "الصف السادس", className: "سادس أ", schoolName: "مدرسة الأمل" };
 
@@ -17,5 +17,11 @@ describe("guardian message templates", () => {
   it("offers senders active templates only, in saved order", () => {
     const t = (id: string, sort_order: number, is_active: boolean) => ({ id, title: id, category: "عام", body: "x", sort_order, is_active });
     expect(activeTemplates([t("b", 20, true), t("off", 5, false), t("a", 10, true)]).map((x) => x.id)).toEqual(["a", "b"]);
+  });
+  it("walks a class one guardian at a time, skipping students without a number or already opened", () => {
+    const list = [{ studentId: "a", phone: "" }, { studentId: "b", phone: "9665" }, { studentId: "c", phone: "9666" }];
+    expect(nextUnsentRecipient(list, new Set())?.studentId).toBe("b");
+    expect(nextUnsentRecipient(list, new Set(["b"]))?.studentId).toBe("c");
+    expect(nextUnsentRecipient(list, new Set(["b", "c"]))).toBeNull();
   });
 });

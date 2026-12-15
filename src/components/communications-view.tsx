@@ -18,6 +18,8 @@ import { GuardianDateMessagesTab } from "@/components/guardian-date-messages";
 import { OwnWhatsAppHint, useCanSendWhatsApp } from "@/components/guardian-whatsapp-button";
 import { getCurrentProfile } from "@/lib/school-data";
 import { MessageTemplatesManager } from "@/components/message-templates-manager";
+import { ClassBroadcastTab } from "@/components/class-broadcast-tab";
+import { GUARDIAN_LOG_KEY, getGuardianMessageLog, logGuardianMessage } from "@/lib/guardian-message-log";
 import { activeTemplates, canManageMessageTemplates, fillMessageTemplate } from "@/lib/message-templates";
 import { MESSAGE_TEMPLATES_KEY, getMessageTemplates } from "@/lib/message-templates-data";
 
@@ -93,6 +95,8 @@ function WhatsAppHint() {
 }
 
 function GuardiansTab() {
+  const queryClient = useQueryClient();
+  const log = useQuery({ queryKey: GUARDIAN_LOG_KEY, queryFn: getGuardianMessageLog });
   const students = useQuery({ queryKey: ["student-list"], queryFn: getStudentList });
   const comms = useQuery({ queryKey: ["communications"], queryFn: getGuardianCommunications });
   const [gradeId, setGradeId] = useState("");
@@ -147,6 +151,11 @@ function GuardiansTab() {
     if (text !== null) { lastFilled.current = text; setBody(text); }
   };
   /** تغيير الطالب يعيد تعبئة القالب فقط إذا لم يعدّل المرسل النص، حتى لا تضيع كتابته. */
+  /** يُسجَّل فتح واتساب (لا يمكن للمنصة التأكد من ضغط «إرسال» داخل واتساب). */
+  const record = (parentId?: string | null) => {
+    if (!studentId) return;
+    void logGuardianMessage({ studentId, parentId, body }).then(() => queryClient.invalidateQueries({ queryKey: GUARDIAN_LOG_KEY }));
+  };
   const selectStudent = (id: string) => {
     setStudentId(id); setGuardianPhone(null);
     if (!id) { if (body === lastFilled.current) { setBody(""); lastFilled.current = ""; } setTemplateId(""); return; }
@@ -177,7 +186,7 @@ function GuardiansTab() {
         <p className="mt-1 text-xs text-muted-foreground">{studentId ? "يُعبّأ اسم الطالب وصفه وفصله تلقائيًا، وأضف بقية التفاصيل في نص الرسالة قبل الإرسال." : "اختر الطالب أولًا لتظهر القوالب الجاهزة."}</p>
       </div>
       <div><Label>نص الرسالة</Label><Textarea className="mt-2" rows={9} maxLength={700} value={body} onChange={(e) => setBody(e.target.value)} placeholder="اكتب رسالتك لولي الأمر" /></div>
-      {contactUrl && body.trim() ? <Button asChild className="w-full"><a href={contactUrl} target="_blank" rel="noopener noreferrer"><MessageCircle className="size-4" />فتح واتساب ولي الأمر</a></Button> : <Button className="w-full" disabled><MessageCircle className="size-4" />فتح واتساب ولي الأمر</Button>}
+      {contactUrl && body.trim() ? <Button asChild className="w-full"><a href={contactUrl} target="_blank" rel="noopener noreferrer" onClick={() => record(guardians.find((g) => (g.whatsapp_phone || g.phone) === contactPhone)?.id)}><MessageCircle className="size-4" />فتح واتساب ولي الأمر</a></Button> : <Button className="w-full" disabled><MessageCircle className="size-4" />فتح واتساب ولي الأمر</Button>}
       <Button variant="outline" size="sm" onClick={() => copyText(body)}><Copy className="size-4" /> نسخ الرسالة</Button>
     </div>
     <div className="space-y-4">
@@ -190,7 +199,7 @@ function GuardiansTab() {
           return <div key={g.id} className="flex flex-wrap items-center justify-between gap-3 rounded-md border p-3">
             <div><p className="font-semibold">{g.full_name}</p><p className="text-xs text-muted-foreground">{g.relationship} — {g.whatsapp_phone || g.phone}</p></div>
             <Button size="sm" variant="outline" onClick={() => setGuardianPhone(g.whatsapp_phone || g.phone)}>اختيار رقم ولي الأمر</Button>
-            {guardianWhatsAppUrl(phone, body) && body.trim() && <Button asChild size="sm"><a href={guardianWhatsAppUrl(phone, body) ?? ""} target="_blank" rel="noopener noreferrer"><MessageCircle className="size-4" />فتح واتساب</a></Button>}
+            {guardianWhatsAppUrl(phone, body) && body.trim() && <Button asChild size="sm"><a href={guardianWhatsAppUrl(phone, body) ?? ""} target="_blank" rel="noopener noreferrer" onClick={() => record(g.id)}><MessageCircle className="size-4" />فتح واتساب</a></Button>}
           </div>;
         })}
         {student?.phone && <div className="flex flex-wrap items-center justify-between gap-3 rounded-md border p-3">
@@ -199,8 +208,9 @@ function GuardiansTab() {
         </div>}
       </div>}
       <div>
-        <h3 className="mb-3 font-bold">سجل الرسائل</h3>
-        <DataTable headers={["القناة", "الرسالة", "الحالة", "التاريخ"]} rows={(comms.data?.notifications ?? []).map((n) => [n.channel === "sms" ? "سجل قديم" : "WhatsApp", n.body, n.status, formatDate(n.created_at)])} />
+        <h3 className="mb-1 font-bold">سجل رسائل أولياء الأمور</h3>
+        <p className="mb-3 text-xs text-muted-foreground">يُسجَّل السطر عند فتح واتساب بالرسالة؛ إتمام الإرسال يتم داخل واتساب.</p>
+        {log.isError ? <p role="alert" className="text-sm text-destructive">تعذر تحميل السجل.</p> : <DataTable headers={["الطالب", "الرسالة", "المرسل", "التاريخ"]} rows={(log.data ?? []).map((n) => [n.student, <span key={n.id} className="whitespace-pre-line">{n.body}</span>, n.sender, formatDate(n.at)])} />}
       </div>
     </div>
   </div>;
@@ -352,12 +362,14 @@ export function CommunicationsView() {
       <TabsList className="mb-4 flex w-full flex-wrap gap-1 sm:w-auto">
         <TabsTrigger className="flex-1 sm:flex-none" value="guardians">ولي الأمر</TabsTrigger>
         <TabsTrigger className="flex-1 sm:flex-none" value="dated">رسائل حسب التاريخ</TabsTrigger>
+        <TabsTrigger className="flex-1 sm:flex-none" value="class">رسالة لفصل</TabsTrigger>
         <TabsTrigger className="flex-1 sm:flex-none" value="teachers">المعلمون</TabsTrigger>
         <TabsTrigger className="flex-1 sm:flex-none" value="report">تقرير الرسائل</TabsTrigger>
         {canManage && <TabsTrigger className="flex-1 sm:flex-none" value="templates">إدارة القوالب</TabsTrigger>}
       </TabsList>
       <TabsContent value="guardians"><GuardiansTab /></TabsContent>
       <TabsContent value="dated"><GuardianDateMessagesTab /></TabsContent>
+      <TabsContent value="class"><ClassBroadcastTab /></TabsContent>
       <TabsContent value="teachers"><TeachersTab /></TabsContent>
       <TabsContent value="report"><MessagesReportTab /></TabsContent>
       {canManage && <TabsContent value="templates"><MessageTemplatesManager /></TabsContent>}

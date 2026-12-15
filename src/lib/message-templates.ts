@@ -24,3 +24,8 @@ export function fillMessageTemplate(body: string, ctx: TemplateContext) {
 export function activeTemplates(list: readonly GuardianTemplate[]) {
   return list.filter((t) => t.is_active).sort((a, b) => a.sort_order - b.sort_order || a.title.localeCompare(b.title, "ar"));
 }
+
+/** Class broadcast: the next student who has a valid number and whose message was not opened yet. */
+export function nextUnsentRecipient<T extends { studentId: string; phone: string }>(recipients: readonly T[], opened: ReadonlySet<string>) {
+  return recipients.find((r) => r.phone && !opened.has(r.studentId)) ?? null;
+}

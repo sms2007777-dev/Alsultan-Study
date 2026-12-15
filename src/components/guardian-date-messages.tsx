@@ -1,3 +1,4 @@
+import { logGuardianMessage } from "@/lib/guardian-message-log";
 import { useEffect, useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { CalendarSearch, Copy, MessageCircle } from "lucide-react";
@@ -110,7 +111,7 @@ export function GuardianDateMessagesTab() {
               : !contact ? <p role="status" className="text-sm text-muted-foreground">لا يوجد رقم صالح لولي الأمر في بيانات الطالب. يمكنك نسخ الرسالة.</p>
               : <div><Label>ولي الأمر</Label><Select value={contact.id} onValueChange={setContactId}><SelectTrigger className="mt-2" aria-label="ولي الأمر للتواصل"><SelectValue /></SelectTrigger><SelectContent>{contacts.data?.map((c) => <SelectItem key={c.id} value={c.id}>{c.name} — {c.phone}</SelectItem>)}</SelectContent></Select></div>}
             <div className="grid gap-2 sm:grid-cols-2">
-              {url && message.trim() ? <Button asChild><a href={url} target="_blank" rel="noopener noreferrer"><MessageCircle className="size-4" />إرسال عبر واتساب</a></Button> : <Button disabled><MessageCircle className="size-4" />إرسال عبر واتساب</Button>}
+              {url && message.trim() ? <Button asChild><a href={url} target="_blank" rel="noopener noreferrer" onClick={() => void logGuardianMessage({ studentId, parentId: contact?.id, body: message })}><MessageCircle className="size-4" />إرسال عبر واتساب</a></Button> : <Button disabled><MessageCircle className="size-4" />إرسال عبر واتساب</Button>}
               <Button variant="outline" onClick={() => void copy()}><Copy className="size-4" /> نسخ الرسالة</Button>
             </div>
           </>}
