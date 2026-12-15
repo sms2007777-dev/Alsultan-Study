@@ -49,3 +49,4 @@
 - Gate every WhatsApp entry point with canSendWhatsApp (src/lib/whatsapp-access.ts) so sender roles stay in one list.
 - Keep Nafes test scores independent of motivation and Tanafas achievements; derive only complete outcome measurements through invoker views, freeze recorded matrices, and share pure analysis with reports to preserve history and prevent double counting.
 - Standard-test follow-up (standard_* tables, inside Exams) stores only observations; participation, readiness, gaps and stage comparisons derive in src/lib/standard-assessments.ts for screen and reports, comparing matched students only and never treating unrecorded data as zero.
+- Free guardian templates live in guardian_message_templates and fill only student/grade/class/school via src/lib/message-templates.ts; record-based dated templates stay separate in guardian-message-templates.ts so manager edits never alter record messages.

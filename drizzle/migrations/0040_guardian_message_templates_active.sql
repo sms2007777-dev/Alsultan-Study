@@ -1,0 +1,1 @@
+ALTER TABLE public.guardian_message_templates ADD COLUMN is_active boolean NOT NULL DEFAULT true;

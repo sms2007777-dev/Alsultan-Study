@@ -1460,6 +1460,7 @@ export type Database = {
           created_at: string
           created_by: string | null
           id: string
+          is_active: boolean
           school_id: string
           sort_order: number
           title: string
@@ -1472,6 +1473,7 @@ export type Database = {
           created_at?: string
           created_by?: string | null
           id?: string
+          is_active?: boolean
           school_id?: string
           sort_order?: number
           title: string
@@ -1483,6 +1485,7 @@ export type Database = {
           created_at?: string
           created_by?: string | null
           id?: string
+          is_active?: boolean
           school_id?: string
           sort_order?: number
           title?: string
