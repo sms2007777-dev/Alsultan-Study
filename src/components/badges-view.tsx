@@ -199,7 +199,7 @@ export function BadgesView({ userId, roles }: { userId?: string | undefined; rol
       return matchesGrade && matchesClass && matchesSearch;
     });
   }, [students, selectedGradeId, selectedClassId, search, classById]);
-  const awards = (data?.awards ?? []).filter((a) => !isTeacherOnly || students.some((s) => s.id === a.student_id));
+  const awards = (data?.registerAwards ?? []).filter((a) => !isTeacherOnly || students.some((s) => s.id === a.student_id));
   const activeAwards = awards.filter((a) => a.status === "active");
   const filteredAwards = useMemo(() => {
     return awards.filter((a) => {

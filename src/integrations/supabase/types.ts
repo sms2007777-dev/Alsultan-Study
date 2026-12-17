@@ -1722,6 +1722,7 @@ export type Database = {
           deduct_violations_from_points: boolean
           encouragement_enabled: boolean
           id: string
+          points_paused_at: string | null
           quick_badge_enabled: boolean
           school_id: string
           season_ends_on: string | null
@@ -1740,6 +1741,7 @@ export type Database = {
           deduct_violations_from_points?: boolean
           encouragement_enabled?: boolean
           id?: string
+          points_paused_at?: string | null
           quick_badge_enabled?: boolean
           school_id: string
           season_ends_on?: string | null
@@ -1757,6 +1759,7 @@ export type Database = {
           deduct_violations_from_points?: boolean
           encouragement_enabled?: boolean
           id?: string
+          points_paused_at?: string | null
           quick_badge_enabled?: boolean
           school_id?: string
           season_ends_on?: string | null
@@ -5510,6 +5513,10 @@ export type Database = {
         Returns: string
       }
       seal_school_archive: { Args: { _entry: string }; Returns: undefined }
+      set_motivation_points_paused: {
+        Args: { _paused: boolean; _school_id: string }
+        Returns: string
+      }
       set_record_cancelled: {
         Args: {
           _cancel: boolean

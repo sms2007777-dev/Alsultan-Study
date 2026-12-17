@@ -1,5 +1,6 @@
 import { supabase } from "@/integrations/supabase/client";
 import { assertStudentDeleted } from "@/lib/student-deletion";
+import { beforeMotivationPause } from "@/lib/motivation-pause";
 import { fetchAllRows } from "@/lib/fetch-all";
 import type { Database } from "@/integrations/supabase/types";
 import { gradeOrderOf, sortGradeNames, notifyLeadership, resolveCurrentUserId } from "@/lib/school-data";
@@ -522,18 +523,19 @@ export async function getMotivationBoard() {
   const [students, classes, positives, violations, exams, settings] = await Promise.all([
     supabase.from("students").select("id,full_name,class_id").eq("status", "active"),
     supabase.from("classes").select("id,name,grades(name)"),
-    supabase.from("positive_behaviors").select("student_id,points,category,occurred_on,awarded_by,attachment_path").eq("is_cancelled", false),
-    supabase.from("behavior_violations").select("student_id,deduction_points,occurred_at").eq("is_cancelled", false),
+    supabase.from("positive_behaviors").select("student_id,points,category,occurred_on,created_at,awarded_by,attachment_path").eq("is_cancelled", false),
+    supabase.from("behavior_violations").select("student_id,deduction_points,occurred_at,created_at").eq("is_cancelled", false),
     supabase.from("exam_scores").select("student_id,score,points,created_at,exams(exam_date,max_score)"),
     supabase.from("motivation_settings").select("*").limit(1).maybeSingle(),
   ]);
   const error = [students, classes, positives, violations, exams, settings].find((r) => r.error)?.error;
   if (error) throw error;
   const from = settings.data?.season_starts_on ?? null;
+  const pausedAt = settings.data?.points_paused_at;
   return {
     students: students.data ?? [], classes: classes.data ?? [],
-    positives: (positives.data ?? []).filter((r) => onOrAfter(r.occurred_on, from)),
-    violations: (violations.data ?? []).filter((r) => onOrAfter(r.occurred_at, from)), exams: (exams.data ?? []).filter((r) => onOrAfter(r.exams?.exam_date ?? r.created_at, from)), settings: settings.data,
+    positives: (positives.data ?? []).filter((r) => onOrAfter(r.occurred_on, from) && beforeMotivationPause(r.created_at, pausedAt)),
+    violations: (violations.data ?? []).filter((r) => onOrAfter(r.occurred_at, from) && beforeMotivationPause(r.created_at, pausedAt)), exams: (exams.data ?? []).filter((r) => onOrAfter(r.exams?.exam_date ?? r.created_at, from) && beforeMotivationPause(r.created_at, pausedAt)), settings: settings.data,
   };
 }
 
@@ -975,20 +977,23 @@ export async function deleteOwnRecord(entity: "attendance" | "lateness", id: str
 
 /** نقاط كل طالب في فصل: الإيجابية (السلوك الإيجابي + الشارات) والسالبة (حسم المخالفات غير الملغاة، بما فيها المغلقة) */
 export async function getClassStudentPoints(classId: string) {
-  const [students, positives, badges, violations] = await Promise.all([
+  const [students, positives, badges, violations, settings] = await Promise.all([
     supabase.from("students").select("id").eq("class_id", classId).eq("status", "active"),
-    supabase.from("positive_behaviors").select("student_id,points").eq("is_cancelled", false),
-    supabase.from("student_badges").select("student_id,points_granted,status"),
-    supabase.from("behavior_violations").select("student_id,deduction_points,status").eq("is_cancelled", false),
+    supabase.from("positive_behaviors").select("student_id,points,created_at").eq("is_cancelled", false),
+    supabase.from("student_badges").select("student_id,points_granted,status,created_at"),
+    supabase.from("behavior_violations").select("student_id,deduction_points,status,created_at").eq("is_cancelled", false),
+    supabase.from("motivation_settings").select("points_paused_at").limit(1).maybeSingle(),
   ]);
-  const error = [students, positives, badges, violations].find((r) => r.error)?.error;
+  const error = [students, positives, badges, violations, settings].find((r) => r.error)?.error;
   if (error) throw error;
   const ids = new Set((students.data ?? []).map((s) => s.id));
   const map = new Map<string, { positive: number; badge: number; deduction: number; closed: number; net: number }>();
   for (const id of ids) map.set(id, { positive: 0, badge: 0, deduction: 0, closed: 0, net: 0 });
-  for (const p of positives.data ?? []) { const row = map.get(p.student_id); if (row) row.positive += p.points ?? 0; }
-  for (const b of badges.data ?? []) { if (b.status === "revoked") continue; const row = map.get(b.student_id); if (row) row.badge += b.points_granted ?? 0; }
+  const pausedAt = settings.data?.points_paused_at;
+  for (const p of positives.data ?? []) { if (!beforeMotivationPause(p.created_at, pausedAt)) continue; const row = map.get(p.student_id); if (row) row.positive += p.points ?? 0; }
+  for (const b of badges.data ?? []) { if (b.status === "revoked" || !beforeMotivationPause(b.created_at, pausedAt)) continue; const row = map.get(b.student_id); if (row) row.badge += b.points_granted ?? 0; }
   for (const v of violations.data ?? []) {
+    if (!beforeMotivationPause(v.created_at, pausedAt)) continue;
     const row = map.get(v.student_id); if (!row) continue;
     row.deduction += v.deduction_points ?? 0;
     if (v.status === "closed" || v.status === "resolved") row.closed += v.deduction_points ?? 0;

@@ -295,6 +295,20 @@
       "when": 1797325171834,
       "tag": "0041_guardian_whatsapp_open_status",
       "breakpoints": true
+    },
+    {
+      "idx": 42,
+      "version": "7",
+      "when": 1797494906040,
+      "tag": "0042_pause_motivation_points",
+      "breakpoints": true
+    },
+    {
+      "idx": 43,
+      "version": "7",
+      "when": 1797494921980,
+      "tag": "0043_motivation_pause_action",
+      "breakpoints": true
     }
   ]
 }

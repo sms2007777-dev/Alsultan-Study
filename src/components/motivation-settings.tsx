@@ -18,7 +18,7 @@ export function MotivationSettingsSection({ schoolId, userId }: { schoolId: stri
     <h3 className="flex items-center gap-2 font-bold">إعدادات التحفيز</h3>
     {settings.isPending ? <Loading /> : settings.isError ? <p role="alert" className="text-destructive">تعذر تحميل إعدادات التحفيز</p> :
       <MotivationSettings schoolId={schoolId} userId={userId} current={settings.data} onSaved={() => {
-        for (const key of ["motivation-settings", "teacher-ranking", "school-stars", "badges-data", "motivation-board"])
+        for (const key of ["motivation-settings", "teacher-ranking", "school-stars", "badges-data", "motivation-board", "dashboard-badges", "class-student-points"])
           void qc.invalidateQueries({ queryKey: [key] });
       }} />}
   </section>;
@@ -26,7 +26,7 @@ export function MotivationSettingsSection({ schoolId, userId }: { schoolId: stri
 
 function MotivationSettings({ schoolId, userId, current, onSaved }: {
   schoolId: string | undefined; userId: string | undefined;
-  current: { daily_entry_limit: number; encouragement_enabled: boolean; season_label: string; deduct_violations_from_points?: boolean; teacher_ranking_enabled?: boolean; teacher_points?: unknown; season_starts_on?: string | null } | null | undefined;
+  current: { daily_entry_limit: number; encouragement_enabled: boolean; season_label: string; deduct_violations_from_points?: boolean; teacher_ranking_enabled?: boolean; teacher_points?: unknown; season_starts_on?: string | null; points_paused_at?: string | null } | null | undefined;
   onSaved: () => void;
 }) {
   const [dailyLimit, setDailyLimit] = useState(current?.daily_entry_limit ?? 20);
@@ -36,6 +36,9 @@ function MotivationSettings({ schoolId, userId, current, onSaved }: {
   const [rankingEnabled, setRankingEnabled] = useState(current?.teacher_ranking_enabled ?? false);
   const [weights, setWeights] = useState<TeacherPointWeights>(readTeacherPoints(current?.teacher_points));
   const [startDate, setStartDate] = useState<string>(current?.season_starts_on ?? "");
+  const qc = useQueryClient();
+  const pausedAt = current?.points_paused_at ?? null;
+  const [pauseBusy, setPauseBusy] = useState(false);
   const weeks = useQuery({ queryKey: ["school-weeks-list"], queryFn: async () => {
     const { data, error } = await supabase.from("school_weeks").select("id,week_number,label,starts_on").order("starts_on");
     if (error) throw error; return data ?? [];
@@ -45,6 +48,22 @@ function MotivationSettings({ schoolId, userId, current, onSaved }: {
     if (!schoolId || !userId) return;
     try { await saveMotivationSettings({ schoolId, dailyLimit, encouragementEnabled: encouragement, seasonLabel: season, userId, deductViolations, teacherRankingEnabled: rankingEnabled, teacherPoints: weights, pointsStartDate: startDate || null }); notifySuccess("تم حفظ الإعدادات"); onSaved(); }
     catch { toast.error("تعذر الحفظ، الصلاحية للمدير الرئيسي"); }
+  }
+
+  async function togglePause() {
+    if (!schoolId || !userId || pauseBusy) return;
+    setPauseBusy(true);
+    try {
+      if (!current) {
+        await saveMotivationSettings({ schoolId, dailyLimit, encouragementEnabled: encouragement, seasonLabel: season, userId, deductViolations, teacherRankingEnabled: rankingEnabled, teacherPoints: weights, pointsStartDate: startDate || null });
+      }
+      const { data, error } = await supabase.rpc("set_motivation_points_paused", { _school_id: schoolId, _paused: !pausedAt });
+      if (error) throw error;
+      qc.setQueryData<Awaited<ReturnType<typeof getMotivationSettings>>>(["motivation-settings"], (saved) => saved ? { ...saved, points_paused_at: data } : saved);
+      notifySuccess(data ? "تم إيقاف احتساب النقاط مع الاحتفاظ بالنقاط السابقة" : "تم إلغاء الإيقاف وإعادة احتساب جميع سجلات الفترة");
+      onSaved();
+    } catch { toast.error("تعذر تغيير احتساب النقاط، الصلاحية للمدير الرئيسي"); }
+    finally { setPauseBusy(false); }
   }
 
   return <div className="max-w-xl space-y-4 rounded-lg border p-5">
@@ -61,6 +80,15 @@ function MotivationSettings({ schoolId, userId, current, onSaved }: {
           {(weeks.data ?? []).map((w) => <SelectItem key={w.id} value={w.starts_on}>{w.label || `الأسبوع ${w.week_number}`} — {w.starts_on}</SelectItem>)}
         </SelectContent>
       </Select>
+      <div className="mt-3 space-y-2 border-t pt-3">
+        <p role="status" className="text-sm font-bold">{pausedAt ? "احتساب النقاط متوقف" : "احتساب النقاط مفعّل"}</p>
+        {pausedAt && <p className="text-xs text-muted-foreground">تم الإيقاف: {new Date(pausedAt).toLocaleString("ar-SA", { timeZone: "Asia/Riyadh" })}</p>}
+        <p className="text-xs text-muted-foreground">الإيقاف فوري ولا يحتاج إلى زر الحفظ. تبقى النقاط السابقة ظاهرة، وتُحفظ السجلات الجديدة دون دخولها في نقاط التحفيز والنجوم، بما فيها الحسم.</p>
+        {pausedAt && <p className="text-xs text-muted-foreground">إلغاء الإيقاف يعيد احتساب جميع سجلات الفترة، بما فيها المسجلة أثناء الإيقاف.</p>}
+        <Button type="button" variant={pausedAt ? "outline" : "destructive"} disabled={pauseBusy} onClick={togglePause}>
+          {pauseBusy ? "جارٍ الحفظ…" : pausedAt ? "إلغاء إيقاف احتساب النقاط" : "إيقاف احتساب النقاط الآن"}
+        </Button>
+      </div>
     </div>
     <div className="flex items-center justify-between rounded-md border p-3">
       <div><Label htmlFor="enc">السماح بكتابة رسالة تشجيعية اختيارية</Label><p className="mt-1 text-xs text-muted-foreground">يكتبها المعلم أو وكيل المدرسة أو الموجه الطلابي عند التسجيل، ولا تُنشأ أي رسالة تلقائية.</p></div>
@@ -83,6 +111,6 @@ function MotivationSettings({ schoolId, userId, current, onSaved }: {
         </div>)}
       </div>}
     </div>
-    <Button className="w-full" onClick={save}>حفظ الإعدادات</Button>
+    <Button className="w-full" disabled={pauseBusy} onClick={save}>حفظ الإعدادات</Button>
   </div>;
 }

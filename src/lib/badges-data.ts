@@ -1,6 +1,7 @@
 import { supabase } from "@/integrations/supabase/client";
 import { fetchAllRows } from "@/lib/fetch-all";
 import { sortGradeNames } from "@/lib/school-data";
+import { beforeMotivationPause } from "@/lib/motivation-pause";
 
 export type BadgeRow = {
   id: string; title: string; description: string | null; icon: string; color: string;
@@ -120,7 +121,7 @@ export async function revokeBadge(id: string, reason: string) {
 }
 
 export async function getBadgeData() {
-  const periodAbsencesQuery = fetchAllRows((from, to) => supabase.from("attendance").select("id,student_id,attendance_date,period_number,deduction_points,status,absence_type").eq("is_cancelled", false).eq("absence_type", "period").neq("status", "present").range(from, to));
+  const periodAbsencesQuery = fetchAllRows((from, to) => supabase.from("attendance").select("id,student_id,attendance_date,recorded_at,period_number,deduction_points,status,absence_type").eq("is_cancelled", false).eq("absence_type", "period").neq("status", "present").range(from, to));
   const [students, classes, awards, profiles, badges, rules, positives, violations, exams, settings, periodAbsences, holidays] = await Promise.all([
     supabase.from("students").select("id,full_name,student_number,class_id").eq("status", "active").order("full_name"),
     supabase.from("classes").select("id,name,grade_id,grades(name)"),
@@ -128,8 +129,8 @@ export async function getBadgeData() {
     supabase.from("profiles").select("id,full_name"),
     supabase.from("badges").select("*").order("display_order"),
     supabase.from("badge_automatic_rules").select("*").order("threshold_points"),
-    supabase.from("positive_behaviors").select("id,student_id,points,category,description,occurred_on,awarded_at,awarded_by,is_cancelled").eq("is_cancelled", false).order("awarded_at", { ascending: false }),
-    supabase.from("behavior_violations").select("id,student_id,category,deduction_points,occurred_at").eq("is_cancelled", false).order("occurred_at", { ascending: false }),
+    supabase.from("positive_behaviors").select("id,student_id,points,category,description,occurred_on,awarded_at,created_at,awarded_by,is_cancelled").eq("is_cancelled", false).order("awarded_at", { ascending: false }),
+    supabase.from("behavior_violations").select("id,student_id,category,deduction_points,occurred_at,created_at").eq("is_cancelled", false).order("occurred_at", { ascending: false }),
     supabase.from("exam_scores").select("id,student_id,score,points,created_at,exams(exam_date,title,max_score,subjects(name))").order("created_at", { ascending: false }),
     supabase.from("motivation_settings").select("*").limit(1).maybeSingle(),
     periodAbsencesQuery,
@@ -139,16 +140,18 @@ export async function getBadgeData() {
   if (error) throw error;
   const holidayDates = new Set((holidays.data ?? []).map((holiday) => holiday.holiday_date));
   const from = settings.data?.season_starts_on ?? null;
+  const pausedAt = settings.data?.points_paused_at;
   const after = (d: string | null | undefined) => !from || (Boolean(d) && String(d).slice(0, 10) >= from);
   return {
     pointsStartDate: from,
     students: students.data ?? [], classes: sortGradeNames(classes.data ?? [], (c) => c.grades?.name),
-    awards: ((awards.data ?? []) as StudentBadgeRow[]).filter((r) => after(r.awarded_at)), profiles: profiles.data ?? [],
+    awards: (awards.data ?? []).filter((r) => after(r.awarded_at) && beforeMotivationPause(r.created_at, pausedAt)) as StudentBadgeRow[], profiles: profiles.data ?? [],
+    registerAwards: (awards.data ?? []).filter((r) => after(r.awarded_at)) as StudentBadgeRow[],
     badges: (badges.data ?? []) as BadgeRow[], rules: rules.data ?? [],
-    positives: ((positives.data ?? []) as PositiveRow[]).filter((r) => after(r.occurred_on ?? r.awarded_at)),
-    exams: (exams.data ?? []).filter((r) => after(r.exams?.exam_date ?? r.created_at)),
-    violations: (violations.data ?? []).filter((row) => !holidayDates.has(row.occurred_at.slice(0, 10)) && after(row.occurred_at)),
-    periodAbsences: (periodAbsences.data ?? []).filter((row) => !holidayDates.has(row.attendance_date) && after(row.attendance_date)),
+    positives: (positives.data ?? []).filter((r) => after(r.occurred_on ?? r.awarded_at) && beforeMotivationPause(r.created_at, pausedAt)) as PositiveRow[],
+    exams: (exams.data ?? []).filter((r) => after(r.exams?.exam_date ?? r.created_at) && beforeMotivationPause(r.created_at, pausedAt)),
+    violations: (violations.data ?? []).filter((row) => !holidayDates.has(row.occurred_at.slice(0, 10)) && after(row.occurred_at) && beforeMotivationPause(row.created_at, pausedAt)),
+    periodAbsences: (periodAbsences.data ?? []).filter((row) => !holidayDates.has(row.attendance_date) && after(row.attendance_date) && beforeMotivationPause(row.recorded_at, pausedAt)),
     deductViolations: settings.data?.deduct_violations_from_points ?? true,
     settingsId: (settings.data as { id?: string } | null)?.id ?? null,
     quickBadgeEnabled: (settings.data as { quick_badge_enabled?: boolean } | null)?.quick_badge_enabled ?? true,
