@@ -37,6 +37,8 @@ import { sortAbsenceNames } from "@/lib/absence-name-order";
 import { DisciplineRecognitionTab } from "@/components/discipline-recognition-tab";
 import { canAccessMonthlyRegister } from "@/lib/monthly-absence-register";
 
+const MadrasatiImportTab = lazy(() => import("@/components/madrasati-import-tab").then(m => ({ default: m.MadrasatiImportTab })));
+
 const MonthlyAbsenceRegisterTab = lazy(() => import("@/components/monthly-absence-register-tab").then(m => ({ default: m.MonthlyAbsenceRegisterTab })));
 
 const periods = [1, 2, 3, 4, 5, 6, 7];
@@ -217,7 +219,7 @@ export function AttendanceModule({ userId, role }: { userId?: string | undefined
   if (students.isLoading || classes.isLoading) return <Loading />;
 
   return <Module title="الغياب والتأخر" subtitle="تسجيل ومتابعة سجلات الغياب والتأخر وربطها بملف الطالب">
-    <CalendarNowBadge />
+    <div className="flex flex-wrap items-center justify-between gap-3"><CalendarNowBadge />{isManagement && role !== "activity_leader" && <Button variant="outline" onClick={() => setTab("madrasati")}><FileSpreadsheet className="me-2 size-4" />رفع غياب مدرستي</Button>}</div>
     <div className="h-4" />
     <Tabs value={tab} onValueChange={setTab}>
       <div className="-mx-1 mb-5 overflow-x-auto px-1 pb-1">
@@ -236,6 +238,8 @@ export function AttendanceModule({ userId, role }: { userId?: string | undefined
           {isManagement && <TabsTrigger className="shrink-0 whitespace-nowrap text-xs sm:text-sm" value="recognition">تكريم المنضبطين ١٠٠٪</TabsTrigger>}
         </TabsList>
       </div>
+
+      {isManagement && role !== "activity_leader" && tab === "madrasati" && <TabsContent value="madrasati"><Suspense fallback={<Loading />}><MadrasatiImportTab /></Suspense></TabsContent>}
 
       <TabsContent value="quick">
         <QuickTab classes={classes.data ?? []} students={students.data ?? []} grades={grades} userId={userId} onSaved={refresh} attendance={attendance.data ?? []} lateness={lateness.data ?? []} observations={observations.data ?? []} holidayMap={holidayMap} />

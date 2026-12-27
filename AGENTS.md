@@ -52,3 +52,5 @@
 - Free guardian templates live in guardian_message_templates and fill only student/grade/class/school via src/lib/message-templates.ts; record-based dated templates stay separate in guardian-message-templates.ts so manager edits never alter record messages.
 - Log guardian WhatsApp link opens in notifications with status opened, never confirmed sent; shared log helpers serve individual, dated, inline and class messages so reporting never claims delivery without a provider callback.
 - Class guardian broadcasts open one recipient per user click and fill the shared four template variables separately per student; skip missing numbers and track opened recipients for the current screen only.
+
+- Import Madrasati absence through a school-scoped invoker RPC that preserves existing student/day records; parse files locally and require explicit attendance date, so imports never infer full-day absence or overwrite lateness.

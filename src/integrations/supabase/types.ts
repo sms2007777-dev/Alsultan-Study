@@ -5438,6 +5438,10 @@ export type Database = {
         }
         Returns: boolean
       }
+      import_madrasati_absence: {
+        Args: { _date: string; _mode: string; _rows: Json }
+        Returns: Json
+      }
       is_management: { Args: { _user_id: string }; Returns: boolean }
       is_school_staff: { Args: { _user_id: string }; Returns: boolean }
       nafes_can_manage: { Args: Record<PropertyKey, never>; Returns: boolean }
