@@ -3,7 +3,8 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Upload, FileSpreadsheet } from 'lucide-react';
 import { supabase } from '@/integrations/supabase/client';
 import { getStudentList, getClassList } from '@/lib/people-data';
-import { buildMadrasatiImport, matchMadrasati, readMadrasatiFile, type MadrasatiRow } from '@/lib/madrasati-import';
+import { buildMadrasatiImport, madrasatiClassStudents, matchMadrasati, readMadrasatiFile, type MadrasatiRow } from '@/lib/madrasati-import';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -21,7 +22,9 @@ export function MadrasatiImportTab() {
   const [reading, setReading] = useState(false);
   const [error, setError] = useState('');
   const [results, setResults] = useState<SaveResult[] | null>(null);
-  const matched = useMemo(() => matchMadrasati(rows, students.data ?? [], classes.data ?? []), [rows, students.data, classes.data]);
+  const [overrides, setOverrides] = useState<Record<number, string>>({});
+  const matched = useMemo(() => matchMadrasati(rows, students.data ?? [], classes.data ?? [], overrides), [rows, students.data, classes.data, overrides]);
+  const similar = matched.filter(r => r.how === 'similar').length, manual = matched.filter(r => r.how === 'manual').length;
   const ready = matched.filter(r => r.student && !r.issue);
   const groups = useMemo(() => {
     const map = new Map<string, MadrasatiRow[]>();
@@ -43,7 +46,7 @@ export function MadrasatiImportTab() {
   });
   async function read(file?: File) {
     if (!file) return;
-    setReading(true); setError(''); setRows([]); setResults(null); setFilename(file.name);
+    setReading(true); setError(''); setRows([]); setOverrides({}); setResults(null); setFilename(file.name);
     try { setRows(await readMadrasatiFile(file)); } catch(e) { setError(e instanceof Error ? e.message : 'تعذّرت قراءة الملف.'); } finally { setReading(false); }
   }
   const busy = reading || save.isPending;
@@ -66,11 +69,21 @@ export function MadrasatiImportTab() {
       <div className="grid gap-3 grid-cols-2 sm:grid-cols-4">{[
         ['إجمالي الطلاب في الملف', new Set(rows.map(r => `${r.name}|${r.classroom}`)).size], ['جاهز للحفظ', ready.length], ['تم حفظ غيابهم', results?.filter(r => r.status === 'imported').length ?? 0], ['مكرر بسجل المنصة', results?.filter(r => r.status === 'duplicate').length ?? 0],
       ].map(([label,count]) => <div key={label} className="rounded-lg border bg-card p-3"><p className="text-xs text-muted-foreground">{label}</p><strong className="text-2xl">{count}</strong></div>)}</div>
-      {!!(matched.length - ready.length) && <p className="text-sm text-destructive">{matched.length - ready.length} سطرًا يحتاج مراجعة أو مكرر داخل الملف؛ لن يُحفظ دون مطابقة مؤكدة.</p>}
+      <div className="rounded-lg border bg-card p-3 text-sm leading-7">
+        <p><b>طريقة الربط:</b> {ready.length - similar - manual} مطابقة تامة للاسم، {similar} بتشابه ٣ أسماء أو أكثر داخل الفصل نفسه، {manual} باختيارك.</p>
+        {!!similar && <p className="text-muted-foreground">راجع عمود «الطالب في المنصة» للأسماء المربوطة بالتشابه، وغيّر الطالب أو استبعد السطر إن لزم قبل الحفظ.</p>}
+        {!!(matched.length - ready.length) && <p role="alert" className="text-destructive">{matched.length - ready.length} سطرًا لم يُربط؛ اختر الطالب من القائمة في الجدول ليُحفظ غيابه، وإلا فلن يُحفظ.</p>}
+      </div>
       <div className="space-y-2">{groups.map(([grade,group]) => <details key={grade} className="rounded-lg border p-3"><summary className="cursor-pointer font-bold">{grade} — {new Set(group.map(r => `${r.name}|${r.classroom}`)).size} طالبًا في الملف</summary><div className="mt-3 grid gap-2 sm:grid-cols-2">{[...new Set(group.map(r => r.classroom))].map(cls => <div key={cls} className="rounded-md bg-muted p-3"><b className="text-sm">{cls} — {new Set(group.filter(r => r.classroom===cls).map(r=>r.name)).size}</b><p className="mt-2 text-sm leading-7">{[...new Set(group.filter(r => r.classroom===cls).map(r => r.name))].join('، ')}</p></div>)}</div></details>)}</div>
-      <PagedRecordTable records={matched} headers={['الطالب','الصف والفصل','الحصص','العذر','نتيجة المطابقة والحفظ']} renderRow={r => {
+      <PagedRecordTable records={[...matched].sort((x, y) => Number(!!y.issue) - Number(!!x.issue) || Number(y.how !== 'exact') - Number(x.how !== 'exact'))} headers={['الاسم في ملف مدرستي','الصف والفصل','العذر','الطالب في المنصة','نتيجة المطابقة والحفظ']} renderRow={r => {
         const result = results?.find(v => v.student_id===r.student?.id);
-        return [r.name, r.classroom, r.periods.join('، ') || '—', r.excused ? 'بعذر' : 'بدون عذر', r.issue || (result?.status==='duplicate' ? 'مكرر — بقي سجل المنصة' : result?.status==='imported' ? 'تم الحفظ' : 'مطابق — لم يُحفظ بعد')];
+        const choices = madrasatiClassStudents(r, students.data ?? [], classes.data ?? []);
+        const picker = <Select dir="rtl" disabled={busy || !!results} value={r.student && !r.issue ? r.student.id : overrides[r.index] === '' ? 'none' : ''} onValueChange={value => setOverrides(prev => ({ ...prev, [r.index]: value === 'none' ? '' : value }))}>
+          <SelectTrigger aria-label={`الطالب في المنصة: ${r.name}`} className="min-w-52"><SelectValue placeholder="اختر الطالب"/></SelectTrigger>
+          <SelectContent>{choices.map(s => <SelectItem key={s.id} value={s.id}>{s.full_name}</SelectItem>)}<SelectItem value="none">استبعاد هذا السطر</SelectItem></SelectContent>
+        </Select>;
+        const how = r.how === 'similar' ? 'مربوط بتشابه الأسماء' : r.how === 'manual' ? 'مربوط باختيارك' : 'مطابق';
+        return [r.name, r.classroom, r.excused ? 'بعذر' : 'بدون عذر', picker, r.issue || (result?.status==='duplicate' ? 'مكرر — بقي سجل المنصة' : result?.status==='imported' ? 'تم الحفظ' : `${how} — لم يُحفظ بعد`)];
       }}/>
       {results && <p role="status" className="text-sm">اكتمل الاستيراد. تظهر السجلات كغياب يوم كامل في شاشات الغياب والتقارير.</p>}
     </>}

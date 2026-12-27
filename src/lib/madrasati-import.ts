@@ -27,17 +27,63 @@ export function parseMadrasatiTable(table: unknown[][]): MadrasatiRow[] {
 }
 export type ImportStudent = { id: string; full_name: string; class_id: string | null; status: string };
 export type ImportClass = { id: string; name: string; grades: { name: string } | null };
-export function matchMadrasati(rows: MadrasatiRow[], students: ImportStudent[], classes: ImportClass[]) {
+/** Name parts for similarity: drops «بن», joins «عبد/ابو/ال» with the following part, unifies ة/ه. */
+export function nameParts(value: string): string[] {
+  const raw = value.normalize('NFKC').replace(/[\u064B-\u065F\u0670\u0640]/g, '').replace(/[أإآ]/g, 'ا').replace(/ى/g, 'ي').replace(/ة/g, 'ه').toLowerCase()
+    .split(/[^\p{L}\p{N}]+/u).filter(part => part && part !== 'بن' && part !== 'ابن');
+  const parts: string[] = [];
+  for (let i = 0; i < raw.length; i++) {
+    const part = raw[i] ?? '', next = raw[i + 1];
+    if ((part === 'عبد' || part === 'ابو' || part === 'ال') && next) { parts.push(part + next); i++; } else parts.push(part);
+  }
+  return parts;
+}
+/** Shared name parts when the first name is identical; 0 otherwise. */
+export function sharedNameParts(a: string, b: string): number {
+  const x = nameParts(a), y = new Set(nameParts(b));
+  if (!x.length || x[0] !== nameParts(b)[0]) return 0;
+  return new Set(x.filter(part => y.has(part))).size;
+}
+export const MIN_SHARED_NAME_PARTS = 3;
+export type MadrasatiMatchKind = 'exact' | 'similar' | 'manual' | '';
+function rowClassStudents(row: MadrasatiRow, students: ImportStudent[], classes: ImportClass[]) {
+  const full = classes.filter(c => classKey(`${c.grades?.name ?? ''} - ${c.name}`) === classKey(row.classroom));
+  // Many class names already include the grade (e.g. ثالث ب).
+  const ids = new Set((full.length ? full : classes.filter(c => classKey(c.name) === classKey(row.classroom))).map(c => c.id));
+  return students.filter(s => s.status === 'active' && s.class_id !== null && ids.has(s.class_id));
+}
+/** Choices for manual linking: the row's class, or every active student when the class is unknown. */
+export function madrasatiClassStudents(row: MadrasatiRow, students: ImportStudent[], classes: ImportClass[]) {
+  const pool = rowClassStudents(row, students, classes);
+  return pool.length ? pool : students.filter(s => s.status === 'active');
+}
+/** overrides: row index -> chosen student id, or '' to exclude the row. */
+export function matchMadrasati(rows: MadrasatiRow[], students: ImportStudent[], classes: ImportClass[], overrides: Record<number, string> = {}) {
+  const pools = rows.map(row => rowClassStudents(row, students, classes));
+  const draft = rows.map((row, index) => {
+    const chosen = overrides[index];
+    if (chosen === '') return { student: undefined as ImportStudent | undefined, issue: 'مستبعد يدويًا', how: '' as MadrasatiMatchKind };
+    if (chosen) { const student = students.find(s => s.id === chosen && s.status === 'active'); return student ? { student, issue: '', how: 'manual' as MadrasatiMatchKind } : { student, issue: 'الطالب المختار غير متاح', how: '' as MadrasatiMatchKind }; }
+    const exact = (pools[index] ?? []).filter(s => normalizeMadrasati(s.full_name) === normalizeMadrasati(row.name));
+    if (exact.length === 1) return { student: exact[0], issue: '', how: 'exact' as MadrasatiMatchKind };
+    return { student: undefined as ImportStudent | undefined, issue: exact.length > 1 ? 'أكثر من طالب مطابق' : '', how: '' as MadrasatiMatchKind };
+  });
+  const claimed = new Set(draft.flatMap(d => d.student ? [d.student.id] : []));
+  draft.forEach((d, index) => {
+    if (d.student || d.issue) return;
+    const row = rows[index]; if (!row) return;
+    const similar = (pools[index] ?? []).filter(s => !claimed.has(s.id)).map(s => ({ s, shared: sharedNameParts(row.name, s.full_name) })).filter(v => v.shared >= MIN_SHARED_NAME_PARTS).sort((a, b) => b.shared - a.shared);
+    const best = similar[0];
+    if (best && best.shared > (similar[1]?.shared ?? 0)) { d.student = best.s; d.how = 'similar'; }
+    else d.issue = similar.length > 1 ? 'أكثر من طالب مشابه — اختر الطالب' : 'لم يُطابق طالبًا في الفصل — اختر الطالب';
+  });
   const seen = new Set<string>();
-  return rows.map(row => {
-    const candidates = students.filter(s => s.status === 'active' && normalizeMadrasati(s.full_name) === normalizeMadrasati(row.name) && classes.some(c => c.id === s.class_id && classKey(`${c.grades?.name ?? ''} - ${c.name}`) === classKey(row.classroom)));
-    // Many class names already include the grade (e.g. ثالث ب).
-    const fallback = candidates.length ? candidates : students.filter(s => s.status === 'active' && normalizeMadrasati(s.full_name) === normalizeMadrasati(row.name) && classes.some(c => c.id === s.class_id && classKey(c.name) === classKey(row.classroom)));
-    const student = fallback.length === 1 ? fallback[0] : undefined;
-    let issue = !student ? (fallback.length > 1 ? 'أكثر من طالب مطابق' : 'لم يُطابق طالبًا في الفصل') : '';
-    if (student && seen.has(student.id)) issue = 'مكرر داخل الملف';
-    if (student) seen.add(student.id);
-    return { ...row, student, issue };
+  return rows.map((row, index) => {
+    const d = draft[index] ?? { student: undefined, issue: 'لم يُطابق طالبًا في الفصل — اختر الطالب', how: '' as MadrasatiMatchKind };
+    let issue = d.issue;
+    if (d.student && seen.has(d.student.id)) issue = 'مكرر داخل الملف';
+    if (d.student) seen.add(d.student.id);
+    return { ...row, student: d.student, issue, how: d.student && !issue ? d.how : '' as MadrasatiMatchKind, index };
   });
 }
 export async function readMadrasatiFile(file: File) {

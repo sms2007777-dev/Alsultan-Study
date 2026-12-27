@@ -11,4 +11,13 @@ describe('غياب مدرستي', () => {
  it('يتجاهل تكرار الطالب داخل الملف',()=>{const result=matchMadrasati([...rows,...rows],[{id:'1',full_name:'احمد محمد',class_id:'b',status:'active'}],[{id:'b',name:'أول ب',grades:{name:'الصف الأول'}}]);expect(result[1]?.issue).toBe('مكرر داخل الملف');});
  it('يقرأ الحصص الرقمية دون الخلط مع رقم أكبر',()=>{expect(parsePeriods('١، ٣، ٧، 12')).toEqual([1,3,7]);});
  it('يرفض الملفات التي لا تحتوي اسم الطالب والفصل',()=>{expect(()=>parseMadrasatiTable([['اسم','صف']])).toThrow();});
+ const cls=[{id:'b',name:'أول ب',grades:{name:'الصف الأول'}},{id:'a',name:'أول أ',grades:{name:'الصف الأول'}}];
+ const row=(name:string,classroom='الصف الأول الابتدائي - الأول ب')=>({name,classroom,periods:[],excused:false,sourceRow:2});
+ const st=(id:string,full_name:string,class_id='b')=>({id,full_name,class_id,status:'active'});
+ it('يربط الطالب عند تشابه ثلاثة أسماء في فصله',()=>{const r=matchMadrasati([row('احمد بن مبارك بن محمد الدوسري'),row('محمد بن مبارك بن محمد الدوسري')],[st('1','أحمد مبارك الدوسري'),st('2','محمد مبارك الدوسري')],cls);expect(r.map(v=>[v.student?.id,v.how,v.issue])).toEqual([['1','similar',''],['2','similar','']]);});
+ it('لا يربط عند تشابه اسمين فقط أو اختلاف الاسم الأول',()=>{const r=matchMadrasati([row('سعد علي حسن القحطاني'),row('فهد خالد سالم العتيبي')],[st('1','سعد علي الغامدي'),st('2','ماجد خالد سالم العتيبي')],cls);expect(r.map(v=>v.student)).toEqual([undefined,undefined]);});
+ it('لا يربط بالتشابه طالبًا من فصل آخر',()=>{expect(matchMadrasati([row('عبدالرحمن حسين صالح صغير')],[st('1','عبدالرحمن حسين صالح الدبش','a')],cls)[0]?.student).toBeUndefined();});
+ it('يطلب الاختيار عند تساوي التشابه مع أكثر من طالب',()=>{const r=matchMadrasati([row('محمد احمد علي سالم ناصر')],[st('1','محمد احمد علي'),st('2','محمد سالم ناصر')],cls);expect(r[0]?.student).toBeUndefined();expect(r[0]?.issue).toContain('أكثر من طالب مشابه');});
+ it('يفضل المطابقة التامة ولا يعطي طالبها لسطر مشابه',()=>{const r=matchMadrasati([row('محمد خالد سعيد العمري الأول'),row('محمد خالد سعيد العمري')],[st('1','محمد خالد سعيد العمري')],cls);expect(r.map(v=>v.student?.id)).toEqual([undefined,'1']);});
+ it('يعتمد الاختيار اليدوي والاستبعاد',()=>{const r=matchMadrasati([row('RAED RASHIDULLAH'),row('احمد بن مبارك بن محمد الدوسري')],[st('1','رائد رشيدالله'),st('2','أحمد مبارك الدوسري')],cls,{0:'1',1:''});expect(r.map(v=>[v.student?.id,v.how,v.issue])).toEqual([['1','manual',''],[undefined,'','مستبعد يدويًا']]);expect(buildMadrasatiImport('2026-12-20',r)._rows).toEqual([{student_id:'1',excused:false}]);});
 });
