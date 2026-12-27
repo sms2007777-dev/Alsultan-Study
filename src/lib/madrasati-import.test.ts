@@ -20,4 +20,37 @@ describe('غياب مدرستي', () => {
  it('يطلب الاختيار عند تساوي التشابه مع أكثر من طالب',()=>{const r=matchMadrasati([row('محمد احمد علي سالم ناصر')],[st('1','محمد احمد علي'),st('2','محمد سالم ناصر')],cls);expect(r[0]?.student).toBeUndefined();expect(r[0]?.issue).toContain('أكثر من طالب مشابه');});
  it('يفضل المطابقة التامة ولا يعطي طالبها لسطر مشابه',()=>{const r=matchMadrasati([row('محمد خالد سعيد العمري الأول'),row('محمد خالد سعيد العمري')],[st('1','محمد خالد سعيد العمري')],cls);expect(r.map(v=>v.student?.id)).toEqual([undefined,'1']);});
  it('يعتمد الاختيار اليدوي والاستبعاد',()=>{const r=matchMadrasati([row('RAED RASHIDULLAH'),row('احمد بن مبارك بن محمد الدوسري')],[st('1','رائد رشيدالله'),st('2','أحمد مبارك الدوسري')],cls,{0:'1',1:''});expect(r.map(v=>[v.student?.id,v.how,v.issue])).toEqual([['1','manual',''],[undefined,'','مستبعد يدويًا']]);expect(buildMadrasatiImport('2026-12-20',r)._rows).toEqual([{student_id:'1',excused:false}]);});
+ it.each([
+  ['RAED RASHIDULLAH FADAL AHMED TAJ MLOUK','رائد رشيدالله فضل تاج ملوك'],
+  ['MOAAZ AEOUB ZAHEAD HOUSEAN LAL MOUHAMMEAD','معاذ أيوب زاهد حسين'],
+  ['MAHER ABU ALQASIM - ABU ALKHAYR','ماهر أبوالقاسم ابوالخير'],
+  ['RAAD ABU ALQASIM - ABU ALKHAYR','رعد ابو القاسم ابو الخير'],
+  ['MUHANNAD AEOUB ZAHEAD HOUSEAN LAL MOUHAMMEAD','مهند أيوب زاهد حسين'],
+  ['MOHAMMAD - - ESMAEL','محمد محمد _ اسماعيل'],
+ ])('يعتمد المقابل العربي المؤكد لـ %s',(source_name,full_name)=>{
+   const aliases=[{source_name,source_classroom:row(source_name).classroom,student_id:'1'}];
+   const result=matchMadrasati([row(source_name)],[st('1',full_name)],cls,{},aliases);
+   expect(result[0]?.student?.full_name).toBe(full_name);
+   expect(result[0]?.how).toBe('confirmed');
+   expect(buildMadrasatiImport('2026-12-20',result)._rows).toEqual([{student_id:'1',excused:false}]);
+ });
+ it('يربط عبدالرحمن صغير بالدبش باستثناء مؤكد فقط دون تغيير الفصل',()=>{
+   const student=st('1','عبدالرحمن حسين صالح الدبش','a');
+   const r=row('عبدالرحمن حسين صالح صغير');
+   const result=matchMadrasati([r],[student],cls,{},[{source_name:r.name,source_classroom:r.classroom,student_id:'1'}]);
+   expect(result[0]?.student).toEqual(student);
+   expect(result[0]?.how).toBe('confirmed');
+   expect(student.class_id).toBe('a');
+ });
+ it('لا يستخدم الربط المؤكد لاسم أو فصل آخر ولا لطالب غير نشط',()=>{
+   const aliases=[{source_name:'MOHAMMAD - - ESMAEL',source_classroom:row('').classroom,student_id:'1'}];
+   const result=matchMadrasati([row('MOHAMMAD OTHER ESMAEL'),row('MOHAMMAD - - ESMAEL','الصف الأول الابتدائي - الأول أ'),row('MOHAMMAD - - ESMAEL')],[{...st('1','محمد محمد اسماعيل'),status:'inactive'}],cls,{},aliases);
+   expect(result.map(r=>r.student)).toEqual([undefined,undefined,undefined]);
+ });
+ it('يبقى الاستبعاد اليدوي وحماية المكرر نافذين بعد الربط المؤكد',()=>{
+   const r=row('MOHAMMAD - - ESMAEL'), aliases=[{source_name:r.name,source_classroom:r.classroom,student_id:'1'}];
+   const result=matchMadrasati([r,r,r],[st('1','محمد محمد اسماعيل')],cls,{2:''},aliases);
+   expect(result.map(v=>v.issue)).toEqual(['','مكرر داخل الملف','مستبعد يدويًا']);
+   expect(buildMadrasatiImport('2026-12-20',result)._rows).toHaveLength(1);
+ });
 });

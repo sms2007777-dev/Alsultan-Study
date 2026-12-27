@@ -1715,6 +1715,46 @@ export type Database = {
           },
         ]
       }
+      madrasati_student_aliases: {
+        Row: {
+          id: string
+          school_id: string
+          source_classroom: string
+          source_name: string
+          student_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          id?: string
+          school_id: string
+          source_classroom: string
+          source_name: string
+          student_id: string
+        }
+        Update: {
+          id?: string
+          school_id?: string
+          source_classroom?: string
+          source_name?: string
+          student_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "madrasati_student_aliases_school_id_fkey"
+            columns: ["school_id"]
+            isOneToOne: false
+            referencedRelation: "schools"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "madrasati_student_aliases_student_id_fkey"
+            columns: ["student_id"]
+            isOneToOne: false
+            referencedRelation: "students"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       motivation_settings: {
         Row: {
           created_at: string

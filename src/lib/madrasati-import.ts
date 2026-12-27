@@ -45,7 +45,8 @@ export function sharedNameParts(a: string, b: string): number {
   return new Set(x.filter(part => y.has(part))).size;
 }
 export const MIN_SHARED_NAME_PARTS = 3;
-export type MadrasatiMatchKind = 'exact' | 'similar' | 'manual' | '';
+export type MadrasatiMatchKind = 'exact' | 'similar' | 'manual' | 'confirmed' | '';
+export type MadrasatiAlias = { source_name: string; source_classroom: string; student_id: string };
 function rowClassStudents(row: MadrasatiRow, students: ImportStudent[], classes: ImportClass[]) {
   const full = classes.filter(c => classKey(`${c.grades?.name ?? ''} - ${c.name}`) === classKey(row.classroom));
   // Many class names already include the grade (e.g. ثالث ب).
@@ -58,12 +59,18 @@ export function madrasatiClassStudents(row: MadrasatiRow, students: ImportStuden
   return pool.length ? pool : students.filter(s => s.status === 'active');
 }
 /** overrides: row index -> chosen student id, or '' to exclude the row. */
-export function matchMadrasati(rows: MadrasatiRow[], students: ImportStudent[], classes: ImportClass[], overrides: Record<number, string> = {}) {
+export function matchMadrasati(rows: MadrasatiRow[], students: ImportStudent[], classes: ImportClass[], overrides: Record<number, string> = {}, aliases: MadrasatiAlias[] = []) {
   const pools = rows.map(row => rowClassStudents(row, students, classes));
   const draft = rows.map((row, index) => {
     const chosen = overrides[index];
     if (chosen === '') return { student: undefined as ImportStudent | undefined, issue: 'مستبعد يدويًا', how: '' as MadrasatiMatchKind };
     if (chosen) { const student = students.find(s => s.id === chosen && s.status === 'active'); return student ? { student, issue: '', how: 'manual' as MadrasatiMatchKind } : { student, issue: 'الطالب المختار غير متاح', how: '' as MadrasatiMatchKind }; }
+    const confirmed = aliases.filter(a => normalizeMadrasati(a.source_name) === normalizeMadrasati(row.name) && classKey(a.source_classroom) === classKey(row.classroom));
+    if (confirmed.length) {
+      const ids = new Set(confirmed.map(a => a.student_id));
+      const student = ids.size === 1 ? students.find(s => s.id === confirmed[0]?.student_id && s.status === 'active' && s.class_id !== null) : undefined;
+      return { student, issue: student ? '' : 'الربط المؤكد غير متاح — اختر الطالب', how: student ? 'confirmed' as MadrasatiMatchKind : '' as MadrasatiMatchKind };
+    }
     const exact = (pools[index] ?? []).filter(s => normalizeMadrasati(s.full_name) === normalizeMadrasati(row.name));
     if (exact.length === 1) return { student: exact[0], issue: '', how: 'exact' as MadrasatiMatchKind };
     return { student: undefined as ImportStudent | undefined, issue: exact.length > 1 ? 'أكثر من طالب مطابق' : '', how: '' as MadrasatiMatchKind };

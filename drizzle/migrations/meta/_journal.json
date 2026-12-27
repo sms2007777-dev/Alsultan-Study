@@ -316,6 +316,20 @@
       "when": 1798358421191,
       "tag": "0044_import_madrasati_absence",
       "breakpoints": true
+    },
+    {
+      "idx": 45,
+      "version": "7",
+      "when": 1798359521325,
+      "tag": "0045_madrasati_confirmed_student_aliases",
+      "breakpoints": true
+    },
+    {
+      "idx": 46,
+      "version": "7",
+      "when": 1798359552677,
+      "tag": "0046_madrasati_alias_read_policy_plan",
+      "breakpoints": true
     }
   ]
 }

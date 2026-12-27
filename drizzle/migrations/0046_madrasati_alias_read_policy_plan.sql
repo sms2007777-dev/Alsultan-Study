@@ -1,0 +1,1 @@
+ALTER POLICY "School management reads confirmed aliases" ON public.madrasati_student_aliases USING (school_id=(select public.nafes_staff_school()) AND (select public.is_management((select auth.uid()))) AND EXISTS (SELECT 1 FROM public.students s WHERE s.id=student_id AND s.school_id=madrasati_student_aliases.school_id));
