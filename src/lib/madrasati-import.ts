@@ -60,7 +60,8 @@ export async function readMadrasatiFile(file: File) {
   const pdfjs = await import('pdfjs-dist');
   const worker = await import('pdfjs-dist/build/pdf.worker.min.mjs?url');
   pdfjs.GlobalWorkerOptions.workerSrc = worker.default;
-  const pdf = await pdfjs.getDocument({ data: await file.arrayBuffer(), isEvalSupported: false }).promise;
+  const task = pdfjs.getDocument({ data: await file.arrayBuffer() });
+  const pdf = await task.promise;
   try {
     if (pdf.numPages > 50) throw new Error('الحد الأقصى 50 صفحة.');
     const tables: unknown[][] = [];
@@ -84,5 +85,9 @@ export async function readMadrasatiFile(file: File) {
     }
     if (!tables.length) throw new Error('تعذّر قراءة جدول PDF. استخدم Excel؛ ملفات الصور الممسوحة تحتاج نموذجًا منفصلًا.');
     return parseMadrasatiTable(tables);
-  } finally { await pdf.destroy(); }
+  } finally { await task.destroy(); }
+}
+
+export function buildMadrasatiImport(date: string, rows: ReturnType<typeof matchMadrasati>) {
+  return { _date: date, _mode: 'full_day', _rows: rows.flatMap(row => row.student && !row.issue ? [{student_id: row.student.id, excused: row.excused}] : []) };
 }
