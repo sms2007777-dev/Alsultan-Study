@@ -89,6 +89,7 @@
   --color-success: var(--success);
   --color-warning: var(--warning);
   --color-info: var(--info);
+  --color-brand-gold: var(--brand-gold);
   --color-overlay: var(--overlay);
   --font-sans: var(
     --app-font-family,
@@ -149,6 +150,9 @@
   --warning: oklch(0.72 0.14 77);
   --info: oklch(0.63 0.14 226);
   --overlay: oklch(0.12 0.035 247);
+  --brand-gold: oklch(0.72 0.12 78);
+  --brand-teal: oklch(0.68 0.12 185);
+  --brand-navy: oklch(0.225 0.05 248);
   --gradient-brand: linear-gradient(135deg, oklch(0.43 0.14 244), oklch(0.58 0.14 210));
   --gradient-hero: linear-gradient(
     145deg,
@@ -246,6 +250,16 @@
   [role="button"] {
     -webkit-tap-highlight-color: transparent;
   }
+}
+
+/* Restrained heritage-gold accent for premium school identity details. */
+.brand-accent-rule {
+  border-inline-start: 3px solid var(--brand-gold);
+  padding-inline-start: 0.75rem;
+}
+
+.brand-gold-text {
+  color: var(--brand-gold);
 }
 
 .school-pattern {
