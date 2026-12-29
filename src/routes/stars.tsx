@@ -202,10 +202,10 @@ function StarsPage() {
   return (
     <div
       dir="rtl"
-      className="min-h-screen bg-gradient-to-b from-amber-50 via-background to-emerald-50/60 text-foreground"
+      className="student-stars-page min-h-screen bg-background text-foreground"
     >
       {/* الترويسة */}
-      <header className="relative overflow-hidden bg-gradient-to-l from-emerald-700 via-emerald-600 to-teal-600 text-white">
+      <header className="student-stars-header relative overflow-hidden text-white">
         <div className="pointer-events-none absolute inset-0 opacity-15" aria-hidden>
           <Star className="absolute right-[8%] top-6 size-10 rotate-12" />
           <Star className="absolute left-[12%] top-16 size-6 -rotate-12" />
@@ -246,7 +246,7 @@ function StarsPage() {
         </div>
       </header>
 
-      <main className="mx-auto max-w-5xl space-y-10 px-4 py-8 sm:py-12">
+      <main className="student-stars-main mx-auto max-w-5xl space-y-10 px-4 py-8 sm:py-12">
         {query.isLoading && (
           <div className="grid min-h-[40vh] place-items-center">
             <div className="text-center">
@@ -695,7 +695,7 @@ function StarsPage() {
         )}
       </main>
 
-      <footer className="border-t bg-white/60 py-6 text-center">
+      <footer className="student-stars-footer border-t py-6 text-center">
         <p className="flex items-center justify-center gap-1.5 text-xs text-muted-foreground">
           <Award className="size-4 text-emerald-600" />
           مبادرة السلوك الإيجابي — شاشة عرض ومشاركة فقط، تُحدَّث تلقائيًا من منصة السلطان الذكية.
