@@ -501,8 +501,8 @@ export function DailyAbsenceBoard({
   if (loading) return <Loading />;
 
   return (
-    <div>
-      <div className="mb-4 grid gap-3 rounded-lg border bg-card p-4 sm:grid-cols-2 lg:grid-cols-3">
+    <div className="student-full-day-absence">
+      <div className="student-full-day-filters mb-4 grid gap-3 rounded-lg border bg-card p-4 sm:grid-cols-2 lg:grid-cols-3">
         <div className="min-w-0">
           <Label>التاريخ</Label>
           <Input
@@ -770,8 +770,8 @@ export function NoAbsenceTab({
   if (loading || students.isLoading) return <Loading />;
 
   return (
-    <div>
-      <div className="mb-4 grid gap-3 rounded-lg border bg-card p-4 md:grid-cols-3">
+    <div className="student-absence-count-report">
+      <div className="student-absence-count-filters mb-4 grid gap-3 rounded-lg border bg-card p-4 md:grid-cols-3">
         <div>
           <Label>الصف</Label>
           <Select
@@ -863,7 +863,7 @@ export function NoAbsenceTab({
           />
         </div>
       </div>
-      <div className="mb-4 flex flex-wrap items-center gap-2">
+      <div className="student-absence-count-actions mb-4 flex flex-wrap items-center gap-2">
         <Button onClick={() => exportExcel("الطلاب حسب أيام الغياب", headers, exportRows)}>
           <FileSpreadsheet /> Excel
         </Button>
