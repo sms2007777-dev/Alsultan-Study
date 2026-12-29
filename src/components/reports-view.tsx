@@ -1019,7 +1019,7 @@ export function DetailedReportsView() {
           </div>
         )}
       </div>
-      <div className="mb-4 flex flex-wrap items-center gap-2">
+      <div className="student-detailed-report-actions mb-4 flex flex-wrap items-center gap-2">
         <Button onClick={excel}>
           <FileSpreadsheet /> Excel
         </Button>
@@ -1058,9 +1058,10 @@ export function DetailedReportsView() {
             />
           </>
         )}
-        <span className="mr-auto font-bold">{report.total}</span>
+        <span className="student-detailed-report-total mr-auto font-bold">{report.total}</span>
       </div>
-      <DataTable
+      <div className="student-detailed-report-table">
+        <DataTable
         headers={report.headers}
         rows={report.rows.map((row, index) => {
           const id = "studentIds" in report ? report.studentIds?.[index] : undefined;
@@ -1080,7 +1081,8 @@ export function DetailedReportsView() {
             ),
           );
         })}
-      />
+        />
+      </div>
     </Module>
   );
 }
