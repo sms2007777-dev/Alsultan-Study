@@ -216,7 +216,7 @@ export function MyReportsView({
         ))}
       </div>
 
-      <div className="mt-5 grid gap-3 md:grid-cols-3 xl:grid-cols-6">
+      <div className="student-my-reports-filters mt-5 grid gap-3 md:grid-cols-3 xl:grid-cols-6">
         <div>
           <Label>نوع السجل</Label>
           <Select
