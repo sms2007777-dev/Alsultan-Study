@@ -1,6 +1,9 @@
 name: Validate formatted backup
 
 on:
+  pull_request:
+    branches:
+      - main
   push:
     branches:
       - backup/pre-format-2026-12-29
