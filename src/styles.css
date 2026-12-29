@@ -1230,19 +1230,19 @@ main :where(button[data-slot="button"], [role="dialog"] button[data-slot="button
   letter-spacing: -0.015em;
 }
 
-[data-sidebar="sidebar"] nav > div.rounded-xl.border {
+.brand-sidebar-content nav > div.rounded-xl.border {
   border-color: color-mix(in oklab, var(--sidebar-foreground) 9%, transparent);
   background: color-mix(in oklab, var(--sidebar-accent) 62%, transparent);
   box-shadow: 0 1px 2px oklch(0.08 0.03 248 / 10%);
 }
 
-[data-sidebar="sidebar"] nav > div.rounded-xl.border > button {
+.brand-sidebar-content nav > div.rounded-xl.border > button {
   min-height: 2.8rem;
   font-family: var(--font-display);
   letter-spacing: -0.01em;
 }
 
-[data-sidebar="sidebar"] nav > div.rounded-xl.border > button:hover {
+.brand-sidebar-content nav > div.rounded-xl.border > button:hover {
   background: color-mix(in oklab, var(--sidebar-primary) 12%, var(--sidebar-accent));
 }
 
@@ -1650,4 +1650,49 @@ main :where(.data-table tbody tr:last-child td:last-child) {
   main :where(.grid.grid-cols-2 > .rounded-lg.border.bg-card, .grid.grid-cols-2 > .rounded-xl.border.bg-card) {
     min-width: 0;
   }
+}
+
+
+/* Ensure grouped navigation styling targets the platform's custom sidebar. */
+.brand-sidebar-content nav > div.rounded-xl.border {
+  border-color: color-mix(in oklab, var(--sidebar-foreground) 10%, transparent);
+  background: color-mix(in oklab, var(--sidebar-accent) 58%, transparent);
+  box-shadow: inset 0 1px 0 oklch(1 0 0 / 3%);
+}
+
+.brand-sidebar-content nav > div.rounded-xl.border > button {
+  min-height: 2.8rem;
+  font-family: var(--font-display);
+  letter-spacing: -0.01em;
+}
+
+.brand-sidebar-content nav > div.rounded-xl.border > button:hover,
+.brand-sidebar-content nav > div.rounded-xl.border > button:focus-visible {
+  background: color-mix(in oklab, var(--sidebar-primary) 13%, var(--sidebar-accent));
+}
+
+.brand-sidebar-content nav > div.rounded-xl.border > button:focus-visible {
+  outline: 2px solid var(--sidebar-ring);
+  outline-offset: 2px;
+}
+
+.brand-sidebar-content nav > div.rounded-xl.border > div {
+  padding-inline-start: 0.35rem;
+  border-inline-start: 1px solid color-mix(in oklab, var(--sidebar-primary) 20%, transparent);
+  margin-inline-start: 0.85rem;
+}
+
+.brand-sidebar-content > div:last-child > div {
+  border: 1px solid color-mix(in oklab, var(--sidebar-foreground) 9%, transparent);
+  background: color-mix(in oklab, var(--sidebar-accent) 72%, transparent);
+}
+
+.brand-sidebar-content > div:last-child > button:first-of-type {
+  background: linear-gradient(115deg, var(--sidebar-primary), color-mix(in oklab, var(--sidebar-primary) 68%, var(--brand-teal)));
+  color: var(--sidebar-primary-foreground);
+  box-shadow: 0 5px 16px color-mix(in oklab, var(--sidebar-primary) 18%, transparent);
+}
+
+.brand-sidebar-content > div:last-child > button:first-of-type:hover {
+  filter: brightness(1.06);
 }
