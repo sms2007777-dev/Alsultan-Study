@@ -1165,3 +1165,38 @@ main :where(button[data-slot="button"], [role="dialog"] button[data-slot="button
     font-size: 0.9rem;
   }
 }
+
+
+/* Brand identity: consistent navy, turquoise and restrained gold details. */
+.brand-login-mark {
+  border-color: color-mix(in oklab, var(--brand-gold) 38%, var(--border));
+  box-shadow: 0 14px 34px oklch(0.12 0.035 247 / 18%);
+}
+
+.brand-login-kicker {
+  border-color: color-mix(in oklab, var(--brand-teal) 34%, transparent);
+  background: color-mix(in oklab, var(--brand-teal) 14%, transparent);
+  color: inherit;
+}
+
+.brand-login-title-accent {
+  position: relative;
+  display: inline-block;
+  isolation: isolate;
+}
+
+.brand-login-title-accent::after {
+  position: absolute;
+  z-index: -1;
+  inset-inline: 0;
+  bottom: 0.08em;
+  height: 0.18em;
+  border-radius: 999px;
+  background: color-mix(in oklab, var(--brand-gold) 78%, transparent);
+  content: "";
+}
+
+.brand-shell-label {
+  color: var(--brand-teal);
+  letter-spacing: 0.01em;
+}
