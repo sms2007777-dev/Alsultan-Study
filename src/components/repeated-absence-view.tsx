@@ -178,7 +178,7 @@ export function RepeatedAbsenceTab({
           </Button>
         ))}
       </div>
-      <div className="grid gap-3 rounded-lg border bg-card p-4 md:grid-cols-4">
+      <div className="student-repeated-absence-filters grid gap-3 rounded-lg border bg-card p-4 md:grid-cols-4">
         <div>
           <Label>الصف</Label>
           <Select
