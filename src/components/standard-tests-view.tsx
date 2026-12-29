@@ -124,7 +124,7 @@ export function StandardTestsView({ userId, schoolId }: { userId: string; school
     .sort((a, b) => a.sequence - b.sequence);
   return (
     <div className="mt-4 space-y-4">
-      <div className="grid gap-3 lg:grid-cols-[minmax(0,1fr)_minmax(0,2fr)]">
+      <div className="student-standard-test-selectors grid gap-3 lg:grid-cols-[minmax(0,1fr)_minmax(0,2fr)]">
         {data.cycles.length > 1 ? (
           <Pick
             label="برنامج المتابعة"
@@ -159,7 +159,7 @@ export function StandardTestsView({ userId, schoolId }: { userId: string; school
         </p>
       )}
       <Tabs value={tab} onValueChange={setTab} dir="rtl">
-        <TabsList className="mb-4 flex h-auto w-full justify-start gap-1 overflow-x-auto whitespace-nowrap p-1 xl:flex-wrap [&>*]:shrink-0 [&>*]:text-xs">
+        <TabsList className="student-standard-test-tabs mb-4 flex h-auto w-full justify-start gap-1 overflow-x-auto whitespace-nowrap p-1 xl:flex-wrap [&>*]:shrink-0 [&>*]:text-xs">
           {TABS.map(([id, label]) => (
             <TabsTrigger key={id} value={id}>
               {label}
