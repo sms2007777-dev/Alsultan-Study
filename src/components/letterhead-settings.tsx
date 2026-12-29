@@ -131,7 +131,7 @@ export function LetterheadSettings() {
   }
 
   return (
-    <div className="space-y-4 rounded-lg border p-5 lg:col-span-2">
+    <div className="brand-letterhead-settings space-y-4 rounded-lg border p-5 lg:col-span-2">
       <div>
         <h3 className="font-bold">إعدادات كليشة التقارير</h3>
         <p className="text-xs text-muted-foreground">
@@ -222,7 +222,7 @@ export function LetterheadSettings() {
 
 export function LetterheadPreview({ form, logoUrl }: { form: FormState; logoUrl: string | null }) {
   return (
-    <div dir="rtl" className="space-y-4 rounded-md border bg-background p-6 print:border-0">
+    <div dir="rtl" className="brand-letterhead-preview space-y-4 rounded-md border bg-background p-6 print:border-0">
       <div className="flex min-h-24 items-center justify-center gap-5 border-b border-border pb-4">
         {logoUrl && (
           <img
