@@ -1,4 +1,5 @@
 name: Format protected backup branch
+# Trigger formatting on the isolated snapshot only.
 
 on:
   push:
