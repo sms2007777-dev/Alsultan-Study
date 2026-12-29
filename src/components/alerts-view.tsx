@@ -285,7 +285,7 @@ export function AlertsView({ userId }: { userId: string | undefined }) {
         </div>
       </div>
 
-      <div className="grid grid-cols-2 gap-3 md:grid-cols-6">
+      <div className="student-alert-stats grid grid-cols-2 gap-3 md:grid-cols-6">
         {[
           ["الإجمالي", counts.total],
           ["غير مقروء", counts.unread],
@@ -294,14 +294,14 @@ export function AlertsView({ userId }: { userId: string | undefined }) {
           ["مشاركة صفية", counts.participation],
           ["إنجاز تنافس", counts.tanafas],
         ].map(([label, value]) => (
-          <div key={String(label)} className="rounded-lg border p-4">
+          <div key={String(label)} className="student-alert-stat rounded-lg border p-4">
             <p className="text-xs text-muted-foreground">{label}</p>
             <p className="text-2xl font-black">{value}</p>
           </div>
         ))}
       </div>
 
-      <div className="grid gap-3 rounded-lg border p-4 md:grid-cols-3">
+      <div className="student-alert-filters grid gap-3 rounded-lg border p-4 md:grid-cols-3">
         <div>
           <Label>نوع التنبيه</Label>
           <Select value={kind} onValueChange={(v) => setKind(v as typeof kind)}>
@@ -412,7 +412,7 @@ export function AlertsView({ userId }: { userId: string | undefined }) {
         {rows.map((a) => (
           <div
             key={a.id}
-            className={`flex flex-wrap items-start gap-3 rounded-lg border p-4 ${a.read_at ? "opacity-70" : "border-primary"}`}
+            className={`student-alert-item flex flex-wrap items-start gap-3 rounded-lg border p-4 ${a.read_at ? "opacity-70" : "border-primary"}`}
           >
             <Badge className={kindColors[a.kind]}>{kindLabels[a.kind]}</Badge>
             <div className="min-w-0 flex-1">
