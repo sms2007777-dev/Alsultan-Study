@@ -447,7 +447,7 @@ export function PositiveModule({
       }
     >
       <Tabs defaultValue="records" dir="rtl" className="max-w-full">
-        <TabsList className="flex-nowrap overflow-x-auto pb-1 max-w-full">
+        <TabsList className="student-positive-tabs flex-nowrap overflow-x-auto pb-1 max-w-full">
           <TabsTrigger value="records" className="whitespace-nowrap">
             السجلات
           </TabsTrigger>
@@ -465,7 +465,7 @@ export function PositiveModule({
           </TabsTrigger>
         </TabsList>
 
-        <TabsContent value="records" className="space-y-4 max-w-full overflow-hidden">
+        <TabsContent value="records" className="student-positive-records space-y-4 max-w-full overflow-hidden">
           <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
             <SearchField
               placeholder="بحث باسم الطالب أو رقمه"
