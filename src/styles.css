@@ -2472,3 +2472,43 @@ main .student-archive-filters {
   main .student-leaderboard-tabs { gap: .3rem; }
   main .student-archive-filters { padding: .7rem; }
 }
+
+
+/* Student Nafes, behavior forms and directorate polish. */
+main .student-nafes-tabs {
+  max-width: 100%;
+  border: 1px solid color-mix(in oklab, var(--border) 70%, var(--brand-teal) 30%);
+  border-radius: calc(var(--radius) + .25rem);
+  background: color-mix(in oklab, var(--card) 95%, var(--brand-teal) 5%);
+  padding: .35rem;
+}
+main .student-nafes-tabs [data-state="active"] {
+  border: 1px solid color-mix(in oklab, var(--brand-teal) 42%, var(--border));
+  background: var(--card);
+  color: var(--primary);
+  box-shadow: 0 2px 8px color-mix(in oklab, var(--brand-navy) 9%, transparent);
+}
+main .student-behavior-settings,
+main .student-behavior-filters,
+main .student-behavior-watch-panel {
+  min-width: 0;
+  border-color: color-mix(in oklab, var(--border) 70%, var(--brand-teal) 30%);
+  border-radius: calc(var(--radius) + .25rem);
+  box-shadow: var(--shadow-card);
+}
+main .student-behavior-filters { background: color-mix(in oklab, var(--card) 97%, var(--brand-teal) 3%); }
+main .student-directorate-toolbar {
+  padding: .75rem;
+  border: 1px solid color-mix(in oklab, var(--border) 72%, var(--brand-teal) 28%);
+  border-radius: calc(var(--radius) + .25rem);
+  background: color-mix(in oklab, var(--card) 97%, var(--brand-teal) 3%);
+}
+main .student-directorate-toolbar input[type="month"] { min-width: 0; max-width: 100%; }
+@media (max-width: 639px) {
+  main .student-nafes-tabs { gap: .3rem; }
+  main .student-behavior-settings,
+  main .student-behavior-filters,
+  main .student-behavior-watch-panel { padding: .7rem; }
+  main .student-directorate-toolbar { padding: .6rem; }
+  main .student-directorate-toolbar > span { margin-inline-start: 0; }
+}
