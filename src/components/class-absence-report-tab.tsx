@@ -148,7 +148,7 @@ export function ClassAbsenceReportTab({
   const status = classAbsenceRecordingStatus;
   if (loading) return <Loading />;
   return (
-    <section aria-label="تقرير غياب الفصل" className="space-y-4">
+    <section aria-label="تقرير غياب الفصل" className="student-class-absence-report space-y-4">
       <Tabs
         value={mode}
         onValueChange={(v) => {
@@ -161,7 +161,7 @@ export function ClassAbsenceReportTab({
           <TabsTrigger value="monthly">شهري</TabsTrigger>
         </TabsList>
       </Tabs>
-      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+      <div className="student-class-absence-filters grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
         <div className="min-w-0">
           <Label htmlFor="absence-report-period">{mode === "daily" ? "التاريخ" : "الشهر"}</Label>
           <Input
@@ -236,7 +236,7 @@ export function ClassAbsenceReportTab({
           />
         </div>
       </div>
-      <dl className="grid grid-cols-2 gap-3 border-y py-4 lg:grid-cols-5">
+      <dl className="student-class-absence-stats grid grid-cols-2 gap-3 border-y py-4 lg:grid-cols-5">
         {[
           ["طلاب الفصل", report.rows.length],
           ["الطلاب الغائبون", report.absentStudents],
@@ -256,7 +256,7 @@ export function ClassAbsenceReportTab({
           <strong>{report.unobservedClassDays}</strong>
         </p>
       )}
-      <div className="flex flex-wrap gap-2">
+      <div className="student-class-absence-actions flex flex-wrap gap-2">
         <Button
           disabled={busy || !from || !to}
           onClick={() => exportReport("print")}
