@@ -2810,3 +2810,44 @@ main .student-absence-count-actions {
   main .student-absence-count-actions { align-items: stretch; }
   main .student-absence-count-actions > span { width: 100%; margin-inline-start: 0; }
 }
+
+
+/* NAFES reporting and follow-up workspaces */
+main .student-nafes-analysis,
+main .student-nafes-reports,
+main .student-behavior-followup,
+main .student-standard-tests-view {
+  min-width: 0;
+}
+main .student-nafes-analysis > *,
+main .student-nafes-reports > *,
+main .student-behavior-followup > *,
+main .student-standard-tests-view > * {
+  min-width: 0;
+}
+main .student-nafes-analysis [role="tabpanel"],
+main .student-nafes-reports [role="tabpanel"] {
+  min-width: 0;
+}
+main .student-nafes-reports button[aria-pressed="true"] {
+  border-color: var(--brand-teal);
+  box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--brand-teal) 55%, transparent);
+}
+main .student-behavior-followup textarea {
+  min-height: 6rem;
+}
+@media (max-width: 640px) {
+  main .student-nafes-analysis,
+  main .student-nafes-reports,
+  main .student-behavior-followup,
+  main .student-standard-tests-view {
+    gap: 1rem;
+  }
+  main .student-behavior-followup input,
+  main .student-behavior-followup select,
+  main .student-standard-tests-view input,
+  main .student-standard-tests-view select {
+    max-width: 100%;
+    min-width: 0;
+  }
+}
