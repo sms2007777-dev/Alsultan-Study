@@ -227,8 +227,8 @@ export function MonthlyAbsenceRegisterTab({
           )}${report.mostAbsent.length > 2 ? ` (+${report.mostAbsent.length - 2})` : ""} (${report.mostAbsent[0]?.total ?? 0})`;
 
   return (
-    <section aria-label="سجل الغياب الشهري للطلاب" className="space-y-4">
-      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
+    <section aria-label="سجل الغياب الشهري للطلاب" className="student-monthly-absence space-y-4">
+      <div className="student-monthly-absence-filters grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
         <div className="min-w-0">
           <Label>الصف الدراسي</Label>
           <Select
@@ -313,7 +313,7 @@ export function MonthlyAbsenceRegisterTab({
         </div>
       </div>
 
-      <div className="flex flex-wrap items-center justify-between gap-3">
+      <div className="student-monthly-absence-actions flex flex-wrap items-center justify-between gap-3">
         <div className="flex flex-wrap items-center gap-4">
           <label className="flex items-center gap-2 text-sm">
             <Checkbox checked={calendarOnly} onCheckedChange={(v) => setCalendarOnly(Boolean(v))} />
