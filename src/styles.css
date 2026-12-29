@@ -2657,3 +2657,48 @@ main .student-achievement-badge {
   .student-stars-header *,
   .student-stars-main * { scroll-behavior: auto; }
 }
+
+
+/* Student admin records and guardian communication layout polish */
+.student-file-dialog,
+.student-deleted-dialog {
+  border-color: color-mix(in oklab, var(--border) 76%, var(--brand-teal) 24%);
+  border-radius: calc(var(--radius) + .35rem);
+  box-shadow: var(--shadow-overlay);
+}
+.student-file-metrics > div {
+  min-width: 0;
+  border-color: color-mix(in oklab, var(--border) 76%, var(--brand-teal) 24%);
+  background: color-mix(in oklab, var(--card) 90%, var(--brand-teal) 10%);
+}
+.student-file-section {
+  min-width: 0;
+  padding: 1rem;
+  border: 1px solid var(--border);
+  border-radius: .75rem;
+  background: color-mix(in oklab, var(--card) 96%, var(--brand-teal) 4%);
+}
+.student-file-section h4 { line-height: 1.7; }
+.student-admin-live-table > div:first-child { border-color: var(--border); }
+.student-daily-absence-filters,
+.student-guardian-date-filters,
+.student-guardian-date-workspace > div {
+  min-width: 0;
+  border-color: color-mix(in oklab, var(--border) 78%, var(--brand-teal) 22%);
+  border-radius: calc(var(--radius) + .2rem);
+  box-shadow: var(--shadow-card);
+}
+.student-guardian-date-workspace > div { align-self: start; }
+.student-guardian-date-messages textarea { min-height: 12rem; }
+@media (max-width: 640px) {
+  .student-file-dialog,
+  .student-deleted-dialog {
+    width: calc(100vw - 1rem);
+    max-width: calc(100vw - 1rem);
+    padding: 1rem;
+  }
+  .student-file-section { padding: .75rem; }
+  .student-daily-absence-filters,
+  .student-guardian-date-filters,
+  .student-guardian-date-workspace > div { padding: .875rem; }
+}
