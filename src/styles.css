@@ -2786,3 +2786,27 @@ main .student-repeated-absence-buckets {
   }
   main .student-class-absence-stats > div { padding: .6rem; }
 }
+
+
+/* Student detailed absence views */
+main .student-full-day-filters,
+main .student-absence-count-filters {
+  min-width: 0;
+  border-color: color-mix(in oklab, var(--border) 74%, var(--brand-teal) 26%);
+  border-radius: calc(var(--radius) + .25rem);
+  background: color-mix(in oklab, var(--card) 96%, var(--brand-teal) 4%);
+  box-shadow: var(--shadow-card);
+}
+main .student-full-day-absence > div:nth-child(2) > p,
+main .student-absence-count-actions {
+  border-color: color-mix(in oklab, var(--border) 76%, var(--brand-teal) 24%);
+  border-radius: var(--radius-lg, .75rem);
+}
+main .student-absence-count-actions {
+  padding: .7rem .85rem;
+  background: color-mix(in oklab, var(--muted) 28%, var(--card));
+}
+@media (max-width: 640px) {
+  main .student-absence-count-actions { align-items: stretch; }
+  main .student-absence-count-actions > span { width: 100%; margin-inline-start: 0; }
+}
