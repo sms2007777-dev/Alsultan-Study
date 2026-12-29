@@ -22,7 +22,23 @@
   font-family: "Thmanyah Sans";
   src: url("/__l5e/assets-v1/d758774a-90f7-43bc-8195-975da34afefb/thmanyahsans-Regular.woff2") format("woff2");
   font-style: normal;
-  font-weight: 400 900;
+  font-weight: 400;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "Thmanyah Sans";
+  src: url("/__l5e/assets-v1/cd4ead33-5984-4ac8-8b21-2f96221e7517/thmanyahsans-Medium.woff2") format("woff2");
+  font-style: normal;
+  font-weight: 500 600;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "Thmanyah Sans";
+  src: url("/__l5e/assets-v1/170b64e0-000e-4fc5-b4d1-b0d020a3cffa/thmanyahsans-Bold.woff2") format("woff2");
+  font-style: normal;
+  font-weight: 700 900;
   font-display: swap;
 }
 
