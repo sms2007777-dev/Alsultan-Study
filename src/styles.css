@@ -2382,3 +2382,26 @@ main .student-referral-item {
   main .student-referral-tabs,
   main .student-behavior-tabs { gap: .3rem; }
 }
+
+
+/* Student reporting and attendance-detail filter panels. */
+main .student-detailed-report-filters,
+main .student-absence-filters,
+main .student-repeated-absence-filters,
+main .student-my-reports-filters {
+  min-width: 0;
+  border: 1px solid color-mix(in oklab, var(--border) 70%, var(--brand-teal) 30%);
+  border-radius: calc(var(--radius) + .25rem);
+  background: color-mix(in oklab, var(--card) 97%, var(--brand-teal) 3%);
+  box-shadow: var(--shadow-card);
+}
+main .student-detailed-report-filters > div,
+main .student-absence-filters > div,
+main .student-repeated-absence-filters > div,
+main .student-my-reports-filters > div { min-width: 0; }
+@media (max-width: 639px) {
+  main .student-detailed-report-filters,
+  main .student-absence-filters,
+  main .student-repeated-absence-filters,
+  main .student-my-reports-filters { padding: .85rem; }
+}
