@@ -104,7 +104,7 @@ export function TeacherWorkspace({ userId }: { userId: string | undefined }) {
         <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
           {classStudents.map((s) => (
             <div key={s.id} className="overflow-hidden rounded-lg border bg-card shadow-sm">
-              <div className="brand-teacher-workspace-card-header border-b bg-muted/40 px-4 py-3">
+              <div className="border-b bg-muted/40 px-4 py-3">
                 <p className="break-words text-base font-bold text-card-foreground">
                   {s.full_name}
                 </p>
