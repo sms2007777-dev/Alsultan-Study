@@ -365,7 +365,7 @@ export function AttendanceModule({
       <div className="h-4" />
       <Tabs value={tab} onValueChange={setTab}>
         <div className="-mx-1 mb-5 overflow-x-auto px-1 pb-1">
-          <TabsList className="w-max min-w-full justify-start gap-1">
+          <TabsList className="student-attendance-tabs w-max min-w-full justify-start gap-1">
             <TabsTrigger className="shrink-0 whitespace-nowrap text-xs sm:text-sm" value="quick">
               <Users className="me-1 size-4" /> رصد سريع
             </TabsTrigger>
@@ -607,7 +607,7 @@ function Toolbar({
   createLabel: string;
 }) {
   return (
-    <div className="mb-4 grid gap-3 rounded-lg border bg-card p-4 md:grid-cols-[1fr_auto]">
+    <div className="student-attendance-filters mb-4 grid gap-3 rounded-lg border bg-card p-4 md:grid-cols-[1fr_auto]">
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
         <SearchField
           placeholder="بحث بالاسم أو الفصل أو التاريخ"
@@ -905,7 +905,7 @@ function AbsenceTab({
           </>
         }
       />
-      <div className="mb-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
+      <div className="student-attendance-stats mb-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
         <Stat label="أيام الغياب الفعلية" value={logicalDays.length} />
         <Stat label="حصص الغياب الفعلية" value={logicalPeriods.length} />
         <Stat label="عمليات التسجيل" value={active.length} />
@@ -1177,7 +1177,7 @@ function LatenessTab({
           </>
         }
       />
-      <div className="mb-4 grid gap-3 sm:grid-cols-3">
+      <div className="student-attendance-stats mb-4 grid gap-3 sm:grid-cols-3">
         <Stat label="عدد السجلات المعتمدة" value={active.length} />
         <Stat
           label="إجمالي مدة التأخر"
@@ -2219,7 +2219,7 @@ function StatsTab({
         <Stat label="إجمالي درجات الحسم" value={deductions} />
       </div>
       <div className="grid gap-5 lg:grid-cols-2">
-        <section className="rounded-lg border bg-card p-5">
+        <section className="student-attendance-insight rounded-lg border bg-card p-5">
           <h3 className="mb-3 font-bold">أكثر الطلاب غيابًا</h3>
           <DataTable
             headers={["الطالب", "عدد مرات الغياب"]}
