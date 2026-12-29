@@ -310,7 +310,12 @@ export async function verifiedArchiveFile(file: ArchiveFile) {
 export async function exportArchiveYear(year: ArchiveYear, progress?: (message: string) => void) {
   const entries = await getArchiveEntries(year.id),
     contents: Record<string, Uint8Array> = {};
-  const manifest: { version: number; year: ArchiveYear; exported_at: string; entries: { id: string; title: string; ready_at: string | null; files: ArchiveFile[] }[] } = { version: 1, year, exported_at: new Date().toISOString(), entries: [] };
+  const manifest: {
+    version: number;
+    year: ArchiveYear;
+    exported_at: string;
+    entries: { id: string; title: string; ready_at: string | null; files: ArchiveFile[] }[];
+  } = { version: 1, year, exported_at: new Date().toISOString(), entries: [] };
   for (const e of entries) {
     progress?.(`استرجاع ${e.title}`);
     const full = await getArchiveEntry(e.id),
