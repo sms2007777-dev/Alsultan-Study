@@ -1717,3 +1717,74 @@ main :where(.data-table tbody tr:last-child td:last-child) {
     outline: 2px solid Highlight;
   }
 }
+
+/* Branded recovery states for missing routes and application errors. */
+.brand-error-state {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  background:
+    radial-gradient(ellipse at 12% 8%, color-mix(in oklab, var(--brand-teal) 13%, transparent), transparent 34rem),
+    radial-gradient(ellipse at 88% 92%, color-mix(in oklab, var(--brand-gold) 9%, transparent), transparent 30rem),
+    var(--background);
+}
+
+.brand-error-state::before,
+.brand-error-state::after {
+  position: absolute;
+  z-index: -1;
+  width: 19rem;
+  height: 19rem;
+  border: 1px solid color-mix(in oklab, var(--brand-teal) 17%, transparent);
+  border-radius: 3rem;
+  content: "";
+  pointer-events: none;
+  transform: rotate(32deg);
+}
+
+.brand-error-state::before {
+  inset-block-start: -13rem;
+  inset-inline-start: -8rem;
+}
+
+.brand-error-state::after {
+  inset-block-end: -14rem;
+  inset-inline-end: -8rem;
+  border-color: color-mix(in oklab, var(--brand-gold) 20%, transparent);
+}
+
+.brand-error-card {
+  width: min(100%, 30rem);
+  padding: clamp(1.5rem, 5vw, 2.5rem);
+  border: 1px solid color-mix(in oklab, var(--border) 70%, var(--brand-teal) 30%);
+  border-radius: calc(var(--radius) + 0.5rem);
+  background: color-mix(in oklab, var(--card) 94%, var(--brand-teal) 6%);
+  box-shadow: 0 22px 70px oklch(0.16 0.035 247 / 10%);
+  backdrop-filter: blur(16px);
+}
+
+.brand-error-card h1 {
+  color: var(--brand-navy);
+  letter-spacing: -0.06em;
+}
+
+.dark .brand-error-card h1 {
+  color: var(--brand-teal);
+}
+
+.brand-error-card :where(a, button) {
+  min-height: 2.75rem;
+  border-radius: var(--radius-md);
+}
+
+.brand-error-card :where(a, button):focus-visible {
+  outline: 2px solid var(--brand-teal);
+  outline-offset: 3px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .brand-error-state::before,
+  .brand-error-state::after {
+    transform: none;
+  }
+}
