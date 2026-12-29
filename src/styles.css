@@ -1256,3 +1256,87 @@ main :where(button[data-slot="button"], [role="dialog"] button[data-slot="button
     padding-block-end: 1rem;
   }
 }
+
+
+/* Dashboard visual system: balanced metrics, panels and ranked lists. */
+main .dashboard-brand-hero {
+  border: 1px solid color-mix(in oklab, var(--brand-teal) 24%, transparent);
+  border-radius: calc(var(--radius) + 0.45rem);
+  box-shadow: 0 18px 42px oklch(0.12 0.035 247 / 18%);
+}
+
+main .dashboard-brand-hero .school-pattern {
+  background-size: 44px 44px;
+  mask-image: linear-gradient(115deg, transparent 4%, #000 52%, transparent 100%);
+}
+
+main .dashboard-metric-card {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  border-radius: calc(var(--radius) + 0.25rem);
+  border-color: color-mix(in oklab, var(--border) 76%, var(--primary) 24%);
+  box-shadow: 0 3px 12px oklch(0.16 0.035 247 / 5%);
+}
+
+main .dashboard-metric-card::before {
+  position: absolute;
+  inset-block: 0.85rem;
+  inset-inline-start: 0;
+  width: 3px;
+  border-radius: 999px;
+  background: color-mix(in oklab, var(--brand-teal) 72%, transparent);
+  content: "";
+  opacity: 0.75;
+  transition: opacity 160ms ease, transform 160ms ease;
+}
+
+main .dashboard-metric-card:hover::before {
+  transform: scaleY(1.12);
+  opacity: 1;
+}
+
+main .dashboard-metric-card .app-icon-tile {
+  border-color: color-mix(in oklab, var(--brand-teal) 22%, var(--border));
+  background: color-mix(in oklab, var(--brand-teal) 12%, var(--card));
+  color: color-mix(in oklab, var(--brand-teal) 82%, var(--foreground));
+}
+
+main .dashboard-content-panel,
+main .dashboard-ranking-card {
+  border-radius: calc(var(--radius) + 0.3rem);
+  border-color: color-mix(in oklab, var(--border) 78%, var(--primary) 22%);
+  box-shadow: 0 4px 16px oklch(0.16 0.035 247 / 5%);
+}
+
+main .dashboard-content-panel > div:first-child h3,
+main .dashboard-ranking-card > h3 {
+  letter-spacing: -0.015em;
+}
+
+main .dashboard-ranking-card button {
+  border: 1px solid transparent;
+  transition: border-color 150ms ease, background-color 150ms ease, transform 150ms ease;
+}
+
+main .dashboard-ranking-card button:hover {
+  border-color: color-mix(in oklab, var(--brand-teal) 30%, var(--border));
+  transform: translateY(-1px);
+}
+
+@media (max-width: 639px) {
+  main .dashboard-metric-card {
+    min-height: 8.25rem;
+    padding: 1rem;
+  }
+  main .dashboard-brand-hero {
+    border-radius: var(--radius-lg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  main .dashboard-metric-card::before,
+  main .dashboard-ranking-card button {
+    transition: none;
+  }
+}
