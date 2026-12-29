@@ -2110,3 +2110,42 @@ main .student-alert-item.opacity-70 {
 @media (prefers-reduced-motion: reduce) {
   main .student-alert-item { transition: none; }
 }
+
+
+/* Student school calendar: organized periods, weeks and holiday settings. */
+main .student-calendar-current {
+  border-color: color-mix(in oklab, var(--border) 70%, var(--brand-teal) 30%);
+  background: color-mix(in oklab, var(--card) 94%, var(--brand-teal) 6%);
+  box-shadow: var(--shadow-card);
+}
+main .student-calendar-manager {
+  min-width: 0;
+  border-color: color-mix(in oklab, var(--border) 72%, var(--brand-teal) 28%);
+  border-radius: calc(var(--radius) + .3rem);
+  box-shadow: var(--shadow-card);
+}
+main .student-calendar-manager > div:first-child {
+  padding-bottom: .8rem;
+  border-bottom: 1px solid color-mix(in oklab, var(--border) 78%, var(--brand-teal) 22%);
+}
+main .student-calendar-settings,
+main .student-calendar-holidays {
+  min-width: 0;
+  border-color: color-mix(in oklab, var(--border) 76%, var(--brand-teal) 24%);
+  border-radius: calc(var(--radius) + .2rem);
+}
+main .student-calendar-settings {
+  background: color-mix(in oklab, var(--brand-teal) 5%, var(--card));
+}
+main .student-calendar-holidays {
+  background: color-mix(in oklab, var(--muted) 45%, var(--card));
+}
+main .student-calendar-holidays h4 {
+  padding-inline-start: .65rem;
+  border-inline-start: 3px solid var(--brand-teal);
+}
+@media (max-width: 639px) {
+  main .student-calendar-manager { padding: 1rem; }
+  main .student-calendar-settings,
+  main .student-calendar-holidays { padding: .85rem; }
+}
