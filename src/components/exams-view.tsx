@@ -269,7 +269,7 @@ function RecordExam({
       />
     );
   return (
-    <div className="mt-4 space-y-5">
+    <div className="mt-4 space-y-5 student-exams-workspace">
       <div className="grid gap-3 md:grid-cols-3 xl:grid-cols-6">
         <div>
           <Label>الصف</Label>
