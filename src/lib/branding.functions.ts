@@ -8,7 +8,7 @@ export const getPublicSchoolBranding = createServerFn({ method: "GET" }).handler
     .limit(1)
     .maybeSingle();
 
-  if (!school?.logo_path) return { name: school?.name ?? "منصة السلطان الذكية", logoUrl: null };
+  if (!school?.logo_path) return { name: school?.name ?? "منصة السلطان المدرسية", logoUrl: null };
 
   const { data } = await supabaseAdmin.storage
     .from("school-branding")
