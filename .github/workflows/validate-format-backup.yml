@@ -1,0 +1,35 @@
+name: Validate formatted backup
+
+on:
+  push:
+    branches:
+      - backup/pre-format-2026-12-29
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout formatted backup
+        uses: actions/checkout@v4
+        with:
+          ref: backup/pre-format-2026-12-29
+
+      - name: Setup Bun
+        uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: latest
+
+      - name: Install dependencies
+        run: bun install --frozen-lockfile
+
+      - name: ESLint
+        run: bun run lint
+
+      - name: Unit tests
+        run: bunx vitest run
+
+      - name: Production build
+        run: bun run build
