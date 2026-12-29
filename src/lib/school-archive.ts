@@ -7,10 +7,28 @@ import type { Database, Json } from "@/integrations/supabase/types";
 export type ArchiveYear = Database["public"]["Tables"]["school_archive_years"]["Row"];
 export type ArchiveEntry = Database["public"]["Tables"]["school_archive_entries"]["Row"];
 export type ArchiveFile = Database["public"]["Tables"]["school_archive_files"]["Row"];
+export type ArchiveRow = {
+  id: string;
+  student_id: string;
+  class_id: string | null;
+  grade_id: string | null;
+  stage_id: string | null;
+  status: string;
+  is_active: boolean;
+  is_cancelled: boolean;
+  action_type: string;
+  case_id: string | null;
+  role: string;
+  user_id: string;
+  full_name: string;
+  holiday_date: string;
+  occurred_at: string;
+  [key: string]: string | boolean | null;
+};
 export type ArchivePayload = {
   version: number;
   captured_at: string;
-  tables: Record<string, any[]>;
+  tables: Record<string, ArchiveRow[]>;
   source_files: { bucket: string; path: string }[];
 };
 export const archiveKinds: Record<string, string> = {
@@ -90,7 +108,7 @@ export const archiveDate = (value: string) =>
       }).format(new Date(value))
     : (value ?? "").slice(0, 10);
 export function archiveStudents(
-  tables: Record<string, any[]>,
+  tables: Record<string, ArchiveRow[]>,
   classIds: string[] = [],
   stageIds: string[] = [],
 ) {
@@ -292,7 +310,7 @@ export async function verifiedArchiveFile(file: ArchiveFile) {
 export async function exportArchiveYear(year: ArchiveYear, progress?: (message: string) => void) {
   const entries = await getArchiveEntries(year.id),
     contents: Record<string, Uint8Array> = {};
-  const manifest: any = { version: 1, year, exported_at: new Date().toISOString(), entries: [] };
+  const manifest: { version: number; year: ArchiveYear; exported_at: string; entries: { id: string; title: string; ready_at: string | null; files: ArchiveFile[] }[] } = { version: 1, year, exported_at: new Date().toISOString(), entries: [] };
   for (const e of entries) {
     progress?.(`استرجاع ${e.title}`);
     const full = await getArchiveEntry(e.id),
