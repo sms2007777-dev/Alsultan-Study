@@ -3616,7 +3616,9 @@ function NotificationsBell({ userId }: { userId: string | undefined }) {
       try {
         await markAllNotificationsRead(userId);
         qc.invalidateQueries({ queryKey: ["my-notifications", userId] });
-      } catch {}
+      } catch {
+        // Keep the notification panel available if marking notifications fails.
+      }
     }
   }
   useEffect(() => {
