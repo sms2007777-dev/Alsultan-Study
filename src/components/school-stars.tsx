@@ -239,7 +239,7 @@ export function SchoolStarsBoard({
               ["الطلاب المسجلون", query.data?.students.length ?? 0, Users],
             ] as const
           ).map(([label, value, Icon]) => (
-            <div key={label} className="rounded-lg border bg-card p-5">
+            <div key={label} className="student-stars-metric rounded-lg border bg-card p-5">
               <div className="flex items-start justify-between">
                 <div>
                   <p className="text-sm text-muted-foreground">{label}</p>
@@ -266,7 +266,7 @@ export function SchoolStarsBoard({
             {group.rows.length > 0 && (
               <div className="grid gap-4 md:grid-cols-3">
                 {group.rows.slice(0, 3).map((s, i) => (
-                  <div key={s.id} className="rounded-xl border bg-card p-6 text-center">
+                  <div key={s.id} className="student-stars-leader rounded-xl border bg-card p-6 text-center">
                     <div className="mx-auto grid size-14 place-items-center rounded-full bg-primary/10 text-2xl">
                       {["🥇", "🥈", "🥉"][i]}
                     </div>
