@@ -2016,3 +2016,49 @@ main .student-motivation-class {
   main .student-motivation-metric,
   main .student-motivation-class { transition: none; }
 }
+
+
+/* Student exams and Nafes mock tests: shared compact card hierarchy. */
+main .student-exam-tabs {
+  padding: .35rem;
+  border: 1px solid color-mix(in oklab, var(--border) 72%, var(--brand-teal) 28%);
+  border-radius: calc(var(--radius) + .25rem);
+  background: color-mix(in oklab, var(--muted) 62%, var(--card));
+}
+main .student-exam-tabs [data-state="active"] {
+  border: 1px solid color-mix(in oklab, var(--brand-teal) 30%, var(--border));
+  background: var(--card);
+  color: var(--primary);
+  box-shadow: 0 2px 8px color-mix(in oklab, var(--brand-navy) 8%, transparent);
+}
+main .student-exam-stats { min-width: 0; }
+main .student-exam-stat {
+  min-width: 0;
+  border-color: color-mix(in oklab, var(--border) 72%, var(--brand-teal) 28%);
+  border-radius: calc(var(--radius) + .2rem);
+  box-shadow: var(--shadow-card);
+}
+main .student-exam-stat p:last-child {
+  color: var(--primary);
+  font-variant-numeric: tabular-nums;
+}
+main .student-nafes-test-card {
+  min-width: 0;
+  border-color: color-mix(in oklab, var(--border) 72%, var(--brand-teal) 28%);
+  border-radius: calc(var(--radius) + .3rem);
+  transition: border-color 160ms ease, box-shadow 160ms ease;
+}
+@media (hover: hover) and (pointer: fine) {
+  main .student-nafes-test-card:hover {
+    border-color: color-mix(in oklab, var(--brand-teal) 44%, var(--border));
+    box-shadow: var(--shadow-card-hover);
+  }
+}
+@media (max-width: 639px) {
+  main .student-exam-tabs { max-width: calc(100vw - 2.5rem); }
+  main .student-exam-stat { padding: .7rem; }
+  main .student-nafes-test-card { padding: .85rem; }
+}
+@media (prefers-reduced-motion: reduce) {
+  main .student-nafes-test-card { transition: none; }
+}
