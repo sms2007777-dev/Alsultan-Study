@@ -115,7 +115,7 @@ export function DashboardTab({ ctx }: { ctx: NafesCtx }) {
 
   if (!data.tests.length)
     return (
-      <div className="space-y-4">
+      <div className="space-y-4 student-nafes-dashboard">
         <Empty
           title="لم تُضف اختبارات بعد"
           subtitle="ابدأ بإضافة اختبار محاكٍ لنافس، ثم اربط أسئلته بنواتج «تنافس» وارصد درجات الطلاب ليظهر التحليل هنا."
