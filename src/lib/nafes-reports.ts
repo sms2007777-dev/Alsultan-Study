@@ -211,8 +211,12 @@ export function nafesReportHtml(doc: ReportDoc, h: ReportLetterhead): string {
 @page{size:A4;margin:12mm}
 *{box-sizing:border-box}body{margin:0;background:#fff;color:#172a35;font-family:Tajawal,Tahoma,Arial,sans-serif;font-size:11.5px;line-height:1.5;padding:8mm}
 @media print{body{padding:0}}
-.letterhead{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:12px;border-bottom:3px double #0f766e;padding-bottom:8px;font-weight:700}
-.letterhead img{height:60px;max-width:150px;object-fit:contain}.letterhead .left{text-align:left;font-weight:400}
+.letterhead{display:flex;flex-direction:column;align-items:center;gap:6px;border-bottom:1px solid #c8d5d8;padding-bottom:10px;font-weight:700}
+.letterhead .official{display:flex;align-items:center;justify-content:center;gap:14px;width:100%;min-height:72px}
+.letterhead img{width:82px;height:66px;object-fit:contain;flex-shrink:0}
+.letterhead .divider{width:2px;height:56px;background:#159b97;flex-shrink:0}
+.letterhead .identity-text{text-align:right;line-height:1.8}
+.letterhead .left{text-align:center;font-weight:400;font-size:10.5px;width:100%}
 h1{font-size:21px;margin:14px 0 2px;text-align:center;color:#0f766e}.sub{text-align:center;color:#52636b;margin:0 0 10px;font-size:13px}
 .meta{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin:8px 0}.meta div{border:1px solid #c8d5d8;border-radius:6px;padding:4px 8px;background:#f6fafa}.meta span{display:block;font-size:10px;color:#52636b}
 .kpis{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:10px 0;break-inside:avoid}.kpis div{border:1px solid #c8d5d8;border-radius:8px;padding:7px 10px;text-align:center}.kpis span{display:block;font-size:10.5px;color:#52636b}.kpis b{font-size:17px}
@@ -224,7 +228,7 @@ td:nth-child(2){text-align:right}tr{break-inside:avoid}thead{display:table-heade
 .sign{display:flex;justify-content:space-between;margin-top:16px;font-weight:700;break-inside:avoid}.sign div{text-align:center;min-width:190px}.sign span{display:block;margin-top:4px;font-weight:400}
 *{print-color-adjust:exact;-webkit-print-color-adjust:exact}
 </style></head><body>
-<header class="letterhead"><div>وزارة التعليم<br>${esc(h.educationDirectorate)}<br>${esc(h.schoolName)}</div>${h.ministryLogoUrl ? `<img alt="شعار وزارة التعليم" src="${esc(h.ministryLogoUrl)}">` : "<span></span>"}<div class="left">${esc(h.academicYear)}<br>${esc(doc.unitLabel ?? "تحليل اختبارات نافس")}<br>${esc(today)}</div></header>
+<header class="letterhead"><div class="official">${h.ministryLogoUrl ? `<img alt="شعار وزارة التعليم" src="${esc(h.ministryLogoUrl)}">` : ""}<span class="divider" aria-hidden="true"></span><div class="identity-text">المملكة العربية السعودية<br>وزارة التعليم<br>${esc(h.educationDirectorate || "الإدارة العامة للتعليم بالمنطقة الشرقية")}<br><b>${esc(h.schoolName || "اسم المدرسة")}</b></div></div><div class="left">${esc(h.academicYear)} · ${esc(doc.unitLabel ?? "تحليل اختبارات نافس")} · ${esc(today)}</div></header>
 <h1>${esc(doc.title)}</h1><p class="sub">${esc(doc.subtitle)}</p>
 ${doc.meta.length ? `<div class="meta">${doc.meta.map(([k, v]) => `<div><span>${esc(k)}</span>${esc(v)}</div>`).join("")}</div>` : ""}
 ${doc.blocks.map((b) => blockHtml(b, doc.settings)).join("")}
