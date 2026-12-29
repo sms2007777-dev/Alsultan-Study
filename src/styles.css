@@ -2702,3 +2702,44 @@ main .student-achievement-badge {
   .student-guardian-date-filters,
   .student-guardian-date-workspace > div { padding: .875rem; }
 }
+
+
+/* Student directory: consistent import, filter and bulk-action surfaces */
+main .student-import-panel,
+main .student-directory-filters {
+  min-width: 0;
+  border-color: color-mix(in oklab, var(--border) 72%, var(--brand-teal) 28%);
+  border-radius: calc(var(--radius) + .25rem);
+  background: color-mix(in oklab, var(--card) 96%, var(--brand-teal) 4%);
+}
+main .student-import-panel {
+  border-style: dashed;
+  background: linear-gradient(135deg, color-mix(in oklab, var(--brand-teal) 6%, var(--card)), var(--card) 72%);
+}
+main .student-directory-class-chips {
+  padding: .75rem;
+  border: 1px solid var(--border);
+  border-radius: calc(var(--radius) + .2rem);
+  background: color-mix(in oklab, var(--muted) 38%, var(--card));
+}
+main .student-directory-class-chips button {
+  min-height: 2.25rem;
+  padding-inline: .85rem;
+  font-weight: 600;
+}
+main .student-directory-class-chips button:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 2px;
+}
+main .student-directory-bulk-actions {
+  padding: .7rem .85rem;
+  border: 1px solid color-mix(in oklab, var(--border) 76%, var(--brand-teal) 24%);
+  border-radius: var(--radius-lg, .75rem);
+  background: color-mix(in oklab, var(--brand-teal) 4%, var(--card));
+}
+main .student-directory-table { min-width: 0; }
+@media (max-width: 640px) {
+  main .student-import-panel { padding: 1.1rem; }
+  main .student-directory-class-chips { gap: .5rem; }
+  main .student-directory-bulk-actions { align-items: stretch; }
+}
