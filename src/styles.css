@@ -1340,3 +1340,73 @@ main .dashboard-ranking-card button:hover {
     transition: none;
   }
 }
+
+
+/* Final component polish: data tables, dialogs, tabs and form controls. */
+main :where(.data-table-scroll) {
+  border: 1px solid color-mix(in oklab, var(--border) 78%, var(--primary) 22%);
+  border-radius: calc(var(--radius) + 0.2rem);
+  background: var(--card);
+  box-shadow: 0 3px 14px oklch(0.16 0.035 247 / 4%);
+}
+
+main :where(.data-table thead) {
+  background: color-mix(in oklab, var(--brand-navy) 7%, var(--card));
+}
+
+main :where(.data-table th) {
+  color: color-mix(in oklab, var(--brand-navy) 78%, var(--foreground));
+  border-bottom-color: color-mix(in oklab, var(--brand-teal) 28%, var(--border));
+}
+
+.dark main :where(.data-table thead) {
+  background: color-mix(in oklab, var(--brand-teal) 9%, var(--card));
+}
+
+.dark main :where(.data-table th) {
+  color: color-mix(in oklab, var(--brand-teal) 56%, var(--foreground));
+}
+
+main :where([role="dialog"]) {
+  border-color: color-mix(in oklab, var(--border) 72%, var(--brand-teal) 28%);
+  border-radius: calc(var(--radius) + 0.45rem);
+  box-shadow: 0 26px 80px oklch(0.12 0.035 247 / 24%);
+}
+
+main :where([role="dialog"] h2, [role="dialog"] h3) {
+  font-family: var(--font-display);
+  letter-spacing: -0.018em;
+}
+
+main :where([role="dialog"] [data-slot="tabs-list"], [role="tablist"]) {
+  border: 1px solid color-mix(in oklab, var(--border) 80%, var(--primary) 20%);
+  border-radius: var(--radius-lg);
+  background: color-mix(in oklab, var(--muted) 62%, var(--card));
+  padding: 0.25rem;
+}
+
+main :where([role="tab"][data-state="active"]) {
+  border: 1px solid color-mix(in oklab, var(--brand-teal) 26%, var(--border));
+  background: var(--card);
+  color: var(--foreground);
+  box-shadow: 0 2px 7px oklch(0.12 0.035 247 / 8%);
+}
+
+main :where(form input, form textarea, form select, [role="dialog"] input, [role="dialog"] textarea, [role="dialog"] select) {
+  border-radius: calc(var(--radius) - 0.1rem);
+}
+
+main :where(form input:focus-visible, form textarea:focus-visible, form select:focus-visible, [role="dialog"] input:focus-visible, [role="dialog"] textarea:focus-visible, [role="dialog"] select:focus-visible) {
+  border-color: var(--brand-teal);
+  box-shadow: 0 0 0 3px color-mix(in oklab, var(--brand-teal) 17%, transparent);
+}
+
+@media (max-width: 639px) {
+  main :where([role="dialog"]) {
+    max-height: 94dvh;
+    border-radius: var(--radius-lg);
+  }
+  main :where(.data-table-scroll) {
+    border-radius: var(--radius-md);
+  }
+}
