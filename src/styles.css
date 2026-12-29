@@ -905,3 +905,70 @@ main :where(.data-table td) {
   }
 }
 
+/* Sultan form controls: unified field surfaces, readable focus and validation. */
+main :where(input:not([type="checkbox"]):not([type="radio"]):not([type="range"]), textarea, select, [role="combobox"], [data-slot="select-trigger"], [data-slot="input"], [data-slot="textarea"]) {
+  border-color: color-mix(in oklab, var(--border) 88%, var(--primary) 12%);
+  border-radius: .7rem;
+  background-color: color-mix(in oklab, var(--card) 96%, var(--background));
+  color: var(--foreground);
+  font-family: var(--font-sans);
+  transition: border-color 150ms ease, box-shadow 150ms ease, background-color 150ms ease;
+}
+
+main :where(input:not([type="checkbox"]):not([type="radio"]):not([type="range"]), textarea, select, [role="combobox"], [data-slot="select-trigger"], [data-slot="input"], [data-slot="textarea"]):hover:not(:disabled):not([aria-disabled="true"]) {
+  border-color: color-mix(in oklab, var(--primary) 42%, var(--border));
+}
+
+main :where(input:not([type="checkbox"]):not([type="radio"]):not([type="range"]), textarea, select, [role="combobox"], [data-slot="select-trigger"], [data-slot="input"], [data-slot="textarea"]):focus-visible {
+  border-color: var(--ring);
+  outline: 0;
+  box-shadow: 0 0 0 3px color-mix(in oklab, var(--ring) 18%, transparent);
+}
+
+main :where(input, textarea, select, [role="combobox"], [data-slot="select-trigger"]):disabled,
+main :where(input, textarea, select, [role="combobox"], [data-slot="select-trigger"])[aria-disabled="true"] {
+  cursor: not-allowed;
+  opacity: .62;
+  background-color: color-mix(in oklab, var(--muted) 72%, var(--card));
+}
+
+main :where(input, textarea, select, [role="combobox"], [data-slot="select-trigger"])[aria-invalid="true"],
+main :where(input, textarea, select, [role="combobox"], [data-slot="select-trigger"])[data-invalid="true"] {
+  border-color: var(--destructive);
+}
+
+main :where(input, textarea)::placeholder {
+  color: color-mix(in oklab, var(--muted-foreground) 82%, transparent);
+  opacity: 1;
+}
+
+main :where(form label, [role="dialog"] label) {
+  font-weight: 600;
+  color: var(--foreground);
+}
+
+main :where(form [data-slot="form-item"], [role="dialog"] [data-slot="form-item"]) {
+  min-width: 0;
+}
+
+main :where(form [data-slot="form-description"], form [data-slot="form-message"]) {
+  line-height: 1.55;
+}
+
+main :where(form [data-slot="form-message"]) {
+  color: var(--destructive);
+  font-weight: 600;
+}
+
+main :where(button[data-slot="button"], [role="dialog"] button[data-slot="button"]) {
+  font-family: var(--font-sans);
+  font-weight: 650;
+}
+
+@media (max-width: 639px) {
+  main :where(input:not([type="checkbox"]):not([type="radio"]):not([type="range"]), textarea, select, [role="combobox"], [data-slot="select-trigger"]) {
+    min-height: 2.75rem;
+    font-size: .9rem;
+  }
+}
+
