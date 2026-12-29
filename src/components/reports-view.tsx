@@ -9,7 +9,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { DataTable, Loading, Module } from "@/components/shared-ui";
 import { getReportsData, readTeacherPoints, defaultTeacherPoints } from "@/lib/people-data";
 import { supabase } from "@/integrations/supabase/client";
-import { downloadOfficialReport } from "@/lib/official-pdf";
+import { downloadOfficialReport, printOfficialReport } from "@/lib/official-pdf";
 import { logicalAbsenceDays, logicalAbsenceDeduction, logicalFullDayAbsences, logicalPeriodAbsences } from "@/lib/attendance-analytics";
 
 type ReportKind = "attendance" | "absence-detail" | "absence-by-class" | "no-absence" | "lateness" | "positive" | "violations" | "violations-by-class" | "cases" | "student" | "monthly" | "teachers" | "teacher-classes" | "teacher-custom" | "class-violations" | "permits" | "notes";
@@ -186,22 +186,22 @@ export function DetailedReportsView(){
     const selected=students.filter(s=>studentId==="all"||s.id===studentId);return{headers:["الطالب","الفصل","الغياب بعذر","الغياب بدون عذر","مرات التأخر","مدة التأخر","النقاط الإيجابية","المخالفات","إجمالي الحسم"],rows:selected.map(s=>{const rawAtt=data.attendance.filter(r=>r.student_id===s.id&&r.status!=="present"&&inRange(r.attendance_date));const att=logicalAbsenceDays(rawAtt);const late=data.lateness.filter(r=>r.student_id===s.id&&inRange(r.late_date));const viol=data.violations.filter(r=>r.student_id===s.id&&inRange(r.occurred_at));const deduction=logicalAbsenceDeduction(rawAtt)+late.reduce((sum,r)=>sum+(r.deduction_points??0),0)+viol.reduce((sum,r)=>sum+(r.deduction_points??0),0);return[s.full_name,className(s.class_id),att.filter(r=>r.status==="excused").length,att.filter(r=>r.status==="absent").length,late.length,duration(late.reduce((sum,r)=>sum+r.minutes_late,0)),data.positives.filter(r=>r.student_id===s.id&&inRange(r.awarded_at)).reduce((sum,r)=>sum+r.points,0),viol.length,deduction];}),total:`عدد الطلاب: ${selected.length}`};
   },[data,kind,studentId,classId,students,from,to,month,gradeId,teacherSearch,weights]);
   async function excel(){const XLSX=await import("xlsx");const sheet=XLSX.utils.aoa_to_sheet([report.headers,...report.rows]);const book=XLSX.utils.book_new();XLSX.utils.book_append_sheet(book,sheet,"التقرير");XLSX.writeFile(book,`${labels[kind]}.xlsx`);}
-  async function pdf(){
-    await downloadOfficialReport({
-      title:labels[kind],
-      schoolName:data?.school?.name??null,
-      academicYear:data?.school?.academic_year_label??null,
-      subtitle:monthly?`${monthLabel(month)} — ${termLabel(month)}`:`${from||"البداية"} إلى ${to||"اليوم"}`,
-      headers:report.headers,
-      rows:report.rows,
-      summary:[report.total],
-    });
-  }
+  const officialReportOptions = () => ({
+    title:labels[kind],
+    schoolName:data?.school?.name??null,
+    academicYear:data?.school?.academic_year_label??null,
+    subtitle:monthly?`${monthLabel(month)} — ${termLabel(month)}`:`${from||"البداية"} إلى ${to||"اليوم"}`,
+    headers:report.headers,
+    rows:report.rows,
+    summary:[report.total],
+  });
+  async function pdf(){ await downloadOfficialReport(officialReportOptions()); }
+  async function print(){ await printOfficialReport(officialReportOptions()); }
 
   if(query.isLoading)return <Loading/>;
   return <Module title="التقارير التفصيلية" subtitle="تقارير مستقلة للغياب والتأخر والسلوك والمخالفات، حسب الطالب أو الفصل">
     <div className="mb-5 grid gap-3 rounded-lg border bg-card p-4 md:grid-cols-3"><div><Label>نوع التقرير</Label><Select value={kind} onValueChange={v=>setKind(v as ReportKind)}><SelectTrigger className="mt-2"><SelectValue/></SelectTrigger><SelectContent>{Object.entries(labels).map(([v,l])=><SelectItem key={v} value={v}>{l}</SelectItem>)}</SelectContent></Select></div>{kind==="teacher-custom"&&<div><Label>الصف</Label><Select value={gradeId} onValueChange={v=>{setGradeId(v);setClassId("all")}}><SelectTrigger className="mt-2"><SelectValue/></SelectTrigger><SelectContent><SelectItem value="all">كل الصفوف</SelectItem>{grades.map(g=><SelectItem key={g.id} value={g.id}>{g.name}</SelectItem>)}</SelectContent></Select></div>}<div><Label>الفصل</Label><Select value={classId} onValueChange={v=>{setClassId(v);setStudentId("all")}}><SelectTrigger className="mt-2"><SelectValue/></SelectTrigger><SelectContent><SelectItem value="all">كل الفصول</SelectItem>{filteredClasses.map(c=><SelectItem key={c.id} value={c.id}>{c.name}</SelectItem>)}</SelectContent></Select></div>{kind!=="teacher-custom"&&<div><Label>الطالب</Label><Select value={studentId} onValueChange={setStudentId}><SelectTrigger className="mt-2"><SelectValue/></SelectTrigger><SelectContent><SelectItem value="all">كل الطلاب</SelectItem>{students.map(s=><SelectItem key={s.id} value={s.id}>{s.full_name}</SelectItem>)}</SelectContent></Select></div>}{kind==="teacher-custom"&&<div><Label>بحث باسم المعلم</Label><input className="mt-2 h-9 w-full rounded-md border bg-background px-2" value={teacherSearch} onChange={e=>setTeacherSearch(e.target.value)} placeholder="اسم المعلم"/></div>}</div>
-    <div className="mb-4 flex flex-wrap items-center gap-2"><Button onClick={excel}><FileSpreadsheet/> Excel</Button><Button variant="outline" onClick={pdf}><FileDown/> PDF</Button><Button variant="outline" onClick={()=>window.print()}><Printer/> طباعة</Button>{monthly?<><Label>الشهر</Label><input type="month" className="h-9 rounded-md border bg-background px-2" value={month} onChange={e=>setMonth(e.target.value)}/><span className="text-sm text-muted-foreground">{termLabel(month)}</span></>:<><Label>من تاريخ</Label><input type="date" className="h-9 rounded-md border bg-background px-2" value={from} onChange={e=>setFrom(e.target.value)}/><Label>إلى تاريخ</Label><input type="date" className="h-9 rounded-md border bg-background px-2" value={to} onChange={e=>setTo(e.target.value)}/></>}<span className="mr-auto font-bold">{report.total}</span></div>
+    <div className="mb-4 flex flex-wrap items-center gap-2"><Button onClick={excel}><FileSpreadsheet/> Excel</Button><Button variant="outline" onClick={pdf}><FileDown/> PDF</Button><Button variant="outline" onClick={print}><Printer/> طباعة</Button>{monthly?<><Label>الشهر</Label><input type="month" className="h-9 rounded-md border bg-background px-2" value={month} onChange={e=>setMonth(e.target.value)}/><span className="text-sm text-muted-foreground">{termLabel(month)}</span></>:<><Label>من تاريخ</Label><input type="date" className="h-9 rounded-md border bg-background px-2" value={from} onChange={e=>setFrom(e.target.value)}/><Label>إلى تاريخ</Label><input type="date" className="h-9 rounded-md border bg-background px-2" value={to} onChange={e=>setTo(e.target.value)}/></>}<span className="mr-auto font-bold">{report.total}</span></div>
     <DataTable headers={report.headers} rows={report.rows.map((row, index) => {
       const id = "studentIds" in report ? report.studentIds?.[index] : undefined;
       return row.map((cell, column) => column === 0 && id ? <StudentWhatsAppName key="student" studentId={id} studentName={String(cell)} details={`${labels[kind]}\n${report.headers.slice(1).map((header, i) => `${header}: ${row[i + 1] ?? "—"}`).join("\n")}`} /> : cell);
