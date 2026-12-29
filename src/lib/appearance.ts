@@ -83,7 +83,7 @@ export const fontScales = [
 ] as const;
 
 const STORAGE_KEY = "sultan-appearance";
-const DEFAULTS = { family: "Tajawal", scale: 1 };
+const DEFAULTS = { family: "Thmanyah Sans", scale: 1 };
 
 export const colorPresets = [
   { value: "#1D4ED8", label: "أزرق" },
