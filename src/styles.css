@@ -828,3 +828,80 @@ main :where(.data-table td) {
   }
 }
 
+/* Sultan navigation: clearer section rhythm and consistent interactive states. */
+[data-sidebar="sidebar"] {
+  border-color: color-mix(in oklab, var(--sidebar-foreground) 10%, transparent);
+  background-image: linear-gradient(180deg, color-mix(in oklab, var(--sidebar) 96%, var(--primary)), var(--sidebar) 42%);
+}
+
+[data-sidebar="sidebar"] [data-sidebar="group-label"] {
+  min-height: 2rem;
+  padding-inline: .7rem;
+  color: color-mix(in oklab, var(--sidebar-foreground) 58%, transparent);
+  font-family: var(--font-display);
+  font-size: .7rem;
+  font-weight: 700;
+  letter-spacing: .025em;
+}
+
+[data-sidebar="sidebar"] [data-sidebar="menu"] {
+  gap: .28rem;
+}
+
+[data-sidebar="sidebar"] [data-sidebar="menu-button"] {
+  min-height: 2.55rem;
+  gap: .7rem;
+  border: 1px solid transparent;
+  border-radius: .7rem;
+  padding-inline: .75rem;
+  color: color-mix(in oklab, var(--sidebar-foreground) 84%, transparent);
+  font-family: var(--font-sans);
+  font-size: .84rem;
+  font-weight: 550;
+  transition: background-color 160ms ease, border-color 160ms ease, color 160ms ease, transform 160ms ease;
+}
+
+[data-sidebar="sidebar"] [data-sidebar="menu-button"] > svg {
+  width: 1.05rem;
+  height: 1.05rem;
+  flex: 0 0 auto;
+  opacity: .9;
+}
+
+[data-sidebar="sidebar"] [data-sidebar="menu-button"]:hover {
+  border-color: color-mix(in oklab, var(--sidebar-primary) 20%, transparent);
+  background: color-mix(in oklab, var(--sidebar-accent) 88%, transparent);
+  color: var(--sidebar-accent-foreground);
+}
+
+[data-sidebar="sidebar"] [data-sidebar="menu-button"][data-active="true"],
+[data-sidebar="sidebar"] [data-sidebar="menu-button"][aria-current="page"] {
+  border-color: color-mix(in oklab, var(--sidebar-primary) 34%, transparent);
+  background: color-mix(in oklab, var(--sidebar-primary) 16%, var(--sidebar-accent));
+  color: var(--sidebar-foreground);
+  box-shadow: inset -3px 0 0 var(--sidebar-primary);
+  font-weight: 750;
+}
+
+[data-sidebar="sidebar"] [data-sidebar="menu-button"]:focus-visible {
+  outline: 2px solid var(--sidebar-ring);
+  outline-offset: 2px;
+}
+
+[data-sidebar="sidebar"] [data-sidebar="separator"] {
+  background: color-mix(in oklab, var(--sidebar-foreground) 12%, transparent);
+}
+
+@media (max-width: 767px) {
+  [data-sidebar="sidebar"] [data-sidebar="menu-button"] {
+    min-height: 2.85rem;
+    font-size: .88rem;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  [data-sidebar="sidebar"] [data-sidebar="menu-button"] {
+    transition: none;
+  }
+}
+
