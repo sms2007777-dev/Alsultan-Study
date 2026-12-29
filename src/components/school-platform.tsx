@@ -577,7 +577,7 @@ export function SchoolPlatform() {
   }
   return (
     <div dir="rtl" className="min-h-screen bg-background text-foreground">
-      <aside className="fixed inset-y-0 right-0 z-40 hidden w-72 border-l border-sidebar-border bg-sidebar text-sidebar-foreground shadow-[var(--shadow-overlay)] lg:block">
+      <aside className="brand-sidebar-shell fixed inset-y-0 right-0 z-40 hidden w-72 border-l border-sidebar-border bg-sidebar text-sidebar-foreground shadow-[var(--shadow-overlay)] lg:block">
         <Sidebar
           schoolName={data?.school?.name}
           profileName={profile?.full_name}
@@ -612,7 +612,7 @@ export function SchoolPlatform() {
         </SheetContent>
       </Sheet>
       <div className="lg:ms-72">
-        <header className="sticky top-0 z-30 flex h-[72px] items-center gap-3 border-b border-border/60 bg-background/80 px-4 shadow-sm backdrop-blur-xl md:px-8">
+        <header className="brand-app-header sticky top-0 z-30 flex h-[72px] items-center gap-3 border-b border-border/60 bg-background/80 px-4 shadow-sm backdrop-blur-xl md:px-8">
           <Button
             variant="ghost"
             size="icon"
@@ -713,7 +713,7 @@ export function SchoolPlatform() {
             </DialogContent>
           </Dialog>
         )}
-        <main className="mx-auto max-w-[1500px] p-4 pb-10 md:p-8">
+        <main className="brand-app-content mx-auto max-w-[1500px] p-4 pb-10 md:p-8">
           {profileQuery.isLoading || shell.isLoading ? (
             <Loading />
           ) : profileQuery.error || shell.error ? (
@@ -1129,7 +1129,7 @@ function Sidebar({
   }) => (
     <Button
       variant="ghost"
-      className={`w-full justify-start gap-3 rounded-lg border ${section === item.id ? "border-sidebar-primary/25 bg-sidebar-accent text-sidebar-accent-foreground shadow-sm" : "border-transparent text-sidebar-foreground/75 hover:bg-sidebar-accent hover:text-sidebar-accent-foreground"} ${nested ? "h-10 ps-8 text-[13px] font-medium" : "h-11 font-semibold"}`}
+      className={`brand-nav-item w-full justify-start gap-3 rounded-lg border ${section === item.id ? "border-sidebar-primary/25 bg-sidebar-accent text-sidebar-accent-foreground shadow-sm" : "border-transparent text-sidebar-foreground/75 hover:bg-sidebar-accent hover:text-sidebar-accent-foreground"} ${nested ? "h-10 ps-8 text-[13px] font-medium" : "h-11 font-semibold"}`}
       onClick={() => setSection(item.id)}
     >
       <span
@@ -1149,7 +1149,7 @@ function Sidebar({
     </Button>
   );
   return (
-    <div className="flex h-full flex-col p-4">
+    <div className="brand-sidebar-content flex h-full flex-col p-4">
       <div className="brand-sidebar-header border-b border-sidebar-border px-2 pb-5 pt-2">
         <div className="flex items-center gap-3">
           <div className="brand-sidebar-logo shrink-0 rounded-xl border border-sidebar-border bg-card p-1.5 shadow-md">
