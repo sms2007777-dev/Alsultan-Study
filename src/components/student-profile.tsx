@@ -222,7 +222,7 @@ export function StudentProfileView() {
       title="ملف الطالب"
       subtitle="ملخص شامل للغياب والتأخر والمخالفات والسلوك الإيجابي مع تقارير فصلية"
     >
-      <div className="mb-5 grid gap-3 rounded-lg border bg-card p-4 md:grid-cols-2 lg:grid-cols-3">
+      <div className="student-profile-filters mb-5 grid gap-3 rounded-lg border bg-card p-4 md:grid-cols-2 lg:grid-cols-3">
         <div>
           <Label>الصف</Label>
           <Select
@@ -325,7 +325,7 @@ export function StudentProfileView() {
       {studentId && profile.isLoading && <Loading />}
       {studentId && view && (
         <div className="space-y-6">
-          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+          <div className="student-profile-stats grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
             {(
               [
                 ["إجمالي الغياب بعذر", view.excusedAbsences],
@@ -351,7 +351,7 @@ export function StudentProfileView() {
                 ["الإحالات المغلقة", data!.cases.filter((c) => c.status === "closed").length],
               ] as [string, string | number][]
             ).map(([label, value]) => (
-              <div key={label} className="rounded-lg border bg-card p-4">
+              <div key={label} className="student-profile-stat rounded-lg border bg-card p-4">
                 <p className="text-sm text-muted-foreground">{label}</p>
                 <p className="mt-1 text-2xl font-bold">{value}</p>
               </div>
@@ -368,7 +368,7 @@ export function StudentProfileView() {
               <Printer /> طباعة
             </Button>
           </div>
-          <section>
+          <section className="student-profile-section">
             <h3 className="mb-3 font-bold">جميع عمليات تسجيل الغياب</h3>
             <DataTable
               headers={[
