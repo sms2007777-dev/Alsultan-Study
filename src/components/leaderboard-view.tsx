@@ -349,7 +349,7 @@ export function LeaderboardView({
       }
     >
       <Tabs defaultValue="students">
-        <TabsList className="mb-5 flex-wrap">
+        <TabsList className="student-leaderboard-tabs mb-5 flex-wrap">
           <TabsTrigger value="students">المتصدرون بالنقاط</TabsTrigger>
           <TabsTrigger value="badges">الأكثر شارات</TabsTrigger>
           <TabsTrigger value="classes">ترتيب الفصول</TabsTrigger>
