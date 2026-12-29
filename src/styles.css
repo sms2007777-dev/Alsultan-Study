@@ -1827,3 +1827,79 @@ main :where(.data-table tbody tr:last-child td:last-child) {
 .dark .brand-nafes-report-kpi {
   background: color-mix(in oklab, var(--card) 94%, var(--brand-teal) 6%);
 }
+
+
+/* Student stars: clear hierarchy for school-wide motivation rankings. */
+main .student-stars-metric {
+  min-width: 0;
+  border-color: color-mix(in oklab, var(--border) 72%, var(--brand-teal) 28%);
+  border-radius: calc(var(--radius) + 0.25rem);
+  box-shadow: var(--shadow-card);
+  transition: border-color 160ms ease, box-shadow 160ms ease, transform 160ms ease;
+}
+
+main .student-stars-metric > div > div:last-child {
+  display: grid;
+  width: 2.75rem;
+  height: 2.75rem;
+  flex: 0 0 auto;
+  place-items: center;
+  border: 1px solid color-mix(in oklab, var(--brand-teal) 24%, var(--border));
+  border-radius: var(--radius-md);
+  background: color-mix(in oklab, var(--brand-teal) 10%, var(--card));
+}
+
+main .student-stars-metric > div > div:first-child p:last-child {
+  color: var(--primary);
+  font-variant-numeric: tabular-nums;
+}
+
+main .student-stars-leader {
+  position: relative;
+  min-width: 0;
+  overflow: hidden;
+  border-color: color-mix(in oklab, var(--border) 70%, var(--brand-teal) 30%);
+  border-radius: calc(var(--radius) + 0.35rem);
+  box-shadow: var(--shadow-card);
+  background: linear-gradient(155deg, color-mix(in oklab, var(--brand-teal) 5%, var(--card)), var(--card) 58%);
+}
+
+main .student-stars-leader > div:first-child {
+  border: 1px solid color-mix(in oklab, var(--brand-teal) 22%, transparent);
+  box-shadow: 0 4px 14px color-mix(in oklab, var(--brand-navy) 8%, transparent);
+}
+
+main .student-stars-leader > p:nth-of-type(2) {
+  color: var(--primary);
+  font-variant-numeric: tabular-nums;
+}
+
+.dark main .student-stars-leader {
+  background: linear-gradient(155deg, color-mix(in oklab, var(--brand-teal) 9%, var(--card)), var(--card) 62%);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  main .student-stars-metric:hover,
+  main .student-stars-leader:hover {
+    border-color: color-mix(in oklab, var(--brand-teal) 48%, var(--border));
+    box-shadow: var(--shadow-card-hover);
+    transform: translateY(-2px);
+  }
+}
+
+@media (max-width: 639px) {
+  main .student-stars-metric {
+    padding: 1rem;
+  }
+
+  main .student-stars-leader {
+    padding: 1.15rem;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  main .student-stars-metric,
+  main .student-stars-leader {
+    transition: none;
+  }
+}
