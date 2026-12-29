@@ -850,7 +850,8 @@ export function InitiativesView({ userId, schoolId }: { userId?: string; schoolI
   async function toggleDay(date: string) {
     if (!current) return;
     const ex = new Set(current.excluded_dates ?? []);
-    ex.has(date) ? ex.delete(date) : ex.add(date);
+    if (ex.has(date)) ex.delete(date);
+    else ex.add(date);
     const { error } = await db
       .from("initiatives")
       .update({ excluded_dates: [...ex].sort() })
@@ -883,7 +884,8 @@ export function InitiativesView({ userId, schoolId }: { userId?: string; schoolI
   function toggleViolationDay(date: string) {
     if (!current) return;
     const dates = new Set(current.violation_excluded_dates ?? []);
-    dates.has(date) ? dates.delete(date) : dates.add(date);
+    if (dates.has(date)) dates.delete(date);
+    else dates.add(date);
     void updateViolations({ violation_excluded_dates: [...dates].sort() });
   }
   async function remove(i: Initiative): Promise<void> {
