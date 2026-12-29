@@ -165,8 +165,8 @@ export function RepeatedAbsenceTab({
   if (loading || students.isLoading) return <Loading />;
 
   return (
-    <div className="space-y-4">
-      <div className="flex flex-wrap gap-2">
+    <div className="student-repeated-absence space-y-4">
+      <div className="student-repeated-absence-buckets flex flex-wrap gap-2">
         {buckets.map((b, i) => (
           <Button
             key={b.key}
