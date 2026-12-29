@@ -22,8 +22,12 @@ export async function printExamAnalysis(exam: ExamInfo, result: ExamAnalysisResu
 <style>
 @page{size:A4;margin:14mm 12mm}
 *{box-sizing:border-box}body{font-family:Tajawal,Tahoma,sans-serif;color:#1f2937;margin:0;font-size:12.5px;line-height:1.7}
-.head{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;border-bottom:3px double #0f5132;padding-bottom:8px;margin-bottom:12px}
-.head .r{font-weight:700;font-size:12px}.head img{height:70px}.head .l{text-align:left;font-size:12px}
+.head{display:flex;flex-direction:column;align-items:center;border-bottom:1px solid #cbd5e1;padding-bottom:8px;margin-bottom:12px}
+.identity{display:flex;align-items:center;justify-content:center;gap:14px;width:100%;min-height:78px}
+.identity img{height:66px;width:82px;object-fit:contain;flex-shrink:0}
+.identity .divider{height:58px;width:2px;background:#159b97;flex-shrink:0}
+.identity .r{font-weight:700;font-size:12px;line-height:1.8;text-align:right}
+.head .l{display:flex;justify-content:space-between;gap:12px;width:100%;font-size:11px;color:#475569;padding-top:6px}
 h1{text-align:center;color:#0f5132;font-size:20px;margin:6px 0 10px}
 .meta{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-bottom:12px}
 .meta div{border:1px solid #d1d5db;border-radius:6px;padding:5px 8px;background:#f9fafb}.meta b{display:block;font-size:10.5px;color:#6b7280}
@@ -40,9 +44,11 @@ td.name{font-weight:700;white-space:nowrap}td.txt{text-align:right}tr{break-insi
 .sign div{text-align:center;min-width:180px}.sign span{display:block;margin-top:26px;border-top:1px dotted #6b7280;padding-top:3px;font-weight:400}
 .foot{margin-top:12px;font-size:10.5px;color:#6b7280;text-align:center}
 </style>${printFontHead()}</head><body>
-<div class="head"><div class="r">المملكة العربية السعودية<br>وزارة التعليم<br>${esc(head.educationDirectorate || "الإدارة العامة للتعليم بالمنطقة الشرقية")}<br>${esc(head.schoolName)}</div>
-<div>${head.ministryLogoUrl ? `<img src="${esc(head.ministryLogoUrl)}" alt="">` : ""}</div>
-<div class="l">التاريخ: ${esc(new Date().toLocaleDateString("ar-SA"))}<br>المادة: ${esc(exam.subjectName)}</div></div>
+<div class="head">
+<div class="identity">${head.ministryLogoUrl ? `<img src="${esc(head.ministryLogoUrl)}" alt="شعار وزارة التعليم">` : ""}
+<span class="divider" aria-hidden="true"></span>
+<div class="r">المملكة العربية السعودية<br>وزارة التعليم<br>${esc(head.educationDirectorate || "الإدارة العامة للتعليم بالمنطقة الشرقية")}<br>${esc(head.schoolName || "اسم المدرسة")}</div></div>
+<div class="l"><span>التاريخ: ${esc(new Date().toLocaleDateString("ar-SA"))}</span><span>المادة: ${esc(exam.subjectName)}</span></div></div>
 <h1>تقرير تحليل نتائج الاختبار</h1>
 <div class="meta"><div><b>الاختبار</b>${esc(exam.title)}</div><div><b>الصف / الفصل</b>${esc(exam.gradeName)} / ${esc(exam.className)}</div><div><b>تاريخ الاختبار</b>${esc(exam.date)}</div><div><b>الدرجة العظمى</b>${esc(exam.maxScore)}</div></div>
 <div class="stats"><div><strong>${exam.count}</strong>عدد الطلاب</div><div class="bad"><strong>${urgent.length}</strong>دعم عاجل (&lt;50%)</div><div class="warn"><strong>${support.length}</strong>يحتاج دعمًا (50%–69%)</div></div>
