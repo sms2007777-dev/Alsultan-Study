@@ -259,8 +259,8 @@ function GuardiansTab() {
   if (students.isLoading || comms.isLoading) return <Loading />;
 
   return (
-    <div className="grid gap-5 lg:grid-cols-[1fr_1.2fr]">
-      <div className="space-y-4 rounded-lg border bg-card p-5">
+    <div className="student-guardian-comms grid gap-5 lg:grid-cols-[1fr_1.2fr]">
+      <div className="student-guardian-comms-form space-y-4 rounded-lg border bg-card p-5">
         <div>
           <Label>الصف</Label>
           <Select
@@ -415,7 +415,7 @@ function GuardiansTab() {
           </p>
         )}
         {studentId && (
-          <div className="space-y-3 rounded-lg border bg-card p-5">
+          <div className="student-guardian-contact-card space-y-3 rounded-lg border bg-card p-5">
             <h3 className="font-bold">أولياء أمر: {student?.full_name}</h3>
             {!guardians.length && (
               <p className="text-sm text-muted-foreground">
@@ -427,7 +427,7 @@ function GuardiansTab() {
               return (
                 <div
                   key={g.id}
-                  className="flex flex-wrap items-center justify-between gap-3 rounded-md border p-3"
+                  className="student-guardian-contact-row flex flex-wrap items-center justify-between gap-3 rounded-md border p-3"
                 >
                   <div>
                     <p className="font-semibold">{g.full_name}</p>
