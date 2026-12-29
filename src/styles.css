@@ -658,3 +658,72 @@ main :where(button.rounded-md, button.rounded-lg):hover {
   .app-card-grid { grid-template-columns: repeat(auto-fit, minmax(min(100%, 10rem), 1fr)); }
 }
 
+
+
+/* Sultan data surfaces: consistent, readable table treatment across modules. */
+main :where(.data-surface) {
+  border-radius: calc(var(--radius) + .25rem);
+  border-color: color-mix(in oklab, var(--border) 82%, var(--primary) 18%);
+  background: var(--card);
+}
+
+main :where(.data-table) {
+  border-spacing: 0;
+  line-height: 1.55;
+}
+
+main :where(.data-table thead tr) {
+  background: color-mix(in oklab, var(--sidebar) 5%, var(--card));
+}
+
+main :where(.data-table th) {
+  position: relative;
+  padding-block: .8rem;
+  letter-spacing: .01em;
+}
+
+main :where(.data-table th:not(:last-child)::after) {
+  position: absolute;
+  inset-block: 25%;
+  inset-inline-end: 0;
+  width: 1px;
+  background: color-mix(in oklab, var(--border) 75%, transparent);
+  content: "";
+}
+
+main :where(.data-table td) {
+  padding-block: .72rem;
+  border-bottom: 1px solid color-mix(in oklab, var(--border) 72%, transparent);
+}
+
+main :where(.data-table tbody tr:last-child td) {
+  border-bottom: 0;
+}
+
+main :where(.data-table tbody tr:focus-within) {
+  outline: 2px solid color-mix(in oklab, var(--ring) 55%, transparent);
+  outline-offset: -2px;
+}
+
+main :where(.data-table td:first-child) {
+  color: var(--foreground);
+}
+
+main :where(.data-table td button, .data-table td a) {
+  touch-action: manipulation;
+}
+
+main :where([data-record-pagination]) {
+  border-color: color-mix(in oklab, var(--border) 82%, var(--primary) 18%);
+  background: color-mix(in oklab, var(--card) 94%, var(--secondary));
+}
+
+@media (max-width: 639px) {
+  main :where(.data-table th) {
+    padding-block: .7rem;
+  }
+
+  main :where(.data-table td) {
+    padding-block: .65rem;
+  }
+}
