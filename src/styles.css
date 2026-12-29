@@ -19,8 +19,8 @@
  */
 
 @font-face {
-  font-family: "Tajawal";
-  src: url("/fonts/Tajawal-Regular.woff2") format("woff2");
+  font-family: "Thmanyah Sans";
+  src: url("/__l5e/assets-v1/d758774a-90f7-43bc-8195-975da34afefb/thmanyahsans-Regular.woff2") format("woff2");
   font-style: normal;
   font-weight: 400 900;
   font-display: swap;
@@ -71,8 +71,8 @@
   --color-warning: var(--warning);
   --color-info: var(--info);
   --color-overlay: var(--overlay);
-  --font-sans: var(--app-font-family, "Tajawal", "Cairo", ui-sans-serif, system-ui, sans-serif);
-  --font-display: "Tajawal", "Noto Kufi Arabic", "Cairo", ui-sans-serif, system-ui, sans-serif;
+  --font-sans: var(--app-font-family, "Thmanyah Sans", "Cairo", ui-sans-serif, system-ui, sans-serif);
+  --font-display: "Thmanyah Sans", "Noto Kufi Arabic", "Cairo", ui-sans-serif, system-ui, sans-serif;
 }
 
 :root {
@@ -82,7 +82,7 @@
   --report-accent: oklch(0.48 0.12 190);
   --report-wash: oklch(0.95 0.025 211);
   --report-absence: oklch(0.94 0.04 77);
-  --app-font-family: "Tajawal", "Cairo", ui-sans-serif, system-ui, sans-serif;
+  --app-font-family: "Thmanyah Sans", "Cairo", ui-sans-serif, system-ui, sans-serif;
   --app-font-scale: 1;
   font-size: calc(16px * var(--app-font-scale));
   --radius: 0.5rem;
@@ -427,7 +427,7 @@ main :where(button.rounded-md, button.rounded-lg):hover {
   @page { size: A4 landscape; margin: 10mm; }
 
   body, body * {
-    font-family: var(--app-font-family, "Tajawal", sans-serif) !important;
+    font-family: var(--app-font-family, "Thmanyah Sans", sans-serif) !important;
   }
 
   html {
@@ -443,7 +443,7 @@ main :where(button.rounded-md, button.rounded-lg):hover {
     background: white !important;
     background-image: none !important;
     color: black !important;
-    font-family: var(--app-font-family, "Tajawal", sans-serif) !important;
+    font-family: var(--app-font-family, "Thmanyah Sans", sans-serif) !important;
     print-color-adjust: exact;
     -webkit-print-color-adjust: exact;
   }
@@ -579,8 +579,8 @@ main :where(button.rounded-md, button.rounded-lg):hover {
 }
 
 @layer base {
-  html { font-family: var(--app-font-family, "Tajawal", sans-serif); }
-  body { font-family: var(--app-font-family, "Tajawal", sans-serif); }
+  html { font-family: var(--app-font-family, "Thmanyah Sans", sans-serif); }
+  body { font-family: var(--app-font-family, "Thmanyah Sans", sans-serif); }
 }
 
 @layer components {
