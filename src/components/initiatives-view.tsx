@@ -72,7 +72,24 @@ import {
 } from "@/lib/school-archive";
 import { archivedPeriod, replaceArchiveBaseline } from "@/lib/archive-initiative-metrics";
 
-const db = supabase as any;
+const db = supabase;
+
+type InitiativeMetricRecord = {
+  student_id: string;
+  attendance_date?: string;
+  late_date?: string;
+  occurred_at?: string;
+  occurred_on?: string;
+  awarded_at?: string;
+  achieved_at?: string;
+  status?: string;
+};
+type InitiativeStudent = { id: string; class_id: string | null };
+type InitiativeClass = { id: string; name: string; grades: { name: string; level_number: number } | null };
+type InitiativeStage = { id: string; name: string };
+type InitiativeHoliday = { holiday_date: string };
+type InitiativeProfile = { id: string; full_name: string };
+type InitiativeRole = { role: string; user_id: string };
 const localToday = () => {
   const d = new Date();
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
@@ -250,20 +267,20 @@ async function periodData(
         .range(a, b),
     ),
   ]);
-  const inScope = (r: any, col: string) => ids.has(r.student_id) && daySet.has(localDay(r[col]));
+  const inScope = (r: InitiativeMetricRecord, col: keyof InitiativeMetricRecord) => ids.has(r.student_id) && daySet.has(localDay(r[col]));
   const absences = logicalFullDayAbsences(
-    (att.data as any[]).filter((r) => inScope(r, "attendance_date")),
+    ((att.data ?? []) as unknown as InitiativeMetricRecord[]).filter((r) => inScope(r, "attendance_date")),
   );
   // تُحتسب فقط الأيام التي سُجل فيها غياب فعلي (تُستبعد أيام الغياب الصفري وأيام عدم الرصد)
-  const absenceDays = new Set(absences.map((r: any) => r.attendance_date));
+  const absenceDays = new Set(absences.map((r) => r.attendance_date));
   const days = allDays.filter((d) => absenceDays.has(d));
   daySet = new Set(days);
   const lateKeys = new Set(
-    (late.data as any[])
+    ((late.data ?? []) as unknown as InitiativeMetricRecord[])
       .filter((r) => inScope(r, "late_date"))
       .map((r) => `${r.student_id}|${r.late_date}`),
   );
-  const studentsOf = (rows: any[], col: string) => {
+  const studentsOf = (rows: InitiativeMetricRecord[], col: keyof InitiativeMetricRecord) => {
     const f = rows.filter((r) => inScope(r, col));
     return {
       count: f.length,
@@ -275,7 +292,7 @@ async function periodData(
     };
   };
   const v = violationSummary(
-    (vio.data as any[])
+    ((vio.data ?? []) as unknown as InitiativeMetricRecord[])
       .filter((r) => ids.has(r.student_id))
       .map((r) => ({ student_id: r.student_id, date: localDay(r.occurred_at) })),
     days,
@@ -283,8 +300,8 @@ async function periodData(
     violationExcluded,
   );
   const p = positiveActivitySummary(
-    (pos.data as any[]).map((r) => ({ student_id: r.student_id, date: r.occurred_on })),
-    (bad.data as any[]).map((r) => ({
+    ((pos.data ?? []) as unknown as InitiativeMetricRecord[]).map((r) => ({ student_id: r.student_id, date: r.occurred_on })),
+    ((bad.data ?? []) as unknown as InitiativeMetricRecord[]).map((r) => ({
       student_id: r.student_id,
       date: localDay(r.awarded_at),
       status: r.status,
@@ -292,15 +309,15 @@ async function periodData(
     ids,
     days,
   );
-  const bd = studentsOf(bad.data as any[], "awarded_at"),
-    t = studentsOf(tan.data as any[], "achieved_at");
+  const bd = studentsOf((bad.data ?? []) as unknown as InitiativeMetricRecord[], "awarded_at"),
+    t = studentsOf((tan.data ?? []) as unknown as InitiativeMetricRecord[], "achieved_at");
   const possible = N * days.length;
   const absByDay: Record<string, number> = {};
   absences.forEach((r) => {
     absByDay[r.attendance_date] = (absByDay[r.attendance_date] ?? 0) + 1;
   });
   const posByDay = Object.fromEntries(p.daily.map((d) => [d.date, d.count]));
-  const dailyCount = (rows: any[], col: string, date: string) =>
+  const dailyCount = (rows: InitiativeMetricRecord[], col: keyof InitiativeMetricRecord, date: string) =>
     rows.filter((r) => inScope(r, col) && localDay(r[col]) === date).length;
   return {
     schoolDays: days.length,
@@ -319,9 +336,9 @@ async function periodData(
       absenceCount: absByDay[d] ?? 0,
       absence: ratePct(absByDay[d] ?? 0, N),
       positive: posByDay[d] ?? 0,
-      tanafas: dailyCount(tan.data as any[], "achieved_at", d),
+      tanafas: dailyCount((tan.data ?? []) as unknown as InitiativeMetricRecord[], "achieved_at", d),
       late: new Set(
-        (late.data as any[])
+        ((late.data ?? []) as unknown as InitiativeMetricRecord[])
           .filter((r) => inScope(r, "late_date") && r.late_date === d)
           .map((r) => r.student_id),
       ).size,
@@ -339,21 +356,21 @@ async function computeResults(ini: Initiative) {
       .from("classes")
       .select("id,grades!inner(stage_id)")
       .in("grades.stage_id", stageIds);
-    cids = (cls ?? []).map((c: any) => c.id);
+    cids = ((cls ?? []) as unknown as InitiativeClass[]).map((c) => c.id);
   }
   const st = await fetchAllRows((a, b) => {
     let q = db.from("students").select("id,class_id").eq("status", "active");
     if (cids) q = q.in("class_id", cids.length ? cids : ["00000000-0000-0000-0000-000000000000"]);
     return q.range(a, b);
   });
-  const ids = new Set<string>((st.data as any[]).map((s) => s.id));
+  const ids = new Set<string>(((st.data ?? []) as unknown as InitiativeStudent[]).map((s) => s.id));
   const { data: hol, error: holidayError } = await db
     .from("school_holidays")
     .select("holiday_date")
     .lte("holiday_date", evalEnd);
   if (holidayError) throw holidayError;
   const hs = new Set<string>([
-    ...(hol ?? []).map((h: any) => h.holiday_date),
+    ...((hol ?? []) as unknown as InitiativeHoliday[]).map((h) => h.holiday_date),
     ...(ini.excluded_dates ?? []),
   ]);
   const { baseStart, baseEnd } = automaticBaseline(ini.eval_start, evalEnd, hs);
@@ -365,17 +382,17 @@ async function computeResults(ini: Initiative) {
         baseStart,
         evalEnd,
         ids,
-        cids ?? [...new Set<string>((st.data as any[]).map((s) => s.class_id).filter(Boolean))],
+        cids ?? [...new Set<string>(((st.data ?? []) as unknown as InitiativeStudent[]).map((s) => s.class_id).filter(Boolean))],
       ),
     ]);
     const error = profiles.error ?? roles.error;
     if (error) throw error;
     const teacherIds = new Set(
-      (roles.data ?? []).filter((r: any) => r.role === "teacher").map((r: any) => r.user_id),
+      ((roles.data ?? []) as unknown as InitiativeRole[]).filter((r) => r.role === "teacher").map((r) => r.user_id),
     );
-    const teachers: { id: string; name: string }[] = (profiles.data ?? [])
-      .filter((p: any) => teacherIds.has(p.id))
-      .map((p: any) => ({ id: p.id, name: p.full_name }));
+    const teachers: { id: string; name: string }[] = ((profiles.data ?? []) as unknown as InitiativeProfile[])
+      .filter((p) => teacherIds.has(p.id))
+      .map((p) => ({ id: p.id, name: p.full_name }));
     const beforeDates = dayList(baseStart, baseEnd, hs),
       afterDates = dayList(ini.eval_start, evalEnd, hs);
     const before = summarizeImpact(events, beforeDates, teachers),
@@ -634,8 +651,8 @@ export function InitiativesView({ userId, schoolId }: { userId?: string; schoolI
     queryKey: ["initiative-classes"],
     queryFn: async () => {
       const { data } = await db.from("classes").select("id,name,grades(name,level_number)");
-      return (data ?? []).sort(
-        (a: any, b: any) =>
+      return ((data ?? []) as InitiativeClass[]).sort(
+        (a, b) =>
           (a.grades?.level_number ?? 0) - (b.grades?.level_number ?? 0) ||
           a.name.localeCompare(b.name, "ar"),
       );
@@ -645,7 +662,7 @@ export function InitiativesView({ userId, schoolId }: { userId?: string; schoolI
     queryKey: ["initiative-stages"],
     queryFn: async () => {
       const { data } = await db.from("school_stages").select("id,name").order("order_index");
-      return data ?? [];
+      return (data ?? []) as InitiativeStage[];
     },
   });
   const letterhead = useQuery({ queryKey: ["report-letterhead"], queryFn: getLetterhead });
@@ -738,12 +755,12 @@ export function InitiativesView({ userId, schoolId }: { userId?: string; schoolI
     if (cids.length)
       return cids
         .map((id) => {
-          const c = (classes.data ?? []).find((x: any) => x.id === id);
+          const c = (classes.data ?? []).find((x) => x.id === id);
           return c ? `${c.grades?.name ?? ""} / ${c.name}` : "—";
         })
         .join("، ");
     if (i.stage_ids?.length)
-      return `المراحل: ${i.stage_ids.map((id) => (stages.data ?? []).find((s: any) => s.id === id)?.name ?? "—").join("، ")}`;
+      return `المراحل: ${i.stage_ids.map((id) => (stages.data ?? []).find((s) => s.id === id)?.name ?? "—").join("، ")}`;
     return "جميع الفصول";
   };
 
@@ -985,7 +1002,9 @@ export function InitiativesView({ userId, schoolId }: { userId?: string; schoolI
     }
   }
 
-  const set = (k: string, v: any) => setForm((f) => (f ? { ...f, [k]: v } : f));
+  function set<K extends keyof typeof emptyForm>(k: K, v: (typeof emptyForm)[K]) {
+    setForm((f) => (f ? { ...f, [k]: v } : f));
+  }
   return (
     <Module
       title="المبادرات"
@@ -1046,7 +1065,7 @@ export function InitiativesView({ userId, schoolId }: { userId?: string; schoolI
             <div className="md:col-span-2">
               <Label>اختر الفصول</Label>
               <div className="flex flex-wrap gap-2">
-                {(classes.data ?? []).map((c: any) => {
+                {(classes.data ?? []).map((c) => {
                   const on = form.class_ids.includes(c.id);
                   return (
                     <button
@@ -1071,7 +1090,7 @@ export function InitiativesView({ userId, schoolId }: { userId?: string; schoolI
             <div className="md:col-span-2">
               <Label>اختر المراحل</Label>
               <div className="flex flex-wrap gap-2">
-                {(stages.data ?? []).map((s: any) => {
+                {(stages.data ?? []).map((s) => {
                   const on = form.stage_ids.includes(s.id);
                   return (
                     <button
