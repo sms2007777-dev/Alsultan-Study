@@ -2441,3 +2441,34 @@ main .student-standard-test-selectors {
   main .student-standard-test-tabs { gap: .3rem; }
   main .student-standard-test-selectors { padding: .75rem; }
 }
+
+
+/* Student competition, leaderboard and archive polish. */
+main .student-tanafas-tabs,
+main .student-leaderboard-tabs {
+  max-width: 100%;
+  border: 1px solid color-mix(in oklab, var(--border) 70%, var(--brand-teal) 30%);
+  border-radius: calc(var(--radius) + .25rem);
+  background: color-mix(in oklab, var(--card) 95%, var(--brand-teal) 5%);
+  padding: .35rem;
+}
+main .student-tanafas-tabs [data-state="active"],
+main .student-leaderboard-tabs [data-state="active"] {
+  border: 1px solid color-mix(in oklab, var(--brand-teal) 42%, var(--border));
+  background: var(--card);
+  color: var(--primary);
+  box-shadow: 0 2px 8px color-mix(in oklab, var(--brand-navy) 9%, transparent);
+}
+main .student-archive-filters {
+  min-width: 0;
+  padding: .85rem;
+  border: 1px solid color-mix(in oklab, var(--border) 70%, var(--brand-teal) 30%);
+  border-radius: calc(var(--radius) + .25rem);
+  background: color-mix(in oklab, var(--card) 97%, var(--brand-teal) 3%);
+  box-shadow: var(--shadow-card);
+}
+@media (max-width: 639px) {
+  main .student-tanafas-tabs,
+  main .student-leaderboard-tabs { gap: .3rem; }
+  main .student-archive-filters { padding: .7rem; }
+}
