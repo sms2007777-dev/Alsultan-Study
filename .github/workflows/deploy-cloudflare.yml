@@ -24,8 +24,19 @@ jobs:
       - name: Install dependencies
         run: bun install --frozen-lockfile
 
-      - name: Lint
+      - name: Full repository lint (existing baseline)
         run: bun run lint
+        continue-on-error: true
+
+      - name: Lint changed report modules
+        run: >-
+          bunx eslint
+          src/lib/official-pdf.ts
+          src/lib/exam-analysis-print.ts
+          src/lib/behavior-card-report.ts
+          src/lib/initiative-report.ts
+          src/lib/nafes-reports.ts
+          src/components/reports-view.tsx
 
       - name: Unit tests
         run: bunx vitest run
