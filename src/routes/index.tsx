@@ -152,8 +152,8 @@ function Index() {
   }
 
   return (
-    <main dir="rtl" className="grid min-h-screen bg-background lg:grid-cols-[1.08fr_.92fr]">
-      <section className="relative hidden overflow-hidden bg-[image:var(--gradient-hero)] p-12 text-primary-foreground lg:flex lg:flex-col lg:justify-between xl:p-16">
+    <main dir="rtl" className="brand-login-layout grid min-h-screen bg-background lg:grid-cols-[1.08fr_.92fr]">
+      <section className="brand-login-story relative hidden overflow-hidden bg-[image:var(--gradient-hero)] p-12 text-primary-foreground lg:flex lg:flex-col lg:justify-between xl:p-16">
         <div className="absolute inset-0 opacity-[.08] school-pattern" />
         <div className="absolute inset-x-0 top-0 h-52 bg-gradient-to-b from-card/10 to-transparent" />
         <div className="relative flex items-center gap-5">
@@ -188,9 +188,9 @@ function Index() {
           </span>
         </div>
       </section>
-      <section className="relative flex items-center justify-center overflow-hidden bg-background p-5 md:p-10">
+      <section className="brand-login-form relative flex items-center justify-center overflow-hidden bg-background p-5 md:p-10">
         <div className="absolute inset-x-0 top-0 h-48 bg-[image:var(--gradient-soft)] opacity-70 lg:hidden" />
-        <div className="relative w-full max-w-md rounded-2xl border border-border/70 bg-card/90 p-6 shadow-[var(--shadow-overlay)] backdrop-blur-xl sm:p-8 lg:border-0 lg:bg-transparent lg:p-0 lg:shadow-none">
+        <div className="brand-login-card relative w-full max-w-md rounded-2xl border border-border/70 bg-card/90 p-6 shadow-[var(--shadow-overlay)] backdrop-blur-xl sm:p-8 lg:border-0 lg:bg-transparent lg:p-0 lg:shadow-none">
           <div className="mb-9 flex items-center gap-3 lg:hidden">
             <BrandMark />
             <div>
