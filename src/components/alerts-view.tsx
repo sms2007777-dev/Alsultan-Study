@@ -58,14 +58,14 @@ function parseKind(body: string): AlertKind {
 
 /** استخراج اسم المعلم/الراصد من نص التنبيه (سجّله: … أو المعلم: …) */
 function teacherNameFrom(body: string): string | null {
-  const match = body.match(/(?:سجّله|سجله|المعلم):\s*([^—\[]+)/);
+  const match = body.match(/(?:سجّله|سجله|المعلم):\s*([^—[]+)/);
   const name = match?.[1]?.trim();
   return name || null;
 }
 
 /** استخراج اسم الفصل من نص التنبيه (الفصل: …) */
 function classNameFrom(body: string): string | null {
-  const match = body.match(/الفصل[:：]\s*([^—\[]+)/);
+  const match = body.match(/الفصل[:：]\s*([^—[]+)/);
   const name = match?.[1]?.trim();
   return name || null;
 }
