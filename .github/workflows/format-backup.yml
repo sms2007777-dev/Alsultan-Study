@@ -1,0 +1,46 @@
+name: Format protected backup branch
+
+on:
+  push:
+    branches:
+      - backup/pre-format-2026-12-29
+
+permissions:
+  contents: write
+
+concurrency:
+  group: format-backup
+  cancel-in-progress: false
+
+jobs:
+  format:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout protected snapshot
+        uses: actions/checkout@v4
+        with:
+          ref: backup/pre-format-2026-12-29
+          token: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Setup Bun
+        uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: latest
+
+      - name: Install dependencies
+        run: bun install --frozen-lockfile
+
+      - name: Format supported repository files
+        run: bunx prettier --write .
+
+      - name: Commit formatting-only changes
+        run: |
+          if git diff --quiet; then
+            echo "No formatting changes were needed."
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          git commit -m "Apply repository-wide Prettier formatting"
+          git push origin HEAD:backup/pre-format-2026-12-29
