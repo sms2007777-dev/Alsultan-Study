@@ -110,7 +110,7 @@ export function RemediationTab({ ctx }: { ctx: NafesCtx }) {
   }
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-4 student-nafes-remediation">
       <Panel
         title="المعالجة وقياس الأثر"
         hint="حدّد النواتج الضعيفة، كوّن مجموعة علاجية، ثم قارن النتائج قبل المعالجة وبعدها عند اختبار لاحق يقيس الناتج نفسه."
