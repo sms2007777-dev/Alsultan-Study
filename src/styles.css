@@ -1593,3 +1593,61 @@ main :where(.app-action-card) {
     scroll-behavior: auto;
   }
 }
+
+
+/* Consistent component rhythm for dense school-management workspaces. */
+main :where(section.rounded-lg.border.bg-card, section.rounded-xl.border.bg-card),
+main :where(div.rounded-lg.border.bg-card, div.rounded-xl.border.bg-card) {
+  border-color: color-mix(in oklab, var(--border) 78%, var(--brand-teal) 22%);
+  box-shadow: var(--shadow-card);
+}
+
+main :where(.grid > section.rounded-lg.border.bg-card, .grid > section.rounded-xl.border.bg-card) {
+  min-width: 0;
+}
+
+main :where(.rounded-lg.border.bg-card, .rounded-xl.border.bg-card) > :where(h2, h3, h4) {
+  font-family: var(--font-display);
+  letter-spacing: -0.018em;
+}
+
+main :where(.rounded-lg.border.bg-card, .rounded-xl.border.bg-card) :where(button[data-slot="button"]) {
+  font-weight: 650;
+}
+
+main :where(.border-dashed.rounded-lg, .border-dashed.rounded-xl) {
+  border-color: color-mix(in oklab, var(--brand-teal) 28%, var(--border));
+  background: color-mix(in oklab, var(--brand-teal) 3%, var(--card));
+}
+
+main :where(.bg-muted\/40.rounded-lg.border, .bg-muted\/30.rounded-xl.border) {
+  border-color: color-mix(in oklab, var(--border) 82%, var(--brand-teal) 18%);
+}
+
+main :where(.data-table-scroll table, table.data-table) {
+  border-collapse: separate;
+  border-spacing: 0;
+}
+
+main :where(.data-table tbody tr:last-child td:first-child) {
+  border-end-start-radius: 0.35rem;
+}
+
+main :where(.data-table tbody tr:last-child td:last-child) {
+  border-end-end-radius: 0.35rem;
+}
+
+.dark main :where(.rounded-lg.border.bg-card, .rounded-xl.border.bg-card) {
+  border-color: color-mix(in oklab, var(--border) 82%, var(--brand-teal) 18%);
+  box-shadow: 0 4px 18px oklch(0.06 0.025 248 / 18%);
+}
+
+@media (max-width: 639px) {
+  main :where(.rounded-lg.border.bg-card, .rounded-xl.border.bg-card) {
+    max-width: 100%;
+  }
+
+  main :where(.grid.grid-cols-2 > .rounded-lg.border.bg-card, .grid.grid-cols-2 > .rounded-xl.border.bg-card) {
+    min-width: 0;
+  }
+}
