@@ -1136,15 +1136,15 @@ function Sidebar({
   }) => (
     <Button
       variant="ghost"
-      className={`brand-nav-item w-full justify-start gap-3 rounded-lg border ${section === item.id ? "border-sidebar-primary/25 bg-sidebar-accent text-sidebar-accent-foreground shadow-sm" : "border-transparent text-sidebar-foreground/75 hover:bg-sidebar-accent hover:text-sidebar-accent-foreground"} ${nested ? "h-10 ps-8 text-[13px] font-medium" : "h-11 font-semibold"}`}
+      className={`brand-nav-item w-full rounded-xl border transition-all duration-200 ${nested ? "aspect-square h-auto flex-col justify-center gap-2 px-2 py-3 text-center text-xs font-bold leading-5 " + (section === item.id ? "border-sidebar-primary/45 bg-sidebar-primary/12 text-sidebar-primary shadow-md" : "border-sidebar-border/70 bg-sidebar/55 text-sidebar-foreground/80 hover:border-sidebar-primary/35 hover:bg-sidebar-accent") : "h-11 justify-start gap-3 " + (section === item.id ? "border-sidebar-primary/25 bg-sidebar-accent text-sidebar-accent-foreground shadow-sm" : "border-transparent text-sidebar-foreground/75 hover:bg-sidebar-accent hover:text-sidebar-accent-foreground") + " font-semibold"}`}
       onClick={() => setSection(item.id)}
     >
       <span
-        className={`grid size-7 shrink-0 place-items-center rounded-md border ${section === item.id ? "border-sidebar-primary/25 bg-sidebar-primary/10 text-sidebar-primary" : "border-sidebar-border bg-sidebar-accent/60 text-sidebar-foreground/60"}`}
+        className={`grid shrink-0 place-items-center border ${nested ? "size-11 rounded-xl " + (section === item.id ? "border-sidebar-primary/30 bg-sidebar-primary/15 text-sidebar-primary" : "border-sidebar-border bg-sidebar-accent/70 text-sidebar-foreground/70") : "size-7 rounded-md " + (section === item.id ? "border-sidebar-primary/25 bg-sidebar-primary/10 text-sidebar-primary" : "border-sidebar-border bg-sidebar-accent/60 text-sidebar-foreground/60")}`}
       >
         <item.icon className="size-4" />
       </span>
-      <span className="truncate">{item.label}</span>
+      <span className={nested ? "line-clamp-2 whitespace-normal break-words" : "truncate"}>{item.label}</span>
       {countFor(item.id) !== null && (
         <span
           className="ms-1.5 shrink-0 rounded-full bg-sidebar-primary/12 px-2 py-0.5 text-[11px] font-bold tabular-nums text-sidebar-primary"
@@ -1210,7 +1210,7 @@ function Sidebar({
                 />
               </button>
               {isOpen && (
-                <div className="space-y-1 px-1.5 pb-2">
+                <div className="grid grid-cols-2 gap-2 px-1.5 pb-2 pt-1">
                   {items.map((item) => (
                     <NavButton key={item.id} item={item} nested />
                   ))}
