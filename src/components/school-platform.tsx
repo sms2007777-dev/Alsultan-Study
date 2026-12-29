@@ -1465,7 +1465,7 @@ function Dashboard({
     .slice(0, 10);
   return (
     <div className="app-enter space-y-6">
-      <section className="relative overflow-hidden rounded-lg bg-[image:var(--gradient-hero)] p-5 text-primary-foreground shadow-[var(--shadow-card-hover)] md:p-7">
+      <section className="dashboard-brand-hero relative overflow-hidden rounded-lg bg-[image:var(--gradient-hero)] p-5 text-primary-foreground shadow-[var(--shadow-card-hover)] md:p-7">
         <div className="absolute inset-0 opacity-[.07] school-pattern" />
         <div className="relative grid grid-cols-[minmax(0,1fr)_auto] items-center gap-5">
           <div className="min-w-0">
@@ -1495,7 +1495,7 @@ function Dashboard({
             type="button"
             onClick={() => navigate(target)}
             key={label}
-            className="group flex min-h-36 flex-col rounded-lg border border-border/70 bg-card p-5 text-right shadow-[var(--shadow-card)] transition-all duration-200 hover:-translate-y-0.5 hover:border-primary/25 hover:shadow-[var(--shadow-card-hover)]"
+            className="dashboard-metric-card group flex min-h-36 flex-col rounded-lg border border-border/70 bg-card p-5 text-right shadow-[var(--shadow-card)] transition-all duration-200 hover:-translate-y-0.5 hover:border-primary/25 hover:shadow-[var(--shadow-card-hover)]"
           >
             <div className="flex w-full items-start justify-between gap-4">
               <div className="min-w-0">
@@ -1511,7 +1511,7 @@ function Dashboard({
         ))}
       </div>
       {role !== "teacher" && <AdminLiveTable onOpenStudent={studentFile.openStudent} />}
-      <section className="app-panel p-5">
+      <section className="dashboard-content-panel app-panel p-5">
         <div className="mb-4">
           <h3 className="font-black">إجراءات سريعة</h3>
           <p className="mt-1 text-xs text-muted-foreground">
@@ -1643,7 +1643,7 @@ function Dashboard({
             empty: "لا توجد مخالفات مسجلة.",
           },
         ].map((card) => (
-          <section key={card.title} className="rounded-lg border bg-card p-5">
+          <section key={card.title} className="dashboard-ranking-card rounded-lg border bg-card p-5">
             <h3 className="font-bold">{card.title}</h3>
             <p className="mt-1 text-xs text-muted-foreground">أعلى ١٠ طلاب</p>
             <div className="mt-4 space-y-2">
