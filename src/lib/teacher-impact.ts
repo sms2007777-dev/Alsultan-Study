@@ -1,4 +1,27 @@
 import { supabase } from "@/integrations/supabase/client";
+import type { Database } from "@/integrations/supabase/types";
+
+type ImpactSourceRow = {
+  student_id: string | null;
+  class_id: string | null;
+  recorded_by?: string | null;
+  awarded_by?: string | null;
+  teacher_id?: string | null;
+  reported_by?: string | null;
+  referred_by?: string | null;
+  created_by?: string | null;
+  actor_id?: string | null;
+  attendance_date?: string;
+  late_date?: string;
+  occurred_on?: string;
+  awarded_at?: string;
+  participation_date?: string;
+  created_at?: string;
+  achieved_at?: string;
+  occurred_at?: string;
+  entry_date?: string;
+  cases?: { student_id: string | null } | null;
+};
 import { fetchAllRows } from "@/lib/fetch-all";
 
 export const impactCategories = {
@@ -55,7 +78,7 @@ export async function loadImpactEvents(
   students: Set<string>,
   classIds: string[],
 ) {
-  const db = supabase as any;
+  const db = supabase as unknown as { from: (table: string) => ReturnType<typeof supabase.from> };
   const sources: [string, string, string, string, string][] = [
     ["attendance", "recorded_by", "attendance_date", "attendance", "is_cancelled"],
     ["lateness", "recorded_by", "late_date", "lateness", "is_cancelled"],
@@ -92,7 +115,7 @@ export async function loadImpactEvents(
         return q.range(a, b);
       });
       if (result.error) throw result.error;
-      return (result.data as any[])
+      return (result.data as unknown as ImpactSourceRow[])
         .filter((r) =>
           kind === "actions"
             ? students.has(r.cases?.student_id)
