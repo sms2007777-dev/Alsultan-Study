@@ -1828,34 +1828,7 @@ main :where(.data-table tbody tr:last-child td:last-child) {
   background: color-mix(in oklab, var(--card) 94%, var(--brand-teal) 6%);
 }
 
-/* Consistent cards for standards assessment and teacher workspace. */
-.brand-standard-stage-card {
-  position: relative;
-  overflow: hidden;
-  border-color: color-mix(in oklab, var(--border) 76%, var(--brand-teal) 24%);
-  border-radius: calc(var(--radius) + 0.25rem);
-  box-shadow: 0 4px 16px oklch(0.16 0.035 247 / 5%);
-  transition: border-color 180ms ease, box-shadow 180ms ease, transform 180ms ease;
-}
-
-.brand-standard-stage-card::before {
-  position: absolute;
-  inset: 0 0 auto;
-  height: 3px;
-  background: linear-gradient(90deg, var(--brand-teal), color-mix(in oklab, var(--brand-teal) 18%, transparent));
-  content: "";
-}
-
-.brand-standard-stage-label {
-  display: flex;
-  align-items: center;
-  gap: 0.4rem;
-}
-
-.brand-standard-stage-score {
-  letter-spacing: -0.035em;
-}
-
+/* Consistent teacher workspace cards. */
 .brand-teacher-workspace-card {
   border-color: color-mix(in oklab, var(--border) 82%, var(--brand-teal) 18%);
   border-radius: calc(var(--radius) + 0.2rem);
