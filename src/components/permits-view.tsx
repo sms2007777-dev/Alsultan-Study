@@ -356,7 +356,7 @@ export function PermitsView({ userId }: { userId?: string | undefined }) {
         </div>
       }
     >
-      <div className="mb-4 grid gap-3 rounded-lg border bg-card p-4 md:grid-cols-4">
+      <div className="student-permit-filters mb-4 grid gap-3 rounded-lg border bg-card p-4 md:grid-cols-4">
         <div>
           <Label>الصف</Label>
           <Select
