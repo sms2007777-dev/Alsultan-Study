@@ -1200,3 +1200,59 @@ main :where(button[data-slot="button"], [role="dialog"] button[data-slot="button
   color: var(--brand-teal);
   letter-spacing: 0.01em;
 }
+
+
+/* Consistent branded application shell and navigation grouping. */
+.brand-sidebar-header {
+  position: relative;
+  margin-inline: -0.15rem;
+  padding-inline: 0.65rem;
+  border-bottom-color: color-mix(in oklab, var(--sidebar-primary) 24%, var(--sidebar-border));
+}
+
+.brand-sidebar-header::after {
+  position: absolute;
+  inset-inline-start: 0.65rem;
+  bottom: -1px;
+  width: 2.6rem;
+  height: 2px;
+  border-radius: 999px;
+  background: var(--sidebar-primary);
+  content: "";
+}
+
+.brand-sidebar-logo {
+  border-color: color-mix(in oklab, var(--brand-gold) 40%, var(--sidebar-border));
+  box-shadow: 0 8px 22px oklch(0.08 0.03 248 / 24%);
+}
+
+.brand-sidebar-header p:first-child {
+  letter-spacing: -0.015em;
+}
+
+[data-sidebar="sidebar"] nav > div.rounded-xl.border {
+  border-color: color-mix(in oklab, var(--sidebar-foreground) 9%, transparent);
+  background: color-mix(in oklab, var(--sidebar-accent) 62%, transparent);
+  box-shadow: 0 1px 2px oklch(0.08 0.03 248 / 10%);
+}
+
+[data-sidebar="sidebar"] nav > div.rounded-xl.border > button {
+  min-height: 2.8rem;
+  font-family: var(--font-display);
+  letter-spacing: -0.01em;
+}
+
+[data-sidebar="sidebar"] nav > div.rounded-xl.border > button:hover {
+  background: color-mix(in oklab, var(--sidebar-primary) 12%, var(--sidebar-accent));
+}
+
+.app-panel,
+.surface-panel {
+  transition: border-color 180ms ease, box-shadow 180ms ease;
+}
+
+@media (max-width: 639px) {
+  .brand-sidebar-header {
+    padding-block-end: 1rem;
+  }
+}
