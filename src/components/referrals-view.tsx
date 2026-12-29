@@ -157,7 +157,7 @@ export function ReferralsView({
           }
         : {})}
     >
-      <div className="mb-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+      <div className="student-referral-filters mb-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
         <div>
           <Label>الصف</Label>
           <Select
@@ -248,7 +248,7 @@ export function ReferralsView({
         )}
       </div>
       <Tabs value={filter} onValueChange={setFilter} dir="rtl" className="mb-5">
-        <TabsList className="flex h-auto flex-wrap">
+        <TabsList className="student-referral-tabs flex h-auto flex-wrap">
           <TabsTrigger value="all">الكل</TabsTrigger>
           <TabsTrigger value="absence">🚨 إحالات الغياب</TabsTrigger>
           <TabsTrigger value="violations">⚠️ إحالات المخالفات</TabsTrigger>
@@ -267,7 +267,7 @@ export function ReferralsView({
             type="button"
             key={c.id}
             onClick={() => setSelected(c)}
-            className="grid gap-3 rounded-lg border bg-card p-4 text-right transition hover:border-primary md:grid-cols-[1fr_auto] md:items-center"
+            className="student-referral-item grid gap-3 rounded-lg border bg-card p-4 text-right transition hover:border-primary md:grid-cols-[1fr_auto] md:items-center"
           >
             <div>
               <div className="flex flex-wrap items-center gap-2">
