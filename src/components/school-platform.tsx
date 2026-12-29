@@ -576,7 +576,7 @@ export function SchoolPlatform() {
     window.location.replace("/");
   }
   return (
-    <div dir="rtl" className={`min-h-screen bg-background text-foreground ${role === "student" ? "student-experience-shell" : ""}`}>
+    <div dir="rtl" className="student-experience-shell min-h-screen bg-background text-foreground">
       <aside className="brand-sidebar-shell fixed inset-y-0 right-0 z-40 hidden w-72 border-l border-sidebar-border bg-sidebar text-sidebar-foreground shadow-[var(--shadow-overlay)] lg:block">
         <Sidebar
           schoolName={data?.school?.name}
@@ -633,6 +633,13 @@ export function SchoolPlatform() {
               <ArrowRight />
             </Button>
           )}
+          <div className="brand-header-mark hidden shrink-0 items-center justify-center rounded-xl border border-primary/15 bg-card/90 p-1 shadow-sm sm:flex">
+            <img
+              src={officialLogoAsset.url}
+              alt="شعار منصة السلطان المدرسية"
+              className="h-10 w-12 object-contain"
+            />
+          </div>
           <div className="min-w-0">
             <p className="truncate text-xs font-medium text-muted-foreground">
               منصة السلطان المدرسية
