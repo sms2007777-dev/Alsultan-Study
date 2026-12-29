@@ -633,7 +633,7 @@ function matchesQuery(text: string, query: string) {
   if (!q) return true;
   const haystack = digits(text);
   if (haystack.includes(q)) return true;
-  const parts = q.split(/[/.\-\s]+/).filter(Boolean);
+  const parts = q.split(/[/.-\s]+/).filter(Boolean);
   if (parts.length === 3 && parts.every((p) => /^\d+$/.test(p))) {
     const [a, b, c] = parts as [string, string, string];
     const iso =
