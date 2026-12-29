@@ -32,14 +32,14 @@ export function StudentFileDialog({
         if (!v) onClose();
       }}
     >
-      <DialogContent dir="rtl" className="max-h-[90vh] max-w-3xl overflow-y-auto overflow-x-hidden">
+      <DialogContent dir="rtl" className="student-file-dialog max-h-[90vh] max-w-3xl overflow-y-auto overflow-x-hidden">
         <DialogHeader>
           <DialogTitle>ملف الطالب{data?.student ? ` — ${data.student.full_name}` : ""}</DialogTitle>
         </DialogHeader>
         {profile.isLoading && <Loading />}
         {data && (
           <div className="space-y-5">
-            <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+            <div className="student-file-metrics grid grid-cols-2 gap-2 sm:grid-cols-4">
               {(
                 [
                   ["أيام الغياب", absenceDays.length],
@@ -59,7 +59,7 @@ export function StudentFileDialog({
               ))}
             </div>
 
-            <section>
+            <section className="student-file-section">
               <h4 className="mb-2 flex items-center gap-2 font-bold">
                 <AlertTriangle className="size-4 text-destructive" /> تفاصيل المخالفات (
                 {data.violations.length})
@@ -88,7 +88,7 @@ export function StudentFileDialog({
               )}
             </section>
 
-            <section>
+            <section className="student-file-section">
               <h4 className="mb-2 flex items-center gap-2 font-bold">
                 <CalendarX2 className="size-4 text-primary" /> تفاصيل الغياب ({absenceDays.length}{" "}
                 يوم)
@@ -121,7 +121,7 @@ export function StudentFileDialog({
               )}
             </section>
 
-            <section>
+            <section className="student-file-section">
               <h4 className="mb-2 font-bold">تفاصيل التأخر ({data.lateness.length})</h4>
               {data.lateness.length === 0 ? (
                 <p className="rounded-md bg-muted p-3 text-sm text-muted-foreground">
@@ -232,7 +232,7 @@ export function AdminLiveTable({ onOpenStudent }: { onOpenStudent?: (id: string)
   const items = feed.data ?? [];
   if (!items.length) return null;
   return (
-    <section className="app-panel overflow-hidden p-0" aria-label="جدول المخالفات والغيابات">
+    <section className="student-admin-live-table app-panel overflow-hidden p-0" aria-label="جدول المخالفات والغيابات">
       <div className="flex items-center gap-2 border-b bg-muted/50 px-4 py-2">
         <Bell className="size-4 text-primary" />
         <p className="text-xs font-bold">جدول المخالفات والغيابات</p>
