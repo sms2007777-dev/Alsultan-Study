@@ -135,7 +135,7 @@ export function DashboardTab({ ctx }: { ctx: StandardCtx }) {
   const cumulative = stages.filter((s) => s.phase === "cumulative");
 
   return (
-    <div className="space-y-5">
+    <div className="brand-standard-dashboard space-y-5">
       <div className="grid gap-3 sm:grid-cols-[minmax(0,16rem)_minmax(0,1fr)] sm:items-end">
         <Pick
           label="الحلقة"
@@ -162,11 +162,11 @@ export function DashboardTab({ ctx }: { ctx: StandardCtx }) {
           const sc = scoreSummary(of(s.id), mastery);
           const ck = checklistMetrics(data.checklist.filter((c) => c.stage_id === s.id));
           return (
-            <section key={s.id} className="rounded-xl border border-border/70 bg-card p-4">
-              <p className="text-xs font-bold text-primary">
+            <section key={s.id} className="brand-standard-stage-card rounded-xl border border-border/70 bg-card p-4">
+              <p className="brand-standard-stage-label text-xs font-bold text-primary">
                 {n + 1} · {STANDARD_PHASES[phase]}
               </p>
-              <p className="mt-1 text-3xl font-black tabular-nums">{pct(sc.avg)}</p>
+              <p className="brand-standard-stage-score mt-1 text-3xl font-black tabular-nums">{pct(sc.avg)}</p>
               <p className="text-xs text-muted-foreground">متوسط الأداء · {sc.students} طالبًا</p>
               <dl className="mt-3 grid grid-cols-2 gap-x-3 gap-y-1 text-sm">
                 <dt className="text-muted-foreground">المشاركة</dt>
