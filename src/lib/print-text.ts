@@ -1,5 +1,9 @@
 /** Wrap only at whitespace: an Arabic word must never become separate letter fragments. */
-export function wrapPrintWords(text: string | string[], width: number, measure: (text: string) => number): string[] {
+export function wrapPrintWords(
+  text: string | string[],
+  width: number,
+  measure: (text: string) => number,
+): string[] {
   const paragraphs = (Array.isArray(text) ? text : [text]).flatMap((line) => line.split(/\r?\n/));
   return paragraphs.flatMap((paragraph) => {
     const words = paragraph.trim().split(/\s+/).filter(Boolean);

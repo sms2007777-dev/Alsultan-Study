@@ -27,7 +27,19 @@ const base = {
 };
 
 const results = {
-  rows: [{ key: "absence", label: "الغياب", before: 10, after: 5, rb: 20, ra: 10, diff: -10, imp: 50, status: "improved" as const }],
+  rows: [
+    {
+      key: "absence",
+      label: "الغياب",
+      before: 10,
+      after: 5,
+      rb: 20,
+      ra: 10,
+      diff: -10,
+      imp: 50,
+      status: "improved" as const,
+    },
+  ],
   students: 20,
   baseStart: "2026-10-04",
   baseEnd: "2026-10-08",
@@ -40,7 +52,10 @@ const results = {
   violationsIncluded: true,
   violationMode: "students",
   violationExcluded: ["2026-10-12"],
-  violationDaysAfter: [{ date: "2026-10-11", count: 3, excluded: false }, { date: "2026-10-12", count: 8, excluded: true }],
+  violationDaysAfter: [
+    { date: "2026-10-11", count: 3, excluded: false },
+    { date: "2026-10-12", count: 8, excluded: true },
+  ],
   violationDaysBefore: [{ date: "2026-10-04", count: 4, excluded: false }],
 };
 
@@ -75,7 +90,11 @@ describe("initiative report printing", () => {
   it("prints an empty violations table when every day is excluded", () => {
     const html = buildInitiativeReport({
       ...base,
-      results: { ...results, violationDaysAfter: [{ date: "2026-10-12", count: 8, excluded: true }], violationExcluded: ["2026-10-12"] },
+      results: {
+        ...results,
+        violationDaysAfter: [{ date: "2026-10-12", count: 8, excluded: true }],
+        violationExcluded: ["2026-10-12"],
+      },
     });
     expect(html).toContain("لا توجد أيام محتسبة للمخالفات في هذه الفترة");
     expect(html).not.toContain("2026-10-12");
@@ -87,10 +106,19 @@ describe("initiative report printing", () => {
       evalStart: "2024-03-03",
       results: {
         ...results,
-        baseStart: "2024-02-25", baseEnd: "2024-02-29", evalEnd: "2024-03-07",
-        daysBefore: [{ date: "2024-02-25", wd: 0, absenceCount: 2, absence: 10, positive: 0, late: 1 }],
-        daysAfter: [{ date: "2024-03-03", wd: 0, absenceCount: 1, absence: 5, positive: 0, late: 0 }],
-        excluded: [], violationDaysAfter: [], violationDaysBefore: [], violationExcluded: [],
+        baseStart: "2024-02-25",
+        baseEnd: "2024-02-29",
+        evalEnd: "2024-03-07",
+        daysBefore: [
+          { date: "2024-02-25", wd: 0, absenceCount: 2, absence: 10, positive: 0, late: 1 },
+        ],
+        daysAfter: [
+          { date: "2024-03-03", wd: 0, absenceCount: 1, absence: 5, positive: 0, late: 0 },
+        ],
+        excluded: [],
+        violationDaysAfter: [],
+        violationDaysBefore: [],
+        violationExcluded: [],
       },
     });
     const now = new Date();

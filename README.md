@@ -3,6 +3,7 @@
 Build a complete, production-ready, full-stack Arabic RTL school management platform for tracking students, attendance, lateness, behavioral violations, positive behaviors, case referrals, and guardian communications.
 
 Core requirements:
+
 1. Complete Lovable Cloud backend (database, authentication, storage, edge functions). No mock data or local storage for primary data.
 2. Role-Based Access Control (RBAC): Main Admin, Principal/Vice Principal, Student Counselor, Teachers, Administrative Staff, Students.
 3. Seed/configure initial Admin user: Username 'Sultan2020', Phone '0590095626', Temporary password '123456' with mandatory password change on first login.

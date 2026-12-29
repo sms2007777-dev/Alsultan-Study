@@ -2,17 +2,76 @@ import { describe, expect, it } from "vitest";
 import { analysisCatalog, buildIndicatorStatement, UNASSIGNED_DOMAIN } from "./tanafas-analysis";
 import type { TanafasData } from "./tanafas-data";
 
-const outcome = { id: "o1", grade_id: "g3", subdomain_id: "d1", subject_id: "s1", title: "ناتج", description: null, order_index: 1, is_active: true };
-const indicator = { id: "i1", outcome_id: "o1", title: "مؤشر", description: null, points: 5, order_index: 1, is_active: true };
-const student = { id: "a", full_name: "أحمد", student_number: "1", class_id: "c1", grade_id: "g3", class_name: "أ", grade_name: "الثالث" };
-const achievement = { id: "r1", student_id: "a", indicator_id: "i1", class_id: "c1", points: 0, note: null, teacher_id: "t", teacher_name: "معلم", achieved_at: "2026-10-28T07:00:00Z" };
+const outcome = {
+  id: "o1",
+  grade_id: "g3",
+  subdomain_id: "d1",
+  subject_id: "s1",
+  title: "ناتج",
+  description: null,
+  order_index: 1,
+  is_active: true,
+};
+const indicator = {
+  id: "i1",
+  outcome_id: "o1",
+  title: "مؤشر",
+  description: null,
+  points: 5,
+  order_index: 1,
+  is_active: true,
+};
+const student = {
+  id: "a",
+  full_name: "أحمد",
+  student_number: "1",
+  class_id: "c1",
+  grade_id: "g3",
+  class_name: "أ",
+  grade_name: "الثالث",
+};
+const achievement = {
+  id: "r1",
+  student_id: "a",
+  indicator_id: "i1",
+  class_id: "c1",
+  points: 0,
+  note: null,
+  teacher_id: "t",
+  teacher_name: "معلم",
+  achieved_at: "2026-10-28T07:00:00Z",
+};
 const data: TanafasData = {
-  stages: [], grades: [], subjects: [], subdomains: [{ id: "d1", subject_id: "s1", name: "المجال", description: null, order_index: 1, is_active: true }],
-  outcomes: [outcome, { ...outcome, id: "o2", subject_id: "s2", subdomain_id: "d2" }, { ...outcome, id: "o3", subdomain_id: null }],
+  stages: [],
+  grades: [],
+  subjects: [],
+  subdomains: [
+    {
+      id: "d1",
+      subject_id: "s1",
+      name: "المجال",
+      description: null,
+      order_index: 1,
+      is_active: true,
+    },
+  ],
+  outcomes: [
+    outcome,
+    { ...outcome, id: "o2", subject_id: "s2", subdomain_id: "d2" },
+    { ...outcome, id: "o3", subdomain_id: null },
+  ],
   indicators: [indicator, { ...indicator, id: "i2", outcome_id: "o2" }],
-  students: [student, { ...student, id: "b", full_name: "بدر" }, { ...student, id: "c", grade_id: "g6" }],
-  achievements: [achievement, { ...achievement, id: "r2", indicator_id: "i2", student_id: "b", points: 5 }],
-  badges: [], settings: { id: "", levels: [], quotes: [] },
+  students: [
+    student,
+    { ...student, id: "b", full_name: "بدر" },
+    { ...student, id: "c", grade_id: "g6" },
+  ],
+  achievements: [
+    achievement,
+    { ...achievement, id: "r2", indicator_id: "i2", student_id: "b", points: 5 },
+  ],
+  badges: [],
+  settings: { id: "", levels: [], quotes: [] },
 };
 
 describe("Tanafas indicator analysis", () => {
@@ -24,7 +83,9 @@ describe("Tanafas indicator analysis", () => {
     expect(analysisCatalog(data, "s1", "d1", "o2").indicators).toEqual([]);
   });
   it("retains outcomes with no domain under a separate domain option", () => {
-    expect(analysisCatalog(data, "s1", UNASSIGNED_DOMAIN, "o3").outcomes.map((o) => o.id)).toEqual(["o3"]);
+    expect(analysisCatalog(data, "s1", UNASSIGNED_DOMAIN, "o3").outcomes.map((o) => o.id)).toEqual([
+      "o3",
+    ]);
   });
   it("includes only the selected outcome grade and selected class", () => {
     expect(buildIndicatorStatement(data, "i1").map((r) => r.student.id)).toEqual(["a", "b"]);

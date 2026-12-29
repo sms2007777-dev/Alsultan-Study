@@ -7,7 +7,13 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 
 import { Label } from "@/components/ui/label";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import { SearchField } from "@/components/shared-ui";
 import { NotificationBody } from "@/components/notification-body";
 import { notifySuccess, notifyError } from "@/lib/action-feedback";
@@ -65,13 +71,15 @@ function classNameFrom(body: string): string | null {
 }
 
 async function getAlerts(userId: string): Promise<AlertRow[]> {
-  const { data, error } = await fetchAllRows((from, to) => supabase
-    .from("notifications")
-    .select("id,title,body,created_at,read_at,student_id,sent_by")
-    .eq("recipient_id", userId)
-    .eq("channel", "in_app")
-    .order("created_at", { ascending: false })
-    .range(from, to));
+  const { data, error } = await fetchAllRows((from, to) =>
+    supabase
+      .from("notifications")
+      .select("id,title,body,created_at,read_at,student_id,sent_by")
+      .eq("recipient_id", userId)
+      .eq("channel", "in_app")
+      .order("created_at", { ascending: false })
+      .range(from, to),
+  );
   if (error) throw error;
   return (data ?? []).map((n) => ({ ...n, kind: parseKind(n.body) }));
 }
@@ -99,7 +107,11 @@ export function AlertsView({ userId }: { userId: string | undefined }) {
   });
 
   const classes = useQuery({ queryKey: ["class-list"], queryFn: getClassList, staleTime: 120_000 });
-  const students = useQuery({ queryKey: ["student-list"], queryFn: getStudentList, staleTime: 120_000 });
+  const students = useQuery({
+    queryKey: ["student-list"],
+    queryFn: getStudentList,
+    staleTime: 120_000,
+  });
   const teachers = useQuery({
     queryKey: ["teacher-list"],
     queryFn: async () => (await getTeacherList()).teachers,
@@ -108,16 +120,23 @@ export function AlertsView({ userId }: { userId: string | undefined }) {
 
   const grades = useMemo(() => {
     const map = new Map<string, string>();
-    (classes.data ?? []).forEach((c) => { if (c.grade_id && c.grades?.name) map.set(c.grade_id, c.grades.name); });
+    (classes.data ?? []).forEach((c) => {
+      if (c.grade_id && c.grades?.name) map.set(c.grade_id, c.grades.name);
+    });
     return [...map].sort((a, b) => a[1].localeCompare(b[1], "ar"));
   }, [classes.data]);
 
-  const studentMap = useMemo(() => new Map((students.data ?? []).map((s) => [s.id, s])), [students.data]);
+  const studentMap = useMemo(
+    () => new Map((students.data ?? []).map((s) => [s.id, s])),
+    [students.data],
+  );
 
   /** خيارات المعلمين: قائمة المعلمين + الأسماء الواردة فعليًا في التنبيهات */
   const teacherOptions = useMemo(() => {
     const names = new Set<string>();
-    (teachers.data ?? []).forEach((t) => { if (t.full_name) names.add(t.full_name); });
+    (teachers.data ?? []).forEach((t) => {
+      if (t.full_name) names.add(t.full_name);
+    });
     (alerts.data ?? []).forEach((a) => {
       const extracted = teacherNameFrom(a.body);
       if (extracted) names.add(extracted);
@@ -134,7 +153,13 @@ export function AlertsView({ userId }: { userId: string | undefined }) {
     return null;
   };
 
-  const hasFilters = kind !== "all" || unreadOnly || filterGrade !== "all" || filterClass !== "all" || filterTeacher !== "all" || Boolean(search.trim());
+  const hasFilters =
+    kind !== "all" ||
+    unreadOnly ||
+    filterGrade !== "all" ||
+    filterClass !== "all" ||
+    filterTeacher !== "all" ||
+    Boolean(search.trim());
 
   const resetFilters = () => {
     setKind("all");
@@ -164,13 +189,27 @@ export function AlertsView({ userId }: { userId: string | undefined }) {
       }
       if (term) {
         const student = a.student_id ? studentMap.get(a.student_id) : undefined;
-        const matches = a.body.includes(term) || a.title.includes(term) || (student?.full_name ?? "").includes(term);
+        const matches =
+          a.body.includes(term) ||
+          a.title.includes(term) ||
+          (student?.full_name ?? "").includes(term);
         if (!matches) return false;
       }
       return true;
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [alerts.data, kind, unreadOnly, search, filterGrade, filterClass, filterTeacher, classes.data, students.data, teacherOptions]);
+  }, [
+    alerts.data,
+    kind,
+    unreadOnly,
+    search,
+    filterGrade,
+    filterClass,
+    filterTeacher,
+    classes.data,
+    students.data,
+    teacherOptions,
+  ]);
 
   const counts = useMemo(() => {
     const list = alerts.data ?? [];
@@ -188,20 +227,33 @@ export function AlertsView({ userId }: { userId: string | undefined }) {
   useEffect(() => {
     if (autoMarked.current || !alerts.data) return;
     const unreadIds = alerts.data.filter((a) => !a.read_at).map((a) => a.id);
-    if (!unreadIds.length) { autoMarked.current = true; return; }
+    if (!unreadIds.length) {
+      autoMarked.current = true;
+      return;
+    }
     autoMarked.current = true;
-    void supabase.from("notifications").update({ read_at: new Date().toISOString() }).in("id", unreadIds).then(() => {
-      qc.invalidateQueries({ queryKey: ["school-alerts", userId] });
-      qc.invalidateQueries({ queryKey: ["my-notifications", userId] });
-    });
+    void supabase
+      .from("notifications")
+      .update({ read_at: new Date().toISOString() })
+      .in("id", unreadIds)
+      .then(() => {
+        qc.invalidateQueries({ queryKey: ["school-alerts", userId] });
+        qc.invalidateQueries({ queryKey: ["my-notifications", userId] });
+      });
   }, [alerts.data, qc, userId]);
 
   async function markRead(ids: string[]) {
     if (!ids.length) return;
     setBusy(true);
-    const { error } = await supabase.from("notifications").update({ read_at: new Date().toISOString() }).in("id", ids);
+    const { error } = await supabase
+      .from("notifications")
+      .update({ read_at: new Date().toISOString() })
+      .in("id", ids);
     setBusy(false);
-    if (error) { notifyError("تعذر تحديث حالة الإشعار", error.message); return; }
+    if (error) {
+      notifyError("تعذر تحديث حالة الإشعار", error.message);
+      return;
+    }
     notifySuccess(ids.length > 1 ? "تم تعليم جميع الإشعارات كمقروءة" : "تم تعليم الإشعار كمقروء");
     qc.invalidateQueries({ queryKey: ["school-alerts", userId] });
     qc.invalidateQueries({ queryKey: ["my-notifications", userId] });
@@ -209,97 +261,173 @@ export function AlertsView({ userId }: { userId: string | undefined }) {
 
   if (!userId) return null;
 
-  return <section className="space-y-5">
-    <div className="flex flex-wrap items-center justify-between gap-3">
-      <div>
-        <h2 className="flex items-center gap-2 text-xl font-black"><Bell className="size-5" /> التنبيهات الفورية</h2>
-        <p className="text-sm text-muted-foreground">تنبيه مباشر عند تسجيل غياب أو مخالفة أو مشاركة صفية أو إنجاز في تنافس.</p>
-      </div>
-      <div className="flex gap-2">
-        <Button variant="outline" onClick={() => alerts.refetch()} disabled={alerts.isFetching}><RefreshCw className="size-4" /> تحديث</Button>
-        <Button onClick={() => markRead((alerts.data ?? []).filter((a) => !a.read_at).map((a) => a.id))} disabled={busy || !counts.unread}><CheckCheck className="size-4" /> تعليم الكل كمقروء</Button>
-      </div>
-    </div>
-
-    <div className="grid grid-cols-2 gap-3 md:grid-cols-6">
-      {[["الإجمالي", counts.total], ["غير مقروء", counts.unread], ["غياب", counts.attendance], ["مخالفات", counts.violation], ["مشاركة صفية", counts.participation], ["إنجاز تنافس", counts.tanafas]].map(([label, value]) =>
-        <div key={String(label)} className="rounded-lg border p-4">
-          <p className="text-xs text-muted-foreground">{label}</p>
-          <p className="text-2xl font-black">{value}</p>
-        </div>)}
-    </div>
-
-    <div className="grid gap-3 rounded-lg border p-4 md:grid-cols-3">
-      <div>
-        <Label>نوع التنبيه</Label>
-        <Select value={kind} onValueChange={(v) => setKind(v as typeof kind)}>
-          <SelectTrigger className="mt-2"><SelectValue /></SelectTrigger>
-          <SelectContent>
-            <SelectItem value="all">الكل</SelectItem>
-            <SelectItem value="attendance">غياب</SelectItem>
-            <SelectItem value="violation">مخالفة سلوكية</SelectItem>
-            <SelectItem value="participation">مشاركة صفية</SelectItem>
-            <SelectItem value="tanafas">إنجاز تنافس</SelectItem>
-          </SelectContent>
-        </Select>
-      </div>
-      <div>
-        <Label>الصف</Label>
-        <Select value={filterGrade} onValueChange={(v) => { setFilterGrade(v); setFilterClass("all"); }}>
-          <SelectTrigger className="mt-2"><SelectValue /></SelectTrigger>
-          <SelectContent>
-            <SelectItem value="all">كل الصفوف</SelectItem>
-            {grades.map(([id, name]) => <SelectItem key={id} value={id}>{name}</SelectItem>)}
-          </SelectContent>
-        </Select>
-      </div>
-      <div>
-        <Label>الفصل</Label>
-        <Select value={filterClass} onValueChange={setFilterClass} disabled={filterGrade === "all"}>
-          <SelectTrigger className="mt-2"><SelectValue /></SelectTrigger>
-          <SelectContent>
-            <SelectItem value="all">كل الفصول</SelectItem>
-            {(classes.data ?? []).filter((c) => filterGrade === "all" || c.grade_id === filterGrade).map((c) =>
-              <SelectItem key={c.id} value={c.id}>{c.name}</SelectItem>)}
-          </SelectContent>
-        </Select>
-      </div>
-      <div>
-        <Label>اسم المعلم</Label>
-        <Select value={filterTeacher} onValueChange={setFilterTeacher}>
-          <SelectTrigger className="mt-2"><SelectValue /></SelectTrigger>
-          <SelectContent>
-            <SelectItem value="all">كل المعلمين</SelectItem>
-            {teacherOptions.map((t) => <SelectItem key={t.id} value={t.id}>{t.full_name}</SelectItem>)}
-          </SelectContent>
-        </Select>
-      </div>
-      <div>
-        <Label>بحث (اسم الطالب أو المعلم أو الفصل)</Label>
-        <SearchField className="mt-2" value={search} onChange={setSearch} placeholder="اكتب للبحث" />
-      </div>
-      <div className="flex items-end gap-2">
-        <Button variant={unreadOnly ? "secondary" : "outline"} className="flex-1" onClick={() => setUnreadOnly(!unreadOnly)}>
-          {unreadOnly ? "عرض الكل" : "غير المقروء فقط"}
-        </Button>
-        {hasFilters && (
-          <Button variant="ghost" onClick={resetFilters} title="إعادة تعيين الفلاتر"><RotateCcw className="size-4" /> إعادة تعيين</Button>
-        )}
-      </div>
-    </div>
-
-    <div className="space-y-2">
-      {alerts.isLoading && <p className="text-sm text-muted-foreground">جارٍ التحميل…</p>}
-      {!alerts.isLoading && !rows.length && <p className="rounded-lg border p-6 text-center text-sm text-muted-foreground">لا توجد تنبيهات مطابقة.</p>}
-      {rows.map((a) => <div key={a.id} className={`flex flex-wrap items-start gap-3 rounded-lg border p-4 ${a.read_at ? "opacity-70" : "border-primary"}`}>
-        <Badge className={kindColors[a.kind]}>{kindLabels[a.kind]}</Badge>
-        <div className="min-w-0 flex-1">
-          <p className="font-semibold">{a.title}</p>
-          <NotificationBody body={a.body} />
-          <p className="text-xs text-muted-foreground">{formatTime(a.created_at)}</p>
+  return (
+    <section className="space-y-5">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h2 className="flex items-center gap-2 text-xl font-black">
+            <Bell className="size-5" /> التنبيهات الفورية
+          </h2>
+          <p className="text-sm text-muted-foreground">
+            تنبيه مباشر عند تسجيل غياب أو مخالفة أو مشاركة صفية أو إنجاز في تنافس.
+          </p>
         </div>
-        {!a.read_at && <Button size="sm" variant="outline" disabled={busy} onClick={() => markRead([a.id])}>تعليم كمقروء</Button>}
-      </div>)}
-    </div>
-  </section>;
+        <div className="flex gap-2">
+          <Button variant="outline" onClick={() => alerts.refetch()} disabled={alerts.isFetching}>
+            <RefreshCw className="size-4" /> تحديث
+          </Button>
+          <Button
+            onClick={() => markRead((alerts.data ?? []).filter((a) => !a.read_at).map((a) => a.id))}
+            disabled={busy || !counts.unread}
+          >
+            <CheckCheck className="size-4" /> تعليم الكل كمقروء
+          </Button>
+        </div>
+      </div>
+
+      <div className="grid grid-cols-2 gap-3 md:grid-cols-6">
+        {[
+          ["الإجمالي", counts.total],
+          ["غير مقروء", counts.unread],
+          ["غياب", counts.attendance],
+          ["مخالفات", counts.violation],
+          ["مشاركة صفية", counts.participation],
+          ["إنجاز تنافس", counts.tanafas],
+        ].map(([label, value]) => (
+          <div key={String(label)} className="rounded-lg border p-4">
+            <p className="text-xs text-muted-foreground">{label}</p>
+            <p className="text-2xl font-black">{value}</p>
+          </div>
+        ))}
+      </div>
+
+      <div className="grid gap-3 rounded-lg border p-4 md:grid-cols-3">
+        <div>
+          <Label>نوع التنبيه</Label>
+          <Select value={kind} onValueChange={(v) => setKind(v as typeof kind)}>
+            <SelectTrigger className="mt-2">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="all">الكل</SelectItem>
+              <SelectItem value="attendance">غياب</SelectItem>
+              <SelectItem value="violation">مخالفة سلوكية</SelectItem>
+              <SelectItem value="participation">مشاركة صفية</SelectItem>
+              <SelectItem value="tanafas">إنجاز تنافس</SelectItem>
+            </SelectContent>
+          </Select>
+        </div>
+        <div>
+          <Label>الصف</Label>
+          <Select
+            value={filterGrade}
+            onValueChange={(v) => {
+              setFilterGrade(v);
+              setFilterClass("all");
+            }}
+          >
+            <SelectTrigger className="mt-2">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="all">كل الصفوف</SelectItem>
+              {grades.map(([id, name]) => (
+                <SelectItem key={id} value={id}>
+                  {name}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </div>
+        <div>
+          <Label>الفصل</Label>
+          <Select
+            value={filterClass}
+            onValueChange={setFilterClass}
+            disabled={filterGrade === "all"}
+          >
+            <SelectTrigger className="mt-2">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="all">كل الفصول</SelectItem>
+              {(classes.data ?? [])
+                .filter((c) => filterGrade === "all" || c.grade_id === filterGrade)
+                .map((c) => (
+                  <SelectItem key={c.id} value={c.id}>
+                    {c.name}
+                  </SelectItem>
+                ))}
+            </SelectContent>
+          </Select>
+        </div>
+        <div>
+          <Label>اسم المعلم</Label>
+          <Select value={filterTeacher} onValueChange={setFilterTeacher}>
+            <SelectTrigger className="mt-2">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="all">كل المعلمين</SelectItem>
+              {teacherOptions.map((t) => (
+                <SelectItem key={t.id} value={t.id}>
+                  {t.full_name}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </div>
+        <div>
+          <Label>بحث (اسم الطالب أو المعلم أو الفصل)</Label>
+          <SearchField
+            className="mt-2"
+            value={search}
+            onChange={setSearch}
+            placeholder="اكتب للبحث"
+          />
+        </div>
+        <div className="flex items-end gap-2">
+          <Button
+            variant={unreadOnly ? "secondary" : "outline"}
+            className="flex-1"
+            onClick={() => setUnreadOnly(!unreadOnly)}
+          >
+            {unreadOnly ? "عرض الكل" : "غير المقروء فقط"}
+          </Button>
+          {hasFilters && (
+            <Button variant="ghost" onClick={resetFilters} title="إعادة تعيين الفلاتر">
+              <RotateCcw className="size-4" /> إعادة تعيين
+            </Button>
+          )}
+        </div>
+      </div>
+
+      <div className="space-y-2">
+        {alerts.isLoading && <p className="text-sm text-muted-foreground">جارٍ التحميل…</p>}
+        {!alerts.isLoading && !rows.length && (
+          <p className="rounded-lg border p-6 text-center text-sm text-muted-foreground">
+            لا توجد تنبيهات مطابقة.
+          </p>
+        )}
+        {rows.map((a) => (
+          <div
+            key={a.id}
+            className={`flex flex-wrap items-start gap-3 rounded-lg border p-4 ${a.read_at ? "opacity-70" : "border-primary"}`}
+          >
+            <Badge className={kindColors[a.kind]}>{kindLabels[a.kind]}</Badge>
+            <div className="min-w-0 flex-1">
+              <p className="font-semibold">{a.title}</p>
+              <NotificationBody body={a.body} />
+              <p className="text-xs text-muted-foreground">{formatTime(a.created_at)}</p>
+            </div>
+            {!a.read_at && (
+              <Button size="sm" variant="outline" disabled={busy} onClick={() => markRead([a.id])}>
+                تعليم كمقروء
+              </Button>
+            )}
+          </div>
+        ))}
+      </div>
+    </section>
+  );
 }

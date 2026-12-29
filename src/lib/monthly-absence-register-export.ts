@@ -1,26 +1,57 @@
 import { printFontHead, waitForPrintFonts } from "@/lib/print-font";
-import { monthlyRegisterExcelRows, monthlyRegisterTitle, paginateMonthlyRegister, type MonthlyRegister, type MonthlyRegisterMeta } from "@/lib/monthly-absence-register";
+import {
+  monthlyRegisterExcelRows,
+  monthlyRegisterTitle,
+  paginateMonthlyRegister,
+  type MonthlyRegister,
+  type MonthlyRegisterMeta,
+} from "@/lib/monthly-absence-register";
 
 const esc = (v: unknown) =>
-  String(v ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c] ?? c));
+  String(v ?? "").replace(
+    /[&<>"]/g,
+    (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c] ?? c,
+  );
 
 const statusLabel = (state: "observed" | "unobserved" | "future", compact = false) =>
-  state === "observed" ? (compact ? "تم" : "مرصود") : state === "future" ? "قادم" : (compact ? "لم يُرصد" : "غير مرصود");
+  state === "observed"
+    ? compact
+      ? "تم"
+      : "مرصود"
+    : state === "future"
+      ? "قادم"
+      : compact
+        ? "لم يُرصد"
+        : "غير مرصود";
 
 export type MonthlyRegisterExportOptions = { fitOnePage?: boolean };
 
-export function buildMonthlyRegisterHtml(report: MonthlyRegister, meta: MonthlyRegisterMeta, options?: MonthlyRegisterExportOptions): string {
+export function buildMonthlyRegisterHtml(
+  report: MonthlyRegister,
+  meta: MonthlyRegisterMeta,
+  options?: MonthlyRegisterExportOptions,
+): string {
   const fitOnePage = options?.fitOnePage ?? true;
   const pages = fitOnePage
-    ? (report.rows.length && report.days.length ? [{ rows: report.rows, days: report.days, dayPart: 1, dayParts: 1 }] : [])
+    ? report.rows.length && report.days.length
+      ? [{ rows: report.rows, days: report.days, dayPart: 1, dayParts: 1 }]
+      : []
     : paginateMonthlyRegister(report, 18, 12);
   const title = monthlyRegisterTitle(meta.gradeName, meta.monthLabel);
   const totalPages = pages.length;
-  const issueDate = meta.issueDate || new Intl.DateTimeFormat("ar-SA-u-ca-islamic-umalqura", { year: "numeric", month: "long", day: "numeric" }).format(new Date());
+  const issueDate =
+    meta.issueDate ||
+    new Intl.DateTimeFormat("ar-SA-u-ca-islamic-umalqura", {
+      year: "numeric",
+      month: "long",
+      day: "numeric",
+    }).format(new Date());
 
   const rowCount = Math.max(1, pages[0]?.rows.length ?? 1);
   const dayCount = Math.max(1, pages[0]?.days.length ?? 1);
-  const rowHeightMm = fitOnePage ? Math.max(3.6, Math.min(6.2, Number((156 / rowCount).toFixed(2)))) : 6.1;
+  const rowHeightMm = fitOnePage
+    ? Math.max(3.6, Math.min(6.2, Number((156 / rowCount).toFixed(2))))
+    : 6.1;
   const nameFontPt = fitOnePage ? (rowCount > 32 ? 6.6 : rowCount > 24 ? 7.2 : 7.8) : 8.2;
   const cellFontPt = fitOnePage ? (dayCount > 20 ? 5.8 : dayCount > 15 ? 6.4 : 7.2) : 7.8;
   const headDayPt = fitOnePage ? (dayCount > 20 ? 5.4 : dayCount > 15 ? 6.0 : 6.8) : 7.0;
@@ -28,28 +59,42 @@ export function buildMonthlyRegisterHtml(report: MonthlyRegister, meta: MonthlyR
   const numColMm = fitOnePage ? 6.5 : 9;
   const totColMm = fitOnePage ? 10 : 15;
 
-  const sheetsHtml = pages.map((page, index) => {
-    const isLast = index === totalPages - 1;
-    const partBadge = page.dayParts > 1 ? ` — الجزء ${page.dayPart} من ${page.dayParts}` : "";
-    const dayHeads = page.days.map(d => `<th class="day-col"><span class="wd">${esc(d.weekday)}</span><span class="dt">${esc(d.label)}</span></th>`).join("");
-    const statusCells = page.days.map(d => `<td class="st st-${d.recording}">${statusLabel(d.recording, fitOnePage)}</td>`).join("");
-    const bodyRows = page.rows.map(r => {
-      const set = new Set(r.absentDates);
-      const cells = page.days.map(d => {
-        const absent = set.has(d.date);
-        return `<td class="cell${absent ? " absent" : d.recording === "unobserved" ? " unobs" : ""}">${absent ? "غائب" : ""}</td>`;
-      }).join("");
-      return `<tr><td class="num">${r.number}</td><td class="name">${esc(r.name)}</td>${cells}<td class="tot${r.total > 0 ? " has-abs" : ""}">${r.total}</td></tr>`;
-    }).join("");
+  const sheetsHtml = pages
+    .map((page, index) => {
+      const isLast = index === totalPages - 1;
+      const partBadge = page.dayParts > 1 ? ` — الجزء ${page.dayPart} من ${page.dayParts}` : "";
+      const dayHeads = page.days
+        .map(
+          (d) =>
+            `<th class="day-col"><span class="wd">${esc(d.weekday)}</span><span class="dt">${esc(d.label)}</span></th>`,
+        )
+        .join("");
+      const statusCells = page.days
+        .map((d) => `<td class="st st-${d.recording}">${statusLabel(d.recording, fitOnePage)}</td>`)
+        .join("");
+      const bodyRows = page.rows
+        .map((r) => {
+          const set = new Set(r.absentDates);
+          const cells = page.days
+            .map((d) => {
+              const absent = set.has(d.date);
+              return `<td class="cell${absent ? " absent" : d.recording === "unobserved" ? " unobs" : ""}">${absent ? "غائب" : ""}</td>`;
+            })
+            .join("");
+          return `<tr><td class="num">${r.number}</td><td class="name">${esc(r.name)}</td>${cells}<td class="tot${r.total > 0 ? " has-abs" : ""}">${r.total}</td></tr>`;
+        })
+        .join("");
 
-    const signatures = isLast ? `
+      const signatures = isLast
+        ? `
       <div class="sigs">
         <div class="sig"><span>إعداد وكيل الشؤون التعليمية</span><strong>${esc(meta.vicePrincipalName || "........................")}</strong><i>التوقيع: ........................</i></div>
         <div class="sig"><span>اعتماد مدير المدرسة</span><strong>${esc(meta.principalName || "........................")}</strong><i>التوقيع: ........................</i></div>
         <div class="sig"><span>التاريخ</span><strong>${esc(issueDate)}</strong><i>الختم الرسمي</i></div>
-      </div>` : "";
+      </div>`
+        : "";
 
-    return `<section class="sheet${fitOnePage ? " compact" : ""}">
+      return `<section class="sheet${fitOnePage ? " compact" : ""}">
       <header class="hdr">
         <div class="hdr-top">
           <div class="school">${esc(meta.schoolName || "المدرسة")}</div>
@@ -89,7 +134,8 @@ export function buildMonthlyRegisterHtml(report: MonthlyRegister, meta: MonthlyR
         </div>
       </footer>
     </section>`;
-  }).join("");
+    })
+    .join("");
 
   return `<!DOCTYPE html>
 <html lang="ar" dir="rtl"><head><meta charset="utf-8"><title>${esc(title)}</title>
@@ -151,7 +197,8 @@ ${printFontHead()}
 async function mountRegisterFrame(html: string): Promise<HTMLIFrameElement> {
   const frame = document.createElement("iframe");
   frame.title = "سجل الغياب الشهري للطلاب";
-  frame.style.cssText = "position:fixed;left:-10000px;top:0;width:1123px;height:794px;border:0;pointer-events:none";
+  frame.style.cssText =
+    "position:fixed;left:-10000px;top:0;width:1123px;height:794px;border:0;pointer-events:none";
   document.body.appendChild(frame);
   const doc = frame.contentDocument;
   const win = frame.contentWindow;
@@ -163,11 +210,17 @@ async function mountRegisterFrame(html: string): Promise<HTMLIFrameElement> {
   doc.write(html.replace("<head>", `<head><base href="${window.location.origin}/">`));
   doc.close();
   await waitForPrintFonts(doc);
-  await new Promise<void>((r) => win.requestAnimationFrame(() => win.requestAnimationFrame(() => r())));
+  await new Promise<void>((r) =>
+    win.requestAnimationFrame(() => win.requestAnimationFrame(() => r())),
+  );
   return frame;
 }
 
-export async function printMonthlyRegister(report: MonthlyRegister, meta: MonthlyRegisterMeta, options?: MonthlyRegisterExportOptions): Promise<void> {
+export async function printMonthlyRegister(
+  report: MonthlyRegister,
+  meta: MonthlyRegisterMeta,
+  options?: MonthlyRegisterExportOptions,
+): Promise<void> {
   const html = buildMonthlyRegisterHtml(report, meta, options);
   const frame = await mountRegisterFrame(html);
   const win = frame.contentWindow;
@@ -185,9 +238,16 @@ export async function printMonthlyRegister(report: MonthlyRegister, meta: Monthl
   window.setTimeout(() => frame.remove(), 60_000);
 }
 
-export async function downloadMonthlyRegisterPdf(report: MonthlyRegister, meta: MonthlyRegisterMeta, options?: MonthlyRegisterExportOptions): Promise<void> {
+export async function downloadMonthlyRegisterPdf(
+  report: MonthlyRegister,
+  meta: MonthlyRegisterMeta,
+  options?: MonthlyRegisterExportOptions,
+): Promise<void> {
   const html = buildMonthlyRegisterHtml(report, meta, options);
-  const [{ default: html2canvas }, { jsPDF }] = await Promise.all([import("html2canvas-pro"), import("jspdf")]);
+  const [{ default: html2canvas }, { jsPDF }] = await Promise.all([
+    import("html2canvas-pro"),
+    import("jspdf"),
+  ]);
   const frame = await mountRegisterFrame(html);
   try {
     const doc = frame.contentDocument;
@@ -216,7 +276,10 @@ export async function downloadMonthlyRegisterPdf(report: MonthlyRegister, meta: 
   }
 }
 
-export async function downloadMonthlyRegisterExcel(report: MonthlyRegister, meta: MonthlyRegisterMeta): Promise<void> {
+export async function downloadMonthlyRegisterExcel(
+  report: MonthlyRegister,
+  meta: MonthlyRegisterMeta,
+): Promise<void> {
   const XLSX = await import("xlsx");
   const rows = monthlyRegisterExcelRows(report, meta);
   const sheet = XLSX.utils.aoa_to_sheet(rows);
@@ -224,5 +287,8 @@ export async function downloadMonthlyRegisterExcel(report: MonthlyRegister, meta
   const book = XLSX.utils.book_new();
   book.Workbook = { Views: [{ RTL: true }] };
   XLSX.utils.book_append_sheet(book, sheet, "سجل الغياب الشهري");
-  XLSX.writeFile(book, `${monthlyRegisterTitle(meta.gradeName, meta.monthLabel)} - ${meta.className}.xlsx`);
+  XLSX.writeFile(
+    book,
+    `${monthlyRegisterTitle(meta.gradeName, meta.monthLabel)} - ${meta.className}.xlsx`,
+  );
 }

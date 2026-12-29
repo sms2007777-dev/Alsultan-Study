@@ -13,7 +13,8 @@ export function createLovableAiGatewayRunIdFetch(initialRunId?: string) {
     getRunId: () => runId,
     fetch: async (input: RequestInfo | URL, init?: RequestInit) => {
       const headers = new Headers(init?.headers);
-      if (runId && !headers.has(LOVABLE_AIG_RUN_ID_HEADER)) headers.set(LOVABLE_AIG_RUN_ID_HEADER, runId);
+      if (runId && !headers.has(LOVABLE_AIG_RUN_ID_HEADER))
+        headers.set(LOVABLE_AIG_RUN_ID_HEADER, runId);
       const response = await fetch(input, { ...init, headers });
       runId ??= response.headers.get(LOVABLE_AIG_RUN_ID_HEADER)?.trim() || undefined;
       return response;
@@ -25,7 +26,8 @@ async function readErrorBody(response: Response): Promise<string> {
   try {
     const body = await response.json();
     const message = body?.error?.message ?? body?.message ?? "";
-    if (response.status === 402) return message || "انتهت أرصدة الذكاء الاصطناعي — يلزم إضافة أرصدة من الإعدادات للمتابعة";
+    if (response.status === 402)
+      return message || "انتهت أرصدة الذكاء الاصطناعي — يلزم إضافة أرصدة من الإعدادات للمتابعة";
     return message || `تعذر تنفيذ التحليل (رمز ${response.status})`;
   } catch {
     return `تعذر تنفيذ التحليل (رمز ${response.status})`;
@@ -54,7 +56,8 @@ async function accumulateStreamedText(response: Response): Promise<string> {
       try {
         const event = JSON.parse(payload);
         if (event.type === "response.output_text.delta") text += event.delta ?? "";
-        else if (event.type === "response.failed") errorMessage = event.response?.error?.message ?? "فشل التحليل";
+        else if (event.type === "response.failed")
+          errorMessage = event.response?.error?.message ?? "فشل التحليل";
         else if (event.type === "error") errorMessage = event.message ?? "خطأ أثناء التحليل";
       } catch {
         /* أجزاء غير مكتملة — تُتجاهل */
@@ -70,7 +73,10 @@ async function accumulateStreamedText(response: Response): Promise<string> {
  * `openai/gpt-6-astra` requires reasoning (never none/minimal) and rejects
  * temperature / max_tokens — output size is constrained via the prompt only.
  */
-export async function streamResponsesText(input: string, options?: { runId?: string; reasoningEffort?: "low" | "medium" | "high" }): Promise<{ text: string; runId?: string }> {
+export async function streamResponsesText(
+  input: string,
+  options?: { runId?: string; reasoningEffort?: "low" | "medium" | "high" },
+): Promise<{ text: string; runId?: string }> {
   const apiKey = process.env["LOVABLE_API_KEY"];
   if (!apiKey) throw new Error("مفتاح الذكاء الاصطناعي غير مهيأ على الخادم");
   const gateway = createLovableAiGatewayRunIdFetch(options?.runId);

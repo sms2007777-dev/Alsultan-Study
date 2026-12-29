@@ -30,7 +30,13 @@ export const emptyLetterhead: Letterhead = {
 };
 
 const logoMimeTypes = new Set([
-  "image/png", "image/jpeg", "image/webp", "image/gif", "image/svg+xml", "image/avif", "image/bmp",
+  "image/png",
+  "image/jpeg",
+  "image/webp",
+  "image/gif",
+  "image/svg+xml",
+  "image/avif",
+  "image/bmp",
 ]);
 
 async function signedLogo(path?: string | null) {
@@ -40,10 +46,16 @@ async function signedLogo(path?: string | null) {
 }
 
 export async function getLetterhead(): Promise<Letterhead & { schoolId: string | null }> {
-  const { data: school } = await supabase.from("schools").select("id,name,academic_year_label,principal_name").limit(1).maybeSingle();
+  const { data: school } = await supabase
+    .from("schools")
+    .select("id,name,academic_year_label,principal_name")
+    .limit(1)
+    .maybeSingle();
   const { data } = await supabase
     .from("report_letterhead")
-    .select("education_directorate,school_name,department,academic_year,principal_name,vice_principal_name,counselor_name,rules_url,ministry_logo_path")
+    .select(
+      "education_directorate,school_name,department,academic_year,principal_name,vice_principal_name,counselor_name,rules_url,ministry_logo_path",
+    )
     .limit(1)
     .maybeSingle();
   return {
@@ -52,7 +64,10 @@ export async function getLetterhead(): Promise<Letterhead & { schoolId: string |
     schoolName: data?.school_name ?? school?.name ?? "",
     department: data?.department ?? "",
     academicYear: data?.academic_year ?? school?.academic_year_label ?? "",
-    ...resolveSchoolLeadership({ principalName: data?.principal_name || school?.principal_name || null, vicePrincipalName: data?.vice_principal_name ?? null }),
+    ...resolveSchoolLeadership({
+      principalName: data?.principal_name || school?.principal_name || null,
+      vicePrincipalName: data?.vice_principal_name ?? null,
+    }),
     counselorName: data?.counselor_name ?? "",
     rulesUrl: data?.rules_url ?? "",
     ministryLogoPath: data?.ministry_logo_path ?? null,
@@ -80,23 +95,34 @@ export async function saveLetterhead(input: {
     academic_year: input.academicYear.trim() || null,
     principal_name: input.principalName.trim() || null,
     vice_principal_name: input.vicePrincipalName.trim() || null,
-    ...(input.counselorName === undefined ? {} : { counselor_name: input.counselorName.trim() || null }),
+    ...(input.counselorName === undefined
+      ? {}
+      : { counselor_name: input.counselorName.trim() || null }),
     ...(input.rulesUrl === undefined ? {} : { rules_url: input.rulesUrl.trim() || null }),
     ...(input.ministryLogoPath === undefined ? {} : { ministry_logo_path: input.ministryLogoPath }),
   };
-  const { error } = await supabase.from("report_letterhead").upsert(payload, { onConflict: "school_id" });
+  const { error } = await supabase
+    .from("report_letterhead")
+    .upsert(payload, { onConflict: "school_id" });
   if (error) throw error;
   letterheadCache = null;
 }
 
-export async function uploadMinistryLogo(input: { schoolId: string; file: File; previousPath?: string | null }) {
+export async function uploadMinistryLogo(input: {
+  schoolId: string;
+  file: File;
+  previousPath?: string | null;
+}) {
   if (!logoMimeTypes.has(input.file.type)) throw new Error("صيغة الصورة غير مدعومة");
   if (input.file.size > 5 * 1024 * 1024) throw new Error("حجم الشعار يجب ألا يتجاوز 5 ميجابايت");
   const extension = input.file.name.split(".").pop()?.toLowerCase() || "png";
   const path = `${input.schoolId}/ministry-${Date.now()}.${extension}`;
-  const { error } = await supabase.storage.from("school-branding").upload(path, input.file, { contentType: input.file.type, upsert: false });
+  const { error } = await supabase.storage
+    .from("school-branding")
+    .upload(path, input.file, { contentType: input.file.type, upsert: false });
   if (error) throw error;
-  if (input.previousPath) await supabase.storage.from("school-branding").remove([input.previousPath]);
+  if (input.previousPath)
+    await supabase.storage.from("school-branding").remove([input.previousPath]);
   letterheadCache = null;
   return path;
 }
@@ -106,7 +132,9 @@ export async function removeMinistryLogo(path: string) {
   letterheadCache = null;
 }
 
-let letterheadCache: (Letterhead & { logoData?: { data: string; format: string; ratio: number } | null }) | null = null;
+let letterheadCache:
+  (Letterhead & { logoData?: { data: string; format: string; ratio: number } | null }) | null =
+  null;
 
 async function toImageData(url: string) {
   const response = await fetch(url);
@@ -120,7 +148,10 @@ async function toImageData(url: string) {
   });
   const ratio = await new Promise<number>((resolve) => {
     const image = new Image();
-    image.onload = () => resolve(image.naturalWidth && image.naturalHeight ? image.naturalWidth / image.naturalHeight : 1);
+    image.onload = () =>
+      resolve(
+        image.naturalWidth && image.naturalHeight ? image.naturalWidth / image.naturalHeight : 1,
+      );
     image.onerror = () => resolve(1);
     image.src = data;
   });
@@ -134,7 +165,11 @@ export async function loadLetterheadForReports() {
     const head = await getLetterhead();
     let logoData: { data: string; format: string; ratio: number } | null = null;
     if (head.ministryLogoUrl) {
-      try { logoData = await toImageData(head.ministryLogoUrl); } catch { logoData = null; }
+      try {
+        logoData = await toImageData(head.ministryLogoUrl);
+      } catch {
+        logoData = null;
+      }
     }
     letterheadCache = { ...head, logoData };
   } catch {
@@ -143,4 +178,6 @@ export async function loadLetterheadForReports() {
   return letterheadCache;
 }
 
-export function clearLetterheadCache() { letterheadCache = null; }
+export function clearLetterheadCache() {
+  letterheadCache = null;
+}

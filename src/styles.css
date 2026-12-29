@@ -20,7 +20,8 @@
 
 @font-face {
   font-family: "Thmanyah Sans";
-  src: url("/__l5e/assets-v1/d758774a-90f7-43bc-8195-975da34afefb/thmanyahsans-Regular.woff2") format("woff2");
+  src: url("/__l5e/assets-v1/d758774a-90f7-43bc-8195-975da34afefb/thmanyahsans-Regular.woff2")
+    format("woff2");
   font-style: normal;
   font-weight: 400;
   font-display: swap;
@@ -28,7 +29,8 @@
 
 @font-face {
   font-family: "Thmanyah Sans";
-  src: url("/__l5e/assets-v1/cd4ead33-5984-4ac8-8b21-2f96221e7517/thmanyahsans-Medium.woff2") format("woff2");
+  src: url("/__l5e/assets-v1/cd4ead33-5984-4ac8-8b21-2f96221e7517/thmanyahsans-Medium.woff2")
+    format("woff2");
   font-style: normal;
   font-weight: 500 600;
   font-display: swap;
@@ -36,7 +38,8 @@
 
 @font-face {
   font-family: "Thmanyah Sans";
-  src: url("/__l5e/assets-v1/170b64e0-000e-4fc5-b4d1-b0d020a3cffa/thmanyahsans-Bold.woff2") format("woff2");
+  src: url("/__l5e/assets-v1/170b64e0-000e-4fc5-b4d1-b0d020a3cffa/thmanyahsans-Bold.woff2")
+    format("woff2");
   font-style: normal;
   font-weight: 700 900;
   font-display: swap;
@@ -87,8 +90,16 @@
   --color-warning: var(--warning);
   --color-info: var(--info);
   --color-overlay: var(--overlay);
-  --font-sans: var(--app-font-family, "Thmanyah Sans", "Cairo", ui-sans-serif, system-ui, sans-serif);
-  --font-display: "Thmanyah Sans", "Noto Kufi Arabic", "Cairo", ui-sans-serif, system-ui, sans-serif;
+  --font-sans: var(
+    --app-font-family,
+    "Thmanyah Sans",
+    "Cairo",
+    ui-sans-serif,
+    system-ui,
+    sans-serif
+  );
+  --font-display:
+    "Thmanyah Sans", "Noto Kufi Arabic", "Cairo", ui-sans-serif, system-ui, sans-serif;
 }
 
 :root {
@@ -139,8 +150,17 @@
   --info: oklch(0.63 0.14 226);
   --overlay: oklch(0.12 0.035 247);
   --gradient-brand: linear-gradient(135deg, oklch(0.43 0.14 244), oklch(0.58 0.14 210));
-  --gradient-hero: linear-gradient(145deg, oklch(0.22 0.065 249), oklch(0.42 0.13 231) 58%, oklch(0.61 0.13 185));
-  --gradient-soft: linear-gradient(145deg, color-mix(in oklab, var(--primary) 9%, var(--card)), color-mix(in oklab, var(--accent) 55%, var(--card)));
+  --gradient-hero: linear-gradient(
+    145deg,
+    oklch(0.22 0.065 249),
+    oklch(0.42 0.13 231) 58%,
+    oklch(0.61 0.13 185)
+  );
+  --gradient-soft: linear-gradient(
+    145deg,
+    color-mix(in oklab, var(--primary) 9%, var(--card)),
+    color-mix(in oklab, var(--accent) 55%, var(--card))
+  );
   --shadow-card: 0 1px 2px oklch(0.2 0.03 245 / 4%), 0 12px 32px oklch(0.2 0.03 245 / 6%);
   --shadow-card-hover: 0 2px 4px oklch(0.2 0.03 245 / 5%), 0 18px 42px oklch(0.2 0.03 245 / 10%);
   --shadow-button: 0 5px 14px color-mix(in oklab, var(--primary) 24%, transparent);
@@ -194,30 +214,56 @@
     font-family: var(--app-font-family, var(--font-sans));
     letter-spacing: 0;
     min-width: 320px;
-    background-image: radial-gradient(circle at 85% -10%, color-mix(in oklab, var(--primary) 8%, transparent), transparent 30rem);
+    background-image: radial-gradient(
+      circle at 85% -10%,
+      color-mix(in oklab, var(--primary) 8%, transparent),
+      transparent 30rem
+    );
     background-attachment: fixed;
     overflow-x: hidden;
   }
 
-  main, main > *, main .grid > * { min-width: 0; }
+  main,
+  main > *,
+  main .grid > * {
+    min-width: 0;
+  }
 
-  ::selection { background: color-mix(in oklab, var(--primary) 22%, transparent); }
-  h1, h2, h3 {
+  ::selection {
+    background: color-mix(in oklab, var(--primary) 22%, transparent);
+  }
+  h1,
+  h2,
+  h3 {
     font-family: var(--font-display);
     font-weight: 700;
     text-wrap: balance;
   }
-  button, a, input, textarea, [role="button"] { -webkit-tap-highlight-color: transparent; }
+  button,
+  a,
+  input,
+  textarea,
+  [role="button"] {
+    -webkit-tap-highlight-color: transparent;
+  }
 }
 
 .school-pattern {
-  background-image: linear-gradient(to left, transparent 96%, currentColor 96%), linear-gradient(to bottom, transparent 96%, currentColor 96%);
+  background-image:
+    linear-gradient(to left, transparent 96%, currentColor 96%),
+    linear-gradient(to bottom, transparent 96%, currentColor 96%);
   background-size: 56px 56px;
 }
 
 @keyframes rise-in {
-  from { opacity: 0; transform: translateY(8px); }
-  to { opacity: 1; transform: translateY(0); }
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
 }
 
 @utility surface-panel {
@@ -256,7 +302,7 @@
   min-height: 7rem;
   align-items: flex-start;
   justify-content: flex-start;
-  gap: .85rem;
+  gap: 0.85rem;
   border-color: color-mix(in oklab, var(--border) 86%, transparent);
   border-radius: var(--radius-lg);
   padding: 1rem;
@@ -265,7 +311,7 @@
 }
 
 @utility app-enter {
-  animation: rise-in 360ms cubic-bezier(.2,.8,.2,1) both;
+  animation: rise-in 360ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
 }
 
 main :where(section.rounded-lg, section.rounded-xl),
@@ -278,7 +324,9 @@ main :where(.rounded-xl, .rounded-2xl) {
   border-radius: var(--radius-lg);
 }
 
-main :where(.grid) > :where(section.rounded-lg, section.rounded-xl, div.rounded-lg.border, div.rounded-xl.border) {
+main
+  :where(.grid)
+  > :where(section.rounded-lg, section.rounded-xl, div.rounded-lg.border, div.rounded-xl.border) {
   min-width: 0;
 }
 
@@ -324,7 +372,7 @@ main :where(.data-table th) {
   height: 2.4rem;
   font-family: var(--font-display);
   font-weight: 700;
-  font-size: .8rem;
+  font-size: 0.8rem;
   color: var(--muted-foreground);
   white-space: nowrap;
   border-bottom: 1px solid color-mix(in oklab, var(--border) 88%, transparent);
@@ -340,12 +388,12 @@ main :where(.data-table td) {
 }
 
 main :where(.data-table th:first-child, .data-table td:first-child) {
-  padding-inline-start: .85rem;
+  padding-inline-start: 0.85rem;
   font-weight: 650;
 }
 
 main :where(.data-table th:last-child, .data-table td:last-child) {
-  padding-inline-end: .85rem;
+  padding-inline-end: 0.85rem;
 }
 
 main :where(.data-table tbody tr) {
@@ -371,14 +419,14 @@ main :where(.data-table td [class*="badge"], .data-table td [data-slot="badge"])
 
   main :where(.data-table th) {
     height: 2.75rem;
-    padding-inline: .75rem;
-    font-size: .7rem;
+    padding-inline: 0.75rem;
+    font-size: 0.7rem;
   }
 
   main :where(.data-table td) {
     min-width: 6.25rem;
-    padding: .75rem;
-    font-size: .78rem;
+    padding: 0.75rem;
+    font-size: 0.78rem;
     line-height: 1.35rem;
   }
 }
@@ -392,7 +440,11 @@ main :where(section.rounded-lg, section.rounded-xl) {
 }
 
 main :where(button.rounded-md, button.rounded-lg) {
-  transition: transform 180ms ease, border-color 180ms ease, box-shadow 180ms ease, background-color 180ms ease;
+  transition:
+    transform 180ms ease,
+    border-color 180ms ease,
+    box-shadow 180ms ease,
+    background-color 180ms ease;
 }
 
 main :where(button.rounded-md, button.rounded-lg):hover {
@@ -400,49 +452,70 @@ main :where(button.rounded-md, button.rounded-lg):hover {
 }
 
 @media (hover: hover) {
-  main :where(button.rounded-md, button.rounded-lg):hover { transform: translateY(-1px); }
+  main :where(button.rounded-md, button.rounded-lg):hover {
+    transform: translateY(-1px);
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  *, *::before, *::after { scroll-behavior: auto !important; animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
+  *,
+  *::before,
+  *::after {
+    scroll-behavior: auto !important;
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
 }
 
 /* ===== عرض مضغوط: تكثيف البيانات لتظهر أكبر مساحة ممكنة في الصفحة ===== */
 @media screen {
   main :where(.data-table td) {
-    padding-top: .35rem;
-    padding-bottom: .35rem;
-    font-size: .84rem;
+    padding-top: 0.35rem;
+    padding-bottom: 0.35rem;
+    font-size: 0.84rem;
     line-height: 1.3rem;
   }
 
   main :where(.data-table th) {
-    padding-top: .3rem;
-    padding-bottom: .3rem;
+    padding-top: 0.3rem;
+    padding-bottom: 0.3rem;
   }
 
-  main :where(.space-y-8 > * + *) { margin-top: 1.25rem; }
-  main :where(.space-y-6 > * + *) { margin-top: .9rem; }
-  main :where(.space-y-4 > * + *) { margin-top: .65rem; }
+  main :where(.space-y-8 > * + *) {
+    margin-top: 1.25rem;
+  }
+  main :where(.space-y-6 > * + *) {
+    margin-top: 0.9rem;
+  }
+  main :where(.space-y-4 > * + *) {
+    margin-top: 0.65rem;
+  }
 
-  main :where(.gap-6) { gap: .85rem; }
-  main :where(.gap-4) { gap: .6rem; }
+  main :where(.gap-6) {
+    gap: 0.85rem;
+  }
+  main :where(.gap-4) {
+    gap: 0.6rem;
+  }
 
   main :where(section.rounded-lg, section.rounded-xl),
   main :where(div.rounded-lg.border.bg-card, div.rounded-xl.border.bg-card) {
-    padding: .85rem;
+    padding: 0.85rem;
   }
 
   main :where(.module-heading) {
-    margin-bottom: .5rem;
+    margin-bottom: 0.5rem;
   }
 }
 
-
 @media print {
-  @page { size: A4 landscape; margin: 10mm; }
+  @page {
+    size: A4 landscape;
+    margin: 10mm;
+  }
 
-  body, body * {
+  body,
+  body * {
     font-family: var(--app-font-family, "Thmanyah Sans", sans-serif) !important;
   }
 
@@ -464,8 +537,18 @@ main :where(button.rounded-md, button.rounded-lg):hover {
     -webkit-print-color-adjust: exact;
   }
 
-  aside, body > header, main ~ *, nav, button, input, textarea, select,
-  [role="tablist"], [role="dialog"] > button, [data-print-hidden], .no-print {
+  aside,
+  body > header,
+  main ~ *,
+  nav,
+  button,
+  input,
+  textarea,
+  select,
+  [role="tablist"],
+  [role="dialog"] > button,
+  [data-print-hidden],
+  .no-print {
     display: none !important;
   }
 
@@ -475,7 +558,8 @@ main :where(button.rounded-md, button.rounded-lg):hover {
     display: none !important;
   }
 
-  .lg\:ms-72, .lg\:mr-72 {
+  .lg\:ms-72,
+  .lg\:mr-72 {
     margin: 0 !important;
   }
 
@@ -487,7 +571,8 @@ main :where(button.rounded-md, button.rounded-lg):hover {
     overflow: visible !important;
   }
 
-  main, main * {
+  main,
+  main * {
     animation: none !important;
     transition: none !important;
     text-shadow: none !important;
@@ -500,14 +585,20 @@ main :where(button.rounded-md, button.rounded-lg):hover {
     break-after: avoid-page;
   }
 
-  .module-heading h2, main h1, main h2, main h3 {
+  .module-heading h2,
+  main h1,
+  main h2,
+  main h3 {
     color: #142033 !important;
     break-after: avoid-page;
   }
 
-  .module-heading p { color: #475569 !important; }
+  .module-heading p {
+    color: #475569 !important;
+  }
 
-  .data-surface, .data-table-scroll {
+  .data-surface,
+  .data-table-scroll {
     width: 100% !important;
     max-width: none !important;
     overflow: visible !important;
@@ -524,16 +615,23 @@ main :where(button.rounded-md, button.rounded-lg):hover {
     font-size: 7.5pt !important;
   }
 
-  .data-table thead { display: table-header-group !important; }
-  .data-table tfoot { display: table-footer-group !important; }
-  .data-table tbody { display: table-row-group !important; }
+  .data-table thead {
+    display: table-header-group !important;
+  }
+  .data-table tfoot {
+    display: table-footer-group !important;
+  }
+  .data-table tbody {
+    display: table-row-group !important;
+  }
 
   .data-table tr {
     break-inside: avoid-page !important;
     page-break-inside: avoid !important;
   }
 
-  .data-table th, .data-table td {
+  .data-table th,
+  .data-table td {
     min-width: 0 !important;
     max-width: 42mm;
     padding: 1.6mm 2mm !important;
@@ -578,7 +676,6 @@ main :where(button.rounded-md, button.rounded-lg):hover {
   }
 }
 
-
 /* Sultan school visual language: royal navy, turquoise and restrained gold. */
 :root {
   --sultan-navy: oklch(0.225 0.05 248);
@@ -589,20 +686,35 @@ main :where(button.rounded-md, button.rounded-lg):hover {
 .school-pattern {
   background-color: color-mix(in oklab, var(--background) 96%, var(--primary));
   background-image:
-    radial-gradient(circle at 1px 1px, color-mix(in oklab, var(--primary) 8%, transparent) 1px, transparent 0),
-    linear-gradient(135deg, transparent 48%, color-mix(in oklab, var(--accent) 18%, transparent) 49%, transparent 51%);
-  background-size: 22px 22px, 72px 72px;
+    radial-gradient(
+      circle at 1px 1px,
+      color-mix(in oklab, var(--primary) 8%, transparent) 1px,
+      transparent 0
+    ),
+    linear-gradient(
+      135deg,
+      transparent 48%,
+      color-mix(in oklab, var(--accent) 18%, transparent) 49%,
+      transparent 51%
+    );
+  background-size:
+    22px 22px,
+    72px 72px;
 }
 
 @layer base {
-  html { font-family: var(--app-font-family, "Thmanyah Sans", sans-serif); }
-  body { font-family: var(--app-font-family, "Thmanyah Sans", sans-serif); }
+  html {
+    font-family: var(--app-font-family, "Thmanyah Sans", sans-serif);
+  }
+  body {
+    font-family: var(--app-font-family, "Thmanyah Sans", sans-serif);
+  }
 }
 
 @layer components {
   .module-heading {
     position: relative;
-    padding-block-end: .8rem;
+    padding-block-end: 0.8rem;
     border-bottom: 1px solid color-mix(in oklab, var(--border) 78%, transparent);
   }
 
@@ -632,7 +744,7 @@ main :where(button.rounded-md, button.rounded-lg):hover {
   .data-table thead th {
     color: oklch(0.97 0.01 220);
     font-weight: 700;
-    letter-spacing: .01em;
+    letter-spacing: 0.01em;
   }
 
   .data-table tbody tr:nth-child(even) {
@@ -654,15 +766,17 @@ main :where(button.rounded-md, button.rounded-lg):hover {
 }
 
 @media (max-width: 639px) {
-  .data-surface { border-radius: var(--radius-lg); }
-  .app-card-grid { grid-template-columns: repeat(auto-fit, minmax(min(100%, 10rem), 1fr)); }
+  .data-surface {
+    border-radius: var(--radius-lg);
+  }
+  .app-card-grid {
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 10rem), 1fr));
+  }
 }
-
-
 
 /* Sultan data surfaces: consistent, readable table treatment across modules. */
 main :where(.data-surface) {
-  border-radius: calc(var(--radius) + .25rem);
+  border-radius: calc(var(--radius) + 0.25rem);
   border-color: color-mix(in oklab, var(--border) 82%, var(--primary) 18%);
   background: var(--card);
 }
@@ -678,8 +792,8 @@ main :where(.data-table thead tr) {
 
 main :where(.data-table th) {
   position: relative;
-  padding-block: .8rem;
-  letter-spacing: .01em;
+  padding-block: 0.8rem;
+  letter-spacing: 0.01em;
 }
 
 main :where(.data-table th:not(:last-child)::after) {
@@ -692,7 +806,7 @@ main :where(.data-table th:not(:last-child)::after) {
 }
 
 main :where(.data-table td) {
-  padding-block: .72rem;
+  padding-block: 0.72rem;
   border-bottom: 1px solid color-mix(in oklab, var(--border) 72%, transparent);
 }
 
@@ -720,11 +834,11 @@ main :where([data-record-pagination]) {
 
 @media (max-width: 639px) {
   main :where(.data-table th) {
-    padding-block: .7rem;
+    padding-block: 0.7rem;
   }
 
   main :where(.data-table td) {
-    padding-block: .65rem;
+    padding-block: 0.65rem;
   }
 }
 
@@ -745,7 +859,7 @@ main :where(.data-table-scroll) {
 main :where(.data-table) {
   border-spacing: 0;
   border-collapse: separate;
-  font-size: .875rem;
+  font-size: 0.875rem;
 }
 
 main :where(.data-table thead) {
@@ -758,13 +872,13 @@ main :where(.data-table thead) {
 
 main :where(.data-table thead th) {
   height: 2.85rem;
-  padding-block: .7rem;
+  padding-block: 0.7rem;
   color: var(--sidebar-foreground);
   background: transparent;
   border-bottom: 1px solid color-mix(in oklab, var(--sidebar-foreground) 18%, transparent);
-  font-size: .78rem;
+  font-size: 0.78rem;
   font-weight: 700;
-  letter-spacing: .01em;
+  letter-spacing: 0.01em;
 }
 
 main :where(.data-table tbody td) {
@@ -805,12 +919,12 @@ main :where(.data-table td) {
 @media (max-width: 639px) {
   main :where(.data-table thead th) {
     height: 2.65rem;
-    font-size: .72rem;
+    font-size: 0.72rem;
   }
   main :where(.data-table tbody td) {
     min-width: 6rem;
-    padding-block: .65rem;
-    font-size: .8rem;
+    padding-block: 0.65rem;
+    font-size: 0.8rem;
   }
 }
 
@@ -831,41 +945,49 @@ main :where(.data-table td) {
 /* Sultan navigation: clearer section rhythm and consistent interactive states. */
 [data-sidebar="sidebar"] {
   border-color: color-mix(in oklab, var(--sidebar-foreground) 10%, transparent);
-  background-image: linear-gradient(180deg, color-mix(in oklab, var(--sidebar) 96%, var(--primary)), var(--sidebar) 42%);
+  background-image: linear-gradient(
+    180deg,
+    color-mix(in oklab, var(--sidebar) 96%, var(--primary)),
+    var(--sidebar) 42%
+  );
 }
 
 [data-sidebar="sidebar"] [data-sidebar="group-label"] {
   min-height: 2rem;
-  padding-inline: .7rem;
+  padding-inline: 0.7rem;
   color: color-mix(in oklab, var(--sidebar-foreground) 58%, transparent);
   font-family: var(--font-display);
-  font-size: .7rem;
+  font-size: 0.7rem;
   font-weight: 700;
-  letter-spacing: .025em;
+  letter-spacing: 0.025em;
 }
 
 [data-sidebar="sidebar"] [data-sidebar="menu"] {
-  gap: .28rem;
+  gap: 0.28rem;
 }
 
 [data-sidebar="sidebar"] [data-sidebar="menu-button"] {
   min-height: 2.55rem;
-  gap: .7rem;
+  gap: 0.7rem;
   border: 1px solid transparent;
-  border-radius: .7rem;
-  padding-inline: .75rem;
+  border-radius: 0.7rem;
+  padding-inline: 0.75rem;
   color: color-mix(in oklab, var(--sidebar-foreground) 84%, transparent);
   font-family: var(--font-sans);
-  font-size: .84rem;
+  font-size: 0.84rem;
   font-weight: 550;
-  transition: background-color 160ms ease, border-color 160ms ease, color 160ms ease, transform 160ms ease;
+  transition:
+    background-color 160ms ease,
+    border-color 160ms ease,
+    color 160ms ease,
+    transform 160ms ease;
 }
 
 [data-sidebar="sidebar"] [data-sidebar="menu-button"] > svg {
   width: 1.05rem;
   height: 1.05rem;
   flex: 0 0 auto;
-  opacity: .9;
+  opacity: 0.9;
 }
 
 [data-sidebar="sidebar"] [data-sidebar="menu-button"]:hover {
@@ -895,7 +1017,7 @@ main :where(.data-table td) {
 @media (max-width: 767px) {
   [data-sidebar="sidebar"] [data-sidebar="menu-button"] {
     min-height: 2.85rem;
-    font-size: .88rem;
+    font-size: 0.88rem;
   }
 }
 
@@ -906,34 +1028,85 @@ main :where(.data-table td) {
 }
 
 /* Sultan form controls: unified field surfaces, readable focus and validation. */
-main :where(input:not([type="checkbox"]):not([type="radio"]):not([type="range"]), textarea, select, [role="combobox"], [data-slot="select-trigger"], [data-slot="input"], [data-slot="textarea"]) {
+main
+  :where(
+    input:not([type="checkbox"]):not([type="radio"]):not([type="range"]),
+    textarea,
+    select,
+    [role="combobox"],
+    [data-slot="select-trigger"],
+    [data-slot="input"],
+    [data-slot="textarea"]
+  ) {
   border-color: color-mix(in oklab, var(--border) 88%, var(--primary) 12%);
-  border-radius: .7rem;
+  border-radius: 0.7rem;
   background-color: color-mix(in oklab, var(--card) 96%, var(--background));
   color: var(--foreground);
   font-family: var(--font-sans);
-  transition: border-color 150ms ease, box-shadow 150ms ease, background-color 150ms ease;
+  transition:
+    border-color 150ms ease,
+    box-shadow 150ms ease,
+    background-color 150ms ease;
 }
 
-main :where(input:not([type="checkbox"]):not([type="radio"]):not([type="range"]), textarea, select, [role="combobox"], [data-slot="select-trigger"], [data-slot="input"], [data-slot="textarea"]):hover:not(:disabled):not([aria-disabled="true"]) {
+main
+  :where(
+    input:not([type="checkbox"]):not([type="radio"]):not([type="range"]),
+    textarea,
+    select,
+    [role="combobox"],
+    [data-slot="select-trigger"],
+    [data-slot="input"],
+    [data-slot="textarea"]
+  ):hover:not(:disabled):not([aria-disabled="true"]) {
   border-color: color-mix(in oklab, var(--primary) 42%, var(--border));
 }
 
-main :where(input:not([type="checkbox"]):not([type="radio"]):not([type="range"]), textarea, select, [role="combobox"], [data-slot="select-trigger"], [data-slot="input"], [data-slot="textarea"]):focus-visible {
+main
+  :where(
+    input:not([type="checkbox"]):not([type="radio"]):not([type="range"]),
+    textarea,
+    select,
+    [role="combobox"],
+    [data-slot="select-trigger"],
+    [data-slot="input"],
+    [data-slot="textarea"]
+  ):focus-visible {
   border-color: var(--ring);
   outline: 0;
   box-shadow: 0 0 0 3px color-mix(in oklab, var(--ring) 18%, transparent);
 }
 
 main :where(input, textarea, select, [role="combobox"], [data-slot="select-trigger"]):disabled,
-main :where(input, textarea, select, [role="combobox"], [data-slot="select-trigger"])[aria-disabled="true"] {
+main
+  :where(
+    input,
+    textarea,
+    select,
+    [role="combobox"],
+    [data-slot="select-trigger"]
+  )[aria-disabled="true"] {
   cursor: not-allowed;
-  opacity: .62;
+  opacity: 0.62;
   background-color: color-mix(in oklab, var(--muted) 72%, var(--card));
 }
 
-main :where(input, textarea, select, [role="combobox"], [data-slot="select-trigger"])[aria-invalid="true"],
-main :where(input, textarea, select, [role="combobox"], [data-slot="select-trigger"])[data-invalid="true"] {
+main
+  :where(
+    input,
+    textarea,
+    select,
+    [role="combobox"],
+    [data-slot="select-trigger"]
+  )[aria-invalid="true"],
+main
+  :where(
+    input,
+    textarea,
+    select,
+    [role="combobox"],
+    [data-slot="select-trigger"]
+  )[data-invalid="true"] {
   border-color: var(--destructive);
 }
 
@@ -966,9 +1139,15 @@ main :where(button[data-slot="button"], [role="dialog"] button[data-slot="button
 }
 
 @media (max-width: 639px) {
-  main :where(input:not([type="checkbox"]):not([type="radio"]):not([type="range"]), textarea, select, [role="combobox"], [data-slot="select-trigger"]) {
+  main
+    :where(
+      input:not([type="checkbox"]):not([type="radio"]):not([type="range"]),
+      textarea,
+      select,
+      [role="combobox"],
+      [data-slot="select-trigger"]
+    ) {
     min-height: 2.75rem;
-    font-size: .9rem;
+    font-size: 0.9rem;
   }
 }
-

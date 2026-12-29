@@ -1,8 +1,42 @@
 import { describe, expect, it } from "vitest";
-import { buildTransferFormHtml, canUseTransferForm, matchCaseForViolation, mergeTransferValues, transferValuesFromCaseActions, transferValuesFromViolation, type TransferCaseAction, type TransferViolation } from "./referral-transfer-form";
+import {
+  buildTransferFormHtml,
+  canUseTransferForm,
+  matchCaseForViolation,
+  mergeTransferValues,
+  transferValuesFromCaseActions,
+  transferValuesFromViolation,
+  type TransferCaseAction,
+  type TransferViolation,
+} from "./referral-transfer-form";
 
-const v: TransferViolation = { id: "v1", studentId: "s1", category: "العبث أثناء الحصة", description: "", degree: 1, occurredAt: "2026-10-19T05:00:00+00:00", period: 2, teacherName: "مسعود", subject: "العلوم" };
-const act = (actionType: string, roles: string[], name: string, at: string, notes = ""): TransferCaseAction => ({ actionType, actorRoles: roles, actorName: name, notes, guidanceAction: null, guardianContact: null, treatmentPlan: null, createdAt: at });
+const v: TransferViolation = {
+  id: "v1",
+  studentId: "s1",
+  category: "العبث أثناء الحصة",
+  description: "",
+  degree: 1,
+  occurredAt: "2026-10-19T05:00:00+00:00",
+  period: 2,
+  teacherName: "مسعود",
+  subject: "العلوم",
+};
+const act = (
+  actionType: string,
+  roles: string[],
+  name: string,
+  at: string,
+  notes = "",
+): TransferCaseAction => ({
+  actionType,
+  actorRoles: roles,
+  actorName: name,
+  notes,
+  guidanceAction: null,
+  guardianContact: null,
+  treatmentPlan: null,
+  createdAt: at,
+});
 
 describe("referral transfer form", () => {
   it("lets the vice principal, counselor and management use the form, not teachers", () => {
@@ -25,7 +59,11 @@ describe("referral transfer form", () => {
     expect(String(out["problem"])).toContain("الدرجة الأولى");
   });
   it("ticks lateness for a class lateness violation", () => {
-    expect(transferValuesFromViolation({ name: "أ", grade: "" }, { ...v, category: "التأخر عن الحصة" })["r_lateness"]).toBe(true);
+    expect(
+      transferValuesFromViolation({ name: "أ", grade: "" }, { ...v, category: "التأخر عن الحصة" })[
+        "r_lateness"
+      ],
+    ).toBe(true);
   });
   it("splits referral actions between the vice principal and the counselor", () => {
     const out = transferValuesFromCaseActions([
@@ -43,23 +81,49 @@ describe("referral transfer form", () => {
     expect(String(out["counselorActions"])).not.toContain("استدعاء");
   });
   it("leaves the staff parts empty when nobody acted", () => {
-    const out = transferValuesFromCaseActions([act("created", ["teacher"], "مسعود", "2026-10-19T06:00:00Z")]);
+    const out = transferValuesFromCaseActions([
+      act("created", ["teacher"], "مسعود", "2026-10-19T06:00:00Z"),
+    ]);
     expect(out["agentActions"]).toBeUndefined();
     expect(out["referredToCounselor"]).toBeUndefined();
   });
   it("links the violation to its own referral", () => {
     const cases = [
-      { id: "c1", student_id: "s1", case_type: "behavior_violation", occurred_at: "2026-10-19T05:00:00Z", title: "مخالفة سلوكية: الضرب" },
-      { id: "c2", student_id: "s1", case_type: "behavior_violation", occurred_at: "2026-10-19T05:00:00Z", title: "مخالفة سلوكية: العبث أثناء الحصة" },
-      { id: "c3", student_id: "s2", case_type: "behavior_violation", occurred_at: "2026-10-19T05:00:00Z", title: "مخالفة سلوكية: العبث أثناء الحصة" },
+      {
+        id: "c1",
+        student_id: "s1",
+        case_type: "behavior_violation",
+        occurred_at: "2026-10-19T05:00:00Z",
+        title: "مخالفة سلوكية: الضرب",
+      },
+      {
+        id: "c2",
+        student_id: "s1",
+        case_type: "behavior_violation",
+        occurred_at: "2026-10-19T05:00:00Z",
+        title: "مخالفة سلوكية: العبث أثناء الحصة",
+      },
+      {
+        id: "c3",
+        student_id: "s2",
+        case_type: "behavior_violation",
+        occurred_at: "2026-10-19T05:00:00Z",
+        title: "مخالفة سلوكية: العبث أثناء الحصة",
+      },
     ];
     expect(matchCaseForViolation(cases, v)?.id).toBe("c2");
     expect(matchCaseForViolation(cases, { ...v, occurredAt: "2026-10-20T05:00:00Z" })).toBeNull();
   });
   it("keeps manual edits over automatic values and escapes them in print", () => {
-    const merged = mergeTransferValues({ problem: "آلي", studentName: "أحمد" }, { problem: "<b>يدوي</b>" });
+    const merged = mergeTransferValues(
+      { problem: "آلي", studentName: "أحمد" },
+      { problem: "<b>يدوي</b>" },
+    );
     expect(merged["studentName"]).toBe("أحمد");
-    const html = buildTransferFormHtml({ edara: "", school: "طارق بن زياد", logo: "x.png", year: "1447" }, merged);
+    const html = buildTransferFormHtml(
+      { edara: "", school: "طارق بن زياد", logo: "x.png", year: "1447" },
+      merged,
+    );
     expect(html).toContain("&lt;b&gt;يدوي&lt;/b&gt;");
     expect(html).not.toContain("<b>يدوي</b>");
     expect(html).toContain("مدرسة طارق بن زياد");

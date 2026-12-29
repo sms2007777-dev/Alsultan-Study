@@ -2,7 +2,8 @@ import { supabase } from "@/integrations/supabase/client";
 import { fetchAllRows } from "@/lib/fetch-all";
 
 export type PermitKind = "note" | "permit";
-export type PermitType = "enter_class" | "early_leave" | "late_entry" | "visit_admin" | "received_by_guardian";
+export type PermitType =
+  "enter_class" | "early_leave" | "late_entry" | "visit_admin" | "received_by_guardian";
 
 export const permitTypeLabels: Record<PermitType, string> = {
   enter_class: "السماح له بدخول الفصل",
@@ -26,17 +27,25 @@ export type PermitRecord = {
   recorded_by: string;
   is_cancelled: boolean;
   created_at: string;
-  students?: { full_name: string; class_id: string | null; classes?: { name: string } | null } | null;
+  students?: {
+    full_name: string;
+    class_id: string | null;
+    classes?: { name: string } | null;
+  } | null;
   profiles?: { full_name: string } | null;
 };
 
 export async function listPermits() {
-  const { data, error } = await fetchAllRows((from, to) => supabase
-    .from("student_permits")
-    .select("id,student_id,class_id,entry_date,exit_time,kind,permit_type,note,recorded_by,is_cancelled,created_at,students(full_name,class_id,classes(name)),profiles!student_permits_recorded_by_fkey(full_name)")
-    .eq("is_cancelled", false)
-    .order("entry_date", { ascending: false })
-    .range(from, to));
+  const { data, error } = await fetchAllRows((from, to) =>
+    supabase
+      .from("student_permits")
+      .select(
+        "id,student_id,class_id,entry_date,exit_time,kind,permit_type,note,recorded_by,is_cancelled,created_at,students(full_name,class_id,classes(name)),profiles!student_permits_recorded_by_fkey(full_name)",
+      )
+      .eq("is_cancelled", false)
+      .order("entry_date", { ascending: false })
+      .range(from, to),
+  );
   if (error) throw error;
   return (data ?? []) as unknown as PermitRecord[];
 }
@@ -62,11 +71,16 @@ export async function savePermit(input: PermitInput & { id?: string; userId: str
     note: input.kind === "note" ? input.note.trim() || null : input.note.trim() || null,
   };
   if (input.id) {
-    const { error } = await supabase.from("student_permits").update({ ...payload, updated_by: input.userId }).eq("id", input.id);
+    const { error } = await supabase
+      .from("student_permits")
+      .update({ ...payload, updated_by: input.userId })
+      .eq("id", input.id);
     if (error) throw error;
     return;
   }
-  const { error } = await supabase.from("student_permits").insert({ ...payload, recorded_by: input.userId });
+  const { error } = await supabase
+    .from("student_permits")
+    .insert({ ...payload, recorded_by: input.userId });
   if (error) throw error;
 }
 

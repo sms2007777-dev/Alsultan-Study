@@ -22,9 +22,18 @@ type State = (ConfirmOptions & { resolve: (v: boolean) => void }) | null;
 
 let state: State = null;
 const listeners = new Set<() => void>();
-function emit() { listeners.forEach((l) => l()); }
-function subscribe(l: () => void) { listeners.add(l); return () => { listeners.delete(l); }; }
-function getSnapshot() { return state; }
+function emit() {
+  listeners.forEach((l) => l());
+}
+function subscribe(l: () => void) {
+  listeners.add(l);
+  return () => {
+    listeners.delete(l);
+  };
+}
+function getSnapshot() {
+  return state;
+}
 
 /** نافذة تأكيد موحدة للعمليات الحساسة */
 export function confirmAction(options: ConfirmOptions): Promise<boolean> {
@@ -45,7 +54,12 @@ function close(value: boolean) {
 export function ConfirmHost() {
   const current = useSyncExternalStore(subscribe, getSnapshot, () => null);
   return (
-    <AlertDialog open={!!current} onOpenChange={(open) => { if (!open) close(false); }}>
+    <AlertDialog
+      open={!!current}
+      onOpenChange={(open) => {
+        if (!open) close(false);
+      }}
+    >
       <AlertDialogContent dir="rtl" className="text-right">
         <AlertDialogHeader>
           <AlertDialogTitle>{current?.title ?? ""}</AlertDialogTitle>
@@ -55,12 +69,18 @@ export function ConfirmHost() {
         </AlertDialogHeader>
         <AlertDialogFooter className="flex-row-reverse gap-2 sm:flex-row-reverse">
           <AlertDialogAction
-            className={current?.destructive ? "bg-destructive text-destructive-foreground hover:bg-destructive/90" : undefined}
+            className={
+              current?.destructive
+                ? "bg-destructive text-destructive-foreground hover:bg-destructive/90"
+                : undefined
+            }
             onClick={() => close(true)}
           >
             {current?.confirmLabel ?? "تأكيد"}
           </AlertDialogAction>
-          <AlertDialogCancel onClick={() => close(false)}>{current?.cancelLabel ?? "إلغاء"}</AlertDialogCancel>
+          <AlertDialogCancel onClick={() => close(false)}>
+            {current?.cancelLabel ?? "إلغاء"}
+          </AlertDialogCancel>
         </AlertDialogFooter>
       </AlertDialogContent>
     </AlertDialog>

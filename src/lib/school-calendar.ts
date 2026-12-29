@@ -27,11 +27,25 @@ export type SchoolHoliday = {
   label: string;
 };
 
-export async function getSchoolCalendar(): Promise<{ terms: SchoolTerm[]; weeks: SchoolWeek[]; holidays: SchoolHoliday[] }> {
+export async function getSchoolCalendar(): Promise<{
+  terms: SchoolTerm[];
+  weeks: SchoolWeek[];
+  holidays: SchoolHoliday[];
+}> {
   const [terms, weeks, holidays] = await Promise.all([
-    supabase.from("school_terms").select("id,school_id,name,starts_on,ends_on,order_index").order("order_index").order("starts_on"),
-    supabase.from("school_weeks").select("id,school_id,term_id,week_number,label,starts_on,ends_on").order("week_number"),
-    supabase.from("school_holidays").select("id,school_id,week_id,holiday_date,label").order("holiday_date"),
+    supabase
+      .from("school_terms")
+      .select("id,school_id,name,starts_on,ends_on,order_index")
+      .order("order_index")
+      .order("starts_on"),
+    supabase
+      .from("school_weeks")
+      .select("id,school_id,term_id,week_number,label,starts_on,ends_on")
+      .order("week_number"),
+    supabase
+      .from("school_holidays")
+      .select("id,school_id,week_id,holiday_date,label")
+      .order("holiday_date"),
   ]);
   if (terms.error) throw terms.error;
   if (weeks.error) throw weeks.error;
@@ -70,7 +84,8 @@ export function holidaysInWeek(
   week: Pick<SchoolWeek, "id" | "starts_on" | "ends_on">,
 ): SchoolHoliday[] {
   return holidays.filter(
-    (h) => h.week_id === week.id || (h.holiday_date >= week.starts_on && h.holiday_date <= week.ends_on),
+    (h) =>
+      h.week_id === week.id || (h.holiday_date >= week.starts_on && h.holiday_date <= week.ends_on),
   );
 }
 
@@ -89,7 +104,9 @@ export function groupSchoolHolidays(holidays: SchoolHoliday[]): HolidayPeriod[] 
   const sorted = [...holidays].sort((a, b) => a.holiday_date.localeCompare(b.holiday_date));
   const groups: HolidayPeriod[] = [];
   const dayDiff = (a: string, b: string) =>
-    Math.round((new Date(`${b}T12:00:00Z`).getTime() - new Date(`${a}T12:00:00Z`).getTime()) / 86_400_000);
+    Math.round(
+      (new Date(`${b}T12:00:00Z`).getTime() - new Date(`${a}T12:00:00Z`).getTime()) / 86_400_000,
+    );
 
   for (const h of sorted) {
     const last = groups[groups.length - 1];
@@ -130,19 +147,27 @@ export async function saveHolidayRange(input: {
   if (Number.isNaN(start.getTime()) || Number.isNaN(end.getTime()) || end < start) {
     throw new Error("تحقق من تاريخي بداية ونهاية الإجازة");
   }
-  const rows: { school_id: string; week_id: string | null; holiday_date: string; label: string }[] = [];
+  const rows: { school_id: string; week_id: string | null; holiday_date: string; label: string }[] =
+    [];
   const cursor = new Date(start);
   while (cursor <= end) {
     const day = cursor.getUTCDay();
     if (day >= 0 && day <= 4) {
       const iso = cursor.toISOString().slice(0, 10);
       const week = input.weeks.find((w) => w.starts_on <= iso && w.ends_on >= iso) ?? null;
-      rows.push({ school_id: input.schoolId, week_id: week?.id ?? null, holiday_date: iso, label: input.label.trim() || "إجازة" });
+      rows.push({
+        school_id: input.schoolId,
+        week_id: week?.id ?? null,
+        holiday_date: iso,
+        label: input.label.trim() || "إجازة",
+      });
     }
     cursor.setUTCDate(cursor.getUTCDate() + 1);
   }
   if (!rows.length) throw new Error("الفترة المختارة لا تحتوي على أيام دوام (الأحد–الخميس)");
-  const { error } = await supabase.from("school_holidays").upsert(rows, { onConflict: "school_id,holiday_date" });
+  const { error } = await supabase
+    .from("school_holidays")
+    .upsert(rows, { onConflict: "school_id,holiday_date" });
   if (error) throw error;
   return rows.length;
 }
@@ -163,12 +188,28 @@ export async function getDisciplineStartWeek(schoolId?: string): Promise<number 
 }
 
 export async function saveDisciplineStartWeek(schoolId: string, weekNumber: number | null) {
-  const { error } = await supabase.from("schools").update({ discipline_start_week: weekNumber }).eq("id", schoolId);
+  const { error } = await supabase
+    .from("schools")
+    .update({ discipline_start_week: weekNumber })
+    .eq("id", schoolId);
   if (error) throw error;
 }
 
-export async function saveTerm(input: { id?: string; schoolId: string; name: string; startsOn: string; endsOn: string; orderIndex: number }) {
-  const row = { school_id: input.schoolId, name: input.name, starts_on: input.startsOn, ends_on: input.endsOn, order_index: input.orderIndex };
+export async function saveTerm(input: {
+  id?: string;
+  schoolId: string;
+  name: string;
+  startsOn: string;
+  endsOn: string;
+  orderIndex: number;
+}) {
+  const row = {
+    school_id: input.schoolId,
+    name: input.name,
+    starts_on: input.startsOn,
+    ends_on: input.endsOn,
+    order_index: input.orderIndex,
+  };
   const { error } = input.id
     ? await supabase.from("school_terms").update(row).eq("id", input.id)
     : await supabase.from("school_terms").insert(row);
@@ -180,8 +221,23 @@ export async function deleteTerm(id: string) {
   if (error) throw error;
 }
 
-export async function saveWeek(input: { id?: string; schoolId: string; termId: string | null; weekNumber: number; label: string; startsOn: string; endsOn: string }) {
-  const row = { school_id: input.schoolId, term_id: input.termId, week_number: input.weekNumber, label: input.label, starts_on: input.startsOn, ends_on: input.endsOn };
+export async function saveWeek(input: {
+  id?: string;
+  schoolId: string;
+  termId: string | null;
+  weekNumber: number;
+  label: string;
+  startsOn: string;
+  endsOn: string;
+}) {
+  const row = {
+    school_id: input.schoolId,
+    term_id: input.termId,
+    week_number: input.weekNumber,
+    label: input.label,
+    starts_on: input.startsOn,
+    ends_on: input.endsOn,
+  };
   const { error } = input.id
     ? await supabase.from("school_weeks").update(row).eq("id", input.id)
     : await supabase.from("school_weeks").upsert(row, { onConflict: "school_id,week_number" });
@@ -195,36 +251,63 @@ export async function deleteWeek(id: string) {
   if (error) throw error;
 }
 
-export async function saveWeekHolidays(input: { schoolId: string; weekId: string; holidays: { date: string; label: string }[] }) {
-  const { error: deleteError } = await supabase.from("school_holidays").delete().eq("week_id", input.weekId);
+export async function saveWeekHolidays(input: {
+  schoolId: string;
+  weekId: string;
+  holidays: { date: string; label: string }[];
+}) {
+  const { error: deleteError } = await supabase
+    .from("school_holidays")
+    .delete()
+    .eq("week_id", input.weekId);
   if (deleteError) throw deleteError;
   if (!input.holidays.length) return;
-  const { error } = await supabase.from("school_holidays").insert(input.holidays.map((holiday) => ({
-    school_id: input.schoolId,
-    week_id: input.weekId,
-    holiday_date: holiday.date,
-    label: holiday.label.trim() || "إجازة",
-  })));
+  const { error } = await supabase.from("school_holidays").insert(
+    input.holidays.map((holiday) => ({
+      school_id: input.schoolId,
+      week_id: input.weekId,
+      holiday_date: holiday.date,
+      label: holiday.label.trim() || "إجازة",
+    })),
+  );
   if (error) throw error;
 }
 
 /** يولّد أسابيع دراسية (الأحد–الخميس، دون الجمعة والسبت) داخل فترة دراسية، مع ترقيم متسلسل على مستوى المدرسة. */
-export async function generateTermWeeks(input: { schoolId: string; term: SchoolTerm; existingWeeks: SchoolWeek[] }) {
+export async function generateTermWeeks(input: {
+  schoolId: string;
+  term: SchoolTerm;
+  existingWeeks: SchoolWeek[];
+}) {
   const start = new Date(input.term.starts_on + "T00:00:00");
   const end = new Date(input.term.ends_on + "T00:00:00");
-  if (Number.isNaN(start.getTime()) || Number.isNaN(end.getTime()) || end < start) throw new Error("تأكد من تاريخي الفترة");
+  if (Number.isNaN(start.getTime()) || Number.isNaN(end.getTime()) || end < start)
+    throw new Error("تأكد من تاريخي الفترة");
   // حذف الأسابيع السابقة المرتبطة بهذه الفترة لتفادي التكرار
-  const termWeekIds = input.existingWeeks.filter((w) => w.term_id === input.term.id).map((w) => w.id);
+  const termWeekIds = input.existingWeeks
+    .filter((w) => w.term_id === input.term.id)
+    .map((w) => w.id);
   if (termWeekIds.length) {
     const { error: delError } = await supabase.from("school_weeks").delete().in("id", termWeekIds);
     if (delError) throw delError;
   }
-  let nextNumber = input.existingWeeks.filter((w) => w.term_id !== input.term.id).reduce((max, w) => Math.max(max, w.week_number), 0) + 1;
-  const rows: { school_id: string; term_id: string; week_number: number; label: string; starts_on: string; ends_on: string }[] = [];
+  let nextNumber =
+    input.existingWeeks
+      .filter((w) => w.term_id !== input.term.id)
+      .reduce((max, w) => Math.max(max, w.week_number), 0) + 1;
+  const rows: {
+    school_id: string;
+    term_id: string;
+    week_number: number;
+    label: string;
+    starts_on: string;
+    ends_on: string;
+  }[] = [];
   const cursor = new Date(start);
   // محاذاة البداية إلى يوم الأحد
   while (cursor.getDay() !== 0) cursor.setDate(cursor.getDate() + 1);
-  const fmt = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+  const fmt = (d: Date) =>
+    `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
   while (cursor <= end) {
     const weekStart = new Date(cursor);
     const weekEnd = new Date(cursor);
@@ -241,13 +324,20 @@ export async function generateTermWeeks(input: { schoolId: string; term: SchoolT
     nextNumber += 1;
     cursor.setDate(cursor.getDate() + 7);
   }
-  const { error } = await supabase.from("school_weeks").upsert(rows, { onConflict: "school_id,week_number" });
+  const { error } = await supabase
+    .from("school_weeks")
+    .upsert(rows, { onConflict: "school_id,week_number" });
   if (error) throw error;
   return rows.length;
 }
 
 export function riyadhTodayIso() {
-  return new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Riyadh", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date());
+  return new Intl.DateTimeFormat("en-CA", {
+    timeZone: "Asia/Riyadh",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).format(new Date());
 }
 
 export function currentCalendarPosition(

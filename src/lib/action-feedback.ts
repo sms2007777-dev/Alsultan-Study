@@ -23,9 +23,12 @@ export function notifySuccess(message: string, summary?: ActionSummary) {
 export function errorReason(e: unknown): string | undefined {
   const msg = (e as { message?: unknown } | null)?.message;
   if (typeof msg !== "string" || !msg.trim()) return undefined;
-  if (/row-level security/i.test(msg)) return "ليست لديك صلاحية التسجيل لهذا الطالب — يجب أن يكون الفصل مسندًا لحسابك أو أن تكون من الإدارة.";
-  if (/Failed to fetch|NetworkError|Load failed/i.test(msg)) return "تعذر الاتصال بالخادم، تحقق من الإنترنت ثم أعد المحاولة.";
-  if (/Importing a module script failed|dynamically imported module/i.test(msg)) return "تم تحديث المنصة، أعد تحميل الصفحة ثم حاول مرة أخرى.";
+  if (/row-level security/i.test(msg))
+    return "ليست لديك صلاحية التسجيل لهذا الطالب — يجب أن يكون الفصل مسندًا لحسابك أو أن تكون من الإدارة.";
+  if (/Failed to fetch|NetworkError|Load failed/i.test(msg))
+    return "تعذر الاتصال بالخادم، تحقق من الإنترنت ثم أعد المحاولة.";
+  if (/Importing a module script failed|dynamically imported module/i.test(msg))
+    return "تم تحديث المنصة، أعد تحميل الصفحة ثم حاول مرة أخرى.";
   return msg;
 }
 
@@ -34,7 +37,14 @@ export function notifyError(message?: string, detail?: string, retry?: () => voi
     description: detail || "لم يتم حفظ البيانات، يرجى المحاولة مرة أخرى.",
     duration: 10000,
     closeButton: true,
-    action: retry ? { label: "إعادة المحاولة", onClick: () => { void retry(); } } : undefined,
+    action: retry
+      ? {
+          label: "إعادة المحاولة",
+          onClick: () => {
+            void retry();
+          },
+        }
+      : undefined,
   });
 }
 
@@ -71,7 +81,8 @@ export async function runAction<T>(
   try {
     const data = await fn();
     if (!options.silentSuccess) {
-      const summary = typeof options.summary === "function" ? options.summary(data) : options.summary;
+      const summary =
+        typeof options.summary === "function" ? options.summary(data) : options.summary;
       notifySuccess(options.success, summary);
     }
     return { ok: true, data };
@@ -79,7 +90,9 @@ export async function runAction<T>(
     notifyError(
       options.error || "تعذر حفظ العملية",
       e instanceof Error ? e.message : undefined,
-      () => { void runAction(options, fn); },
+      () => {
+        void runAction(options, fn);
+      },
     );
     return { ok: false, error: e };
   } finally {

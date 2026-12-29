@@ -4,16 +4,72 @@ import { impactCategories } from "@/lib/teacher-impact";
 import { donutSvg } from "@/lib/initiative-metrics";
 import { printFontHead, withSelectedPrintFont, waitForPrintFonts } from "@/lib/print-font";
 
-export type InitiativeReportMetric = { dBefore?: number; dAfter?: number; recordMode?: boolean; key: string; label: string; before: number; after: number; rb: number; ra: number; diff: number; imp: number; status: "improved" | "declined" | "flat" | "unknown" };
-export type InitiativeReportDay = { date: string; wd: number; absenceCount: number; absence: number; positive: number; late?: number; tanafas?: number; teacherEntries?: number };
+export type InitiativeReportMetric = {
+  dBefore?: number;
+  dAfter?: number;
+  recordMode?: boolean;
+  key: string;
+  label: string;
+  before: number;
+  after: number;
+  rb: number;
+  ra: number;
+  diff: number;
+  imp: number;
+  status: "improved" | "declined" | "flat" | "unknown";
+};
+export type InitiativeReportDay = {
+  date: string;
+  wd: number;
+  absenceCount: number;
+  absence: number;
+  positive: number;
+  late?: number;
+  tanafas?: number;
+  teacherEntries?: number;
+};
 export type InitiativeReportInput = {
-  title: string; domain: string; scope: string; description: string | null; evalStart: string;
-  results: { impact?: { before: ImpactSummary; after: ImpactSummary; teachers: number } | undefined; violationsIncluded?: boolean; violationMode?: string; violationExcluded?: string[]; violationDaysBefore?: { date: string; count: number; excluded: boolean }[]; violationDaysAfter?: { date: string; count: number; excluded: boolean }[]; rows: InitiativeReportMetric[]; students: number; baseStart: string; baseEnd: string; evalEnd: string; dBefore: number; dAfter: number; daysBefore: InitiativeReportDay[]; daysAfter: InitiativeReportDay[]; excluded: string[] };
-  focusKeys: string[]; analysis: string[]; letterhead: Letterhead; detailed: boolean;
-  goal: { target: number; achieved: number; pct: number; met: boolean; main: { label: string } } | null;
+  title: string;
+  domain: string;
+  scope: string;
+  description: string | null;
+  evalStart: string;
+  results: {
+    impact?: { before: ImpactSummary; after: ImpactSummary; teachers: number } | undefined;
+    violationsIncluded?: boolean;
+    violationMode?: string;
+    violationExcluded?: string[];
+    violationDaysBefore?: { date: string; count: number; excluded: boolean }[];
+    violationDaysAfter?: { date: string; count: number; excluded: boolean }[];
+    rows: InitiativeReportMetric[];
+    students: number;
+    baseStart: string;
+    baseEnd: string;
+    evalEnd: string;
+    dBefore: number;
+    dAfter: number;
+    daysBefore: InitiativeReportDay[];
+    daysAfter: InitiativeReportDay[];
+    excluded: string[];
+  };
+  focusKeys: string[];
+  analysis: string[];
+  letterhead: Letterhead;
+  detailed: boolean;
+  goal: {
+    target: number;
+    achieved: number;
+    pct: number;
+    met: boolean;
+    main: { label: string };
+  } | null;
 };
 
-const escape = (value: unknown) => String(value ?? "").replace(/[&<>"']/g, (s) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[s] ?? s));
+const escape = (value: unknown) =>
+  String(value ?? "").replace(
+    /[&<>"']/g,
+    (s) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[s] ?? s,
+  );
 const days = ["الأحد", "الاثنين", "الثلاثاء", "الأربعاء", "الخميس"];
 const statuses = { improved: "تحسن", declined: "تراجع", flat: "ثابت", unknown: "بيانات غير كافية" };
 const number = (v: number) => v.toFixed(1);
@@ -23,22 +79,98 @@ export function buildInitiativeReport(input: InitiativeReportInput) {
   const { results: r, letterhead: h, goal } = input;
   const comparable = r.students > 0 && r.dBefore > 0 && r.dAfter > 0;
   const metrics = r.rows.filter((m) => input.focusKeys.includes(m.key));
-  const avg = (count: number, countDays: number) => countDays ? number(count / countDays) : "—";
-  const table = `<table><thead><tr><th>المؤشر</th><th>العدد قبل</th><th>العدد بعد</th><th>أيام قبل / بعد</th><th>المتوسط اليومي قبل</th><th>المتوسط اليومي بعد</th><th>النسبة قبل</th><th>النسبة بعد</th><th>النتيجة</th></tr></thead><tbody>${metrics.map((m) => {
-    const db = m.dBefore ?? r.dBefore, da = m.dAfter ?? r.dAfter;
-    return `<tr><th>${escape(m.label)}</th><td>${db ? m.before : "—"}</td><td>${da ? m.after : "—"}</td><td>${db} / ${da}</td><td>${avg(m.before, db)}</td><td>${avg(m.after, da)}</td><td>${m.recordMode ? "مقارنة إدخالات" : db ? number(m.rb) + "٪" : "—"}</td><td>${m.recordMode ? "مقارنة إدخالات" : da ? number(m.ra) + "٪" : "—"}</td><td class="${m.status}">${statuses[m.status]}${m.status === "improved" || m.status === "declined" ? `<br>${number(Math.abs(m.imp))}٪` : ""}</td></tr>`;
-  }).join("")}</tbody></table>`;
-  const violationTable = (ds: { date: string; count: number; excluded: boolean }[], title: string) => { const kept = ds.filter((d) => !d.excluded).sort((a, b) => b.date.localeCompare(a.date)); return `<h2>${title}</h2><table><thead><tr><th>التاريخ</th><th>عدد إدخالات المخالفات</th></tr></thead><tbody>${kept.length ? kept.map((d) => `<tr><td>${escape(d.date)}</td><td>${d.count}</td></tr>`).join("") : `<tr><td colspan="2">لا توجد أيام محتسبة للمخالفات في هذه الفترة</td></tr>`}</tbody></table>`; };
+  const avg = (count: number, countDays: number) => (countDays ? number(count / countDays) : "—");
+  const table = `<table><thead><tr><th>المؤشر</th><th>العدد قبل</th><th>العدد بعد</th><th>أيام قبل / بعد</th><th>المتوسط اليومي قبل</th><th>المتوسط اليومي بعد</th><th>النسبة قبل</th><th>النسبة بعد</th><th>النتيجة</th></tr></thead><tbody>${metrics
+    .map((m) => {
+      const db = m.dBefore ?? r.dBefore,
+        da = m.dAfter ?? r.dAfter;
+      return `<tr><th>${escape(m.label)}</th><td>${db ? m.before : "—"}</td><td>${da ? m.after : "—"}</td><td>${db} / ${da}</td><td>${avg(m.before, db)}</td><td>${avg(m.after, da)}</td><td>${m.recordMode ? "مقارنة إدخالات" : db ? number(m.rb) + "٪" : "—"}</td><td>${m.recordMode ? "مقارنة إدخالات" : da ? number(m.ra) + "٪" : "—"}</td><td class="${m.status}">${statuses[m.status]}${m.status === "improved" || m.status === "declined" ? `<br>${number(Math.abs(m.imp))}٪` : ""}</td></tr>`;
+    })
+    .join("")}</tbody></table>`;
+  const violationTable = (
+    ds: { date: string; count: number; excluded: boolean }[],
+    title: string,
+  ) => {
+    const kept = ds.filter((d) => !d.excluded).sort((a, b) => b.date.localeCompare(a.date));
+    return `<h2>${title}</h2><table><thead><tr><th>التاريخ</th><th>عدد إدخالات المخالفات</th></tr></thead><tbody>${kept.length ? kept.map((d) => `<tr><td>${escape(d.date)}</td><td>${d.count}</td></tr>`).join("") : `<tr><td colspan="2">لا توجد أيام محتسبة للمخالفات في هذه الفترة</td></tr>`}</tbody></table>`;
+  };
   const dailyColumns = [
-    ...(r.impact ? [{ label: "إدخالات المعلمين والمتابعة", value: (d: InitiativeReportDay) => String(d.teacherEntries ?? 0) }] : []),
-    ...(input.focusKeys.includes("absence") ? [{ label: "عدد الغياب", value: (d: InitiativeReportDay) => String(d.absenceCount) }, { label: "نسبة الغياب", value: (d: InitiativeReportDay) => number(d.absence) + "٪" }] : []),
-    ...(input.focusKeys.includes("late") ? [{ label: "عدد التأخر", value: (d: InitiativeReportDay) => String(d.late ?? 0) }] : []),
-    ...(input.focusKeys.includes("positive") ? [{ label: "عدد السلوكيات الإيجابية والشارات", value: (d: InitiativeReportDay) => String(d.positive) }] : []),
-    ...(input.focusKeys.includes("tanafas") ? [{ label: "عدد إنجازات تنافس", value: (d: InitiativeReportDay) => String(d.tanafas ?? 0) }] : []),
+    ...(r.impact
+      ? [
+          {
+            label: "إدخالات المعلمين والمتابعة",
+            value: (d: InitiativeReportDay) => String(d.teacherEntries ?? 0),
+          },
+        ]
+      : []),
+    ...(input.focusKeys.includes("absence")
+      ? [
+          { label: "عدد الغياب", value: (d: InitiativeReportDay) => String(d.absenceCount) },
+          { label: "نسبة الغياب", value: (d: InitiativeReportDay) => number(d.absence) + "٪" },
+        ]
+      : []),
+    ...(input.focusKeys.includes("late")
+      ? [{ label: "عدد التأخر", value: (d: InitiativeReportDay) => String(d.late ?? 0) }]
+      : []),
+    ...(input.focusKeys.includes("positive")
+      ? [
+          {
+            label: "عدد السلوكيات الإيجابية والشارات",
+            value: (d: InitiativeReportDay) => String(d.positive),
+          },
+        ]
+      : []),
+    ...(input.focusKeys.includes("tanafas")
+      ? [{ label: "عدد إنجازات تنافس", value: (d: InitiativeReportDay) => String(d.tanafas ?? 0) }]
+      : []),
   ];
-  const dailyTable = (ds: InitiativeReportDay[], title: string) => `<section class="daily"><h2>${title}</h2><table><thead><tr><th>م</th><th>اليوم</th><th>التاريخ</th>${dailyColumns.map((c) => `<th>${c.label}</th>`).join("")}</tr></thead><tbody>${ds.length ? [...ds].sort((a, b) => b.date.localeCompare(a.date)).map((d, i) => `<tr><td>${i + 1}</td><td>${days[d.wd] ?? ""}</td><td dir="ltr">${escape(d.date)}</td>${dailyColumns.map((c) => `<td>${c.value(d)}</td>`).join("")}</tr>`).join("") : `<tr><td colspan="${3 + dailyColumns.length}">لا توجد أيام مؤهلة للحساب في هذه الفترة</td></tr>`}</tbody></table></section>`;
-  const recommendations = !comparable ? ["استكمال الرصد في الفترتين قبل إصدار حكم على أثر المبادرة."] : metrics.flatMap((m) => m.status === "unknown" ? [`استكمال أيام مقارنة ${m.label} بعد الاستبعاد.`] : m.recordMode ? ["متابعة انتظام رصد المعلمين؛ تغير عدد الإدخالات لا يثبت وحده تغير سلوك الطلاب."] : m.status === "declined" ? [`متابعة ${m.label} ومراجعة الأنشطة المطبقة؛ النسبة انتقلت من ${number(m.rb)}٪ إلى ${number(m.ra)}٪.`] : m.status === "flat" ? [`استمرار متابعة ${m.label} لفترة إضافية للتأكد من أثر التدخل.`] : [`الاستمرار في الأنشطة المرتبطة بـ${m.label} ومراقبة استدامة التحسن.`]);
-  const impactTable = r.impact ? `<h2>تفاصيل الرصد والمتابعة</h2><table><thead><tr><th>النوع</th><th>قبل</th><th>بعد</th></tr></thead><tbody>${Object.entries(impactCategories).map(([k,v]) => `<tr><th>${escape(v)}</th><td>${r.impact?.before.counts[k] ?? 0}</td><td>${r.impact?.after.counts[k] ?? 0}</td></tr>`).join("")}</tbody></table><h2>المعلمون — الرصد والمتابعة</h2><table><thead><tr><th>المعلم</th><th>قبل</th><th>بعد</th><th>أيام النشاط بعد</th><th>الطلاب بعد</th></tr></thead><tbody>${[...r.impact.after.rows].sort((a,b) => b.total-a.total || a.name.localeCompare(b.name,"ar")).map(t => `<tr><th>${escape(t.name)}</th><td>${r.impact?.before.rows.find(b=>b.id===t.id)?.total ?? 0}</td><td>${t.total}</td><td>${t.activeDays}</td><td>${t.students}</td></tr>`).join("")}</tbody></table>` : "";
+  const dailyTable = (ds: InitiativeReportDay[], title: string) =>
+    `<section class="daily"><h2>${title}</h2><table><thead><tr><th>م</th><th>اليوم</th><th>التاريخ</th>${dailyColumns.map((c) => `<th>${c.label}</th>`).join("")}</tr></thead><tbody>${
+      ds.length
+        ? [...ds]
+            .sort((a, b) => b.date.localeCompare(a.date))
+            .map(
+              (d, i) =>
+                `<tr><td>${i + 1}</td><td>${days[d.wd] ?? ""}</td><td dir="ltr">${escape(d.date)}</td>${dailyColumns.map((c) => `<td>${c.value(d)}</td>`).join("")}</tr>`,
+            )
+            .join("")
+        : `<tr><td colspan="${3 + dailyColumns.length}">لا توجد أيام مؤهلة للحساب في هذه الفترة</td></tr>`
+    }</tbody></table></section>`;
+  const recommendations = !comparable
+    ? ["استكمال الرصد في الفترتين قبل إصدار حكم على أثر المبادرة."]
+    : metrics.flatMap((m) =>
+        m.status === "unknown"
+          ? [`استكمال أيام مقارنة ${m.label} بعد الاستبعاد.`]
+          : m.recordMode
+            ? ["متابعة انتظام رصد المعلمين؛ تغير عدد الإدخالات لا يثبت وحده تغير سلوك الطلاب."]
+            : m.status === "declined"
+              ? [
+                  `متابعة ${m.label} ومراجعة الأنشطة المطبقة؛ النسبة انتقلت من ${number(m.rb)}٪ إلى ${number(m.ra)}٪.`,
+                ]
+              : m.status === "flat"
+                ? [`استمرار متابعة ${m.label} لفترة إضافية للتأكد من أثر التدخل.`]
+                : [`الاستمرار في الأنشطة المرتبطة بـ${m.label} ومراقبة استدامة التحسن.`],
+      );
+  const impactTable = r.impact
+    ? `<h2>تفاصيل الرصد والمتابعة</h2><table><thead><tr><th>النوع</th><th>قبل</th><th>بعد</th></tr></thead><tbody>${Object.entries(
+        impactCategories,
+      )
+        .map(
+          ([k, v]) =>
+            `<tr><th>${escape(v)}</th><td>${r.impact?.before.counts[k] ?? 0}</td><td>${r.impact?.after.counts[k] ?? 0}</td></tr>`,
+        )
+        .join(
+          "",
+        )}</tbody></table><h2>المعلمون — الرصد والمتابعة</h2><table><thead><tr><th>المعلم</th><th>قبل</th><th>بعد</th><th>أيام النشاط بعد</th><th>الطلاب بعد</th></tr></thead><tbody>${[
+        ...r.impact.after.rows,
+      ]
+        .sort((a, b) => b.total - a.total || a.name.localeCompare(b.name, "ar"))
+        .map(
+          (t) =>
+            `<tr><th>${escape(t.name)}</th><td>${r.impact?.before.rows.find((b) => b.id === t.id)?.total ?? 0}</td><td>${t.total}</td><td>${t.activeDays}</td><td>${t.students}</td></tr>`,
+        )
+        .join("")}</tbody></table>`
+    : "";
   return `<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><title>${escape(input.title)} — التقرير الإحصائي</title><style>
   @font-face{font-family:Tajawal;src:url('/fonts/Tajawal-Regular.woff2') format('woff2');font-display:swap}
   :root{--ink:#172a35;--muted:#52636b;--accent:#0f766e;--line:#c8d5d8;--wash:#eef5f5;--paper:#fff;--before:#778995;--good:#15803d;--bad:#b91c1c}
@@ -65,24 +197,40 @@ async function openReportFrame(html: string, cssWidth?: number) {
     : "position:fixed;width:1px;height:1px;border:0;right:0;bottom:0;opacity:0";
   document.body.appendChild(frame);
   const w = frame.contentWindow;
-  if (!w) { frame.remove(); throw new Error("تعذر فتح الطباعة"); }
-  w.document.open(); w.document.write(withSelectedPrintFont(html)); w.document.close();
+  if (!w) {
+    frame.remove();
+    throw new Error("تعذر فتح الطباعة");
+  }
+  w.document.open();
+  w.document.write(withSelectedPrintFont(html));
+  w.document.close();
   if (cssWidth) w.document.documentElement.style.overflow = "hidden";
   await waitForPrintFonts(w.document);
-  await Promise.all(Array.from(w.document.images).map((img) => img.decode().catch(() => undefined)));
-  await new Promise<void>((resolve) => w.requestAnimationFrame(() => w.requestAnimationFrame(() => resolve())));
+  await Promise.all(
+    Array.from(w.document.images).map((img) => img.decode().catch(() => undefined)),
+  );
+  await new Promise<void>((resolve) =>
+    w.requestAnimationFrame(() => w.requestAnimationFrame(() => resolve())),
+  );
   return frame;
 }
 
 export async function printInitiativeReport(html: string) {
   const frame = await openReportFrame(html);
   const w = frame.contentWindow;
-  if (!w) { frame.remove(); throw new Error("تعذر فتح الطباعة"); }
-  w.focus(); w.print();
+  if (!w) {
+    frame.remove();
+    throw new Error("تعذر فتح الطباعة");
+  }
+  w.focus();
+  w.print();
 }
 
 /** يبني ملف PDF من نفس ترويسة التقرير المعروضة، بلا أي تاريخ يضيفه المتصفح. */
-export async function exportInitiativeReportPdf(html: string, options?: { unlimitedPages?: boolean; fitSinglePage?: boolean }): Promise<Blob> {
+export async function exportInitiativeReportPdf(
+  html: string,
+  options?: { unlimitedPages?: boolean; fitSinglePage?: boolean },
+): Promise<Blob> {
   const frame = await openReportFrame(html, 794);
   try {
     const w = frame.contentWindow;
@@ -91,8 +239,14 @@ export async function exportInitiativeReportPdf(html: string, options?: { unlimi
     const { default: html2canvas } = await import("html2canvas-pro");
     const contentHeight = Math.max(body.scrollHeight, body.getBoundingClientRect().height);
     const canvas = await html2canvas(body, {
-      scale: 3, backgroundColor: "#ffffff", logging: false, useCORS: true,
-      height: contentHeight, windowHeight: contentHeight, scrollY: 0, scrollX: 0,
+      scale: 3,
+      backgroundColor: "#ffffff",
+      logging: false,
+      useCORS: true,
+      height: contentHeight,
+      windowHeight: contentHeight,
+      scrollY: 0,
+      scrollX: 0,
     });
     const { jsPDF } = await import("jspdf");
     const doc = new jsPDF({ orientation: "portrait", unit: "mm", format: "a4" });
@@ -103,14 +257,23 @@ export async function exportInitiativeReportPdf(html: string, options?: { unlimi
     if (options?.fitSinglePage && canvas.height <= pageH * 1.15) {
       const factor = Math.min(1, pageH / canvas.height);
       const width = contentW * factor;
-      doc.addImage(canvas.toDataURL("image/jpeg", 0.95), "JPEG", margin + (contentW - width) / 2, margin, width, canvas.height / (canvas.width / width));
+      doc.addImage(
+        canvas.toDataURL("image/jpeg", 0.95),
+        "JPEG",
+        margin + (contentW - width) / 2,
+        margin,
+        width,
+        canvas.height / (canvas.width / width),
+      );
       return doc.output("blob");
     }
     const scale = canvas.width / (body.scrollWidth || body.getBoundingClientRect().width || 794);
     const safe: number[] = [];
-    body.querySelectorAll("tr,.stat,.chart,.goal,.signatures,.sign,.kpis,.notes,.warning,.meta,p").forEach((el) => {
-      safe.push((el.getBoundingClientRect().bottom + (w.scrollY || 0)) * scale);
-    });
+    body
+      .querySelectorAll("tr,.stat,.chart,.goal,.signatures,.sign,.kpis,.notes,.warning,.meta,p")
+      .forEach((el) => {
+        safe.push((el.getBoundingClientRect().bottom + (w.scrollY || 0)) * scale);
+      });
     safe.sort((a, b) => a - b);
     let start = 0;
     let page = 0;
@@ -118,7 +281,10 @@ export async function exportInitiativeReportPdf(html: string, options?: { unlimi
       let end = Math.min(start + pageH, canvas.height);
       if (end < canvas.height) {
         let fit = start;
-        for (const y of safe) { if (y > start + 10 && y <= end) fit = y; else if (y > end) break; }
+        for (const y of safe) {
+          if (y > start + 10 && y <= end) fit = y;
+          else if (y > end) break;
+        }
         if (fit > start) end = fit;
       }
       const sliceH = Math.max(1, Math.round(end - start));
@@ -131,7 +297,14 @@ export async function exportInitiativeReportPdf(html: string, options?: { unlimi
       ctx.fillRect(0, 0, slice.width, slice.height);
       ctx.drawImage(canvas, 0, Math.round(start), canvas.width, sliceH, 0, 0, canvas.width, sliceH);
       if (page) doc.addPage();
-      doc.addImage(slice.toDataURL("image/jpeg", 0.95), "JPEG", margin, margin, contentW, sliceH / (canvas.width / contentW));
+      doc.addImage(
+        slice.toDataURL("image/jpeg", 0.95),
+        "JPEG",
+        margin,
+        margin,
+        contentW,
+        sliceH / (canvas.width / contentW),
+      );
       start = end;
       page += 1;
     }

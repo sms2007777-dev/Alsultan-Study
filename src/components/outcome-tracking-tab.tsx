@@ -6,25 +6,44 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import { Empty } from "@/components/shared-ui";
 import { runAction } from "@/lib/action-feedback";
 import { downloadOfficialReport, printOfficialReport } from "@/lib/official-pdf";
 import { buildOutcomeTracking, type TrackingOverride } from "@/lib/outcome-tracking";
 import type { TanafasData } from "@/lib/tanafas-data";
 
-export function OutcomeTrackingTab({ data, userId, canManage }: { data: TanafasData; userId: string | undefined; canManage: boolean }) {
+export function OutcomeTrackingTab({
+  data,
+  userId,
+  canManage,
+}: {
+  data: TanafasData;
+  userId: string | undefined;
+  canManage: boolean;
+}) {
   const qc = useQueryClient();
   const teachers = useMemo(() => {
     const m = new Map<string, string>();
-    for (const a of data.achievements) if (!m.has(a.teacher_id)) m.set(a.teacher_id, a.teacher_name || "معلم");
+    for (const a of data.achievements)
+      if (!m.has(a.teacher_id)) m.set(a.teacher_id, a.teacher_name || "معلم");
     if (userId && !m.has(userId)) m.set(userId, "أنا");
     return [...m.entries()].sort((a, b) => a[1].localeCompare(b[1], "ar"));
   }, [data.achievements, userId]);
   const classes = useMemo(() => {
     const m = new Map<string, { name: string; grade: string; gradeId: string | null }>();
-    for (const s of data.students) if (s.class_id && !m.has(s.class_id)) m.set(s.class_id, { name: s.class_name, grade: s.grade_name, gradeId: s.grade_id });
-    return [...m.entries()].sort((a, b) => `${a[1].grade} ${a[1].name}`.localeCompare(`${b[1].grade} ${b[1].name}`, "ar"));
+    for (const s of data.students)
+      if (s.class_id && !m.has(s.class_id))
+        m.set(s.class_id, { name: s.class_name, grade: s.grade_name, gradeId: s.grade_id });
+    return [...m.entries()].sort((a, b) =>
+      `${a[1].grade} ${a[1].name}`.localeCompare(`${b[1].grade} ${b[1].name}`, "ar"),
+    );
   }, [data.students]);
 
   const [teacherId, setTeacherId] = useState(userId ?? "");
@@ -36,7 +55,11 @@ export function OutcomeTrackingTab({ data, userId, canManage }: { data: TanafasD
     queryKey: ["tanafas-outcome-tracking", teacherId, classId],
     enabled: !!teacherId && !!classId,
     queryFn: async () => {
-      const { data: rows, error } = await supabase.from("tanafas_outcome_tracking").select("outcome_id,needs_reinforcement,reinforcement_done").eq("teacher_id", teacherId).eq("class_id", classId);
+      const { data: rows, error } = await supabase
+        .from("tanafas_outcome_tracking")
+        .select("outcome_id,needs_reinforcement,reinforcement_done")
+        .eq("teacher_id", teacherId)
+        .eq("class_id", classId);
       if (error) throw error;
       return (rows ?? []) as TrackingOverride[];
     },
@@ -49,7 +72,9 @@ export function OutcomeTrackingTab({ data, userId, canManage }: { data: TanafasD
       outcomes: data.outcomes,
       indicators: data.indicators,
       studentIds: data.students.filter((s) => s.class_id === classId).map((s) => s.id),
-      achievements: data.achievements.filter((a) => a.teacher_id === teacherId && a.class_id === classId),
+      achievements: data.achievements.filter(
+        (a) => a.teacher_id === teacherId && a.class_id === classId,
+      ),
       overrides: overridesQuery.data ?? [],
       gradeId: cls?.gradeId ?? null,
       subjectId,
@@ -59,11 +84,20 @@ export function OutcomeTrackingTab({ data, userId, canManage }: { data: TanafasD
   const save = async (outcomeId: string, patch: Partial<TrackingOverride>) => {
     const current = (overridesQuery.data ?? []).find((o) => o.outcome_id === outcomeId);
     await runAction({ key: `outcome-track-${outcomeId}`, success: "تم الحفظ" }, async () => {
-      const { error } = await supabase.from("tanafas_outcome_tracking").upsert({
-        teacher_id: teacherId, class_id: classId, outcome_id: outcomeId, updated_by: userId ?? null,
-        needs_reinforcement: patch.needs_reinforcement !== undefined ? patch.needs_reinforcement : current?.needs_reinforcement ?? null,
-        reinforcement_done: patch.reinforcement_done ?? current?.reinforcement_done ?? false,
-      }, { onConflict: "teacher_id,class_id,outcome_id" });
+      const { error } = await supabase.from("tanafas_outcome_tracking").upsert(
+        {
+          teacher_id: teacherId,
+          class_id: classId,
+          outcome_id: outcomeId,
+          updated_by: userId ?? null,
+          needs_reinforcement:
+            patch.needs_reinforcement !== undefined
+              ? patch.needs_reinforcement
+              : (current?.needs_reinforcement ?? null),
+          reinforcement_done: patch.reinforcement_done ?? current?.reinforcement_done ?? false,
+        },
+        { onConflict: "teacher_id,class_id,outcome_id" },
+      );
       if (error) throw error;
       await qc.invalidateQueries({ queryKey: ["tanafas-outcome-tracking", teacherId, classId] });
     });
@@ -75,36 +109,168 @@ export function OutcomeTrackingTab({ data, userId, canManage }: { data: TanafasD
     title: "تتبع مؤشرات نواتج التعلم",
     subtitle: `المعلم: ${teacherName} — الفصل: ${cls ? `${cls.grade} ${cls.name}` : ""} — المادة: ${subjectName}`,
     headers: ["م", "ناتج التعلم", "التنفيذ", "الحاجة إلى التعزيز", "تكرار التعزيز"],
-    rows: rows.map((r, i) => [i + 1, r.title, r.executed ? "منفذ" : "", r.needs ? "نعم" : "لا", r.needs && r.reinforcementDone ? "منفذ" : ""] as (string | number)[]),
-    summary: [`عدد النواتج: ${rows.length}`, `المنفذ: ${rows.filter((r) => r.executed).length}`, `تحتاج تعزيزًا: ${rows.filter((r) => r.needs).length}`, `نُفذ تعزيزها: ${rows.filter((r) => r.needs && r.reinforcementDone).length}`],
+    rows: rows.map(
+      (r, i) =>
+        [
+          i + 1,
+          r.title,
+          r.executed ? "منفذ" : "",
+          r.needs ? "نعم" : "لا",
+          r.needs && r.reinforcementDone ? "منفذ" : "",
+        ] as (string | number)[],
+    ),
+    summary: [
+      `عدد النواتج: ${rows.length}`,
+      `المنفذ: ${rows.filter((r) => r.executed).length}`,
+      `تحتاج تعزيزًا: ${rows.filter((r) => r.needs).length}`,
+      `نُفذ تعزيزها: ${rows.filter((r) => r.needs && r.reinforcementDone).length}`,
+    ],
     orientation: "portrait" as const,
   };
 
-  return <section className="rounded-xl border bg-card p-4">
-    <div className="mb-4 grid gap-3 sm:grid-cols-3">
-      <div><Label>المعلم</Label><Select value={teacherId} disabled={!canManage} onValueChange={setTeacherId}><SelectTrigger><SelectValue placeholder="اختر المعلم" /></SelectTrigger><SelectContent>{teachers.map(([id, n]) => <SelectItem key={id} value={id}>{n}</SelectItem>)}</SelectContent></Select></div>
-      <div><Label>الصف والفصل</Label><Select value={classId} onValueChange={setClassId}><SelectTrigger><SelectValue placeholder="اختر الفصل" /></SelectTrigger><SelectContent>{classes.map(([id, c]) => <SelectItem key={id} value={id}>{c.grade} {c.name}</SelectItem>)}</SelectContent></Select></div>
-      <div><Label>المادة</Label><Select value={subjectId} onValueChange={setSubjectId}><SelectTrigger><SelectValue placeholder="اختر المادة" /></SelectTrigger><SelectContent>{data.subjects.filter((s) => s.is_active).map((s) => <SelectItem key={s.id} value={s.id}>{s.icon} {s.name}</SelectItem>)}</SelectContent></Select></div>
-    </div>
-    {!classId || !subjectId ? <Empty title="اختر الفصل والمادة" subtitle="يظهر جدول تتبع نواتج التعلم بعد الاختيار." /> : !rows.length ? <Empty title="لا توجد نواتج تعلم" subtitle="لا توجد نواتج لهذه المادة في هذا الصف." /> : <>
-      <div className="mb-3 flex flex-wrap gap-2">
-        <Button onClick={() => downloadOfficialReport(report)}><FileDown /> PDF</Button>
-        <Button variant="outline" onClick={() => printOfficialReport(report)}><Printer /> طباعة</Button>
-        <p className="text-xs text-muted-foreground self-center">«منفذ» يظهر تلقائيًا عند رصد جميع مؤشرات الناتج لجميع طلاب الفصل.</p>
+  return (
+    <section className="rounded-xl border bg-card p-4">
+      <div className="mb-4 grid gap-3 sm:grid-cols-3">
+        <div>
+          <Label>المعلم</Label>
+          <Select value={teacherId} disabled={!canManage} onValueChange={setTeacherId}>
+            <SelectTrigger>
+              <SelectValue placeholder="اختر المعلم" />
+            </SelectTrigger>
+            <SelectContent>
+              {teachers.map(([id, n]) => (
+                <SelectItem key={id} value={id}>
+                  {n}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </div>
+        <div>
+          <Label>الصف والفصل</Label>
+          <Select value={classId} onValueChange={setClassId}>
+            <SelectTrigger>
+              <SelectValue placeholder="اختر الفصل" />
+            </SelectTrigger>
+            <SelectContent>
+              {classes.map(([id, c]) => (
+                <SelectItem key={id} value={id}>
+                  {c.grade} {c.name}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </div>
+        <div>
+          <Label>المادة</Label>
+          <Select value={subjectId} onValueChange={setSubjectId}>
+            <SelectTrigger>
+              <SelectValue placeholder="اختر المادة" />
+            </SelectTrigger>
+            <SelectContent>
+              {data.subjects
+                .filter((s) => s.is_active)
+                .map((s) => (
+                  <SelectItem key={s.id} value={s.id}>
+                    {s.icon} {s.name}
+                  </SelectItem>
+                ))}
+            </SelectContent>
+          </Select>
+        </div>
       </div>
-      <div className="overflow-x-auto rounded-lg border">
-        <table className="w-full text-sm">
-          <thead className="bg-muted/60"><tr>{report.headers.map((h) => <th key={h} className="p-2 text-start font-bold">{h}</th>)}</tr></thead>
-          <tbody>{rows.map((r, i) => <tr key={r.outcomeId} className="border-t align-top">
-            <td className="p-2">{i + 1}</td>
-            <td className="p-2"><p className="font-semibold">{r.title}</p><p className="text-xs text-muted-foreground">رُصد {r.recorded} من {r.required} ({r.coverage}%)</p></td>
-            <td className="p-2">{r.executed ? <Badge>منفذ</Badge> : <span className="text-muted-foreground">—</span>}</td>
-            <td className="p-2"><div className="flex items-center gap-2"><Switch checked={r.needs} disabled={!editable} onCheckedChange={(v) => save(r.outcomeId, { needs_reinforcement: v })} /><span>{r.needs ? "نعم" : "لا"}</span></div>
-              <p className="mt-1 text-xs text-muted-foreground">{r.needsIsManual ? <>محدد يدويًا · <button className="underline" disabled={!editable} onClick={() => save(r.outcomeId, { needs_reinforcement: null })}>الاقتراح التلقائي</button></> : "اقتراح تلقائي"}</p></td>
-            <td className="p-2">{r.needs ? <div className="flex items-center gap-2"><Switch checked={r.reinforcementDone} disabled={!editable} onCheckedChange={(v) => save(r.outcomeId, { reinforcement_done: v })} /><span>{r.reinforcementDone ? "منفذ" : ""}</span></div> : <span className="text-muted-foreground">—</span>}</td>
-          </tr>)}</tbody>
-        </table>
-      </div>
-    </>}
-  </section>;
+      {!classId || !subjectId ? (
+        <Empty title="اختر الفصل والمادة" subtitle="يظهر جدول تتبع نواتج التعلم بعد الاختيار." />
+      ) : !rows.length ? (
+        <Empty title="لا توجد نواتج تعلم" subtitle="لا توجد نواتج لهذه المادة في هذا الصف." />
+      ) : (
+        <>
+          <div className="mb-3 flex flex-wrap gap-2">
+            <Button onClick={() => downloadOfficialReport(report)}>
+              <FileDown /> PDF
+            </Button>
+            <Button variant="outline" onClick={() => printOfficialReport(report)}>
+              <Printer /> طباعة
+            </Button>
+            <p className="text-xs text-muted-foreground self-center">
+              «منفذ» يظهر تلقائيًا عند رصد جميع مؤشرات الناتج لجميع طلاب الفصل.
+            </p>
+          </div>
+          <div className="overflow-x-auto rounded-lg border">
+            <table className="w-full text-sm">
+              <thead className="bg-muted/60">
+                <tr>
+                  {report.headers.map((h) => (
+                    <th key={h} className="p-2 text-start font-bold">
+                      {h}
+                    </th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody>
+                {rows.map((r, i) => (
+                  <tr key={r.outcomeId} className="border-t align-top">
+                    <td className="p-2">{i + 1}</td>
+                    <td className="p-2">
+                      <p className="font-semibold">{r.title}</p>
+                      <p className="text-xs text-muted-foreground">
+                        رُصد {r.recorded} من {r.required} ({r.coverage}%)
+                      </p>
+                    </td>
+                    <td className="p-2">
+                      {r.executed ? (
+                        <Badge>منفذ</Badge>
+                      ) : (
+                        <span className="text-muted-foreground">—</span>
+                      )}
+                    </td>
+                    <td className="p-2">
+                      <div className="flex items-center gap-2">
+                        <Switch
+                          checked={r.needs}
+                          disabled={!editable}
+                          onCheckedChange={(v) => save(r.outcomeId, { needs_reinforcement: v })}
+                        />
+                        <span>{r.needs ? "نعم" : "لا"}</span>
+                      </div>
+                      <p className="mt-1 text-xs text-muted-foreground">
+                        {r.needsIsManual ? (
+                          <>
+                            محدد يدويًا ·{" "}
+                            <button
+                              className="underline"
+                              disabled={!editable}
+                              onClick={() => save(r.outcomeId, { needs_reinforcement: null })}
+                            >
+                              الاقتراح التلقائي
+                            </button>
+                          </>
+                        ) : (
+                          "اقتراح تلقائي"
+                        )}
+                      </p>
+                    </td>
+                    <td className="p-2">
+                      {r.needs ? (
+                        <div className="flex items-center gap-2">
+                          <Switch
+                            checked={r.reinforcementDone}
+                            disabled={!editable}
+                            onCheckedChange={(v) => save(r.outcomeId, { reinforcement_done: v })}
+                          />
+                          <span>{r.reinforcementDone ? "منفذ" : ""}</span>
+                        </div>
+                      ) : (
+                        <span className="text-muted-foreground">—</span>
+                      )}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </>
+      )}
+    </section>
+  );
 }

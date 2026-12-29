@@ -9,15 +9,20 @@ type Search = { sso?: string | undefined; sso_error?: string | undefined };
 
 export const Route = createFileRoute("/login")({
   ssr: false,
-  validateSearch: (s: Record<string, unknown>): Search => ({ sso: typeof s["sso"] === "string" ? s["sso"] : undefined, sso_error: typeof s["sso_error"] === "string" ? s["sso_error"] : undefined }),
-  head: () => ({ meta: [
-    { title: "الدخول بحساب منصة السلطان الذكية" },
-    { name: "description", content: "تسجيل الدخول الموحد عبر حساب منصة السلطان الذكية." },
-    { property: "og:title", content: "الدخول بحساب منصة السلطان الذكية" },
-    { property: "og:description", content: "تسجيل الدخول الموحد عبر حساب منصة السلطان الذكية." },
-    { property: "og:type", content: "website" },
-    { name: "twitter:card", content: "summary" },
-  ] }),
+  validateSearch: (s: Record<string, unknown>): Search => ({
+    sso: typeof s["sso"] === "string" ? s["sso"] : undefined,
+    sso_error: typeof s["sso_error"] === "string" ? s["sso_error"] : undefined,
+  }),
+  head: () => ({
+    meta: [
+      { title: "الدخول بحساب منصة السلطان الذكية" },
+      { name: "description", content: "تسجيل الدخول الموحد عبر حساب منصة السلطان الذكية." },
+      { property: "og:title", content: "الدخول بحساب منصة السلطان الذكية" },
+      { property: "og:description", content: "تسجيل الدخول الموحد عبر حساب منصة السلطان الذكية." },
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary" },
+    ],
+  }),
   component: LoginPage,
 });
 
@@ -33,32 +38,60 @@ const errors: Record<string, string> = {
 function LoginPage() {
   const { sso, sso_error } = Route.useSearch();
   const finish = useServerFn(finishSultanSso);
-  const [error, setError] = useState(sso_error ? errors[sso_error] ?? errors["callback"] : "");
+  const [error, setError] = useState(sso_error ? (errors[sso_error] ?? errors["callback"]) : "");
 
   useEffect(() => {
     if (sso_error) return;
-    if (sso === "sultan") { window.location.href = "/api/public/sso/sultan/start"; return; }
+    if (sso === "sultan") {
+      window.location.href = "/api/public/sso/sultan/start";
+      return;
+    }
     if (sso === "complete") {
-      finish().then(async (res) => {
-        if (!res.ok) { setError(errors["session"]!); return; }
-        const { error: e } = await supabase.auth.setSession({ access_token: res.access_token, refresh_token: res.refresh_token });
-        if (e) { setError(errors["session"]!); return; }
-        window.location.replace("/dashboard");
-      }).catch(() => setError(errors["session"]!));
+      finish()
+        .then(async (res) => {
+          if (!res.ok) {
+            setError(errors["session"]!);
+            return;
+          }
+          const { error: e } = await supabase.auth.setSession({
+            access_token: res.access_token,
+            refresh_token: res.refresh_token,
+          });
+          if (e) {
+            setError(errors["session"]!);
+            return;
+          }
+          window.location.replace("/dashboard");
+        })
+        .catch(() => setError(errors["session"]!));
       return;
     }
     window.location.replace("/");
   }, [sso, sso_error, finish]);
 
-  return <main dir="rtl" className="flex min-h-screen items-center justify-center bg-background p-6">
-    <div className="w-full max-w-sm rounded-2xl border bg-card p-6 text-center shadow-sm">
-      {error ? <>
-        <p className="rounded-md bg-destructive/10 p-3 text-sm text-destructive">{error}</p>
-        <div className="mt-4 flex flex-col gap-2">
-          <Button onClick={() => { window.location.href = "/api/public/sso/sultan/start"; }}>إعادة المحاولة</Button>
-          <Button variant="outline" asChild><Link to="/">صفحة الدخول</Link></Button>
-        </div>
-      </> : <p className="font-bold">جارٍ الدخول عبر منصة السلطان الذكية…</p>}
-    </div>
-  </main>;
+  return (
+    <main dir="rtl" className="flex min-h-screen items-center justify-center bg-background p-6">
+      <div className="w-full max-w-sm rounded-2xl border bg-card p-6 text-center shadow-sm">
+        {error ? (
+          <>
+            <p className="rounded-md bg-destructive/10 p-3 text-sm text-destructive">{error}</p>
+            <div className="mt-4 flex flex-col gap-2">
+              <Button
+                onClick={() => {
+                  window.location.href = "/api/public/sso/sultan/start";
+                }}
+              >
+                إعادة المحاولة
+              </Button>
+              <Button variant="outline" asChild>
+                <Link to="/">صفحة الدخول</Link>
+              </Button>
+            </div>
+          </>
+        ) : (
+          <p className="font-bold">جارٍ الدخول عبر منصة السلطان الذكية…</p>
+        )}
+      </div>
+    </main>
+  );
 }

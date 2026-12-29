@@ -13,7 +13,12 @@ function parseNotificationDate(body: string) {
   const month = second;
   const day = first > 31 ? third : first;
   const date = new Date(Date.UTC(year, month - 1, day, 12));
-  if (date.getUTCFullYear() !== year || date.getUTCMonth() !== month - 1 || date.getUTCDate() !== day) return null;
+  if (
+    date.getUTCFullYear() !== year ||
+    date.getUTCMonth() !== month - 1 ||
+    date.getUTCDate() !== day
+  )
+    return null;
 
   return { date, raw: match[0] };
 }
@@ -36,22 +41,46 @@ function formatHijriDate(date: Date) {
 function Detail({ value }: { value: string }) {
   const separator = value.indexOf(":");
   if (separator < 0) return <span>{value}</span>;
-  return <span><strong className="font-semibold text-foreground">{value.slice(0, separator)}:</strong>{value.slice(separator + 1)}</span>;
+  return (
+    <span>
+      <strong className="font-semibold text-foreground">{value.slice(0, separator)}:</strong>
+      {value.slice(separator + 1)}
+    </span>
+  );
 }
 
 export function NotificationBody({ body }: { body: string }) {
   const clean = body.replace(/\s*\[[a-z]+:[^\]]*\]\s*$/i, "").trim();
   const parsedDate = parseNotificationDate(clean);
   const withoutDate = parsedDate
-    ? clean.replace(parsedDate.raw, "").replace(/\s*—\s*—\s*/g, " — ").replace(/^\s*—|—\s*$/g, "").trim()
+    ? clean
+        .replace(parsedDate.raw, "")
+        .replace(/\s*—\s*—\s*/g, " — ")
+        .replace(/^\s*—|—\s*$/g, "")
+        .trim()
     : clean;
-  const details = withoutDate.split(/\s*—\s*/).map((item) => item.trim()).filter(Boolean);
+  const details = withoutDate
+    .split(/\s*—\s*/)
+    .map((item) => item.trim())
+    .filter(Boolean);
 
-  return <div className="mt-1 grid gap-1 text-sm text-muted-foreground">
-    {details.map((detail, index) => <Detail key={`${detail}-${index}`} value={detail} />)}
-    {parsedDate && <>
-      <span><strong className="font-semibold text-foreground">التاريخ الميلادي:</strong> {formatGregorianDate(parsedDate.date)}</span>
-      <span><strong className="font-semibold text-foreground">التاريخ الهجري:</strong> {formatHijriDate(parsedDate.date)}</span>
-    </>}
-  </div>;
+  return (
+    <div className="mt-1 grid gap-1 text-sm text-muted-foreground">
+      {details.map((detail, index) => (
+        <Detail key={`${detail}-${index}`} value={detail} />
+      ))}
+      {parsedDate && (
+        <>
+          <span>
+            <strong className="font-semibold text-foreground">التاريخ الميلادي:</strong>{" "}
+            {formatGregorianDate(parsedDate.date)}
+          </span>
+          <span>
+            <strong className="font-semibold text-foreground">التاريخ الهجري:</strong>{" "}
+            {formatHijriDate(parsedDate.date)}
+          </span>
+        </>
+      )}
+    </div>
+  );
 }

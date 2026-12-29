@@ -6,7 +6,14 @@ const SCOPES = "openid email profile";
 export const STATE_COOKIE = "sultan_sso_state";
 export const SESSION_COOKIE = "sultan_sso_session";
 
-type Discovery = { issuer: string; authorization_endpoint: string; token_endpoint: string; jwks_uri: string; userinfo_endpoint?: string; registration_endpoint?: string };
+type Discovery = {
+  issuer: string;
+  authorization_endpoint: string;
+  token_endpoint: string;
+  jwks_uri: string;
+  userinfo_endpoint?: string;
+  registration_endpoint?: string;
+};
 
 export async function discover(): Promise<Discovery> {
   const res = await fetch(`${ISSUER}/.well-known/openid-configuration`);
@@ -24,31 +31,71 @@ export const redirectUriFor = (origin: string) => `${origin}/api/public/sso/sult
 
 export async function getOrRegisterClient(doc: Discovery, redirectUri: string) {
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-  const existing = await supabaseAdmin.from("sso_oauth_clients").select("client_id, client_secret").eq("redirect_uri", redirectUri).maybeSingle();
+  const existing = await supabaseAdmin
+    .from("sso_oauth_clients")
+    .select("client_id, client_secret")
+    .eq("redirect_uri", redirectUri)
+    .maybeSingle();
   if (existing.data) return existing.data;
   if (!doc.registration_endpoint) throw new Error("dcr_unavailable");
   const res = await fetch(doc.registration_endpoint, {
     method: "POST",
     headers: { "content-type": "application/json" },
-    body: JSON.stringify({ client_name: "منصة إدارة المدرسة", redirect_uris: [redirectUri], grant_types: ["authorization_code"], response_types: ["code"], token_endpoint_auth_method: "none", scope: SCOPES }),
+    body: JSON.stringify({
+      client_name: "منصة إدارة المدرسة",
+      redirect_uris: [redirectUri],
+      grant_types: ["authorization_code"],
+      response_types: ["code"],
+      token_endpoint_auth_method: "none",
+      scope: SCOPES,
+    }),
   });
-  if (!res.ok) { console.error("DCR failed", res.status); throw new Error("dcr_failed"); }
+  if (!res.ok) {
+    console.error("DCR failed", res.status);
+    throw new Error("dcr_failed");
+  }
   const reg = (await res.json()) as { client_id: string; client_secret?: string };
-  const row = { redirect_uri: redirectUri, client_id: reg.client_id, client_secret: reg.client_secret ?? null };
+  const row = {
+    redirect_uri: redirectUri,
+    client_id: reg.client_id,
+    client_secret: reg.client_secret ?? null,
+  };
   const saved = await supabaseAdmin.from("sso_oauth_clients").insert(row);
   if (saved.error) console.error("save client failed", saved.error.message);
   return row;
 }
 
-const b64url = (bytes: Uint8Array) => btoa(String.fromCharCode(...bytes)).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+const b64url = (bytes: Uint8Array) =>
+  btoa(String.fromCharCode(...bytes))
+    .replace(/\+/g, "-")
+    .replace(/\//g, "_")
+    .replace(/=+$/, "");
 export const randomToken = (n = 32) => b64url(crypto.getRandomValues(new Uint8Array(n)));
 export async function pkceChallenge(verifier: string) {
-  return b64url(new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(verifier))));
+  return b64url(
+    new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(verifier))),
+  );
 }
 
-export function buildAuthorizeUrl(doc: Discovery, clientId: string, redirectUri: string, state: string, nonce: string, challenge: string) {
+export function buildAuthorizeUrl(
+  doc: Discovery,
+  clientId: string,
+  redirectUri: string,
+  state: string,
+  nonce: string,
+  challenge: string,
+) {
   const u = new URL(doc.authorization_endpoint);
-  u.search = new URLSearchParams({ response_type: "code", client_id: clientId, redirect_uri: redirectUri, scope: SCOPES, state, nonce, code_challenge: challenge, code_challenge_method: "S256" }).toString();
+  u.search = new URLSearchParams({
+    response_type: "code",
+    client_id: clientId,
+    redirect_uri: redirectUri,
+    scope: SCOPES,
+    state,
+    nonce,
+    code_challenge: challenge,
+    code_challenge_method: "S256",
+  }).toString();
   return u.toString();
 }
 
@@ -61,19 +108,46 @@ export function readCookie(request: Request, name: string) {
   return null;
 }
 
-export function cookie(name: string, value: string, opts: { maxAge: number; path: string; secure: boolean }) {
+export function cookie(
+  name: string,
+  value: string,
+  opts: { maxAge: number; path: string; secure: boolean },
+) {
   return `${name}=${encodeURIComponent(value)}; Path=${opts.path}; Max-Age=${opts.maxAge}; HttpOnly; SameSite=Lax${opts.secure ? "; Secure" : ""}`;
 }
 
-export async function exchangeAndGetIdentity(doc: Discovery, client: { client_id: string; client_secret: string | null }, code: string, verifier: string, redirectUri: string, nonce: string) {
-  const body = new URLSearchParams({ grant_type: "authorization_code", code, redirect_uri: redirectUri, client_id: client.client_id, code_verifier: verifier });
+export async function exchangeAndGetIdentity(
+  doc: Discovery,
+  client: { client_id: string; client_secret: string | null },
+  code: string,
+  verifier: string,
+  redirectUri: string,
+  nonce: string,
+) {
+  const body = new URLSearchParams({
+    grant_type: "authorization_code",
+    code,
+    redirect_uri: redirectUri,
+    client_id: client.client_id,
+    code_verifier: verifier,
+  });
   if (client.client_secret) body.set("client_secret", client.client_secret);
-  const res = await fetch(doc.token_endpoint, { method: "POST", headers: { "content-type": "application/x-www-form-urlencoded" }, body });
-  if (!res.ok) { console.error("token exchange failed", res.status); throw new Error("token_failed"); }
+  const res = await fetch(doc.token_endpoint, {
+    method: "POST",
+    headers: { "content-type": "application/x-www-form-urlencoded" },
+    body,
+  });
+  if (!res.ok) {
+    console.error("token exchange failed", res.status);
+    throw new Error("token_failed");
+  }
   const tok = (await res.json()) as { access_token?: string; id_token?: string };
   if (!tok.id_token || !doc.jwks_uri) throw new Error("identity_missing");
   const { payload } = await jwtVerify(tok.id_token, createRemoteJWKSet(new URL(doc.jwks_uri)), {
-    issuer: ISSUER, audience: client.client_id, algorithms: ["RS256", "ES256"], requiredClaims: ["exp", "iat", "sub"],
+    issuer: ISSUER,
+    audience: client.client_id,
+    algorithms: ["RS256", "ES256"],
+    requiredClaims: ["exp", "iat", "sub"],
   });
   return verifiedSsoIdentity(payload, nonce, client.client_id);
 }
@@ -81,11 +155,19 @@ export async function exchangeAndGetIdentity(doc: Discovery, client: { client_id
 /** Finds or creates the local account for this email and returns a one-time magic-link token hash. */
 export async function issueLocalLoginToken(email: string, name: string | null) {
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-  const prof = await supabaseAdmin.from("profiles").select("id, is_active").ilike("email", email).maybeSingle();
+  const prof = await supabaseAdmin
+    .from("profiles")
+    .select("id, is_active")
+    .ilike("email", email)
+    .maybeSingle();
   if (prof.data && !prof.data.is_active) throw new Error("inactive");
   let userId = prof.data?.id ?? null;
   if (!userId) {
-    const created = await supabaseAdmin.auth.admin.createUser({ email, email_confirm: true, user_metadata: { full_name: name ?? email, sso: "sultan" } });
+    const created = await supabaseAdmin.auth.admin.createUser({
+      email,
+      email_confirm: true,
+      user_metadata: { full_name: name ?? email, sso: "sultan" },
+    });
     if (created.data.user) userId = created.data.user.id;
     else {
       for (let page = 1; page <= 20 && !userId; page++) {
@@ -97,11 +179,24 @@ export async function issueLocalLoginToken(email: string, name: string | null) {
       if (!userId) throw new Error("create_failed");
     }
     const school = await supabaseAdmin.from("schools").select("id").limit(1).maybeSingle();
-    const ins = await supabaseAdmin.from("profiles").insert({ id: userId, school_id: school.data?.id ?? null, username: email, full_name: name ?? email.split("@")[0] ?? email, email, is_active: true, must_change_password: false });
+    const ins = await supabaseAdmin
+      .from("profiles")
+      .insert({
+        id: userId,
+        school_id: school.data?.id ?? null,
+        username: email,
+        full_name: name ?? email.split("@")[0] ?? email,
+        email,
+        is_active: true,
+        must_change_password: false,
+      });
     if (ins.error) console.error("profile insert failed", ins.error.message);
   }
   const link = await supabaseAdmin.auth.admin.generateLink({ type: "magiclink", email });
   const hash = link.data?.properties?.hashed_token;
-  if (!hash) { console.error("generateLink failed", link.error?.message); throw new Error("session_failed"); }
+  if (!hash) {
+    console.error("generateLink failed", link.error?.message);
+    throw new Error("session_failed");
+  }
   return hash;
 }

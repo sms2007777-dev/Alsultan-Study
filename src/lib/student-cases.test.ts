@@ -1,27 +1,58 @@
 import { describe, expect, it } from "vitest";
-import { studentCasesToWatchValues, captureCaseManualEdits, caseManualKey, type StudentCaseRow } from "./behavior-forms";
+import {
+  studentCasesToWatchValues,
+  captureCaseManualEdits,
+  caseManualKey,
+  type StudentCaseRow,
+} from "./behavior-forms";
 
-const row = (id: string, at: string, teacher: string, extra: Partial<StudentCaseRow> = {}): StudentCaseRow => ({
-  id, category: "التأخر", description: "", degree: 1, occurredAt: at, period: null, occurrence: null,
-  status: "open", resolution: null, teacherName: teacher, subject: "", className: "سادس / ب", ...extra,
+const row = (
+  id: string,
+  at: string,
+  teacher: string,
+  extra: Partial<StudentCaseRow> = {},
+): StudentCaseRow => ({
+  id,
+  category: "التأخر",
+  description: "",
+  degree: 1,
+  occurredAt: at,
+  period: null,
+  occurrence: null,
+  status: "open",
+  resolution: null,
+  teacherName: teacher,
+  subject: "",
+  className: "سادس / ب",
+  ...extra,
 });
 
 describe("student watch form cases", () => {
   it("numbers cases oldest first across teachers and drops duplicate ids", () => {
-    const v = studentCasesToWatchValues("أحمد", [row("b", "2026-10-02T06:00:00Z", "سعد"), row("a", "2026-10-01T06:00:00Z", "مسعود"), row("a", "2026-10-01T06:00:00Z", "مسعود")]);
+    const v = studentCasesToWatchValues("أحمد", [
+      row("b", "2026-10-02T06:00:00Z", "سعد"),
+      row("a", "2026-10-01T06:00:00Z", "مسعود"),
+      row("a", "2026-10-01T06:00:00Z", "مسعود"),
+    ]);
     expect(v["__cases"]).toBe("2");
     expect(v["__case0"]).toBe("a");
     expect(v["__case1"]).toBe("b");
     expect(v["b0.0"]).toBe("مسعود، سعد");
   });
   it("shows the recorded Riyadh occurrence time and period, not now", () => {
-    const v = studentCasesToWatchValues("أحمد", [row("a", "2026-10-01T05:40:00Z", "مسعود", { period: 2 })]);
+    const v = studentCasesToWatchValues("أحمد", [
+      row("a", "2026-10-01T05:40:00Z", "مسعود", { period: 2 }),
+    ]);
     expect(v["b1t0_2"]).toBe("الحصة الثانية — 08:40");
   });
   it("keeps manual action edits on the same violation when a newer case is added", () => {
     const first = studentCasesToWatchValues("أحمد", [row("a", "2026-10-01T06:00:00Z", "م")]);
     const saved = captureCaseManualEdits({ ...first, b1t0_5: "تنبيه شفهي" });
-    const next = studentCasesToWatchValues("أحمد", [row("z", "2026-09-01T06:00:00Z", "م"), row("a", "2026-10-01T06:00:00Z", "م")], saved);
+    const next = studentCasesToWatchValues(
+      "أحمد",
+      [row("z", "2026-09-01T06:00:00Z", "م"), row("a", "2026-10-01T06:00:00Z", "م")],
+      saved,
+    );
     expect(saved[caseManualKey("a", 5)]).toBe("تنبيه شفهي");
     expect(next["b1t1_5"]).toBe("تنبيه شفهي");
   });
@@ -32,9 +63,18 @@ describe("season selection from the original occurrence", () => {
   it("starts winter on Sunday 28 Jumada I 1448 (8 November 2026)", () => {
     expect(WINTER_START_DATE).toBe("2026-11-08");
     const parts = new Intl.DateTimeFormat("en-u-ca-islamic-umalqura", {
-      timeZone: "Asia/Riyadh", year: "numeric", month: "numeric", day: "numeric", weekday: "long",
+      timeZone: "Asia/Riyadh",
+      year: "numeric",
+      month: "numeric",
+      day: "numeric",
+      weekday: "long",
     }).formatToParts(new Date(`${WINTER_START_DATE}T09:00:00Z`));
-    for (const [type, value] of [["year", "1448"], ["month", "5"], ["day", "28"], ["weekday", "Sunday"]]) {
+    for (const [type, value] of [
+      ["year", "1448"],
+      ["month", "5"],
+      ["day", "28"],
+      ["weekday", "Sunday"],
+    ]) {
       expect(parts.find((p) => p.type === type)?.value).toBe(value);
     }
     expect(slotForOccurrence("2026-11-08T06:40:00Z")).toBe("الفسحة");
@@ -52,7 +92,9 @@ describe("season selection from the original occurrence", () => {
     expect(r.occurredAt).toBe("2026-11-08T06:40:00Z");
   });
   it("keeps only the clock outside school hours and tolerates invalid dates", () => {
-    expect(studentCasesToWatchValues("أحمد", [row("a", "2026-11-08T15:00:00Z", "م")])["b1t0_2"]).toBe("18:00");
+    expect(
+      studentCasesToWatchValues("أحمد", [row("a", "2026-11-08T15:00:00Z", "م")])["b1t0_2"],
+    ).toBe("18:00");
     expect(slotForOccurrence("invalid")).toBe("");
   });
 });
@@ -72,7 +114,11 @@ describe("summer timetable", () => {
       const [h = 0, m = 0] = clock.split(":").map(Number);
       return h * 60 + m;
     };
-    expect(SUMMER_SLOTS.find((slot) => slot.label === label)).toEqual({ label, from: minutes(from), to: minutes(to) });
+    expect(SUMMER_SLOTS.find((slot) => slot.label === label)).toEqual({
+      label,
+      from: minutes(from),
+      to: minutes(to),
+    });
     expect(slotForClock(from, SUMMER_SLOTS)).toBe(label);
     expect(slotForClock(to, SUMMER_SLOTS)).not.toBe(label);
   });

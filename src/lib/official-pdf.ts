@@ -31,7 +31,9 @@ function fontBytes(url: string) {
     if (!response.ok) throw new Error("تعذر تحميل خط الطباعة؛ حاول مرة أخرى");
     const bytes = new Uint8Array(await response.arrayBuffer());
     let binary = "";
-    bytes.forEach((b) => { binary += String.fromCharCode(b); });
+    bytes.forEach((b) => {
+      binary += String.fromCharCode(b);
+    });
     return btoa(binary);
   })();
   fontCache.set(url, pending);
@@ -51,7 +53,11 @@ export async function loadArabicFont(doc: jsPDF) {
   // jsPDF's default splitter breaks long words into individual letter fragments.
   doc.splitTextToSize = (text, maxWidth, options = {}) => {
     const size = typeof options.fontSize === "number" ? options.fontSize : doc.getFontSize();
-    return wrapPrintWords(text, maxWidth, (line) => doc.getTextWidth(doc.processArabic(line)) * size / doc.getFontSize());
+    return wrapPrintWords(
+      text,
+      maxWidth,
+      (line) => (doc.getTextWidth(doc.processArabic(line)) * size) / doc.getFontSize(),
+    );
   };
 }
 
@@ -62,7 +68,7 @@ export function fitPdfCellText(data: CellHookData) {
   if (available <= 0) return;
   const widest = Math.max(0, ...cell.text.map((line) => doc.getTextWidth(doc.processArabic(line))));
   if (widest > available) {
-    const size = cell.styles.fontSize * available / widest;
+    const size = (cell.styles.fontSize * available) / widest;
     cell.styles.fontSize = size;
     doc.setFontSize(size);
   }
@@ -72,7 +78,8 @@ export async function buildOfficialReport(options: OfficialReportOptions) {
   const { jsPDF: JsPdf } = await import("jspdf");
   const autoTable = (await import("jspdf-autotable")).default;
   const letterhead = await loadLetterheadForReports();
-  const orientation = options.orientation ?? (options.headers.length > 6 ? "landscape" : "portrait");
+  const orientation =
+    options.orientation ?? (options.headers.length > 6 ? "landscape" : "portrait");
   const doc = new JsPdf({ orientation, unit: "mm", format: "a4" });
   await loadArabicFont(doc);
   const width = doc.internal.pageSize.getWidth();
@@ -88,10 +95,15 @@ export async function buildOfficialReport(options: OfficialReportOptions) {
   const hasSubtitle = Boolean(options.subtitle || options.stage);
   const headerBottom = 39;
   doc.setFontSize(10);
-  const introductionLines = options.introduction ? doc.splitTextToSize(options.introduction, width - 24) as string[] : [];
+  const introductionLines = options.introduction
+    ? (doc.splitTextToSize(options.introduction, width - 24) as string[])
+    : [];
   const introductionTop = headerBottom + (hasSubtitle ? 20 : 14);
   const pageTop = headerBottom + (hasSubtitle ? 14 : 8) + 4;
-  const tableTop = headerBottom + (hasSubtitle ? 14 : 8) + (introductionLines.length ? introductionLines.length * 5 + 12 : 0);
+  const tableTop =
+    headerBottom +
+    (hasSubtitle ? 14 : 8) +
+    (introductionLines.length ? introductionLines.length * 5 + 12 : 0);
 
   const drawHeader = () => {
     doc.setFont("Tajawal");
@@ -102,7 +114,11 @@ export async function buildOfficialReport(options: OfficialReportOptions) {
     const logoWidth = logo ? Math.min(logoHeight * (logo.ratio || 1), 30) : 0;
     const logoX = groupLeft + groupWidth - logoWidth;
     if (logo) {
-      try { doc.addImage(logo.data, logo.format, logoX, baseY + 1, logoWidth, logoHeight); } catch { /* ignore logo errors */ }
+      try {
+        doc.addImage(logo.data, logo.format, logoX, baseY + 1, logoWidth, logoHeight);
+      } catch {
+        /* ignore logo errors */
+      }
     }
     const dividerX = groupLeft + groupWidth - 35;
     doc.setDrawColor(20, 155, 151);
@@ -113,13 +129,25 @@ export async function buildOfficialReport(options: OfficialReportOptions) {
     const identityRight = dividerX - 4;
     doc.text("المملكة العربية السعودية", identityRight, baseY + 5, { align: "right" });
     doc.text("وزارة التعليم", identityRight, baseY + 10, { align: "right" });
-    doc.text(letterhead.educationDirectorate || "الإدارة العامة للتعليم بالمنطقة الشرقية", identityRight, baseY + 15, { align: "right" });
+    doc.text(
+      letterhead.educationDirectorate || "الإدارة العامة للتعليم بالمنطقة الشرقية",
+      identityRight,
+      baseY + 15,
+      { align: "right" },
+    );
     doc.setFont("Tajawal", "bold");
     doc.text(schoolName || "اسم المدرسة", identityRight, baseY + 20, { align: "right" });
     doc.setFont("Tajawal", "normal");
     if (letterhead.department || academicYear) {
       doc.setFontSize(8);
-      doc.text([letterhead.department, academicYear ? `العام الدراسي: ${academicYear}` : ""].filter(Boolean).join(" — "), width / 2, baseY + 28, { align: "center" });
+      doc.text(
+        [letterhead.department, academicYear ? `العام الدراسي: ${academicYear}` : ""]
+          .filter(Boolean)
+          .join(" — "),
+        width / 2,
+        baseY + 28,
+        { align: "center" },
+      );
     }
     doc.setDrawColor(190, 202, 214);
     doc.setLineWidth(0.35);
@@ -130,7 +158,12 @@ export async function buildOfficialReport(options: OfficialReportOptions) {
     doc.text(`التاريخ: ${today}`, left, headerBottom + 7, { align: "left" });
     if (hasSubtitle) {
       doc.setFontSize(10);
-      doc.text([options.stage, options.subtitle].filter(Boolean).join(" — "), width / 2, headerBottom + 13, { align: "center" });
+      doc.text(
+        [options.stage, options.subtitle].filter(Boolean).join(" — "),
+        width / 2,
+        headerBottom + 13,
+        { align: "center" },
+      );
     }
     if (introductionLines.length && doc.getCurrentPageInfo().pageNumber === 1) {
       doc.setFontSize(10);
@@ -139,11 +172,16 @@ export async function buildOfficialReport(options: OfficialReportOptions) {
   };
 
   const tableHeaders = [...options.headers].reverse();
-  const tableRows = (options.rows.length ? options.rows : [options.headers.map(() => "—")])
-    .map((row) => [...row].reverse());
+  const tableRows = (options.rows.length ? options.rows : [options.headers.map(() => "—")]).map(
+    (row) => [...row].reverse(),
+  );
   const columnCount = Math.max(tableHeaders.length, 1);
   const tableFontSize = columnCount > 11 ? 6 : columnCount > 8 ? 7 : columnCount > 5 ? 8 : 9;
-  const columnStyles = options.columnWidths ? Object.fromEntries([...options.columnWidths].reverse().map((cellWidth, index) => [index, { cellWidth }])) : {};
+  const columnStyles = options.columnWidths
+    ? Object.fromEntries(
+        [...options.columnWidths].reverse().map((cellWidth, index) => [index, { cellWidth }]),
+      )
+    : {};
 
   autoTable(doc, {
     head: [tableHeaders],
@@ -166,20 +204,35 @@ export async function buildOfficialReport(options: OfficialReportOptions) {
       lineWidth: 0.15,
       minCellHeight: options.compact ? 5 : 7,
     },
-    headStyles: { font: "Tajawal", fontStyle: "bold", fillColor: [30, 64, 124], textColor: 255, halign: "center", valign: "middle" },
+    headStyles: {
+      font: "Tajawal",
+      fontStyle: "bold",
+      fillColor: [30, 64, 124],
+      textColor: 255,
+      halign: "center",
+      valign: "middle",
+    },
     alternateRowStyles: { fillColor: [244, 247, 252] },
     bodyStyles: { textColor: [28, 36, 48] },
     didParseCell: (data) => {
-      if (data.section === "body" && options.highlightedRowIndices?.includes(data.row.index)) data.cell.styles.fillColor = [210, 218, 228];
+      if (data.section === "body" && options.highlightedRowIndices?.includes(data.row.index))
+        data.cell.styles.fillColor = [210, 218, 228];
     },
     willDrawCell: fitPdfCellText,
-    didDrawPage: () => { drawHeader(); },
+    didDrawPage: () => {
+      drawHeader();
+    },
   });
 
-  let cursor = (doc as unknown as { lastAutoTable?: { finalY: number } }).lastAutoTable?.finalY ?? tableTop;
+  let cursor =
+    (doc as unknown as { lastAutoTable?: { finalY: number } }).lastAutoTable?.finalY ?? tableTop;
   (options.summary ?? []).forEach((line) => {
     cursor += 7;
-    if (cursor > height - 20) { doc.addPage(); drawHeader(); cursor = introductionLines.length ? pageTop : tableTop; }
+    if (cursor > height - 20) {
+      doc.addPage();
+      drawHeader();
+      cursor = introductionLines.length ? pageTop : tableTop;
+    }
     doc.setFontSize(9);
     const wrapped = doc.splitTextToSize(line, width - 24) as string[];
     doc.text(wrapped, right, cursor, { align: "right" });
@@ -187,14 +240,20 @@ export async function buildOfficialReport(options: OfficialReportOptions) {
   });
 
   // Official signature area (vice principal on the right, principal on the left).
-  const signatures = options.signatures ?? [
-    { role: "وكيل الشؤون التعليمية", name: letterhead.vicePrincipalName },
-    { role: "مدير المدرسة", name: letterhead.principalName },
-  ].filter((s) => s.name);
+  const signatures =
+    options.signatures ??
+    [
+      { role: "وكيل الشؤون التعليمية", name: letterhead.vicePrincipalName },
+      { role: "مدير المدرسة", name: letterhead.principalName },
+    ].filter((s) => s.name);
   const hasSignatures = signatures.length > 0;
   if (hasSignatures) {
     const blockHeight = 34;
-    if (cursor + blockHeight > height - 16) { doc.addPage(); drawHeader(); cursor = introductionLines.length ? pageTop : tableTop; }
+    if (cursor + blockHeight > height - 16) {
+      doc.addPage();
+      drawHeader();
+      cursor = introductionLines.length ? pageTop : tableTop;
+    }
     const top = cursor + 14;
     const columnCenter = { rightSide: width * 0.75, leftSide: width * 0.25 };
     const column = (centerX: number, role: string, name: string) => {
@@ -205,7 +264,13 @@ export async function buildOfficialReport(options: OfficialReportOptions) {
       doc.setFontSize(10);
       doc.text("التوقيع: ..............................", centerX, top + 20, { align: "center" });
     };
-    signatures.forEach((s, i) => column(i === 0 ? columnCenter.rightSide : columnCenter.leftSide, s.role, s.name || ".............................."));
+    signatures.forEach((s, i) =>
+      column(
+        i === 0 ? columnCenter.rightSide : columnCenter.leftSide,
+        s.role,
+        s.name || "..............................",
+      ),
+    );
   }
 
   const pages = doc.getNumberOfPages();

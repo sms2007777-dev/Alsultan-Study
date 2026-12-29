@@ -30,12 +30,12 @@ Settings → Secrets and variables → Actions → New repository secret
 
 أضف الأسرار التالية:
 
-| الاسم | القيمة | مصدرها |
-|------|--------|--------|
-| `VITE_SUPABASE_URL` | رابط Supabase الخاص بالمشروع | إعدادات Lovable Cloud |
-| `VITE_SUPABASE_PUBLISHABLE_KEY` | مفتاح Supabase العام | إعدادات Lovable Cloud |
-| `CLOUDFLARE_API_TOKEN` | API token من Cloudflare | Cloudflare → My Profile → API Tokens |
-| `CLOUDFLARE_ACCOUNT_ID` | معرف حساب Cloudflare | صفحة عامة Workers في Cloudflare |
+| الاسم                           | القيمة                       | مصدرها                               |
+| ------------------------------- | ---------------------------- | ------------------------------------ |
+| `VITE_SUPABASE_URL`             | رابط Supabase الخاص بالمشروع | إعدادات Lovable Cloud                |
+| `VITE_SUPABASE_PUBLISHABLE_KEY` | مفتاح Supabase العام         | إعدادات Lovable Cloud                |
+| `CLOUDFLARE_API_TOKEN`          | API token من Cloudflare      | Cloudflare → My Profile → API Tokens |
+| `CLOUDFLARE_ACCOUNT_ID`         | معرف حساب Cloudflare         | صفحة عامة Workers في Cloudflare      |
 
 > **ملاحظة أمان:** لا تضع هذه القيم أبدًا داخل الملفات في المستودع.
 
