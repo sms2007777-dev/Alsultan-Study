@@ -21,7 +21,7 @@ export function StudentAchievements({
   const earnedIds = new Set(active.map((a) => a.badge_id));
 
   return (
-    <section>
+    <section className="student-achievements-panel">
       <h3 className="mb-3 font-bold">🏅 إنجازاتي وشاراتي</h3>
       <div className="mb-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
         {(
@@ -35,7 +35,7 @@ export function StudentAchievements({
             ],
           ] as [string, string | number][]
         ).map(([label, value]) => (
-          <div key={label} className="rounded-lg border bg-card p-4">
+          <div key={label} className="student-achievements-stat rounded-lg border bg-card p-4">
             <p className="text-sm text-muted-foreground">{label}</p>
             <p className="mt-1 text-2xl font-bold">{value}</p>
           </div>
@@ -47,7 +47,7 @@ export function StudentAchievements({
           return (
             <div
               key={b.id}
-              className={`rounded-lg border p-4 text-center ${earned ? "border-primary bg-card" : "bg-muted/40 opacity-60"}`}
+              className={`student-achievement-badge rounded-lg border p-4 text-center ${earned ? "border-primary bg-card" : "bg-muted/40 opacity-60"}`}
             >
               <p className="text-3xl">{earned ? b.icon : "🔒"}</p>
               <p className="mt-2 text-sm font-bold">{b.title}</p>
