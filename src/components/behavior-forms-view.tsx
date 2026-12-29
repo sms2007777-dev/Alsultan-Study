@@ -825,7 +825,7 @@ export function BehaviorFormsView({
       <style>{css}</style>
       <div className="space-y-4">
         {!watchOnly && isAdmin && (
-          <details className="rounded-xl border bg-card p-3">
+          <details className="student-behavior-settings rounded-xl border bg-card p-3">
             <summary className="cursor-pointer font-bold">بيانات النماذج (للمدير)</summary>
             <div className="mt-3 grid gap-3 sm:grid-cols-3">
               <div>
@@ -869,7 +869,7 @@ export function BehaviorFormsView({
         )}
 
         {!watchOnly && (
-          <div className="grid gap-3 rounded-xl border bg-card p-3 sm:grid-cols-4">
+          <div className="student-behavior-filters grid gap-3 rounded-xl border bg-card p-3 sm:grid-cols-4">
             <div>
               <Label>الصف</Label>
               <select
@@ -968,7 +968,7 @@ export function BehaviorFormsView({
         )}
 
         {formId === "watch" && canFill && (
-          <div className="rounded-xl border bg-card p-3">
+          <div className="student-behavior-watch-panel rounded-xl border bg-card p-3">
             {!watchOnly && (
               <div>
                 <Label>المعلم صاحب النموذج</Label>
