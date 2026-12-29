@@ -96,7 +96,7 @@ export function TanafasView({ userId, roles }: { userId: string | undefined; rol
         dir="rtl"
         className="mt-5"
       >
-        <TabsList className="flex h-auto w-full justify-start gap-1 overflow-x-auto whitespace-nowrap p-1 sm:flex-wrap sm:justify-center [&>*]:shrink-0 [&>*]:text-xs sm:[&>*]:text-sm">
+        <TabsList className="student-tanafas-tabs flex h-auto w-full justify-start gap-1 overflow-x-auto whitespace-nowrap p-1 sm:flex-wrap sm:justify-center [&>*]:shrink-0 [&>*]:text-xs sm:[&>*]:text-sm">
           {canRecord && <TabsTrigger value="record">⚡ الرصد السريع</TabsTrigger>}
           {!isStudent && <TabsTrigger value="saved">المؤشرات المرصودة</TabsTrigger>}
           <TabsTrigger value="heroes">🏆 أبطال تنافس</TabsTrigger>
