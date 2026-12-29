@@ -6,7 +6,10 @@ export const schoolLeadership = {
   platformManagerName: "سلطان الخيبري",
 } as const;
 
-export function resolveSchoolLeadership(input: { principalName?: string | null; vicePrincipalName?: string | null }) {
+export function resolveSchoolLeadership(input: {
+  principalName?: string | null;
+  vicePrincipalName?: string | null;
+}) {
   return {
     principalName: input.principalName?.trim() || schoolLeadership.principalName,
     vicePrincipalName: input.vicePrincipalName?.trim() || schoolLeadership.vicePrincipalName,

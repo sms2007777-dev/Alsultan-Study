@@ -46,10 +46,13 @@ export const analyzeExamWithAI = createServerFn({ method: "POST" })
     // RLS scopes the row: the exam's teacher or management only.
     const { data: exam, error: examError } = await sb
       .from("exams")
-      .select("id,title,exam_date,max_score,teacher_id,subjects(name),classes(name,grades(name)),profiles!exams_teacher_id_fkey(full_name)")
+      .select(
+        "id,title,exam_date,max_score,teacher_id,subjects(name),classes(name,grades(name)),profiles!exams_teacher_id_fkey(full_name)",
+      )
       .eq("id", data.examId)
       .maybeSingle();
-    if (examError || !exam) throw new Error("لم يتم العثور على الاختبار أو لا تملك صلاحية الوصول إليه");
+    if (examError || !exam)
+      throw new Error("لم يتم العثور على الاختبار أو لا تملك صلاحية الوصول إليه");
 
     const { data: scores, error: scoresError } = await sb
       .from("exam_scores")
@@ -86,28 +89,45 @@ ${rows.map((row) => `- ${row.name}: ${row.score} من ${maxScore} (${row.percent
     const parsed = extractJson(text);
     if (!parsed) {
       // ناتج غير متوقع: نعرضه كخلاصة نصية بدل الفشل التام
-      return { summary: text || "لم يصل تحليل من خدمة الذكاء الاصطناعي، أعد المحاولة.", strengths: [], weaknesses: [], needsSupport: [], generalInterventions: [] };
+      return {
+        summary: text || "لم يصل تحليل من خدمة الذكاء الاصطناعي، أعد المحاولة.",
+        strengths: [],
+        weaknesses: [],
+        needsSupport: [],
+        generalInterventions: [],
+      };
     }
 
-    const toList = (value: unknown): string[] => Array.isArray(value) ? value.filter((item): item is string => typeof item === "string" && item.trim().length > 0) : [];
+    const toList = (value: unknown): string[] =>
+      Array.isArray(value)
+        ? value.filter((item): item is string => typeof item === "string" && item.trim().length > 0)
+        : [];
     const byName = new Map(rows.map((row) => [row.name, row]));
     const rawSupport = Array.isArray(parsed["needsSupport"]) ? parsed["needsSupport"] : [];
-    const needsSupport = rawSupport.map((raw): ExamAnalysisStudent | null => {
-      if (!raw || typeof raw !== "object") return null;
-      const item = raw as Record<string, unknown>;
-      const name = typeof item["name"] === "string" ? item["name"] : "طالب";
-      const known = byName.get(name);
-      const percent = typeof item["percent"] === "number" ? item["percent"] : known?.percent ?? 0;
-      return {
-        name,
-        score: known?.score ?? Math.round((percent * maxScore) / 100),
-        maxScore,
-        percent,
-        level: typeof item["level"] === "string" ? item["level"] : percent < 50 ? "دعم عاجل" : "يحتاج دعمًا",
-        comment: typeof item["comment"] === "string" ? item["comment"] : "",
-        interventions: toList(item["interventions"]),
-      };
-    }).filter((item): item is ExamAnalysisStudent => Boolean(item));
+    const needsSupport = rawSupport
+      .map((raw): ExamAnalysisStudent | null => {
+        if (!raw || typeof raw !== "object") return null;
+        const item = raw as Record<string, unknown>;
+        const name = typeof item["name"] === "string" ? item["name"] : "طالب";
+        const known = byName.get(name);
+        const percent =
+          typeof item["percent"] === "number" ? item["percent"] : (known?.percent ?? 0);
+        return {
+          name,
+          score: known?.score ?? Math.round((percent * maxScore) / 100),
+          maxScore,
+          percent,
+          level:
+            typeof item["level"] === "string"
+              ? item["level"]
+              : percent < 50
+                ? "دعم عاجل"
+                : "يحتاج دعمًا",
+          comment: typeof item["comment"] === "string" ? item["comment"] : "",
+          interventions: toList(item["interventions"]),
+        };
+      })
+      .filter((item): item is ExamAnalysisStudent => Boolean(item));
 
     return {
       summary: typeof parsed["summary"] === "string" ? parsed["summary"] : "",

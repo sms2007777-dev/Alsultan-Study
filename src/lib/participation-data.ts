@@ -36,9 +36,15 @@ export type ParticipationRow = {
 /** الفصول المسندة للمعلم فقط (أو جميع الفصول للإدارة) */
 export async function getParticipationClasses(userId: string, allClasses: boolean) {
   if (allClasses) {
-    const { data, error } = await supabase.from("classes").select("id,name,grades(name)").order("name");
+    const { data, error } = await supabase
+      .from("classes")
+      .select("id,name,grades(name)")
+      .order("name");
     if (error) throw error;
-    return sortGradeNames((data ?? []).map((c) => ({ id: c.id, name: c.name, gradeName: c.grades?.name ?? "" })), (c) => c.gradeName);
+    return sortGradeNames(
+      (data ?? []).map((c) => ({ id: c.id, name: c.name, gradeName: c.grades?.name ?? "" })),
+      (c) => c.gradeName,
+    );
   }
   const { data, error } = await supabase
     .from("staff_class_assignments")
@@ -48,14 +54,24 @@ export async function getParticipationClasses(userId: string, allClasses: boolea
   const unique = new Map<string, { id: string; name: string; gradeName: string }>();
   for (const row of data ?? []) {
     if (!row.classes) continue;
-    unique.set(row.class_id, { id: row.classes.id, name: row.classes.name, gradeName: row.classes.grades?.name ?? "" });
+    unique.set(row.class_id, {
+      id: row.classes.id,
+      name: row.classes.name,
+      gradeName: row.classes.grades?.name ?? "",
+    });
   }
-  return sortGradeNames([...unique.values()], (c) => c.gradeName)
-    .sort((a, b) => a.name.localeCompare(b.name, "ar"));
+  return sortGradeNames([...unique.values()], (c) => c.gradeName).sort((a, b) =>
+    a.name.localeCompare(b.name, "ar"),
+  );
 }
 
 /** سجلات مشاركة فصل في يوم محدد للمعلم الحالي */
-export async function getClassParticipation(params: { classId: string; date: string; teacherId: string; all: boolean }) {
+export async function getClassParticipation(params: {
+  classId: string;
+  date: string;
+  teacherId: string;
+  all: boolean;
+}) {
   let query = supabase
     .from("class_participation")
     .select("*")
@@ -115,11 +131,18 @@ export type ParticipationRecord = {
 };
 
 /** سجل المشاركة الصفية خلال فترة */
-export async function getParticipationRecords(params: { teacherId: string; all: boolean; from?: string; to?: string }) {
+export async function getParticipationRecords(params: {
+  teacherId: string;
+  all: boolean;
+  from?: string;
+  to?: string;
+}) {
   const { data, error } = await fetchAllRows((rangeFrom, rangeTo) => {
     let query = supabase
       .from("class_participation")
-      .select("id,participation_date,score,level,note,created_at,updated_at,class_id,student_id,students(full_name,student_number),classes(name,grades(name)),profiles!class_participation_teacher_id_fkey(full_name)")
+      .select(
+        "id,participation_date,score,level,note,created_at,updated_at,class_id,student_id,students(full_name,student_number),classes(name,grades(name)),profiles!class_participation_teacher_id_fkey(full_name)",
+      )
       .order("participation_date", { ascending: false });
     if (!params.all) query = query.eq("teacher_id", params.teacherId);
     if (params.from) query = query.gte("participation_date", params.from);

@@ -7,7 +7,10 @@ describe("bounded record table pages", () => {
     const first = tablePage(records, 1);
     expect(first.rows).toHaveLength(30);
     expect(first.count).toBe(115);
-    const collected = Array.from({ length: first.count }, (_, i) => tablePage(records, i + 1).rows).flat();
+    const collected = Array.from(
+      { length: first.count },
+      (_, i) => tablePage(records, i + 1).rows,
+    ).flat();
     expect(collected).toEqual(records);
     expect(tablePage(records, 115).rows).toHaveLength(1);
   });

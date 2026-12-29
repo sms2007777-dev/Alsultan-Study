@@ -97,18 +97,27 @@ export function validatePlanScope(
   indicatorOutcomeId?: string | null,
 ) {
   if (!outcome) throw new Error("ناتج التعلم غير موجود");
-  if (outcome.subject_id !== input.subjectId) throw new Error("يجب أن تكون جميع نواتج الخطة من المادة نفسها");
+  if (outcome.subject_id !== input.subjectId)
+    throw new Error("يجب أن تكون جميع نواتج الخطة من المادة نفسها");
   const gradeId = input.gradeId || outcome.grade_id;
-  if (!gradeId || (outcome.grade_id && outcome.grade_id !== gradeId)) throw new Error("ناتج التعلم لا يتوافق مع صف الخطة");
+  if (!gradeId || (outcome.grade_id && outcome.grade_id !== gradeId))
+    throw new Error("ناتج التعلم لا يتوافق مع صف الخطة");
   if (input.classId && classGradeId !== gradeId) throw new Error("الفصل لا يتوافق مع صف الخطة");
-  if (input.indicatorId && indicatorOutcomeId !== input.outcomeId) throw new Error("المؤشر لا يتبع ناتج التعلم المختار");
+  if (input.indicatorId && indicatorOutcomeId !== input.outcomeId)
+    throw new Error("المؤشر لا يتبع ناتج التعلم المختار");
   return { subjectId: outcome.subject_id, gradeId };
 }
 
 export function nafesPlanTitle(gradeName?: string | null, subjectName?: string | null) {
   const grade = gradeName?.trim().replace(/^الصف\s+/, "");
-  const schoolGrade = grade && !/ابتدائي|إبتدائي|متوسط|ثانوي/.test(grade) ? `${grade} الابتدائي` : grade;
-  return [`خطة نافس${schoolGrade ? ` للصف ${schoolGrade}` : " التنفيذية"}`, subjectName ? `مادة ${subjectName}` : ""].filter(Boolean).join(" - ");
+  const schoolGrade =
+    grade && !/ابتدائي|إبتدائي|متوسط|ثانوي/.test(grade) ? `${grade} الابتدائي` : grade;
+  return [
+    `خطة نافس${schoolGrade ? ` للصف ${schoolGrade}` : " التنفيذية"}`,
+    subjectName ? `مادة ${subjectName}` : "",
+  ]
+    .filter(Boolean)
+    .join(" - ");
 }
 
 /** حفظ بند خطة (إضافة أو تعديل) */
@@ -116,13 +125,30 @@ export async function savePlanItem(input: PlanItemInput) {
   if (!input.subjectId) throw new Error("اختر المادة");
   if (!input.outcomeId) throw new Error("اختر ناتج التعلم");
   const [outcome, selectedClass, indicator] = await Promise.all([
-    supabase.from("tanafas_outcomes").select("subject_id,grade_id").eq("id", input.outcomeId).maybeSingle(),
-    input.classId ? supabase.from("classes").select("grade_id").eq("id", input.classId).maybeSingle() : Promise.resolve({ data: null, error: null }),
-    input.indicatorId ? supabase.from("tanafas_indicators").select("outcome_id").eq("id", input.indicatorId).maybeSingle() : Promise.resolve({ data: null, error: null }),
+    supabase
+      .from("tanafas_outcomes")
+      .select("subject_id,grade_id")
+      .eq("id", input.outcomeId)
+      .maybeSingle(),
+    input.classId
+      ? supabase.from("classes").select("grade_id").eq("id", input.classId).maybeSingle()
+      : Promise.resolve({ data: null, error: null }),
+    input.indicatorId
+      ? supabase
+          .from("tanafas_indicators")
+          .select("outcome_id")
+          .eq("id", input.indicatorId)
+          .maybeSingle()
+      : Promise.resolve({ data: null, error: null }),
   ]);
   const readError = [outcome, selectedClass, indicator].find((result) => result.error)?.error;
   if (readError) throw readError;
-  const scope = validatePlanScope(input, outcome.data, selectedClass.data?.grade_id, indicator.data?.outcome_id);
+  const scope = validatePlanScope(
+    input,
+    outcome.data,
+    selectedClass.data?.grade_id,
+    indicator.data?.outcome_id,
+  );
   const row = {
     subject_id: input.subjectId,
     grade_id: scope.gradeId,
@@ -143,7 +169,9 @@ export async function savePlanItem(input: PlanItemInput) {
   };
   const { error } = input.id
     ? await supabase.from("tanafas_plan_items").update(row).eq("id", input.id)
-    : await supabase.from("tanafas_plan_items").insert({ ...row, created_by: input.userId ?? null });
+    : await supabase
+        .from("tanafas_plan_items")
+        .insert({ ...row, created_by: input.userId ?? null });
   if (error) throw error;
 }
 
@@ -156,7 +184,9 @@ export async function deletePlanItem(id: string) {
 export async function addPractice(name: string) {
   const trimmed = name.trim();
   if (!trimmed) throw new Error("اكتب اسم الممارسة");
-  const { error } = await supabase.from("tanafas_plan_practices").insert({ name: trimmed, order_index: 100 });
+  const { error } = await supabase
+    .from("tanafas_plan_practices")
+    .insert({ name: trimmed, order_index: 100 });
   if (error) {
     if (error.code === "23505") throw new Error("هذه الممارسة موجودة مسبقًا");
     throw error;
@@ -179,7 +209,9 @@ export async function uploadPlanEvidence(input: {
   const safeName = input.file.name.replace(/[^a-zA-Z0-9._-]/g, "_");
   // سياسة المخزن تشترط أن يكون المجلد الأول هو معرف المستخدم
   const path = `${input.userId}/nafes-plans/${input.planItemId}/${crypto.randomUUID()}-${safeName}`;
-  const upload = await supabase.storage.from(EVIDENCE_BUCKET).upload(path, input.file, { contentType: input.file.type, upsert: false });
+  const upload = await supabase.storage
+    .from(EVIDENCE_BUCKET)
+    .upload(path, input.file, { contentType: input.file.type, upsert: false });
   if (upload.error) throw upload.error;
   const { error } = await supabase.from("tanafas_plan_evidence").insert({
     plan_item_id: input.planItemId,
@@ -212,10 +244,17 @@ export async function openPlanEvidence(path: string) {
 
 // ================= الأداء الحالي من بيانات تنافس =================
 
-export type PerformanceLevel = { label: string; tone: "danger" | "warning" | "info" | "success" | "muted" };
+export type PerformanceLevel = {
+  label: string;
+  tone: "danger" | "warning" | "info" | "success" | "muted";
+};
 
 /** تصنيف مستوى الأداء من نسبة التغطية ونسبة النقاط */
-export function performanceLevel(coverage: number, pointsRatio: number, hasData: boolean): PerformanceLevel {
+export function performanceLevel(
+  coverage: number,
+  pointsRatio: number,
+  hasData: boolean,
+): PerformanceLevel {
   if (!hasData) return { label: "لا توجد بيانات", tone: "muted" };
   const score = coverage * 0.6 + pointsRatio * 0.4;
   if (score < 0.5) return { label: "متعثر", tone: "danger" };
@@ -245,14 +284,30 @@ export function outcomePerformance(
   classId?: string | null,
 ): OutcomePerformance {
   const outcome = data.outcomes.find((o) => o.id === outcomeId && o.is_active);
-  const empty: OutcomePerformance = { students: 0, indicators: 0, required: 0, recorded: 0, coverage: 0, pointsRatio: 0, level: performanceLevel(0, 0, false) };
+  const empty: OutcomePerformance = {
+    students: 0,
+    indicators: 0,
+    required: 0,
+    recorded: 0,
+    coverage: 0,
+    pointsRatio: 0,
+    level: performanceLevel(0, 0, false),
+  };
   if (!outcome) return empty;
-  const indicators = data.indicators.filter((i) => i.is_active && i.outcome_id === outcomeId && (!indicatorId || i.id === indicatorId));
-  const students = data.students.filter((s) => (!outcome.grade_id || s.grade_id === outcome.grade_id) && (!classId || s.class_id === classId));
+  const indicators = data.indicators.filter(
+    (i) => i.is_active && i.outcome_id === outcomeId && (!indicatorId || i.id === indicatorId),
+  );
+  const students = data.students.filter(
+    (s) =>
+      (!outcome.grade_id || s.grade_id === outcome.grade_id) &&
+      (!classId || s.class_id === classId),
+  );
   if (!indicators.length || !students.length) return empty;
   const indicatorIds = new Set(indicators.map((i) => i.id));
   const studentIds = new Set(students.map((s) => s.id));
-  const relevant = data.achievements.filter((a) => indicatorIds.has(a.indicator_id) && studentIds.has(a.student_id));
+  const relevant = data.achievements.filter(
+    (a) => indicatorIds.has(a.indicator_id) && studentIds.has(a.student_id),
+  );
   const required = indicators.length * students.length;
   const possible = relevant.reduce((sum, a) => {
     const indicator = indicators.find((i) => i.id === a.indicator_id);
@@ -305,7 +360,11 @@ function groupStats(items: NafesPlanItem[], keyOf: (item: NafesPlanItem) => stri
 }
 
 /** تجميع مؤشرات الخطة: نسب التنفيذ حسب المادة والمعلم والفصل، والنواتج المتحسنة والمتعثرة من الشواهد */
-export function planDashboard(items: NafesPlanItem[], evidence: NafesPlanEvidence[], today: string): PlanDashboard {
+export function planDashboard(
+  items: NafesPlanItem[],
+  evidence: NafesPlanEvidence[],
+  today: string,
+): PlanDashboard {
   const done = items.filter((i) => i.status === "done").length;
   const inProgress = items.filter((i) => i.status === "in_progress").length;
   const late = items.filter((i) => i.status !== "done" && i.plan_date && i.plan_date < today);
@@ -319,7 +378,9 @@ export function planDashboard(items: NafesPlanItem[], evidence: NafesPlanEvidenc
     byItem.set(e.plan_item_id, rows);
   }
   for (const item of items) {
-    const measurements = (byItem.get(item.id) ?? []).filter((e) => e.pre_score != null && e.post_score != null);
+    const measurements = (byItem.get(item.id) ?? []).filter(
+      (e) => e.pre_score != null && e.post_score != null,
+    );
     if (!measurements.length) continue;
     const pre = measurements.reduce((s, e) => s + Number(e.pre_score), 0) / measurements.length;
     const post = measurements.reduce((s, e) => s + Number(e.post_score), 0) / measurements.length;
@@ -328,7 +389,11 @@ export function planDashboard(items: NafesPlanItem[], evidence: NafesPlanEvidenc
   }
   // نواتج متعثرة بلا قياس: بنود قيد التنفيذ أو متأخرة بإنجاز منخفض
   for (const item of items) {
-    if (!improvedOutcomeIds.has(item.outcome_id) && item.status !== "done" && item.completion_percent < 50) {
+    if (
+      !improvedOutcomeIds.has(item.outcome_id) &&
+      item.status !== "done" &&
+      item.completion_percent < 50
+    ) {
       strugglingOutcomeIds.add(item.outcome_id);
     }
   }
@@ -339,7 +404,9 @@ export function planDashboard(items: NafesPlanItem[], evidence: NafesPlanEvidenc
     inProgress,
     planned: items.length - done - inProgress,
     completionRate: items.length ? Math.round((done / items.length) * 100) : 0,
-    averageCompletion: items.length ? Math.round(items.reduce((s, i) => s + i.completion_percent, 0) / items.length) : 0,
+    averageCompletion: items.length
+      ? Math.round(items.reduce((s, i) => s + i.completion_percent, 0) / items.length)
+      : 0,
     late,
     bySubject: groupStats(items, (i) => i.subject_id),
     byTeacher: groupStats(items, (i) => i.teacher_id),

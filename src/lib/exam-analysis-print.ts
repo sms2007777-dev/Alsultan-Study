@@ -2,21 +2,55 @@ import type { ExamAnalysisResult } from "@/lib/exam-analysis.functions";
 import { getLetterhead } from "@/lib/letterhead";
 import { printFontHead } from "@/lib/print-font";
 
-type ExamInfo = { title: string; subjectName: string; gradeName: string; className: string; date: string; maxScore: number; count: number };
+type ExamInfo = {
+  title: string;
+  subjectName: string;
+  gradeName: string;
+  className: string;
+  date: string;
+  maxScore: number;
+  count: number;
+};
 
-const esc = (v: unknown) => String(v ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);
-const list = (items: string[]) => items.length ? `<ul>${items.map((i) => `<li>${esc(i)}</li>`).join("")}</ul>` : `<p class="muted">لا يوجد</p>`;
+const esc = (v: unknown) =>
+  String(v ?? "").replace(
+    /[&<>"']/g,
+    (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!,
+  );
+const list = (items: string[]) =>
+  items.length
+    ? `<ul>${items.map((i) => `<li>${esc(i)}</li>`).join("")}</ul>`
+    : `<p class="muted">لا يوجد</p>`;
 
 export async function printExamAnalysis(exam: ExamInfo, result: ExamAnalysisResult) {
   const win = window.open("", "_blank");
   if (!win) throw new Error("اسمح بالنوافذ المنبثقة للطباعة");
   win.document.write("<p dir='rtl' style='font-family:sans-serif'>جارٍ تجهيز التقرير…</p>");
-  let head = { educationDirectorate: "", schoolName: "", ministryLogoUrl: null as string | null, principalName: "", vicePrincipalName: "" };
-  try { head = await getLetterhead(); } catch { /* keep defaults */ }
+  let head = {
+    educationDirectorate: "",
+    schoolName: "",
+    ministryLogoUrl: null as string | null,
+    principalName: "",
+    vicePrincipalName: "",
+  };
+  try {
+    head = await getLetterhead();
+  } catch {
+    /* keep defaults */
+  }
   const urgent = result.needsSupport.filter((s) => s.percent < 50);
   const support = result.needsSupport.filter((s) => s.percent >= 50);
-  const rows = (items: ExamAnalysisResult["needsSupport"], start: number) => items.map((s, i) => `<tr><td>${start + i + 1}</td><td class="name">${esc(s.name)}</td><td>${esc(s.score)} / ${esc(s.maxScore)}</td><td>${esc(s.percent)}%</td><td>${esc(s.level)}</td><td class="txt">${esc(s.comment)}${s.interventions.length ? `<ul>${s.interventions.map((x) => `<li>${esc(x)}</li>`).join("")}</ul>` : ""}</td></tr>`).join("");
-  const table = (title: string, cls: string, items: ExamAnalysisResult["needsSupport"]) => items.length ? `<h3 class="${cls}">${title} (${items.length})</h3><table><thead><tr><th>م</th><th>الطالب</th><th>الدرجة</th><th>النسبة</th><th>المستوى</th><th>الملاحظة والتدخلات المقترحة</th></tr></thead><tbody>${rows(items, 0)}</tbody></table>` : "";
+  const rows = (items: ExamAnalysisResult["needsSupport"], start: number) =>
+    items
+      .map(
+        (s, i) =>
+          `<tr><td>${start + i + 1}</td><td class="name">${esc(s.name)}</td><td>${esc(s.score)} / ${esc(s.maxScore)}</td><td>${esc(s.percent)}%</td><td>${esc(s.level)}</td><td class="txt">${esc(s.comment)}${s.interventions.length ? `<ul>${s.interventions.map((x) => `<li>${esc(x)}</li>`).join("")}</ul>` : ""}</td></tr>`,
+      )
+      .join("");
+  const table = (title: string, cls: string, items: ExamAnalysisResult["needsSupport"]) =>
+    items.length
+      ? `<h3 class="${cls}">${title} (${items.length})</h3><table><thead><tr><th>م</th><th>الطالب</th><th>الدرجة</th><th>النسبة</th><th>المستوى</th><th>الملاحظة والتدخلات المقترحة</th></tr></thead><tbody>${rows(items, 0)}</tbody></table>`
+      : "";
   const html = `<!doctype html><html dir="rtl" lang="ar"><head><meta charset="utf-8"><title>تحليل نتائج ${esc(exam.title)}</title>
 <link href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;700;900&display=swap" rel="stylesheet">
 <style>
@@ -60,5 +94,7 @@ ${result.needsSupport.length ? "" : `<div class="box ok">لا يوجد طلاب 
 <div class="sign"><div>معلم المادة<span>الاسم والتوقيع</span></div><div>وكيل الشؤون التعليمية<span>${esc(head.vicePrincipalName) || "الاسم والتوقيع"}</span></div><div>مدير المدرسة<span>${esc(head.principalName) || "الاسم والتوقيع"}</span></div></div>
 <p class="foot">تحليل استرشادي يساعد في بناء الخطة العلاجية، والقرار النهائي للمعلم.</p>
 <script>window.onload=()=>document.fonts.ready.then(()=>window.print())</script></body></html>`;
-  win.document.open(); win.document.write(html); win.document.close();
+  win.document.open();
+  win.document.write(html);
+  win.document.close();
 }

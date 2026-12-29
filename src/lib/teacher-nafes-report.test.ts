@@ -3,18 +3,78 @@ import { buildTeacherNafesReport, nafesReportClasses } from "./teacher-nafes-rep
 import type { TanafasData } from "./tanafas-data";
 
 const data: TanafasData = {
-  stages: [], subdomains: [], subjects: [], badges: [], settings: { id: "", levels: [], quotes: [] },
-  grades: [3, 4, 6].map((n) => ({ id: `g${n}`, name: `صف ${n}`, stage_id: "stage", order_index: n, is_active: true })),
-  students: [3, 4, 6].flatMap((n) => [1, 2].map((s) => ({ id: `s${n}-${s}`, full_name: `طالب ${s}`, student_number: `${s}`, class_id: `c${n}`, grade_id: `g${n}`, class_name: "أ", grade_name: `صف ${n}` }))),
-  outcomes: [3, 4, 6].map((n) => ({ id: `o${n}`, grade_id: `g${n}`, subject_id: "science", subdomain_id: null, title: `ناتج ${n}`, description: null, order_index: 1, is_active: true })),
-  indicators: [3, 4, 6].flatMap((n) => [1, 2].map((i) => ({ id: `i${n}-${i}`, outcome_id: `o${n}`, title: `مؤشر ${i}`, description: null, points: 5, order_index: i, is_active: true }))),
+  stages: [],
+  subdomains: [],
+  subjects: [],
+  badges: [],
+  settings: { id: "", levels: [], quotes: [] },
+  grades: [3, 4, 6].map((n) => ({
+    id: `g${n}`,
+    name: `صف ${n}`,
+    stage_id: "stage",
+    order_index: n,
+    is_active: true,
+  })),
+  students: [3, 4, 6].flatMap((n) =>
+    [1, 2].map((s) => ({
+      id: `s${n}-${s}`,
+      full_name: `طالب ${s}`,
+      student_number: `${s}`,
+      class_id: `c${n}`,
+      grade_id: `g${n}`,
+      class_name: "أ",
+      grade_name: `صف ${n}`,
+    })),
+  ),
+  outcomes: [3, 4, 6].map((n) => ({
+    id: `o${n}`,
+    grade_id: `g${n}`,
+    subject_id: "science",
+    subdomain_id: null,
+    title: `ناتج ${n}`,
+    description: null,
+    order_index: 1,
+    is_active: true,
+  })),
+  indicators: [3, 4, 6].flatMap((n) =>
+    [1, 2].map((i) => ({
+      id: `i${n}-${i}`,
+      outcome_id: `o${n}`,
+      title: `مؤشر ${i}`,
+      description: null,
+      points: 5,
+      order_index: i,
+      is_active: true,
+    })),
+  ),
   achievements: [
-    { id: "a", student_id: "s3-1", indicator_id: "i3-1", class_id: "c3", teacher_id: "teacher", teacher_name: "المعلم", points: 0, note: null, achieved_at: "2026-11-01" },
-    { id: "b", student_id: "s3-2", indicator_id: "i3-1", class_id: "c3", teacher_id: "other", teacher_name: "آخر", points: 5, note: null, achieved_at: "2026-11-01" },
+    {
+      id: "a",
+      student_id: "s3-1",
+      indicator_id: "i3-1",
+      class_id: "c3",
+      teacher_id: "teacher",
+      teacher_name: "المعلم",
+      points: 0,
+      note: null,
+      achieved_at: "2026-11-01",
+    },
+    {
+      id: "b",
+      student_id: "s3-2",
+      indicator_id: "i3-1",
+      class_id: "c3",
+      teacher_id: "other",
+      teacher_name: "آخر",
+      points: 5,
+      note: null,
+      achieved_at: "2026-11-01",
+    },
   ],
 };
 describe("teacher Nafes achievement", () => {
-  it("limits classes to third and sixth grades", () => expect(nafesReportClasses(data).map((c) => c.id)).toEqual(["c3", "c6"]));
+  it("limits classes to third and sixth grades", () =>
+    expect(nafesReportClasses(data).map((c) => c.id)).toEqual(["c3", "c6"]));
   it("counts only the selected teacher's submissions, including zero points", () => {
     const report = buildTeacherNafesReport(data, "teacher", "science", ["c3"]);
     expect(report.rows[0]?.recorded).toBe(1);
@@ -34,7 +94,15 @@ describe("teacher Nafes achievement", () => {
     const first = data.achievements[0];
     const second = data.achievements[1];
     if (!first || !second) throw new Error("missing fixture");
-    const r = buildTeacherNafesReport({ ...data, achievements: [first, { ...first, id: "duplicate" }, { ...second, teacher_id: "teacher" }] }, "teacher", "science", ["c3"]);
+    const r = buildTeacherNafesReport(
+      {
+        ...data,
+        achievements: [first, { ...first, id: "duplicate" }, { ...second, teacher_id: "teacher" }],
+      },
+      "teacher",
+      "science",
+      ["c3"],
+    );
     expect(r.rows[0]?.recorded).toBe(2);
     expect(r.rows[0]?.points).toBe(5);
     expect(r.rows[0]?.status).toBe("complete");
@@ -42,7 +110,12 @@ describe("teacher Nafes achievement", () => {
   });
   it("does not mix subjects, grades or inactive indicators", () => {
     expect(buildTeacherNafesReport(data, "teacher", "math", ["c3"]).rows).toHaveLength(0);
-    const r = buildTeacherNafesReport({ ...data, indicators: data.indicators.map((i) => ({ ...i, is_active: i.id !== "i3-2" })) }, "teacher", "science", ["c3", "c4"]);
+    const r = buildTeacherNafesReport(
+      { ...data, indicators: data.indicators.map((i) => ({ ...i, is_active: i.id !== "i3-2" })) },
+      "teacher",
+      "science",
+      ["c3", "c4"],
+    );
     expect(r.rows.map((i) => i.indicatorId)).toEqual(["i3-1"]);
   });
 });

@@ -1,7 +1,19 @@
 import { useMemo, useState } from "react";
 import { createFileRoute } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
-import { Award, Check, Copy, Medal, RefreshCw, Search, ShieldCheck, Sparkles, Star, Trophy, Users } from "lucide-react";
+import {
+  Award,
+  Check,
+  Copy,
+  Medal,
+  RefreshCw,
+  Search,
+  ShieldCheck,
+  Sparkles,
+  Star,
+  Trophy,
+  Users,
+} from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -76,9 +88,16 @@ export const Route = createFileRoute("/stars")({
   head: () => ({
     meta: [
       { title: "نجوم السلوك الإيجابي — منصة السلطان الذكية" },
-      { name: "description", content: "لوحة العرض العامة لمتصدري السلوك الإيجابي: الطلاب والفصول الأعلى نقاطًا، تُحدَّث تلقائيًا." },
+      {
+        name: "description",
+        content:
+          "لوحة العرض العامة لمتصدري السلوك الإيجابي: الطلاب والفصول الأعلى نقاطًا، تُحدَّث تلقائيًا.",
+      },
       { property: "og:title", content: "نجوم السلوك الإيجابي — منصة السلطان الذكية" },
-      { property: "og:description", content: "تابع أبناءك المتصدرين في السلوك الإيجابي أولًا بأول." },
+      {
+        property: "og:description",
+        content: "تابع أبناءك المتصدرين في السلوك الإيجابي أولًا بأول.",
+      },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary" },
       { name: "robots", content: "noindex" },
@@ -113,12 +132,19 @@ function classLabel(grade: string | null, cls: string | null) {
 }
 
 function StarsPage() {
-  const query = useQuery({ queryKey: ["public-stars"], queryFn: fetchStars, refetchInterval: 30000 });
+  const query = useQuery({
+    queryKey: ["public-stars"],
+    queryFn: fetchStars,
+    refetchInterval: 30000,
+  });
   const [copied, setCopied] = useState(false);
   const [studentSearch, setStudentSearch] = useState("");
   const [primarySearch, setPrimarySearch] = useState("");
 
-  const upperStudents = useMemo(() => rankStarsGroup(query.data?.all_students ?? [], "upper"), [query.data]);
+  const upperStudents = useMemo(
+    () => rankStarsGroup(query.data?.all_students ?? [], "upper"),
+    [query.data],
+  );
   const upperLeaders = upperStudents.filter((student) => student.points > 0).slice(0, 30);
   const top3 = upperLeaders.slice(0, 3);
   const rest = upperLeaders.slice(3);
@@ -128,11 +154,16 @@ function StarsPage() {
     const term = normalizeArabic(studentSearch);
     if (!term) return [];
     return (query.data?.all_students ?? [])
-      .filter((student) => normalizeArabic(student.full_name ?? studentDisplayName(student)).includes(term))
+      .filter((student) =>
+        normalizeArabic(student.full_name ?? studentDisplayName(student)).includes(term),
+      )
       .slice(0, 20);
   }, [query.data, studentSearch]);
   const totalStudents = query.data?.all_students.length ?? 0;
-  const primaryStudents = useMemo(() => rankStarsGroup(query.data?.all_students ?? [], "primary"), [query.data]);
+  const primaryStudents = useMemo(
+    () => rankStarsGroup(query.data?.all_students ?? [], "primary"),
+    [query.data],
+  );
   const primaryLeaders = primaryStudents.filter((student) => student.points > 0).slice(0, 30);
   const primaryTop3 = primaryLeaders.slice(0, 3);
   const primaryRest = primaryLeaders.slice(3);
@@ -140,7 +171,9 @@ function StarsPage() {
     const term = normalizeArabic(primarySearch);
     if (!term) return [];
     return primaryStudents
-      .filter((student) => normalizeArabic(student.full_name ?? studentDisplayName(student)).includes(term))
+      .filter((student) =>
+        normalizeArabic(student.full_name ?? studentDisplayName(student)).includes(term),
+      )
       .slice(0, 20);
   }, [primaryStudents, primarySearch]);
   const totalPrimaryStudents = primaryStudents.length;
@@ -161,11 +194,16 @@ function StarsPage() {
   };
 
   const updatedAt = query.data
-    ? new Intl.DateTimeFormat("ar-SA", { dateStyle: "medium", timeStyle: "short" }).format(new Date(query.data.generated_at))
+    ? new Intl.DateTimeFormat("ar-SA", { dateStyle: "medium", timeStyle: "short" }).format(
+        new Date(query.data.generated_at),
+      )
     : null;
 
   return (
-    <div dir="rtl" className="min-h-screen bg-gradient-to-b from-amber-50 via-background to-emerald-50/60 text-foreground">
+    <div
+      dir="rtl"
+      className="min-h-screen bg-gradient-to-b from-amber-50 via-background to-emerald-50/60 text-foreground"
+    >
       {/* الترويسة */}
       <header className="relative overflow-hidden bg-gradient-to-l from-emerald-700 via-emerald-600 to-teal-600 text-white">
         <div className="pointer-events-none absolute inset-0 opacity-15" aria-hidden>
@@ -180,7 +218,8 @@ function StarsPage() {
           </div>
           <h1 className="text-3xl font-black sm:text-4xl">نجوم السلوك الإيجابي</h1>
           <p className="mx-auto mt-3 max-w-xl text-sm leading-7 text-emerald-50 sm:text-base">
-            لوحة الشرف لطلابنا وفصولنا المتألقة — النقاط تجمع السلوك الإيجابي والشارات والاختبارات، وتُحدَّث تلقائيًا من سجلات المدرسة لحظة بلحظة.
+            لوحة الشرف لطلابنا وفصولنا المتألقة — النقاط تجمع السلوك الإيجابي والشارات والاختبارات،
+            وتُحدَّث تلقائيًا من سجلات المدرسة لحظة بلحظة.
           </p>
           <div className="mt-6 flex flex-wrap items-center justify-center gap-3">
             <button
@@ -199,7 +238,10 @@ function StarsPage() {
           <div className="mt-4 space-y-1 text-sm font-bold text-emerald-50 sm:text-base">
             <p>مدرسة طارق بن زياد الإبتدائية</p>
             <p>مدير المدرسة / {schoolLeadership.principalName}</p>
-            <p>{schoolLeadership.vicePrincipalTitle} / {schoolLeadership.vicePrincipalName} — مسؤول المنصة</p>
+            <p>
+              {schoolLeadership.vicePrincipalTitle} / {schoolLeadership.vicePrincipalName} — مسؤول
+              المنصة
+            </p>
           </div>
         </div>
       </header>
@@ -225,7 +267,9 @@ function StarsPage() {
           <div className="rounded-2xl border border-dashed border-emerald-300 bg-white/70 p-10 text-center">
             <Star className="mx-auto size-10 text-emerald-500" />
             <p className="mt-3 font-bold">لا توجد نقاط مسجلة بعد</p>
-            <p className="mt-1 text-sm text-muted-foreground">ستظهر لوحة الشرف هنا فور تسجيل أول سلوك إيجابي.</p>
+            <p className="mt-1 text-sm text-muted-foreground">
+              ستظهر لوحة الشرف هنا فور تسجيل أول سلوك إيجابي.
+            </p>
           </div>
         )}
 
@@ -233,10 +277,15 @@ function StarsPage() {
           <>
             <section aria-labelledby="student-rank-search-title">
               <div className="mb-4 text-center">
-                <h2 id="student-rank-search-title" className="flex items-center justify-center gap-2 text-xl font-black sm:text-2xl">
+                <h2
+                  id="student-rank-search-title"
+                  className="flex items-center justify-center gap-2 text-xl font-black sm:text-2xl"
+                >
                   <Search className="size-5 text-emerald-600 sm:size-6" /> ابحث عن ترتيبك
                 </h2>
-                <p className="mt-1 text-xs text-muted-foreground sm:text-sm">ابحث باسم الطالب لمعرفة مركزه من إجمالي طلاب المدرسة</p>
+                <p className="mt-1 text-xs text-muted-foreground sm:text-sm">
+                  ابحث باسم الطالب لمعرفة مركزه من إجمالي طلاب المدرسة
+                </p>
               </div>
               <div className="mx-auto max-w-2xl">
                 <div className="relative">
@@ -251,16 +300,24 @@ function StarsPage() {
                 </div>
 
                 {studentSearch.trim() && searchedStudents.length > 0 && (
-                  <div className="mt-3 overflow-hidden rounded-lg border bg-card shadow-sm" aria-live="polite">
+                  <div
+                    className="mt-3 overflow-hidden rounded-lg border bg-card shadow-sm"
+                    aria-live="polite"
+                  >
                     <ul className="divide-y divide-border/60">
                       {searchedStudents.map((student, index) => (
-                        <li key={student.student_id ?? `${student.full_name}-${index}`} className="flex flex-wrap items-center gap-3 px-4 py-3 sm:flex-nowrap">
+                        <li
+                          key={student.student_id ?? `${student.full_name}-${index}`}
+                          className="flex flex-wrap items-center gap-3 px-4 py-3 sm:flex-nowrap"
+                        >
                           <span className="grid size-10 shrink-0 place-items-center rounded-full bg-emerald-100 font-black text-emerald-700">
                             {student.rank}
                           </span>
                           <div className="min-w-0 flex-1">
                             <p className="break-words font-bold">{studentDisplayName(student)}</p>
-                            <p className="text-xs text-muted-foreground">{classLabel(student.grade_name, student.class_name)}</p>
+                            <p className="text-xs text-muted-foreground">
+                              {classLabel(student.grade_name, student.class_name)}
+                            </p>
                           </div>
                           <div className="mr-[3.25rem] flex w-full items-center justify-between gap-3 sm:mr-0 sm:w-auto sm:flex-col sm:items-end">
                             <p className="text-sm font-black text-emerald-700">
@@ -275,7 +332,10 @@ function StarsPage() {
                 )}
 
                 {studentSearch.trim() && searchedStudents.length === 0 && (
-                  <div className="mt-3 rounded-lg border border-dashed bg-card px-4 py-5 text-center text-sm text-muted-foreground" aria-live="polite">
+                  <div
+                    className="mt-3 rounded-lg border border-dashed bg-card px-4 py-5 text-center text-sm text-muted-foreground"
+                    aria-live="polite"
+                  >
                     لم يُعثر على طالب بهذا الاسم
                   </div>
                 )}
@@ -299,21 +359,31 @@ function StarsPage() {
                         first ? "border-amber-300 p-4 sm:p-6" : "border-border/70 p-3 sm:p-5"
                       }`}
                     >
-                      <div className={`mx-auto grid place-items-center rounded-full ${first ? "size-14 bg-amber-100 text-3xl sm:size-20 sm:text-4xl" : "size-11 bg-secondary text-2xl sm:size-16 sm:text-3xl"}`}>
+                      <div
+                        className={`mx-auto grid place-items-center rounded-full ${first ? "size-14 bg-amber-100 text-3xl sm:size-20 sm:text-4xl" : "size-11 bg-secondary text-2xl sm:size-16 sm:text-3xl"}`}
+                      >
                         {MEDALS[idx]}
                       </div>
-                      <p className={`mt-2 break-words font-black leading-snug ${first ? "text-base sm:text-xl" : "text-sm sm:text-lg"}`}>
+                      <p
+                        className={`mt-2 break-words font-black leading-snug ${first ? "text-base sm:text-xl" : "text-sm sm:text-lg"}`}
+                      >
                         {studentDisplayName(s)}
                       </p>
                       <p className="mt-0.5 break-words text-[.7rem] text-muted-foreground sm:text-xs">
                         {classLabel(s.grade_name, s.class_name)}
                       </p>
-                      <p className={`mt-2 font-black text-emerald-600 ${first ? "text-2xl sm:text-4xl" : "text-xl sm:text-3xl"}`}>
+                      <p
+                        className={`mt-2 font-black text-emerald-600 ${first ? "text-2xl sm:text-4xl" : "text-xl sm:text-3xl"}`}
+                      >
                         {s.points}
                       </p>
                       <p className="text-[.65rem] text-muted-foreground sm:text-xs">نقطة</p>
-                      <p className="mt-1 text-[.65rem] text-muted-foreground sm:text-[.7rem]">سلوك {s.behavior_points} · شارات {s.badge_points} · اختبارات {s.exam_points}</p>
-                      <span className={`mt-2 inline-block rounded-full px-3 py-1 text-[.65rem] font-bold sm:text-xs ${first ? "bg-amber-100 text-amber-800" : "bg-secondary text-secondary-foreground"}`}>
+                      <p className="mt-1 text-[.65rem] text-muted-foreground sm:text-[.7rem]">
+                        سلوك {s.behavior_points} · شارات {s.badge_points} · اختبارات {s.exam_points}
+                      </p>
+                      <span
+                        className={`mt-2 inline-block rounded-full px-3 py-1 text-[.65rem] font-bold sm:text-xs ${first ? "bg-amber-100 text-amber-800" : "bg-secondary text-secondary-foreground"}`}
+                      >
                         المركز {s.rank}
                       </span>
                     </div>
@@ -331,13 +401,22 @@ function StarsPage() {
                 <div className="overflow-hidden rounded-2xl border bg-white shadow-sm">
                   <ul className="divide-y divide-border/60">
                     {rest.map((s, i) => (
-                      <li key={`${s.rank}-${s.first_name}-${s.class_name ?? ""}-${i}`} className="flex items-center gap-3 px-4 py-3 transition hover:bg-emerald-50/50 sm:px-5">
-                        <span className={`grid size-9 shrink-0 place-items-center rounded-full text-sm font-black ${s.rank <= 10 ? "bg-emerald-100 text-emerald-700" : "bg-secondary text-secondary-foreground"}`}>
+                      <li
+                        key={`${s.rank}-${s.first_name}-${s.class_name ?? ""}-${i}`}
+                        className="flex items-center gap-3 px-4 py-3 transition hover:bg-emerald-50/50 sm:px-5"
+                      >
+                        <span
+                          className={`grid size-9 shrink-0 place-items-center rounded-full text-sm font-black ${s.rank <= 10 ? "bg-emerald-100 text-emerald-700" : "bg-secondary text-secondary-foreground"}`}
+                        >
                           {s.rank}
                         </span>
                         <div className="min-w-0 flex-1">
-                          <p className="break-words text-sm font-bold leading-snug sm:text-base">{studentDisplayName(s)}</p>
-                          <p className="break-words text-[.7rem] text-muted-foreground sm:text-xs">{classLabel(s.grade_name, s.class_name)}</p>
+                          <p className="break-words text-sm font-bold leading-snug sm:text-base">
+                            {studentDisplayName(s)}
+                          </p>
+                          <p className="break-words text-[.7rem] text-muted-foreground sm:text-xs">
+                            {classLabel(s.grade_name, s.class_name)}
+                          </p>
                         </div>
                         <span className="shrink-0 rounded-full bg-amber-100 px-3 py-1 text-sm font-black text-amber-800">
                           {s.points} نقطة
@@ -350,13 +429,21 @@ function StarsPage() {
             )}
 
             {primaryLeaders.length > 0 && (
-              <section aria-labelledby="primary-stars-title" className="border-y border-emerald-200 bg-emerald-50/70 py-8 sm:py-10">
+              <section
+                aria-labelledby="primary-stars-title"
+                className="border-y border-emerald-200 bg-emerald-50/70 py-8 sm:py-10"
+              >
                 <div className="mx-auto max-w-4xl px-3 sm:px-6">
                   <div className="text-center">
-                    <h2 id="primary-stars-title" className="flex items-center justify-center gap-2 text-xl font-black text-emerald-800 sm:text-2xl">
+                    <h2
+                      id="primary-stars-title"
+                      className="flex items-center justify-center gap-2 text-xl font-black text-emerald-800 sm:text-2xl"
+                    >
                       <Sparkles className="size-6 text-amber-500" /> نجوم الصفوف الأولية
                     </h2>
-                    <p className="mt-1 text-xs text-muted-foreground sm:text-sm">متصدرو الصف الأول والثاني والثالث بترتيب مستقل</p>
+                    <p className="mt-1 text-xs text-muted-foreground sm:text-sm">
+                      متصدرو الصف الأول والثاني والثالث بترتيب مستقل
+                    </p>
                   </div>
 
                   <div className="mx-auto mt-5 max-w-2xl">
@@ -372,18 +459,35 @@ function StarsPage() {
                     </div>
 
                     {primarySearch.trim() && searchedPrimaryStudents.length > 0 && (
-                      <div className="mt-3 overflow-hidden rounded-lg border bg-card shadow-sm" aria-live="polite">
+                      <div
+                        className="mt-3 overflow-hidden rounded-lg border bg-card shadow-sm"
+                        aria-live="polite"
+                      >
                         <ul className="divide-y divide-border/60">
                           {searchedPrimaryStudents.map((student, index) => (
-                            <li key={student.student_id ?? `${student.full_name}-primary-${index}`} className="flex flex-wrap items-center gap-3 px-4 py-3 sm:flex-nowrap">
-                              <span className="grid size-10 shrink-0 place-items-center rounded-full bg-amber-100 font-black text-amber-800">{student.rank}</span>
+                            <li
+                              key={student.student_id ?? `${student.full_name}-primary-${index}`}
+                              className="flex flex-wrap items-center gap-3 px-4 py-3 sm:flex-nowrap"
+                            >
+                              <span className="grid size-10 shrink-0 place-items-center rounded-full bg-amber-100 font-black text-amber-800">
+                                {student.rank}
+                              </span>
                               <div className="min-w-0 flex-1">
-                                <p className="break-words font-bold">{studentDisplayName(student)}</p>
-                                <p className="text-xs text-muted-foreground">{classLabel(student.grade_name, student.class_name)}</p>
+                                <p className="break-words font-bold">
+                                  {studentDisplayName(student)}
+                                </p>
+                                <p className="text-xs text-muted-foreground">
+                                  {classLabel(student.grade_name, student.class_name)}
+                                </p>
                               </div>
                               <div className="mr-[3.25rem] flex w-full items-center justify-between gap-3 sm:mr-0 sm:w-auto sm:flex-col sm:items-end">
-                                <p className="text-sm font-black text-emerald-700">المركز {student.rank} من {student.total_students ?? totalPrimaryStudents}</p>
-                                <p className="text-xs text-muted-foreground">{student.points} نقطة</p>
+                                <p className="text-sm font-black text-emerald-700">
+                                  المركز {student.rank} من{" "}
+                                  {student.total_students ?? totalPrimaryStudents}
+                                </p>
+                                <p className="text-xs text-muted-foreground">
+                                  {student.points} نقطة
+                                </p>
                               </div>
                             </li>
                           ))}
@@ -392,7 +496,10 @@ function StarsPage() {
                     )}
 
                     {primarySearch.trim() && searchedPrimaryStudents.length === 0 && (
-                      <div className="mt-3 rounded-lg border border-dashed bg-card px-4 py-5 text-center text-sm text-muted-foreground" aria-live="polite">
+                      <div
+                        className="mt-3 rounded-lg border border-dashed bg-card px-4 py-5 text-center text-sm text-muted-foreground"
+                        aria-live="polite"
+                      >
                         لم يُعثر على طالب بهذا الاسم ضمن الصفوف الأولية
                       </div>
                     )}
@@ -406,13 +513,32 @@ function StarsPage() {
                           if (!student) return <div key={idx} />;
                           const first = idx === 0;
                           return (
-                            <div key={student.student_id ?? `${student.rank}-${idx}`} className={`rounded-lg border bg-card text-center shadow-sm ${first ? "border-amber-300 p-4 sm:p-6" : "border-border p-3 sm:p-5"}`}>
-                              <div className={`mx-auto grid place-items-center rounded-full ${first ? "size-14 bg-amber-100 text-3xl sm:size-20 sm:text-4xl" : "size-11 bg-secondary text-2xl sm:size-16 sm:text-3xl"}`}>{MEDALS[idx]}</div>
-                              <p className={`mt-2 break-words font-black leading-snug ${first ? "text-base sm:text-xl" : "text-sm sm:text-lg"}`}>{studentDisplayName(student)}</p>
-                              <p className="mt-0.5 break-words text-[.7rem] text-muted-foreground sm:text-xs">{classLabel(student.grade_name, student.class_name)}</p>
-                              <p className={`mt-2 font-black text-emerald-700 ${first ? "text-2xl sm:text-4xl" : "text-xl sm:text-3xl"}`}>{student.points}</p>
+                            <div
+                              key={student.student_id ?? `${student.rank}-${idx}`}
+                              className={`rounded-lg border bg-card text-center shadow-sm ${first ? "border-amber-300 p-4 sm:p-6" : "border-border p-3 sm:p-5"}`}
+                            >
+                              <div
+                                className={`mx-auto grid place-items-center rounded-full ${first ? "size-14 bg-amber-100 text-3xl sm:size-20 sm:text-4xl" : "size-11 bg-secondary text-2xl sm:size-16 sm:text-3xl"}`}
+                              >
+                                {MEDALS[idx]}
+                              </div>
+                              <p
+                                className={`mt-2 break-words font-black leading-snug ${first ? "text-base sm:text-xl" : "text-sm sm:text-lg"}`}
+                              >
+                                {studentDisplayName(student)}
+                              </p>
+                              <p className="mt-0.5 break-words text-[.7rem] text-muted-foreground sm:text-xs">
+                                {classLabel(student.grade_name, student.class_name)}
+                              </p>
+                              <p
+                                className={`mt-2 font-black text-emerald-700 ${first ? "text-2xl sm:text-4xl" : "text-xl sm:text-3xl"}`}
+                              >
+                                {student.points}
+                              </p>
                               <p className="text-[.65rem] text-muted-foreground sm:text-xs">نقطة</p>
-                              <span className="mt-2 inline-block rounded-full bg-amber-100 px-3 py-1 text-[.65rem] font-bold text-amber-800 sm:text-xs">المركز {student.rank}</span>
+                              <span className="mt-2 inline-block rounded-full bg-amber-100 px-3 py-1 text-[.65rem] font-bold text-amber-800 sm:text-xs">
+                                المركز {student.rank}
+                              </span>
                             </div>
                           );
                         })}
@@ -422,13 +548,24 @@ function StarsPage() {
                         <div className="mt-5 overflow-hidden rounded-lg border bg-card shadow-sm">
                           <ul className="divide-y divide-border/60">
                             {primaryRest.map((student, index) => (
-                              <li key={student.student_id ?? `${student.rank}-primary-list-${index}`} className="flex items-center gap-3 px-4 py-3">
-                                <span className="grid size-9 shrink-0 place-items-center rounded-full bg-emerald-100 text-sm font-black text-emerald-700">{student.rank}</span>
+                              <li
+                                key={student.student_id ?? `${student.rank}-primary-list-${index}`}
+                                className="flex items-center gap-3 px-4 py-3"
+                              >
+                                <span className="grid size-9 shrink-0 place-items-center rounded-full bg-emerald-100 text-sm font-black text-emerald-700">
+                                  {student.rank}
+                                </span>
                                 <div className="min-w-0 flex-1">
-                                  <p className="break-words text-sm font-bold sm:text-base">{studentDisplayName(student)}</p>
-                                  <p className="text-[.7rem] text-muted-foreground sm:text-xs">{classLabel(student.grade_name, student.class_name)}</p>
+                                  <p className="break-words text-sm font-bold sm:text-base">
+                                    {studentDisplayName(student)}
+                                  </p>
+                                  <p className="text-[.7rem] text-muted-foreground sm:text-xs">
+                                    {classLabel(student.grade_name, student.class_name)}
+                                  </p>
                                 </div>
-                                <span className="shrink-0 rounded-full bg-amber-100 px-3 py-1 text-sm font-black text-amber-800">{student.points} نقطة</span>
+                                <span className="shrink-0 rounded-full bg-amber-100 px-3 py-1 text-sm font-black text-amber-800">
+                                  {student.points} نقطة
+                                </span>
                               </li>
                             ))}
                           </ul>
@@ -461,17 +598,25 @@ function StarsPage() {
                         first ? "border-amber-300 p-4 sm:p-6" : "border-border/70 p-3 sm:p-5"
                       }`}
                     >
-                      <div className={`mx-auto grid place-items-center rounded-full ${first ? "size-14 bg-amber-100 text-3xl sm:size-20 sm:text-4xl" : "size-11 bg-secondary text-2xl sm:size-16 sm:text-3xl"}`}>
+                      <div
+                        className={`mx-auto grid place-items-center rounded-full ${first ? "size-14 bg-amber-100 text-3xl sm:size-20 sm:text-4xl" : "size-11 bg-secondary text-2xl sm:size-16 sm:text-3xl"}`}
+                      >
                         {MEDALS[idx]}
                       </div>
-                      <p className={`mt-2 break-words font-black leading-snug ${first ? "text-base sm:text-xl" : "text-sm sm:text-lg"}`}>
+                      <p
+                        className={`mt-2 break-words font-black leading-snug ${first ? "text-base sm:text-xl" : "text-sm sm:text-lg"}`}
+                      >
                         {classLabel(c.grade_name, c.class_name)}
                       </p>
-                      <p className={`mt-2 font-black text-emerald-600 ${first ? "text-2xl sm:text-4xl" : "text-xl sm:text-3xl"}`}>
+                      <p
+                        className={`mt-2 font-black text-emerald-600 ${first ? "text-2xl sm:text-4xl" : "text-xl sm:text-3xl"}`}
+                      >
                         {c.points}
                       </p>
                       <p className="text-[.65rem] text-muted-foreground sm:text-xs">نقطة</p>
-                      <span className={`mt-2 inline-block rounded-full px-3 py-1 text-[.65rem] font-bold sm:text-xs ${first ? "bg-amber-100 text-amber-800" : "bg-secondary text-secondary-foreground"}`}>
+                      <span
+                        className={`mt-2 inline-block rounded-full px-3 py-1 text-[.65rem] font-bold sm:text-xs ${first ? "bg-amber-100 text-amber-800" : "bg-secondary text-secondary-foreground"}`}
+                      >
                         المركز {c.rank}
                       </span>
                     </div>
@@ -488,12 +633,19 @@ function StarsPage() {
                 <div className="overflow-hidden rounded-2xl border bg-white shadow-sm">
                   <ul className="divide-y divide-border/60">
                     {classes.slice(3).map((c, i) => (
-                      <li key={`${c.class_name}-${c.rank}-${i}`} className="flex items-center gap-3 px-4 py-3 transition hover:bg-emerald-50/50 sm:px-5">
-                        <span className={`grid size-9 shrink-0 place-items-center rounded-full text-sm font-black ${c.rank <= 10 ? "bg-emerald-100 text-emerald-700" : "bg-secondary text-secondary-foreground"}`}>
+                      <li
+                        key={`${c.class_name}-${c.rank}-${i}`}
+                        className="flex items-center gap-3 px-4 py-3 transition hover:bg-emerald-50/50 sm:px-5"
+                      >
+                        <span
+                          className={`grid size-9 shrink-0 place-items-center rounded-full text-sm font-black ${c.rank <= 10 ? "bg-emerald-100 text-emerald-700" : "bg-secondary text-secondary-foreground"}`}
+                        >
                           {c.rank}
                         </span>
                         <div className="min-w-0 flex-1">
-                          <p className="break-words text-sm font-bold leading-snug sm:text-base">{classLabel(c.grade_name, c.class_name)}</p>
+                          <p className="break-words text-sm font-bold leading-snug sm:text-base">
+                            {classLabel(c.grade_name, c.class_name)}
+                          </p>
                         </div>
                         <span className="shrink-0 rounded-full bg-amber-100 px-3 py-1 text-sm font-black text-amber-800">
                           {c.points} نقطة
@@ -513,17 +665,25 @@ function StarsPage() {
               <ShieldCheck className="size-5 text-sky-600" /> نجوم الانضباط
             </h2>
             <p className="mb-4 text-xs text-muted-foreground sm:text-sm">
-              مؤشر الانضباط من 100 = الحضور (50) + السلوك والمخالفات (50)، مرتبًا من الأعلى انضباطًا.
+              مؤشر الانضباط من 100 = الحضور (50) + السلوك والمخالفات (50)، مرتبًا من الأعلى
+              انضباطًا.
             </p>
             <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
               {discipline.map((d, i) => (
-                <div key={`${d.first_name}-${d.class_name ?? ""}-${i}`} className="flex items-center gap-3 rounded-xl border border-sky-100 bg-white p-3 shadow-sm transition hover:-translate-y-0.5 hover:shadow-md">
+                <div
+                  key={`${d.first_name}-${d.class_name ?? ""}-${i}`}
+                  className="flex items-center gap-3 rounded-xl border border-sky-100 bg-white p-3 shadow-sm transition hover:-translate-y-0.5 hover:shadow-md"
+                >
                   <span className="grid size-9 shrink-0 place-items-center rounded-full bg-sky-100 text-sky-700">
                     <ShieldCheck className="size-4.5" />
                   </span>
                   <div className="min-w-0 flex-1">
-                    <p className="break-words text-sm font-bold leading-snug">{studentDisplayName(d)}</p>
-                    <p className="break-words text-[.7rem] text-muted-foreground">{classLabel(d.grade_name, d.class_name)}</p>
+                    <p className="break-words text-sm font-bold leading-snug">
+                      {studentDisplayName(d)}
+                    </p>
+                    <p className="break-words text-[.7rem] text-muted-foreground">
+                      {classLabel(d.grade_name, d.class_name)}
+                    </p>
                   </div>
                   <span className="shrink-0 rounded-full bg-sky-50 px-2.5 py-1 text-[.7rem] font-black text-sky-700">
                     {d.score ?? 0}

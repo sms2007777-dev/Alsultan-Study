@@ -2,7 +2,8 @@ import QRCode from "qrcode";
 import regularFont from "@/assets/fonts/thmanyahsans-Regular.woff2.asset.json";
 import boldFont from "@/assets/fonts/thmanyahsans-Bold.woff2.asset.json";
 import ministryLogo from "@/assets/ministry-of-education-logo-transparent.png.asset.json";
-import { tableRowCount,
+import {
+  tableRowCount,
   countRowChecks,
   resolveAutoValue,
   resolveHijriYearLabel,
@@ -25,7 +26,10 @@ export type BehaviorFormRenderOptions = {
 };
 
 const esc = (v: unknown) =>
-  String(v ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c] ?? c));
+  String(v ?? "").replace(
+    /[&<>"]/g,
+    (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c] ?? c,
+  );
 
 export async function generateRulesQrDataUrl(url: string): Promise<string | null> {
   const clean = url.trim();
@@ -47,7 +51,14 @@ function fieldVal(key: string, src: string, opts: BehaviorFormRenderOptions): st
   return resolveAutoValue(src, opts.school, opts.student, opts.todayHijri);
 }
 
-function renderField(key: string, label: string, src: string, flags: string, opts: BehaviorFormRenderOptions, bare = false): string {
+function renderField(
+  key: string,
+  label: string,
+  src: string,
+  flags: string,
+  opts: BehaviorFormRenderOptions,
+  bare = false,
+): string {
   const val = fieldVal(key, src, opts);
   const isTa = flags.includes("ta");
   const box = isTa
@@ -96,7 +107,11 @@ function renderTable(T: TableSpec, k: string, opts: BehaviorFormRenderOptions): 
   return `<div class="tw"><table><thead><tr>${head}</tr></thead><tbody>${rowsHtml}</tbody></table></div>`;
 }
 
-function renderBlocks(blocks: FormBlock[], prefix: string, opts: BehaviorFormRenderOptions): string {
+function renderBlocks(
+  blocks: FormBlock[],
+  prefix: string,
+  opts: BehaviorFormRenderOptions,
+): string {
   return blocks
     .map((x, i) => {
       const k = `${prefix}${i}`;
@@ -127,8 +142,13 @@ function renderBlocks(blocks: FormBlock[], prefix: string, opts: BehaviorFormRen
           .map((o, idx) => {
             const label = typeof o === "string" ? o : o.t;
             const key = x.chk?.radio ? k : `${k}o${idx}`;
-            const checked = x.chk?.radio ? String(opts.values[key] ?? "") === String(idx) : opts.values[key] === true;
-            const extra = typeof o !== "string" && o.x ? renderField(`${k}x${idx}`, "", "", "", opts, true) : "";
+            const checked = x.chk?.radio
+              ? String(opts.values[key] ?? "") === String(idx)
+              : opts.values[key] === true;
+            const extra =
+              typeof o !== "string" && o.x
+                ? renderField(`${k}x${idx}`, "", "", "", opts, true)
+                : "";
             return `<span class="chk-op"><span class="cb${checked ? " on" : ""}">${checked ? "✓" : ""}</span> ${esc(label)} ${extra}</span>`;
           })
           .join("");
@@ -238,7 +258,8 @@ td.cell{min-height:24px}
 async function mountHiddenFrame(html: string): Promise<HTMLIFrameElement> {
   const frame = document.createElement("iframe");
   frame.title = "تجهيز نموذج قواعد السلوك والمواظبة";
-  frame.style.cssText = "position:fixed;left:-10000px;top:0;width:794px;height:1123px;border:0;pointer-events:none";
+  frame.style.cssText =
+    "position:fixed;left:-10000px;top:0;width:794px;height:1123px;border:0;pointer-events:none";
   document.body.appendChild(frame);
   const doc = frame.contentDocument;
   const win = frame.contentWindow;
@@ -256,7 +277,9 @@ async function mountHiddenFrame(html: string): Promise<HTMLIFrameElement> {
       img.complete ? Promise.resolve() : img.decode().catch(() => undefined),
     ),
   );
-  await new Promise<void>((r) => win.requestAnimationFrame(() => win.requestAnimationFrame(() => r())));
+  await new Promise<void>((r) =>
+    win.requestAnimationFrame(() => win.requestAnimationFrame(() => r())),
+  );
   return frame;
 }
 
@@ -280,17 +303,35 @@ export async function printFormHtml(html: string): Promise<void> {
 
 /** Saves one self-contained A4 HTML sheet as a single-page PDF. */
 export async function downloadFormHtmlPdf(html: string, fileName: string): Promise<void> {
-  const [{ default: html2canvas }, { jsPDF }] = await Promise.all([import("html2canvas-pro"), import("jspdf")]);
+  const [{ default: html2canvas }, { jsPDF }] = await Promise.all([
+    import("html2canvas-pro"),
+    import("jspdf"),
+  ]);
   const frame = await mountHiddenFrame(html);
   try {
     const doc = frame.contentDocument;
     if (!doc) throw new Error("تعذر تجهيز ملف PDF");
     const target = (doc.querySelector(".sheet") as HTMLElement | null) ?? doc.body;
-    const canvas = await html2canvas(target, { scale: 2, useCORS: true, logging: false, backgroundColor: "#ffffff", windowWidth: 794, windowHeight: target.scrollHeight, height: target.scrollHeight });
+    const canvas = await html2canvas(target, {
+      scale: 2,
+      useCORS: true,
+      logging: false,
+      backgroundColor: "#ffffff",
+      windowWidth: 794,
+      windowHeight: target.scrollHeight,
+      height: target.scrollHeight,
+    });
     const pdf = new jsPDF({ orientation: "portrait", unit: "mm", format: "a4" });
     const imgH = (canvas.height * 210) / canvas.width;
     const fit = Math.min(1, 297 / imgH);
-    pdf.addImage(canvas.toDataURL("image/jpeg", 0.95), "JPEG", (210 - 210 * fit) / 2, 0, 210 * fit, imgH * fit);
+    pdf.addImage(
+      canvas.toDataURL("image/jpeg", 0.95),
+      "JPEG",
+      (210 - 210 * fit) / 2,
+      0,
+      210 * fit,
+      imgH * fit,
+    );
     pdf.save(fileName);
   } finally {
     frame.remove();
@@ -298,7 +339,9 @@ export async function downloadFormHtmlPdf(html: string, fileName: string): Promi
 }
 
 export async function printBehaviorForm(opts: BehaviorFormRenderOptions): Promise<void> {
-  const qrDataUrl = opts.qrDataUrl ?? (opts.form.id === "commit" ? await generateRulesQrDataUrl(opts.school.link) : null);
+  const qrDataUrl =
+    opts.qrDataUrl ??
+    (opts.form.id === "commit" ? await generateRulesQrDataUrl(opts.school.link) : null);
   const html = buildBehaviorFormHtml({ ...opts, qrDataUrl });
   const frame = await mountHiddenFrame(html);
   const win = frame.contentWindow;
@@ -317,9 +360,14 @@ export async function printBehaviorForm(opts: BehaviorFormRenderOptions): Promis
 }
 
 export async function downloadBehaviorFormPdf(opts: BehaviorFormRenderOptions): Promise<void> {
-  const qrDataUrl = opts.qrDataUrl ?? (opts.form.id === "commit" ? await generateRulesQrDataUrl(opts.school.link) : null);
+  const qrDataUrl =
+    opts.qrDataUrl ??
+    (opts.form.id === "commit" ? await generateRulesQrDataUrl(opts.school.link) : null);
   const html = buildBehaviorFormHtml({ ...opts, qrDataUrl });
-  const [{ default: html2canvas }, { jsPDF }] = await Promise.all([import("html2canvas-pro"), import("jspdf")]);
+  const [{ default: html2canvas }, { jsPDF }] = await Promise.all([
+    import("html2canvas-pro"),
+    import("jspdf"),
+  ]);
   const frame = await mountHiddenFrame(html);
   try {
     const doc = frame.contentDocument;
@@ -341,7 +389,14 @@ export async function downloadBehaviorFormPdf(opts: BehaviorFormRenderOptions): 
 
     if (imgH <= pageH + 10) {
       const fit = Math.min(1, pageH / imgH);
-      pdf.addImage(canvas.toDataURL("image/jpeg", 0.95), "JPEG", (210 - pageW * fit) / 2, 0, pageW * fit, imgH * fit);
+      pdf.addImage(
+        canvas.toDataURL("image/jpeg", 0.95),
+        "JPEG",
+        (210 - pageW * fit) / 2,
+        0,
+        pageW * fit,
+        imgH * fit,
+      );
     } else {
       const slicePx = Math.floor((pageH / imgH) * canvas.height);
       let y = 0;
@@ -358,7 +413,14 @@ export async function downloadBehaviorFormPdf(opts: BehaviorFormRenderOptions): 
           ctx.drawImage(canvas, 0, y, canvas.width, h, 0, 0, canvas.width, h);
         }
         if (page > 0) pdf.addPage();
-        pdf.addImage(slice.toDataURL("image/jpeg", 0.95), "JPEG", 0, 0, pageW, (h * pageW) / canvas.width);
+        pdf.addImage(
+          slice.toDataURL("image/jpeg", 0.95),
+          "JPEG",
+          0,
+          0,
+          pageW,
+          (h * pageW) / canvas.width,
+        );
         y += slicePx;
         page += 1;
       }

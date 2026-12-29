@@ -1,6 +1,9 @@
 export type StarsGradeGroup = "primary" | "upper";
 
-export function starsGradeGroup(gradeName: string | null | undefined, gradeLevel?: number): StarsGradeGroup | null {
+export function starsGradeGroup(
+  gradeName: string | null | undefined,
+  gradeLevel?: number,
+): StarsGradeGroup | null {
   const normalized = (gradeName ?? "").replace(/[أإآ]/g, "ا").replace(/[\u064B-\u065F\u0670]/g, "");
   const words = normalized.split(/\s+/);
   const names = ["الاول", "الثاني", "الثالث", "الرابع", "الخامس", "السادس"];
@@ -12,8 +15,11 @@ export function starsGradeGroup(gradeName: string | null | undefined, gradeLevel
 }
 
 /** Rank the complete group before limiting leaders or searching. Keep tied points tied. */
-export function rankStarsGroup<T extends { grade_name: string | null; grade_level?: number; points: number }>(students: readonly T[], group: StarsGradeGroup) {
-  const rows = students.filter((student) => starsGradeGroup(student.grade_name, student.grade_level) === group)
+export function rankStarsGroup<
+  T extends { grade_name: string | null; grade_level?: number; points: number },
+>(students: readonly T[], group: StarsGradeGroup) {
+  const rows = students
+    .filter((student) => starsGradeGroup(student.grade_name, student.grade_level) === group)
     .sort((a, b) => b.points - a.points);
   let rank = 0;
   return rows.map((student, index) => {

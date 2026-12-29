@@ -12,6 +12,10 @@ describe("Arabic word wrapping", () => {
     expect(lines.join(" ")).toBe(text);
   });
   it("preserves explicit paragraph breaks and array lines", () => {
-    expect(wrapPrintWords(["تم التنفيذ\n", "لم ينفذ"], 40, (text) => text.length)).toEqual(["تم التنفيذ", "", "لم ينفذ"]);
+    expect(wrapPrintWords(["تم التنفيذ\n", "لم ينفذ"], 40, (text) => text.length)).toEqual([
+      "تم التنفيذ",
+      "",
+      "لم ينفذ",
+    ]);
   });
 });

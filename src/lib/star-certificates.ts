@@ -23,7 +23,11 @@ function escapeHtml(value: string | number) {
     .replaceAll("'", "&#039;");
 }
 
-export function printStarCertificates(students: CertificateStudent[], groupLabel: string, letterhead: CertificateLetterhead) {
+export function printStarCertificates(
+  students: CertificateStudent[],
+  groupLabel: string,
+  letterhead: CertificateLetterhead,
+) {
   if (students.length === 0) return false;
   const printWindow = window.open("", "_blank");
   if (!printWindow) return false;
@@ -31,7 +35,9 @@ export function printStarCertificates(students: CertificateStudent[], groupLabel
   const selected = students.slice(0, 10);
   const issuedOn = new Intl.DateTimeFormat("ar-SA", { dateStyle: "long" }).format(new Date());
   const ministryLogoUrl = new URL(ministryLogoAsset.url, window.location.origin).href;
-  const certificates = selected.map((student) => `
+  const certificates = selected
+    .map(
+      (student) => `
     <article class="certificate">
       <div class="frame">
         <header class="official-header">
@@ -57,9 +63,12 @@ export function printStarCertificates(students: CertificateStudent[], groupLabel
           <div class="signature"><span>مدير المدرسة</span><strong>${escapeHtml(letterhead.principalName)}</strong><small>التوقيع: ..............................</small></div>
         </div>
       </div>
-    </article>`).join("");
+    </article>`,
+    )
+    .join("");
 
-  printWindow.document.write(`<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8" />
+  printWindow.document
+    .write(`<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8" />
     <meta name="viewport" content="width=device-width,initial-scale=1" />
     <title>شهادات تكريم ${escapeHtml(groupLabel)}</title>
     <style>
@@ -68,7 +77,10 @@ export function printStarCertificates(students: CertificateStudent[], groupLabel
       @media screen and (max-width:1000px){.certificate{transform-origin:top right;transform:scale(.6);margin-bottom:-78mm}}
     </style>${printFontHead()}</head><body><div class="toolbar"><button type="button" onclick="document.fonts.ready.then(()=>window.print())">طباعة الشهادات</button><span>${selected.length} شهادات — كل شهادة في صفحة A4 أفقية مستقلة</span></div>${certificates}</body></html>`);
   printWindow.document.close();
-  const focusWhenReady = async () => { await waitForPrintFonts(printWindow.document); printWindow.focus(); };
+  const focusWhenReady = async () => {
+    await waitForPrintFonts(printWindow.document);
+    printWindow.focus();
+  };
   if (printWindow.document.readyState === "complete") focusWhenReady();
   else printWindow.addEventListener("load", focusWhenReady, { once: true });
   return true;
