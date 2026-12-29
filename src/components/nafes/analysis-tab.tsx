@@ -71,7 +71,7 @@ export function AnalysisTab({ ctx }: { ctx: NafesCtx }) {
   const paged = usePaged(students);
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-4 student-nafes-analysis">
       <Panel
         title="تحليل نتائج الاختبار"
         hint="يُحسب إتقان كل ناتج من درجات أسئلته الفعلية، لا من الدرجة الكلية للاختبار."
