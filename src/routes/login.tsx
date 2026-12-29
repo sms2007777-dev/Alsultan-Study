@@ -15,10 +15,10 @@ export const Route = createFileRoute("/login")({
   }),
   head: () => ({
     meta: [
-      { title: "الدخول بحساب منصة السلطان الذكية" },
-      { name: "description", content: "تسجيل الدخول الموحد عبر حساب منصة السلطان الذكية." },
-      { property: "og:title", content: "الدخول بحساب منصة السلطان الذكية" },
-      { property: "og:description", content: "تسجيل الدخول الموحد عبر حساب منصة السلطان الذكية." },
+      { title: "الدخول بحساب منصة السلطان المدرسية" },
+      { name: "description", content: "تسجيل الدخول الموحد عبر حساب منصة السلطان المدرسية." },
+      { property: "og:title", content: "الدخول بحساب منصة السلطان المدرسية" },
+      { property: "og:description", content: "تسجيل الدخول الموحد عبر حساب منصة السلطان المدرسية." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary" },
     ],
@@ -27,11 +27,11 @@ export const Route = createFileRoute("/login")({
 });
 
 const errors: Record<string, string> = {
-  denied: "تم إلغاء الدخول من منصة السلطان الذكية.",
+  denied: "تم إلغاء الدخول من منصة السلطان المدرسية.",
   state: "انتهت صلاحية طلب الدخول، حاول مرة أخرى.",
   inactive: "هذا الحساب موقوف، تواصل مع المدير الرئيسي.",
-  start: "تعذر الاتصال بمنصة السلطان الذكية حاليًا.",
-  callback: "تعذر إكمال الدخول عبر منصة السلطان الذكية.",
+  start: "تعذر الاتصال بمنصة السلطان المدرسية حاليًا.",
+  callback: "تعذر إكمال الدخول عبر منصة السلطان المدرسية.",
   session: "تعذر إنشاء الجلسة، حاول مرة أخرى.",
 };
 
@@ -89,7 +89,7 @@ function LoginPage() {
             </div>
           </>
         ) : (
-          <p className="font-bold">جارٍ الدخول عبر منصة السلطان الذكية…</p>
+          <p className="font-bold">جارٍ الدخول عبر منصة السلطان المدرسية…</p>
         )}
       </div>
     </main>
