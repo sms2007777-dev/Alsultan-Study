@@ -3016,3 +3016,91 @@ main .student-standard-tests-shell :is(input, select, textarea) {
   outline-offset: 1px;
 }
 @media (max-width: 1023px) { .student-experience-shell { background-attachment: scroll; } }
+
+
+/* ALSULTAN SIGNATURE — complete student platform identity */
+:root {
+  --background: oklch(0.972 0.012 205); --foreground: oklch(0.205 0.045 255);
+  --card: oklch(0.995 0.004 205); --card-foreground: oklch(0.205 0.045 255);
+  --popover: oklch(0.995 0.004 205); --popover-foreground: oklch(0.205 0.045 255);
+  --primary: oklch(0.56 0.115 190); --primary-foreground: oklch(0.99 0.006 205);
+  --secondary: oklch(0.925 0.035 190); --secondary-foreground: oklch(0.245 0.055 250);
+  --muted: oklch(0.94 0.014 220); --muted-foreground: oklch(0.48 0.035 252);
+  --accent: oklch(0.91 0.065 185); --accent-foreground: oklch(0.22 0.055 250);
+  --border: oklch(0.87 0.025 220); --input: oklch(0.85 0.028 220); --ring: oklch(0.62 0.13 188);
+  --sidebar: oklch(0.205 0.052 255); --sidebar-foreground: oklch(0.96 0.012 205);
+  --sidebar-primary: oklch(0.76 0.14 185); --sidebar-primary-foreground: oklch(0.17 0.045 255);
+  --sidebar-accent: oklch(0.285 0.06 252); --sidebar-accent-foreground: oklch(0.985 0.006 205);
+  --sidebar-border: oklch(0.42 0.055 250 / 55%); --sidebar-ring: oklch(0.76 0.14 185);
+  --brand-gold: oklch(0.76 0.135 82); --brand-teal: oklch(0.69 0.14 185); --brand-navy: oklch(0.205 0.052 255);
+  --gradient-brand: linear-gradient(125deg, oklch(0.19 0.052 258), oklch(0.31 0.09 235) 58%, oklch(0.49 0.12 190));
+  --gradient-hero: linear-gradient(145deg, oklch(0.17 0.055 258), oklch(0.25 0.085 245) 52%, oklch(0.39 0.12 190));
+  --gradient-soft: linear-gradient(145deg, color-mix(in oklab, var(--primary) 12%, var(--card)), color-mix(in oklab, var(--brand-gold) 8%, var(--card)));
+  --shadow-card: 0 2px 8px oklch(0.2 0.04 255 / 5%), 0 16px 38px oklch(0.2 0.04 255 / 7%);
+  --shadow-card-hover: 0 5px 14px oklch(0.2 0.04 255 / 7%), 0 22px 48px oklch(0.2 0.04 255 / 12%);
+  --shadow-button: 0 7px 18px color-mix(in oklab, var(--primary) 25%, transparent);
+  --shadow-button-hover: 0 10px 24px color-mix(in oklab, var(--primary) 34%, transparent);
+  --shadow-overlay: 0 30px 90px oklch(0.12 0.04 255 / 30%);
+}
+.dark {
+  --background: oklch(0.145 0.035 255); --foreground: oklch(0.965 0.012 205);
+  --card: oklch(0.195 0.04 255); --card-foreground: oklch(0.965 0.012 205);
+  --popover: oklch(0.195 0.04 255); --popover-foreground: oklch(0.965 0.012 205);
+  --primary: oklch(0.72 0.14 185); --primary-foreground: oklch(0.16 0.045 255);
+  --secondary: oklch(0.255 0.05 245); --secondary-foreground: oklch(0.96 0.012 205);
+  --muted: oklch(0.245 0.035 255); --muted-foreground: oklch(0.72 0.025 230);
+  --accent: oklch(0.29 0.07 190); --accent-foreground: oklch(0.97 0.01 205);
+  --border: oklch(0.38 0.035 250 / 72%); --input: oklch(0.39 0.04 250); --ring: oklch(0.72 0.14 185);
+  --sidebar: oklch(0.115 0.04 258); --sidebar-foreground: oklch(0.96 0.012 205);
+  --sidebar-primary: oklch(0.75 0.14 185); --sidebar-primary-foreground: oklch(0.14 0.04 258);
+  --sidebar-accent: oklch(0.235 0.055 250); --sidebar-accent-foreground: oklch(0.98 0.008 205);
+  --sidebar-border: oklch(0.39 0.05 250 / 62%); --sidebar-ring: oklch(0.75 0.14 185);
+  --brand-gold: oklch(0.78 0.14 82); --brand-teal: oklch(0.72 0.14 185); --brand-navy: oklch(0.115 0.04 258);
+  --gradient-brand: linear-gradient(125deg, oklch(0.11 0.04 258), oklch(0.22 0.07 245) 58%, oklch(0.32 0.1 190));
+  --gradient-hero: linear-gradient(145deg, oklch(0.10 0.04 258), oklch(0.19 0.07 245) 52%, oklch(0.31 0.1 190));
+}
+body { background-image: radial-gradient(ellipse at 88% 0%, color-mix(in oklab,var(--brand-teal) 10%,transparent),transparent 34rem),radial-gradient(ellipse at 8% 100%,color-mix(in oklab,var(--brand-gold) 5%,transparent),transparent 30rem); }
+.student-experience-shell { background-image:radial-gradient(circle at 92% 0%,color-mix(in oklab,var(--brand-teal) 11%,transparent),transparent 30rem),linear-gradient(135deg,color-mix(in oklab,var(--brand-navy) 2%,transparent) 25%,transparent 25%),linear-gradient(315deg,color-mix(in oklab,var(--brand-teal) 2.4%,transparent) 25%,transparent 25%);background-size:auto,38px 38px,38px 38px; }
+.student-experience-shell .brand-sidebar-shell { background:radial-gradient(ellipse at 100% 0%,color-mix(in oklab,var(--brand-teal) 18%,transparent),transparent 19rem),radial-gradient(ellipse at 0% 100%,color-mix(in oklab,var(--brand-gold) 7%,transparent),transparent 18rem),linear-gradient(180deg,oklch(.19 .055 258),oklch(.135 .045 258));border-inline-start:1px solid color-mix(in oklab,var(--brand-gold) 22%,var(--sidebar-border));box-shadow:-18px 0 50px oklch(.12 .04 255 / 13%); }
+.student-experience-shell .brand-sidebar-header { position:relative;border-color:color-mix(in oklab,var(--brand-gold) 35%,var(--sidebar-border));padding-bottom:1.15rem; }
+.student-experience-shell .brand-sidebar-header::after { position:absolute;inset-inline-start:.5rem;bottom:-1px;width:3.25rem;height:2px;border-radius:999px;background:linear-gradient(90deg,var(--brand-gold),var(--brand-teal));content:""; }
+.student-experience-shell .brand-sidebar-logo { border-color:color-mix(in oklab,var(--brand-gold) 35%,var(--sidebar-border));background:linear-gradient(145deg,white,oklch(.96 .015 205));box-shadow:0 8px 24px oklch(.08 .03 255 / 25%); }
+.student-experience-shell .brand-sidebar-logo img,.student-experience-shell .brand-header-mark img { object-fit:contain; }
+.student-experience-shell .brand-app-header { background:color-mix(in oklab,var(--card) 88%,transparent);border-bottom-color:color-mix(in oklab,var(--brand-gold) 22%,var(--border));box-shadow:0 8px 30px oklch(.16 .04 255 / 5%); }
+.student-experience-shell .brand-header-mark { border-color:color-mix(in oklab,var(--brand-gold) 35%,var(--border));background:white; }
+.student-experience-shell .brand-nav-item { min-width:0;transition:transform .18s ease,border-color .18s ease,background .18s ease,box-shadow .18s ease; }
+.student-experience-shell .brand-nav-item:hover { transform:translateY(-1px); }
+.student-experience-shell .brand-nav-item:focus-visible { outline:2px solid var(--sidebar-primary);outline-offset:2px; }
+.student-experience-shell .brand-nav-item.aspect-square { min-height:7.25rem;padding:.75rem .45rem;border-radius:1rem;background:linear-gradient(155deg,color-mix(in oklab,var(--sidebar-accent) 82%,transparent),color-mix(in oklab,var(--sidebar) 88%,transparent));box-shadow:inset 0 1px 0 oklch(1 0 0 / 5%); }
+.student-experience-shell .brand-nav-item.aspect-square > span:first-child { width:2.85rem;height:2.85rem;border-radius:.95rem;border-color:color-mix(in oklab,var(--sidebar-primary) 28%,var(--sidebar-border));background:color-mix(in oklab,var(--sidebar-primary) 12%,var(--sidebar));color:var(--sidebar-primary);box-shadow:0 5px 14px oklch(.08 .03 255 / 15%); }
+.student-experience-shell .brand-nav-item.aspect-square > span:last-child { display:-webkit-box;max-width:100%;min-height:2.5rem;overflow:hidden;-webkit-box-orient:vertical;-webkit-line-clamp:2;line-height:1.35;text-wrap:pretty; }
+.student-experience-shell .brand-nav-item.aspect-square[class*="bg-sidebar-primary"] { border-color:color-mix(in oklab,var(--brand-gold) 48%,var(--sidebar-primary));background:linear-gradient(145deg,color-mix(in oklab,var(--sidebar-primary) 20%,var(--sidebar)),color-mix(in oklab,var(--brand-gold) 8%,var(--sidebar)));color:var(--sidebar-foreground);box-shadow:0 8px 20px oklch(.07 .03 255 / 22%),inset 0 0 0 1px color-mix(in oklab,var(--brand-gold) 12%,transparent); }
+.student-experience-shell .brand-nav-item.aspect-square[class*="bg-sidebar-primary"] > span:first-child { border-color:color-mix(in oklab,var(--brand-gold) 48%,var(--sidebar-primary));background:color-mix(in oklab,var(--brand-teal) 28%,var(--sidebar));color:var(--sidebar-foreground); }
+.student-experience-shell nav > div.rounded-xl { border-color:color-mix(in oklab,var(--brand-teal) 17%,var(--sidebar-border));background:color-mix(in oklab,var(--sidebar-accent) 42%,transparent);border-radius:1.05rem;padding:.4rem; }
+.student-experience-shell nav > div.rounded-xl > button { min-height:2.9rem;border-radius:.85rem; }
+.student-experience-shell .brand-app-content { max-width:1560px;padding-top:clamp(1.1rem,2vw,2rem); }
+.student-experience-shell main :where(.rounded-lg.border,.rounded-xl.border,.rounded-2xl.border,.surface-panel,.app-panel) { border-color:color-mix(in oklab,var(--brand-navy) 10%,var(--border));border-radius:1.05rem;box-shadow:var(--shadow-card); }
+.student-experience-shell main :where(.bg-card) { background-color:color-mix(in oklab,var(--card) 97%,var(--brand-teal) 3%); }
+.student-experience-shell main :where(button.bg-primary,a.bg-primary,button[class*="bg-primary"]) { box-shadow:var(--shadow-button); }
+.student-experience-shell main :where(button,[role="button"]) { transition:border-color .18s ease,background-color .18s ease,color .18s ease,box-shadow .18s ease,transform .18s ease; }
+.student-experience-shell main :where(button:focus-visible,a:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-visible) { outline:2px solid color-mix(in oklab,var(--brand-teal) 78%,white);outline-offset:2px; }
+.student-experience-shell main :where(.grid > button,.grid > a) { min-width:0;border-radius:1rem; }
+.student-experience-shell main :where(.grid > button:hover,.grid > a:hover) { border-color:color-mix(in oklab,var(--brand-teal) 42%,var(--border));box-shadow:var(--shadow-card-hover);transform:translateY(-2px); }
+.student-experience-shell main :where(.data-table thead,table thead) { background:color-mix(in oklab,var(--brand-navy) 6%,var(--muted)); }
+.student-experience-shell main :where(.data-table th,table th) { color:color-mix(in oklab,var(--foreground) 86%,var(--primary));font-weight:800; }
+.student-experience-shell main :where(.data-table tbody tr:hover,table tbody tr:hover) { background:color-mix(in oklab,var(--brand-teal) 6%,var(--card)); }
+.student-experience-shell main :where(svg.lucide) { stroke-width:1.9; }
+.student-experience-shell main :where(button svg.lucide,a svg.lucide) { flex-shrink:0; }
+.brand-login-layout { min-height:100svh;background:var(--background); }
+.brand-login-story { isolation:isolate;background:radial-gradient(ellipse at 12% 90%,color-mix(in oklab,var(--brand-gold) 15%,transparent),transparent 24rem),radial-gradient(ellipse at 92% 12%,color-mix(in oklab,var(--brand-teal) 20%,transparent),transparent 28rem),var(--gradient-hero); }
+.brand-login-story::after { position:absolute;z-index:-1;inset:1.5rem;border:1px solid color-mix(in oklab,var(--brand-gold) 24%,transparent);border-radius:2rem;content:"";pointer-events:none; }
+.brand-login-kicker { border-color:color-mix(in oklab,var(--brand-gold) 36%,transparent);background:color-mix(in oklab,white 7%,transparent);color:color-mix(in oklab,white 90%,var(--brand-gold)); }
+.brand-login-title-accent { color:var(--brand-teal);text-shadow:0 8px 28px oklch(.08 .03 255 / 18%); }
+.brand-login-form { background:radial-gradient(ellipse at 100% 0%,color-mix(in oklab,var(--brand-teal) 8%,transparent),transparent 24rem),radial-gradient(ellipse at 0% 100%,color-mix(in oklab,var(--brand-gold) 6%,transparent),transparent 22rem),var(--background); }
+.brand-login-card { border-color:color-mix(in oklab,var(--brand-navy) 12%,var(--border));border-radius:1.5rem;box-shadow:0 28px 70px oklch(.18 .04 255 / 10%); }
+.brand-login-mark { border-color:color-mix(in oklab,var(--brand-gold) 38%,var(--border));border-radius:1.1rem;background:white;box-shadow:0 12px 30px oklch(.12 .04 255 / 16%); }
+.brand-login-card :where(input) { min-height:3rem;border-radius:.8rem;background:color-mix(in oklab,var(--card) 92%,var(--brand-teal) 8%); }
+.brand-login-card button[class*="bg-primary"] { min-height:3rem;border-radius:.85rem;font-weight:800;box-shadow:var(--shadow-button); }
+@media(max-width:1023px){.student-experience-shell .brand-sidebar-shell{display:none}.brand-login-story::after{inset:.75rem}}
+@media(max-width:640px){.student-experience-shell .brand-app-content{padding:1rem .8rem 2rem}.student-experience-shell .brand-app-header{min-height:4.25rem;height:auto;padding-block:.6rem}.student-experience-shell .brand-nav-item.aspect-square{min-height:6.5rem}.brand-login-card{padding:1.25rem;border-radius:1.2rem}}
+@media(prefers-reduced-motion:reduce){.student-experience-shell *,.brand-login-layout *{transition-duration:.01ms!important;animation-duration:.01ms!important}}
