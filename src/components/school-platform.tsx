@@ -576,7 +576,7 @@ export function SchoolPlatform() {
     window.location.replace("/");
   }
   return (
-    <div dir="rtl" className="min-h-screen bg-background text-foreground">
+    <div dir="rtl" className={`min-h-screen bg-background text-foreground ${role === "student" ? "student-experience-shell" : ""}`}>
       <aside className="brand-sidebar-shell fixed inset-y-0 right-0 z-40 hidden w-72 border-l border-sidebar-border bg-sidebar text-sidebar-foreground shadow-[var(--shadow-overlay)] lg:block">
         <Sidebar
           schoolName={data?.school?.name}
@@ -612,7 +612,7 @@ export function SchoolPlatform() {
         </SheetContent>
       </Sheet>
       <div className="lg:ms-72">
-        <header className="brand-app-header sticky top-0 z-30 flex h-[72px] items-center gap-3 border-b border-border/60 bg-background/80 px-4 shadow-sm backdrop-blur-xl md:px-8">
+        <header className={`brand-app-header sticky top-0 z-30 flex h-[72px] items-center gap-3 border-b border-border/60 bg-background/80 px-4 shadow-sm backdrop-blur-xl md:px-8 ${role === "student" ? "student-experience-header" : ""}`}>
           <Button
             variant="ghost"
             size="icon"
