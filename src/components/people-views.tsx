@@ -495,7 +495,7 @@ export function StudentsView() {
       }
     >
       <DeletedStudentsDialog open={deletedOpen} onOpenChange={setDeletedOpen} />
-      <div className="rounded-lg border border-dashed p-8 text-center">
+      <div className="student-import-panel rounded-lg border border-dashed p-8 text-center">
         <Upload className="mx-auto text-muted-foreground" />
         <h3 className="mt-3 font-bold">استيراد الطلاب من Excel أو CSV</h3>
         <p className="mt-1 text-sm text-muted-foreground">
@@ -640,7 +640,7 @@ export function StudentsView() {
         </div>
       )}
 
-      <div className="mb-4 grid gap-3 sm:grid-cols-[1fr_1fr]">
+      <div className="student-directory-filters mb-4 grid gap-3 sm:grid-cols-[1fr_1fr]">
         <Select
           value={filterGrade}
           onValueChange={(v) => {
@@ -675,7 +675,7 @@ export function StudentsView() {
         </Select>
       </div>
 
-      <div className="my-5 flex flex-wrap items-center gap-2">
+      <div className="student-directory-class-chips my-5 flex flex-wrap items-center gap-2">
         <span className="text-sm text-muted-foreground">اختر الفصل:</span>
         <button
           type="button"
@@ -703,7 +703,7 @@ export function StudentsView() {
           onChange={setSearch}
         />
       </div>
-      <div className="mb-3 flex flex-wrap items-center gap-3">
+      <div className="student-directory-bulk-actions mb-3 flex flex-wrap items-center gap-3">
         <label className="flex items-center gap-2 text-sm">
           <Checkbox
             checked={rows.length > 0 && rows.every((s) => selected.has(s.id))}
@@ -732,6 +732,7 @@ export function StudentsView() {
           </>
         )}
       </div>
+      <div className="student-directory-table">
       <DataTable
         hideUnderXl={["رقم الطالب", "رقم الجوال"]}
         headers={["تحديد", "م", "الاسم", "الصف", "الفصل", "رقم الطالب", "رقم الجوال", "إجراءات"]}
@@ -768,6 +769,7 @@ export function StudentsView() {
           });
         })()}
       />
+      </div>
 
       <Dialog open={moveOpen} onOpenChange={setMoveOpen}>
         <DialogContent dir="rtl">
