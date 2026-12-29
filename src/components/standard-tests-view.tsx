@@ -203,7 +203,7 @@ function Setup({
   const [year, setYear] = useState("1448هـ");
   const [classes, setClasses] = useState<string[]>([]);
   return (
-    <div className="mt-4">
+    <div className="mt-4 student-standard-tests-view">
       <Panel title="إعداد متابعة الاختبارات المعيارية">
         <Note>
           يُنشأ الجدول كاملًا: حلقتان من القياس التشخيصي وقياس التقدم وقياس الأثر، ثم ثمانية
