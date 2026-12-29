@@ -349,7 +349,7 @@ export function ViolationsView({
       }
     >
       <Tabs value={activeTab} onValueChange={setActiveTab} dir="rtl">
-        <TabsList className="flex h-auto flex-wrap">
+        <TabsList className="student-behavior-tabs flex h-auto flex-wrap">
           {canRespond && (
             <TabsTrigger value="inbox">
               الواردة للوكيل{pendingCount ? ` (${pendingCount})` : ""}
@@ -432,7 +432,7 @@ export function ViolationsView({
               {showCancelled ? "إخفاء الملغاة" : "عرض السجلات الملغاة"}
             </Button>
           </div>
-          <div className="mb-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+          <div className="student-behavior-filters mb-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
             <div>
               <Label>الصف</Label>
               <Select
