@@ -23,7 +23,7 @@ export type ArchiveRow = {
   full_name: string;
   holiday_date: string;
   occurred_at: string;
-  [key: string]: string | boolean | null;
+  [key: string]: string | number | boolean | null | ArchiveRow | ArchiveRow[];
 };
 export type ArchivePayload = {
   version: number;
