@@ -222,7 +222,10 @@ export function LetterheadSettings() {
 
 export function LetterheadPreview({ form, logoUrl }: { form: FormState; logoUrl: string | null }) {
   return (
-    <div dir="rtl" className="brand-letterhead-preview space-y-4 rounded-md border bg-background p-6 print:border-0">
+    <div
+      dir="rtl"
+      className="brand-letterhead-preview space-y-4 rounded-md border bg-background p-6 print:border-0"
+    >
       <div className="flex min-h-24 items-center justify-center gap-5 border-b border-border pb-4">
         {logoUrl && (
           <img
