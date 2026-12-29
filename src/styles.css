@@ -2405,3 +2405,39 @@ main .student-my-reports-filters > div { min-width: 0; }
   main .student-repeated-absence-filters,
   main .student-my-reports-filters { padding: .85rem; }
 }
+
+
+/* Student attendance and standardized-test navigation surfaces. */
+main .student-attendance-tabs,
+main .student-standard-test-tabs {
+  border: 1px solid color-mix(in oklab, var(--border) 72%, var(--brand-teal) 28%);
+  border-radius: calc(var(--radius) + .25rem);
+  background: color-mix(in oklab, var(--card) 94%, var(--brand-teal) 6%);
+  padding: .35rem;
+}
+main .student-attendance-tabs [data-state="active"],
+main .student-standard-test-tabs [data-state="active"] {
+  border: 1px solid color-mix(in oklab, var(--brand-teal) 42%, var(--border));
+  background: var(--card);
+  color: var(--primary);
+  box-shadow: 0 2px 8px color-mix(in oklab, var(--brand-navy) 9%, transparent);
+}
+main .student-attendance-filters {
+  border-color: color-mix(in oklab, var(--border) 70%, var(--brand-teal) 30%);
+  border-radius: calc(var(--radius) + .25rem);
+  background: color-mix(in oklab, var(--card) 97%, var(--brand-teal) 3%);
+  box-shadow: var(--shadow-card);
+}
+main .student-standard-test-selectors {
+  padding: .9rem;
+  border: 1px solid var(--border);
+  border-radius: calc(var(--radius) + .25rem);
+  background: var(--card);
+  box-shadow: var(--shadow-card);
+}
+@media (max-width: 639px) {
+  main .student-attendance-filters { padding: .85rem; }
+  main .student-attendance-tabs,
+  main .student-standard-test-tabs { gap: .3rem; }
+  main .student-standard-test-selectors { padding: .75rem; }
+}
