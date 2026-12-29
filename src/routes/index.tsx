@@ -46,7 +46,7 @@ function Index() {
   const [busy, setBusy] = useState(false);
   const [cooldown, setCooldown] = useState(0);
   const [branding, setBranding] = useState<{ name: string; logoUrl: string | null }>({
-    name: "منصة السلطان الذكية",
+    name: "منصة السلطان المدرسية",
     logoUrl: null,
   });
   const queryClient = useQueryClient();
@@ -335,7 +335,7 @@ function Index() {
               window.location.href = "/api/public/sso/sultan/start";
             }}
           >
-            <ShieldCheck /> الدخول بحساب منصة السلطان الذكية
+            <ShieldCheck /> الدخول بحساب منصة السلطان المدرسية
           </Button>
 
           <div className="mt-7 space-y-2 border-t border-border/70 pt-5 text-sm">
