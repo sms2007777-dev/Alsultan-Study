@@ -2851,3 +2851,62 @@ main .student-behavior-followup textarea {
     min-width: 0;
   }
 }
+
+
+/* Student platform: final responsive consistency pass for core workflows */
+main .student-nafes-tabs,
+main .student-referral-tabs,
+main .student-participation-tabs,
+main .student-behavior-tabs {
+  max-width: 100%;
+  min-width: 0;
+  overflow-x: auto;
+  scrollbar-width: thin;
+}
+main .student-nafes-tabs [data-state="active"],
+main .student-referral-tabs [data-state="active"],
+main .student-behavior-tabs [data-state="active"],
+main .student-participation-tabs [data-state="active"] {
+  border-color: color-mix(in oklab, var(--brand-teal) 48%, var(--border));
+  background: var(--card);
+  color: var(--primary);
+}
+main .student-initiative-layout > *,
+main .student-initiative-detail-head,
+main .student-referral-item,
+main .student-participation-stat {
+  min-width: 0;
+}
+main .student-initiative-item,
+main .student-referral-item {
+  overflow-wrap: anywhere;
+}
+main .student-permit-filters > *,
+main .student-discipline-filters > *,
+main .student-referral-filters > * {
+  min-width: 0;
+}
+@media (max-width: 640px) {
+  main .student-nafes-tabs,
+  main .student-referral-tabs,
+  main .student-participation-tabs,
+  main .student-behavior-tabs {
+    flex-wrap: nowrap;
+    justify-content: flex-start;
+    overscroll-behavior-inline: contain;
+  }
+  main .student-initiative-layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  main .student-initiative-detail-head {
+    align-items: flex-start;
+  }
+  main .student-referral-item {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  main .student-initiative-item {
+    transition: none;
+  }
+}
