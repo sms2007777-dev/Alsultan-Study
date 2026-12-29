@@ -207,7 +207,7 @@ function NafesUnit({ userId, roles }: { userId: string; roles: string[] }) {
         <Loading />
       ) : (
         <Tabs value={tab} onValueChange={(v) => setTab(v as NafesTab)} dir="rtl">
-          <TabsList className="mb-5 flex h-auto w-full justify-start gap-1 overflow-x-auto whitespace-nowrap p-1 xl:flex-wrap [&>*]:shrink-0 [&>*]:text-xs">
+          <TabsList className="student-nafes-tabs mb-5 flex h-auto w-full justify-start gap-1 overflow-x-auto whitespace-nowrap p-1 xl:flex-wrap [&>*]:shrink-0 [&>*]:text-xs">
             {tabs.map(({ id, label, icon: Icon }) => (
               <TabsTrigger key={id} value={id}>
                 <Icon className="ml-1 size-3.5" />
