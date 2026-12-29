@@ -635,7 +635,7 @@ export function SchoolPlatform() {
           )}
           <div className="min-w-0">
             <p className="truncate text-xs font-medium text-muted-foreground">
-              منصة السلطان الذكية
+              منصة السلطان المدرسية
             </p>
             <h1 className="truncate text-lg font-black">{title}</h1>
           </div>
@@ -1150,9 +1150,9 @@ function Sidebar({
   );
   return (
     <div className="flex h-full flex-col p-4">
-      <div className="border-b border-sidebar-border px-2 pb-5 pt-2">
+      <div className="brand-sidebar-header border-b border-sidebar-border px-2 pb-5 pt-2">
         <div className="flex items-center gap-3">
-          <div className="shrink-0 rounded-xl border border-sidebar-border bg-card p-1.5 shadow-md">
+          <div className="brand-sidebar-logo shrink-0 rounded-xl border border-sidebar-border bg-card p-1.5 shadow-md">
             <img
               src={officialLogoAsset.url}
               alt="شعار منصة السلطان المدرسية"
@@ -1229,7 +1229,7 @@ function Sidebar({
         </div>
         <Button asChild className="mb-2 w-full">
           <a href={sultanReturnHref} target="_blank" rel="noopener noreferrer">
-            العودة إلى منصة السلطان الذكية
+            العودة إلى منصة السلطان المدرسية
           </a>
         </Button>
         <Button
