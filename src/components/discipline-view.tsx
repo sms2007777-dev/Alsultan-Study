@@ -54,7 +54,7 @@ export function DisciplineSummaryCard({ onOpen }: { onOpen?: () => void }) {
   });
   const level = disciplineLevel(result.totals.disciplineRate);
   return (
-    <div className="rounded-xl border bg-gradient-to-l from-primary/10 to-transparent p-5">
+    <div className="student-discipline-overview rounded-xl border bg-gradient-to-l from-primary/10 to-transparent p-5">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h3 className="flex items-center gap-2 font-black">📊 مستوى الانضباط المدرسي</h3>
         {onOpen && (
@@ -213,7 +213,7 @@ export function DisciplineView() {
         </>
       }
     >
-      <div className="mb-5 grid gap-3 rounded-lg border p-4 md:grid-cols-4">
+      <div className="student-discipline-filters mb-5 grid gap-3 rounded-lg border p-4 md:grid-cols-4">
         <div>
           <Label>الفترة</Label>
           <Select value={period} onValueChange={(v) => setPeriod(v as PeriodKey)}>
@@ -314,7 +314,7 @@ export function DisciplineView() {
         />
       ) : (
         <Tabs defaultValue="classes">
-          <TabsList>
+          <TabsList className="student-discipline-tabs">
             <TabsTrigger value="classes">🏫 انضباط الفصول</TabsTrigger>
             <TabsTrigger value="students">👨‍🎓 انضباط الطلاب</TabsTrigger>
           </TabsList>
