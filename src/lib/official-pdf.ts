@@ -83,10 +83,10 @@ export async function buildOfficialReport(options: OfficialReportOptions) {
   const schoolName = letterhead.schoolName || options.schoolName || "";
   const academicYear = letterhead.academicYear || options.academicYear || "";
   const logo = letterhead.logoData;
-  const logoHeight = logo ? 16 : 0;
-  const baseY = logo ? 10 + logoHeight + 4 : 12;
+  const logoHeight = logo ? 18 : 0;
+  const baseY = 8;
   const hasSubtitle = Boolean(options.subtitle || options.stage);
-  const headerBottom = baseY + 18;
+  const headerBottom = 39;
   doc.setFontSize(10);
   const introductionLines = options.introduction ? doc.splitTextToSize(options.introduction, width - 24) as string[] : [];
   const introductionTop = headerBottom + (hasSubtitle ? 20 : 14);
@@ -96,16 +96,33 @@ export async function buildOfficialReport(options: OfficialReportOptions) {
   const drawHeader = () => {
     doc.setFont("Tajawal");
     doc.setTextColor(20, 20, 20);
+    // Approved Ministry identity: official logo, teal divider, and four Arabic identity lines.
+    const groupWidth = 142;
+    const groupLeft = (width - groupWidth) / 2;
+    const logoWidth = logo ? Math.min(logoHeight * (logo.ratio || 1), 30) : 0;
+    const logoX = groupLeft + groupWidth - logoWidth;
     if (logo) {
-      const logoWidth = Math.min(logoHeight * (logo.ratio || 1), 45);
-      try { doc.addImage(logo.data, logo.format, (width - logoWidth) / 2, 8, logoWidth, logoHeight); } catch { /* ignore logo errors */ }
+      try { doc.addImage(logo.data, logo.format, logoX, baseY + 1, logoWidth, logoHeight); } catch { /* ignore logo errors */ }
     }
-    doc.setFontSize(10);
-    if (letterhead.educationDirectorate) doc.text(letterhead.educationDirectorate, right, baseY + 6, { align: "right" });
-    if (schoolName) doc.text(schoolName, right, baseY + 12, { align: "right" });
-    if (letterhead.department) doc.text(letterhead.department, left, baseY + 12, { align: "left" });
-    if (academicYear) doc.text(`العام الدراسي: ${academicYear}`, left, baseY + 6, { align: "left" });
-    doc.setLineWidth(0.4);
+    const dividerX = groupLeft + groupWidth - 35;
+    doc.setDrawColor(20, 155, 151);
+    doc.setLineWidth(0.8);
+    doc.line(dividerX, baseY + 1, dividerX, baseY + 23);
+    doc.setTextColor(25, 43, 63);
+    doc.setFontSize(9);
+    const identityRight = dividerX - 4;
+    doc.text("المملكة العربية السعودية", identityRight, baseY + 5, { align: "right" });
+    doc.text("وزارة التعليم", identityRight, baseY + 10, { align: "right" });
+    doc.text(letterhead.educationDirectorate || "الإدارة العامة للتعليم بالمنطقة الشرقية", identityRight, baseY + 15, { align: "right" });
+    doc.setFont("Tajawal", "bold");
+    doc.text(schoolName || "اسم المدرسة", identityRight, baseY + 20, { align: "right" });
+    doc.setFont("Tajawal", "normal");
+    if (letterhead.department || academicYear) {
+      doc.setFontSize(8);
+      doc.text([letterhead.department, academicYear ? `العام الدراسي: ${academicYear}` : ""].filter(Boolean).join(" — "), width / 2, baseY + 28, { align: "center" });
+    }
+    doc.setDrawColor(190, 202, 214);
+    doc.setLineWidth(0.35);
     doc.line(left, headerBottom, right, headerBottom);
     doc.setFontSize(13);
     doc.text(options.title, width / 2, headerBottom + 7, { align: "center" });
