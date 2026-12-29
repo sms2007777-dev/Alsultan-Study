@@ -2245,8 +2245,8 @@ function PasswordDialog({
       let response;
       try {
         response = await apply({ data: payload });
-      } catch (first: any) {
-        if (!String(first?.message ?? "").includes("Unauthorized")) throw first;
+      } catch (first: unknown) {
+        if (!first instanceof Error ? first.message : String(first ?? "").includes("Unauthorized")) throw first;
         const { data, error } = await supabase.auth.refreshSession();
         if (error || !data.session)
           throw new Error("انتهت صلاحية الجلسة، يرجى تسجيل الخروج ثم الدخول مرة أخرى");
@@ -2258,8 +2258,8 @@ function PasswordDialog({
       }
       setResult(response.password);
       notifySuccess("تم تعيين كلمة المرور");
-    } catch (e: any) {
-      const message = String(e?.message ?? "");
+    } catch (e: unknown) {
+      const message = e instanceof Error ? e.message : String(e ?? "");
       toast.error(
         message.includes("Unauthorized")
           ? "انتهت صلاحية الجلسة، يرجى تسجيل الخروج ثم الدخول مرة أخرى"
