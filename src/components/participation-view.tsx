@@ -65,7 +65,7 @@ export function ParticipationView({
       }
     >
       <Tabs defaultValue="record" dir="rtl">
-        <TabsList className="flex-wrap">
+        <TabsList className="student-participation-tabs flex-wrap">
           <TabsTrigger value="record">الرصد اليومي</TabsTrigger>
           <TabsTrigger value="log">سجل المشاركة الصفية</TabsTrigger>
         </TabsList>
@@ -232,7 +232,7 @@ function RecordTab({
 
   return (
     <div className="mt-4 space-y-5">
-      <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
+      <div className="student-participation-stats grid grid-cols-2 gap-3 md:grid-cols-4">
         {(
           [
             ["الفصول المسندة", assigned],
@@ -241,7 +241,7 @@ function RecordTab({
             ["نسبة الإنجاز", `${percent}%`],
           ] as [string, string | number][]
         ).map(([label, value]) => (
-          <div key={label} className="rounded-lg border bg-card p-3 text-center shadow-sm">
+          <div key={label} className="student-participation-stat rounded-lg border bg-card p-3 text-center shadow-sm">
             <p className="text-xs text-muted-foreground">{label}</p>
             <p className="mt-1 text-2xl font-black">{value}</p>
           </div>
