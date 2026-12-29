@@ -253,16 +253,14 @@ export async function updateCaseStatus(input: {
     })
     .eq("id", input.caseId);
   if (error) throw error;
-  const { error: actionError } = await supabase
-    .from("case_actions")
-    .insert({
-      case_id: input.caseId,
-      actor_id: input.userId,
-      action_type: "status_changed",
-      from_status: input.fromStatus,
-      to_status: input.toStatus,
-      notes: input.notes || null,
-    });
+  const { error: actionError } = await supabase.from("case_actions").insert({
+    case_id: input.caseId,
+    actor_id: input.userId,
+    action_type: "status_changed",
+    from_status: input.fromStatus,
+    to_status: input.toStatus,
+    notes: input.notes || null,
+  });
   if (actionError) throw actionError;
 }
 
@@ -795,15 +793,13 @@ export async function addPositive(input: {
   userId: string;
 }) {
   const points = Math.min(5, Math.max(1, Math.round(input.points)));
-  const { error } = await supabase
-    .from("positive_behaviors")
-    .insert({
-      student_id: input.studentId,
-      category: input.category,
-      description: input.description,
-      points,
-      awarded_by: input.userId,
-    });
+  const { error } = await supabase.from("positive_behaviors").insert({
+    student_id: input.studentId,
+    category: input.category,
+    description: input.description,
+    points,
+    awarded_by: input.userId,
+  });
   if (error) throw error;
 }
 

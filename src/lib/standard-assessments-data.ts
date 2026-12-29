@@ -205,18 +205,16 @@ export async function createStandardCycle(input: {
       )
       .select("id");
     if (st.error) throw st.error;
-    const ch = await supabase
-      .from("standard_checklist")
-      .insert(
-        (st.data ?? []).flatMap((s) =>
-          CHECKLIST_DEFAULTS.map((c) => ({
-            ...c,
-            stage_id: s.id,
-            school_id: input.schoolId,
-            created_by: input.userId,
-          })),
-        ),
-      );
+    const ch = await supabase.from("standard_checklist").insert(
+      (st.data ?? []).flatMap((s) =>
+        CHECKLIST_DEFAULTS.map((c) => ({
+          ...c,
+          stage_id: s.id,
+          school_id: input.schoolId,
+          created_by: input.userId,
+        })),
+      ),
+    );
     if (ch.error) throw ch.error;
   } catch (e) {
     await deleteStandard("standard_cycles", id);
@@ -244,16 +242,14 @@ export async function createStandardStage(input: {
     scheduled_on: input.date || null,
     sequence: input.sequence,
   });
-  const r = await supabase
-    .from("standard_checklist")
-    .insert(
-      CHECKLIST_DEFAULTS.map((c) => ({
-        ...c,
-        stage_id: id,
-        school_id: input.schoolId,
-        created_by: input.userId,
-      })),
-    );
+  const r = await supabase.from("standard_checklist").insert(
+    CHECKLIST_DEFAULTS.map((c) => ({
+      ...c,
+      stage_id: id,
+      school_id: input.schoolId,
+      created_by: input.userId,
+    })),
+  );
   if (r.error) {
     await deleteStandard("standard_stages", id);
     throw r.error;

@@ -1349,18 +1349,16 @@ export async function uploadCaseAttachment(input: {
     .from("school-attachments")
     .upload(path, input.file, { contentType: input.file.type, upsert: false });
   if (upload.error) throw upload.error;
-  const { error } = await supabase
-    .from("attachments")
-    .insert({
-      owner_id: input.ownerId,
-      student_id: input.studentId,
-      case_id: input.caseId,
-      bucket: "school-attachments",
-      storage_path: path,
-      file_name: input.file.name,
-      mime_type: input.file.type || "application/octet-stream",
-      size_bytes: input.file.size,
-    });
+  const { error } = await supabase.from("attachments").insert({
+    owner_id: input.ownerId,
+    student_id: input.studentId,
+    case_id: input.caseId,
+    bucket: "school-attachments",
+    storage_path: path,
+    file_name: input.file.name,
+    mime_type: input.file.type || "application/octet-stream",
+    size_bytes: input.file.size,
+  });
   if (error) {
     await supabase.storage.from("school-attachments").remove([path]);
     throw error;
@@ -1397,16 +1395,14 @@ export async function routeCase(input: {
     })
     .eq("id", input.caseId);
   if (error) throw error;
-  const { error: actionError } = await supabase
-    .from("case_actions")
-    .insert({
-      case_id: input.caseId,
-      actor_id: input.actorId,
-      action_type: "routed",
-      from_status: current.status,
-      to_status: "referred",
-      notes: input.notes || "تم تحويل الإحالة",
-    });
+  const { error: actionError } = await supabase.from("case_actions").insert({
+    case_id: input.caseId,
+    actor_id: input.actorId,
+    action_type: "routed",
+    from_status: current.status,
+    to_status: "referred",
+    notes: input.notes || "تم تحويل الإحالة",
+  });
   if (actionError) throw actionError;
   await notifyUser({
     recipientId: input.assigneeId,
@@ -1616,16 +1612,14 @@ export async function acknowledgeCase(input: {
     .update({ status: "in_progress" })
     .eq("id", input.caseId);
   if (error) throw error;
-  await supabase
-    .from("case_actions")
-    .insert({
-      case_id: input.caseId,
-      actor_id: input.actorId,
-      action_type: "acknowledged",
-      from_status: current.status,
-      to_status: "in_progress",
-      notes: "تم تأكيد استلام الإحالة",
-    });
+  await supabase.from("case_actions").insert({
+    case_id: input.caseId,
+    actor_id: input.actorId,
+    action_type: "acknowledged",
+    from_status: current.status,
+    to_status: "in_progress",
+    notes: "تم تأكيد استلام الإحالة",
+  });
   if (current.referred_by) {
     await notifyUser({
       recipientId: current.referred_by,

@@ -177,30 +177,26 @@ export async function addArchiveFile(
       ?.replace(/[^a-z0-9]/gi, "") || "bin"
   }`;
   const hash = await sha256(blob);
-  const { error } = await supabase.storage
-    .from("school-archive")
-    .upload(storagePath, blob, {
-      contentType: blob.type || "application/octet-stream",
-      upsert: false,
-    });
+  const { error } = await supabase.storage.from("school-archive").upload(storagePath, blob, {
+    contentType: blob.type || "application/octet-stream",
+    upsert: false,
+  });
   if (error) throw error;
   const { data: readBack, error: readError } = await supabase.storage
     .from("school-archive")
     .download(storagePath);
   if (readError || !readBack || (await sha256(readBack)) !== hash)
     throw new Error("تعذر التحقق من الملف المحفوظ");
-  const saved = await supabase
-    .from("school_archive_files")
-    .insert({
-      entry_id: entry.id,
-      storage_path: storagePath,
-      file_name: name,
-      mime_type: blob.type || "application/octet-stream",
-      size_bytes: blob.size,
-      sha256: hash,
-      source_bucket: source?.bucket ?? null,
-      source_path: source?.path ?? null,
-    });
+  const saved = await supabase.from("school_archive_files").insert({
+    entry_id: entry.id,
+    storage_path: storagePath,
+    file_name: name,
+    mime_type: blob.type || "application/octet-stream",
+    size_bytes: blob.size,
+    sha256: hash,
+    source_bucket: source?.bucket ?? null,
+    source_path: source?.path ?? null,
+  });
   if (saved.error) throw saved.error;
 }
 export async function completeArchiveSnapshot(id: string, progress?: (message: string) => void) {

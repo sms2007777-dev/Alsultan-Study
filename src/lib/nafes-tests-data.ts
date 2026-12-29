@@ -433,17 +433,15 @@ export async function addNafesQuestions(
   items: { number: number; maxScore: number; reference?: string; correctAnswer?: string }[],
 ) {
   if (!items.length) return;
-  const { error } = await supabase
-    .from("nafes_test_questions")
-    .insert(
-      items.map((q) => ({
-        test_id: testId,
-        question_number: q.number,
-        max_score: q.maxScore,
-        reference: q.reference?.trim() || null,
-        correct_answer: q.correctAnswer?.trim() || null,
-      })),
-    );
+  const { error } = await supabase.from("nafes_test_questions").insert(
+    items.map((q) => ({
+      test_id: testId,
+      question_number: q.number,
+      max_score: q.maxScore,
+      reference: q.reference?.trim() || null,
+      correct_answer: q.correctAnswer?.trim() || null,
+    })),
+  );
   if (error) throw error;
 }
 export async function updateNafesQuestion(
@@ -671,18 +669,16 @@ export async function getScoreEdits(testId: string): Promise<ScoreEdit[]> {
 }
 
 export async function saveNafesSettings(schoolId: string, userId: string, s: NafesSettings) {
-  const { error } = await supabase
-    .from("nafes_settings")
-    .upsert(
-      {
-        school_id: schoolId,
-        mastery_min: s.masteryMin,
-        support_below: s.supportBelow,
-        change_points: s.changePoints,
-        updated_by: userId,
-      },
-      { onConflict: "school_id" },
-    );
+  const { error } = await supabase.from("nafes_settings").upsert(
+    {
+      school_id: schoolId,
+      mastery_min: s.masteryMin,
+      support_below: s.supportBelow,
+      change_points: s.changePoints,
+      updated_by: userId,
+    },
+    { onConflict: "school_id" },
+  );
   if (error) throw error;
 }
 

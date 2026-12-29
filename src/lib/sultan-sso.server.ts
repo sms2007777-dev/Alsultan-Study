@@ -179,17 +179,15 @@ export async function issueLocalLoginToken(email: string, name: string | null) {
       if (!userId) throw new Error("create_failed");
     }
     const school = await supabaseAdmin.from("schools").select("id").limit(1).maybeSingle();
-    const ins = await supabaseAdmin
-      .from("profiles")
-      .insert({
-        id: userId,
-        school_id: school.data?.id ?? null,
-        username: email,
-        full_name: name ?? email.split("@")[0] ?? email,
-        email,
-        is_active: true,
-        must_change_password: false,
-      });
+    const ins = await supabaseAdmin.from("profiles").insert({
+      id: userId,
+      school_id: school.data?.id ?? null,
+      username: email,
+      full_name: name ?? email.split("@")[0] ?? email,
+      email,
+      is_active: true,
+      must_change_password: false,
+    });
     if (ins.error) console.error("profile insert failed", ins.error.message);
   }
   const link = await supabaseAdmin.auth.admin.generateLink({ type: "magiclink", email });
