@@ -194,7 +194,7 @@ export function TestsTab({ ctx }: { ctx: NafesCtx }) {
           return (
             <article
               key={t.id}
-              className="rounded-xl border border-border/70 bg-card p-4 shadow-[var(--shadow-card)]"
+              className="student-nafes-test-card rounded-xl border border-border/70 bg-card p-4 shadow-[var(--shadow-card)]"
               data-testid="nafes-test-card"
             >
               <div className="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-3">
