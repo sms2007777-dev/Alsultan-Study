@@ -113,28 +113,28 @@
   --app-font-family: "Thmanyah Sans", "Cairo", ui-sans-serif, system-ui, sans-serif;
   --app-font-scale: 1;
   font-size: calc(16px * var(--app-font-scale));
-  --radius: 0.5rem;
-  --background: oklch(0.975 0.008 232);
-  --foreground: oklch(0.205 0.032 252);
-  --card: oklch(0.997 0.002 220);
+  --radius: 0.875rem;
+  --background: oklch(0.978 0.008 218);
+  --foreground: oklch(0.205 0.035 248);
+  --card: oklch(0.997 0.003 205);
   --card-foreground: oklch(0.205 0.032 252);
-  --popover: oklch(0.997 0.002 220);
+  --popover: oklch(0.997 0.003 205);
   --popover-foreground: oklch(0.205 0.032 252);
-  --primary: oklch(0.48 0.14 247);
-  --primary-foreground: oklch(0.99 0.004 220);
-  --secondary: oklch(0.936 0.027 211);
-  --secondary-foreground: oklch(0.31 0.07 235);
-  --muted: oklch(0.952 0.012 232);
-  --muted-foreground: oklch(0.49 0.036 247);
+  --primary: oklch(0.57 0.115 190);
+  --primary-foreground: oklch(0.985 0.008 205);
+  --secondary: oklch(0.94 0.035 190);
+  --secondary-foreground: oklch(0.25 0.055 225);
+  --muted: oklch(0.95 0.012 220);
+  --muted-foreground: oklch(0.48 0.03 245);
   --accent: oklch(0.91 0.075 185);
   --accent-foreground: oklch(0.27 0.075 205);
   --destructive: oklch(0.577 0.245 27.325);
   --destructive-foreground: oklch(0.984 0.003 247.858);
   --border: oklch(0.888 0.018 234);
   --input: oklch(0.872 0.022 234);
-  --ring: oklch(0.63 0.13 228);
-  --chart-1: oklch(0.59 0.16 240);
-  --chart-2: oklch(0.68 0.13 184);
+  --ring: oklch(0.66 0.12 188);
+  --chart-1: oklch(0.57 0.115 190);
+  --chart-2: oklch(0.38 0.07 245);
   --chart-3: oklch(0.78 0.12 82);
   --chart-4: oklch(0.61 0.16 320);
   --chart-5: oklch(0.64 0.18 28);
@@ -153,7 +153,7 @@
   --brand-gold: oklch(0.72 0.12 78);
   --brand-teal: oklch(0.68 0.12 185);
   --brand-navy: oklch(0.225 0.05 248);
-  --gradient-brand: linear-gradient(135deg, oklch(0.43 0.14 244), oklch(0.58 0.14 210));
+  --gradient-brand: linear-gradient(135deg, oklch(0.23 0.055 248), oklch(0.52 0.11 190));
   --gradient-hero: linear-gradient(
     145deg,
     oklch(0.22 0.065 249),
@@ -179,21 +179,21 @@
   --card-foreground: oklch(0.984 0.003 247.858);
   --popover: oklch(0.205 0.04 246);
   --popover-foreground: oklch(0.984 0.003 247.858);
-  --primary: oklch(0.7 0.13 218);
+  --primary: oklch(0.72 0.12 185);
   --primary-foreground: oklch(0.17 0.04 245);
-  --secondary: oklch(0.279 0.041 260.031);
+  --secondary: oklch(0.28 0.045 220);
   --secondary-foreground: oklch(0.984 0.003 247.858);
   --muted: oklch(0.279 0.041 260.031);
   --muted-foreground: oklch(0.704 0.04 256.788);
-  --accent: oklch(0.29 0.055 210);
+  --accent: oklch(0.3 0.065 190);
   --accent-foreground: oklch(0.984 0.003 247.858);
   --destructive: oklch(0.704 0.191 22.216);
   --destructive-foreground: oklch(0.984 0.003 247.858);
   --border: oklch(1 0 0 / 10%);
   --input: oklch(1 0 0 / 15%);
-  --ring: oklch(0.551 0.027 264.364);
-  --chart-1: oklch(0.488 0.243 264.376);
-  --chart-2: oklch(0.696 0.17 162.48);
+  --ring: oklch(0.72 0.12 185);
+  --chart-1: oklch(0.72 0.12 185);
+  --chart-2: oklch(0.62 0.08 235);
   --chart-3: oklch(0.769 0.188 70.08);
   --chart-4: oklch(0.627 0.265 303.9);
   --chart-5: oklch(0.645 0.246 16.439);
@@ -2974,3 +2974,45 @@ main .student-standard-tests-shell :is(input, select, textarea) {
     min-width: 0;
   }
 }
+
+
+/* ALSULTAN STUDENT PLATFORM — unified visual identity */
+.student-experience-shell {
+  position: relative;
+  isolation: isolate;
+  background-color: var(--background);
+  background-image:
+    radial-gradient(circle at 92% 0%, color-mix(in oklab, var(--brand-teal) 9%, transparent), transparent 28rem),
+    linear-gradient(135deg, color-mix(in oklab, var(--brand-navy) 2.5%, transparent) 25%, transparent 25%),
+    linear-gradient(315deg, color-mix(in oklab, var(--brand-teal) 2.5%, transparent) 25%, transparent 25%);
+  background-size: auto, 42px 42px, 42px 42px;
+  background-attachment: fixed;
+}
+.student-experience-shell .brand-sidebar-shell {
+  background:
+    radial-gradient(circle at 100% 0%, color-mix(in oklab, var(--brand-teal) 12%, transparent), transparent 18rem),
+    linear-gradient(180deg, oklch(0.205 0.05 248), oklch(0.17 0.045 250));
+  border-inline-start-color: color-mix(in oklab, var(--brand-teal) 26%, transparent);
+}
+.student-experience-shell .brand-app-content { position: relative; z-index: 0; }
+.student-experience-shell main :where(.rounded-lg.border, .rounded-xl.border, .rounded-2xl.border) {
+  border-color: color-mix(in oklab, var(--brand-navy) 10%, var(--border));
+}
+.student-experience-shell main :where(.bg-card) {
+  background-color: color-mix(in oklab, var(--card) 97%, var(--brand-teal));
+}
+.student-experience-shell main :where(button.bg-primary, a.bg-primary) {
+  background-image: linear-gradient(135deg, color-mix(in oklab, var(--brand-teal) 88%, white), var(--primary));
+  color: var(--primary-foreground);
+}
+.student-experience-shell main :where([data-state="active"], [aria-current="page"]) {
+  border-color: color-mix(in oklab, var(--brand-teal) 48%, var(--border));
+}
+.student-experience-shell main :where(input, textarea, select, [role="combobox"]) {
+  border-color: color-mix(in oklab, var(--brand-navy) 13%, var(--input));
+}
+.student-experience-shell main :where(input, textarea, select, [role="combobox"]):focus-visible {
+  outline: 2px solid color-mix(in oklab, var(--brand-teal) 68%, transparent);
+  outline-offset: 1px;
+}
+@media (max-width: 1023px) { .student-experience-shell { background-attachment: scroll; } }
