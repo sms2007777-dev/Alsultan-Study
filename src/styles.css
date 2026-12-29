@@ -2572,3 +2572,35 @@ main .student-detailed-report-table { min-width: 0; overflow-x: auto; }
   .student-experience-header > div:last-child > button { width: 2.25rem; height: 2.25rem; }
   .student-experience-shell .brand-app-content { padding: .75rem; }
 }
+
+
+/* Student profile achievements: aligned score cards and responsive badge catalog. */
+main .student-achievements-panel {
+  min-width: 0;
+  padding: 1rem;
+  border: 1px solid color-mix(in oklab, var(--border) 72%, var(--brand-teal) 28%);
+  border-radius: calc(var(--radius) + .3rem);
+  background: color-mix(in oklab, var(--card) 98%, var(--brand-teal) 2%);
+  box-shadow: var(--shadow-card);
+}
+main .student-achievements-stat {
+  min-width: 0;
+  border-color: color-mix(in oklab, var(--border) 70%, var(--brand-teal) 30%);
+  border-radius: calc(var(--radius) + .2rem);
+}
+main .student-achievements-stat p:last-child {
+  color: var(--primary);
+  font-variant-numeric: tabular-nums;
+}
+main .student-achievement-badge {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  transition: border-color 160ms ease, background-color 160ms ease, box-shadow 160ms ease;
+}
+@media (max-width: 639px) {
+  main .student-achievements-panel { padding: .8rem; }
+  main .student-achievement-badge { padding: .7rem; }
+}
+@media (prefers-reduced-motion: reduce) {
+  main .student-achievement-badge { transition: none; }
+}
