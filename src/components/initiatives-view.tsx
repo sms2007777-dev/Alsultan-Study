@@ -1050,7 +1050,7 @@ export function InitiativesView({ userId, schoolId }: { userId?: string; schoolI
       }
     >
       {form && (
-        <div className="mb-6 grid gap-3 rounded-xl border bg-card p-4 md:grid-cols-2">
+        <div className="student-initiative-form mb-6 grid gap-3 rounded-xl border bg-card p-4 md:grid-cols-2">
           <div className="md:col-span-2">
             <Label>اسم المبادرة</Label>
             <Input value={form.title} onChange={(e) => set("title", e.target.value)} />
@@ -1192,8 +1192,8 @@ export function InitiativesView({ userId, schoolId }: { userId?: string; schoolI
           </div>
         </div>
       )}
-      <div className="grid gap-5 lg:grid-cols-[280px_minmax(0,1fr)]">
-        <div className="space-y-2">
+      <div className="student-initiative-layout grid gap-5 lg:grid-cols-[280px_minmax(0,1fr)]">
+        <div className="student-initiative-list space-y-2">
           {(list.data ?? []).length === 0 && (
             <p className="rounded-xl border p-4 text-sm text-muted-foreground">
               لا توجد مبادرات بعد.
@@ -1207,7 +1207,7 @@ export function InitiativesView({ userId, schoolId }: { userId?: string; schoolI
                 setForm(null);
                 setEditId(null);
               }}
-              className={`w-full rounded-xl border p-3 text-right transition ${current?.id === i.id ? "border-primary bg-primary/5" : "bg-card hover:bg-muted"}`}
+              className={`student-initiative-item w-full rounded-xl border p-3 text-right transition ${current?.id === i.id ? "border-primary bg-primary/5" : "bg-card hover:bg-muted"}`}
             >
               <div className="font-bold">{i.title}</div>
               <div className="text-xs text-muted-foreground">
@@ -1221,7 +1221,7 @@ export function InitiativesView({ userId, schoolId }: { userId?: string; schoolI
         </div>
         {current && (
           <div className="min-w-0 space-y-4">
-            <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border bg-card p-4">
+            <div className="student-initiative-detail-head flex flex-wrap items-center justify-between gap-2 rounded-xl border bg-card p-4">
               <div>
                 <h3 className="text-lg font-black">{current.title}</h3>
                 <p className="text-xs text-muted-foreground">
