@@ -2943,3 +2943,34 @@ main .student-nafes-remediation :is(input, select, textarea) {
     min-width: 0;
   }
 }
+
+
+/* Student exams and standardized-tests responsive workspaces */
+main .student-exams-workspace,
+main .student-standard-tests-shell {
+  min-width: 0;
+  max-width: 100%;
+}
+main .student-exams-workspace > *,
+main .student-standard-tests-shell > * {
+  min-width: 0;
+}
+main .student-exams-workspace table,
+main .student-standard-tests-shell table {
+  width: 100%;
+}
+main .student-exams-workspace :is(input, select, textarea),
+main .student-standard-tests-shell :is(input, select, textarea) {
+  min-width: 0;
+  max-width: 100%;
+}
+@media (max-width: 640px) {
+  main .student-exams-workspace,
+  main .student-standard-tests-shell {
+    gap: 1rem;
+  }
+  main .student-exams-workspace [role="tabpanel"],
+  main .student-standard-tests-shell [role="tabpanel"] {
+    min-width: 0;
+  }
+}
