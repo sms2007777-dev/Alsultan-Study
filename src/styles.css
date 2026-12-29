@@ -1827,35 +1827,3 @@ main :where(.data-table tbody tr:last-child td:last-child) {
 .dark .brand-nafes-report-kpi {
   background: color-mix(in oklab, var(--card) 94%, var(--brand-teal) 6%);
 }
-
-/* Consistent teacher workspace cards. */
-.brand-teacher-workspace-card {
-  border-color: color-mix(in oklab, var(--border) 82%, var(--brand-teal) 18%);
-  border-radius: calc(var(--radius) + 0.2rem);
-  box-shadow: var(--shadow-card);
-  transition: border-color 180ms ease, box-shadow 180ms ease;
-}
-
-.brand-teacher-workspace-card-header {
-  background: color-mix(in oklab, var(--muted) 84%, var(--brand-teal) 16%);
-}
-
-.dark .brand-standard-stage-card,
-.dark .brand-teacher-workspace-card {
-  box-shadow: 0 5px 18px oklch(0 0 0 / 14%);
-}
-
-@media (hover: hover) and (pointer: fine) {
-  .brand-standard-stage-card:hover,
-  .brand-teacher-workspace-card:hover {
-    border-color: color-mix(in oklab, var(--border) 45%, var(--brand-teal) 55%);
-    box-shadow: var(--shadow-card-hover);
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .brand-standard-stage-card,
-  .brand-teacher-workspace-card {
-    transition: none;
-  }
-}
