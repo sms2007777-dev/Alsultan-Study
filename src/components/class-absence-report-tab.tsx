@@ -170,7 +170,8 @@ export function ClassAbsenceReportTab({
             type={mode === "daily" ? "date" : "month"}
             value={mode === "daily" ? date : month}
             onChange={(e) => {
-              mode === "daily" ? setDate(e.target.value) : setMonth(e.target.value);
+              if (mode === "daily") setDate(e.target.value);
+              else setMonth(e.target.value);
               setPage(1);
             }}
           />
