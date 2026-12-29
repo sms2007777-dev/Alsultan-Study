@@ -68,7 +68,7 @@ export function ReportsTab({ ctx }: { ctx: NafesCtx }) {
   const usesPeriod = !perTest && !usesStudent;
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-4 student-nafes-reports">
       <Panel
         title="التقارير"
         hint="اختر التقرير ثم نطاقه؛ ما يظهر في المعاينة هو ما يُطبع ويُصدَّر."
