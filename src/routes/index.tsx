@@ -152,7 +152,10 @@ function Index() {
   }
 
   return (
-    <main dir="rtl" className="brand-login-layout grid min-h-screen bg-background lg:grid-cols-[1.08fr_.92fr]">
+    <main
+      dir="rtl"
+      className="brand-login-layout grid min-h-screen bg-background lg:grid-cols-[1.08fr_.92fr]"
+    >
       <section className="brand-login-story relative hidden overflow-hidden bg-[image:var(--gradient-hero)] p-12 text-primary-foreground lg:flex lg:flex-col lg:justify-between xl:p-16">
         <div className="absolute inset-0 opacity-[.08] school-pattern" />
         <div className="absolute inset-x-0 top-0 h-52 bg-gradient-to-b from-card/10 to-transparent" />
