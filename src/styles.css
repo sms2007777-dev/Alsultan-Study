@@ -1788,3 +1788,42 @@ main :where(.data-table tbody tr:last-child td:last-child) {
     transform: none;
   }
 }
+
+/* Consistent identity for Nafes report previews and their data hierarchy. */
+.brand-nafes-report {
+  min-width: 0;
+}
+
+.brand-nafes-report-meta,
+.brand-nafes-report-kpi {
+  min-width: 0;
+  border-color: color-mix(in oklab, var(--border) 72%, var(--brand-teal) 28%);
+  background: color-mix(in oklab, var(--card) 96%, var(--brand-teal) 4%);
+  border-radius: calc(var(--radius) + 0.15rem);
+}
+
+.brand-nafes-report-kpi {
+  box-shadow: 0 3px 12px oklch(0.16 0.035 247 / 5%);
+}
+
+.brand-nafes-report-kpi b {
+  display: block;
+  margin-top: 0.2rem;
+  color: var(--primary);
+  font-variant-numeric: tabular-nums;
+}
+
+.brand-nafes-report-heading {
+  border-inline-start-color: var(--brand-teal) !important;
+  padding-inline-start: 0.7rem;
+}
+
+.brand-nafes-report-empty {
+  border-color: color-mix(in oklab, var(--border) 68%, var(--brand-teal) 32%);
+  background: color-mix(in oklab, var(--muted) 72%, transparent);
+}
+
+.dark .brand-nafes-report-meta,
+.dark .brand-nafes-report-kpi {
+  background: color-mix(in oklab, var(--card) 94%, var(--brand-teal) 6%);
+}
