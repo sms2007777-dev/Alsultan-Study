@@ -927,7 +927,7 @@ export function DetailedReportsView() {
       title="التقارير التفصيلية"
       subtitle="تقارير مستقلة للغياب والتأخر والسلوك والمخالفات، حسب الطالب أو الفصل"
     >
-      <div className="mb-5 grid gap-3 rounded-lg border bg-card p-4 md:grid-cols-3">
+      <div className="student-detailed-report-filters mb-5 grid gap-3 rounded-lg border bg-card p-4 md:grid-cols-3">
         <div>
           <Label>نوع التقرير</Label>
           <Select value={kind} onValueChange={(v) => setKind(v as ReportKind)}>
