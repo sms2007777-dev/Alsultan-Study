@@ -170,7 +170,7 @@ export function MotivationBoardView() {
               ["مواقف موثّقة بمرفقات", stats.attachments, Award],
             ] as const
           ).map(([label, value, Icon]) => (
-            <div key={label} className="rounded-lg border bg-card p-5">
+            <div key={label} className="student-motivation-metric rounded-lg border bg-card p-5">
               <div className="flex items-start justify-between">
                 <div>
                   <p className="text-sm text-muted-foreground">{label}</p>
@@ -185,7 +185,7 @@ export function MotivationBoardView() {
         </div>
 
         {stats.star?.id && (
-          <div className="rounded-lg border bg-card p-5">
+          <div className="student-motivation-star rounded-lg border bg-card p-5">
             <div className="flex flex-wrap items-center gap-4">
               <div className="grid size-14 place-items-center rounded-full bg-primary/10 text-primary">
                 <Crown className="size-7" />
@@ -206,7 +206,7 @@ export function MotivationBoardView() {
         )}
 
         <div className="grid gap-5 xl:grid-cols-2">
-          <section className="rounded-lg border bg-card p-5">
+          <section className="student-motivation-panel rounded-lg border bg-card p-5">
             <h3 className="mb-4 font-bold">تقدم الفصول في السلوك الإيجابي</h3>
             <div className="h-72" dir="ltr">
               <ResponsiveContainer width="100%" height="100%">
@@ -278,7 +278,7 @@ export function MotivationBoardView() {
           <h3 className="font-bold">تقدم كل فصل نحو التحدي القادم</h3>
           <div className="grid gap-3 md:grid-cols-2">
             {stats.classes.map((c) => (
-              <div key={c.id} className="rounded-lg border bg-card p-4">
+              <div key={c.id} className="student-motivation-class rounded-lg border bg-card p-4">
                 <div className="flex items-center justify-between gap-2">
                   <p className="font-bold">{c.name}</p>
                   <Badge variant="secondary">{c.completed} تحدٍ مكتمل</Badge>
