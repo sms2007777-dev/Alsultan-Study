@@ -328,7 +328,7 @@ export async function uploadStandardEvidence(input: {
   if (!["application/pdf", "image/png", "image/jpeg", "image/webp"].includes(input.file.type))
     throw Error("الشاهد صورة أو ملف PDF");
   if (input.file.size > 20 * 1024 * 1024) throw Error("الحد الأقصى للشاهد ٢٠ ميجابايت");
-  const path = `${input.schoolId}/${input.stageId}/${input.userId}/${crypto.randomUUID()}-${input.file.name.replace(/[^\w.\-]/g, "_")}`;
+  const path = `${input.schoolId}/${input.stageId}/${input.userId}/${crypto.randomUUID()}-${input.file.name.replace(/[^\w.-]/g, "_")}`;
   const up = await supabase.storage
     .from("standard-evidence")
     .upload(path, input.file, { contentType: input.file.type });
