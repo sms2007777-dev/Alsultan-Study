@@ -1,4 +1,4 @@
-import { archiveDate, archiveStudents, type ArchivePayload } from "@/lib/school-archive";
+import { archiveDate, archiveStudents, type ArchivePayload, type ArchiveRow } from "@/lib/school-archive";
 import { logicalFullDayAbsences } from "@/lib/attendance-analytics";
 import {
   dailyStudentRate,
@@ -43,7 +43,7 @@ export function archivedPeriod(
     if (allDays.length > 800) throw new Error("اختر فترة أقصر من ثلاث سنوات");
   }
   const daySet = new Set(allDays),
-    inScope = (r: any, col: string) => ids.has(r.student_id) && daySet.has(archiveDate(r[col]));
+    inScope = (r: ArchiveRow, col: string) => ids.has(r.student_id) && daySet.has(archiveDate(String(r[col] ?? "")));
   const absence = logicalFullDayAbsences(
     (t["attendance"] ?? []).filter((r) => inScope(r, "attendance_date")),
   );
@@ -82,7 +82,7 @@ export function archivedPeriod(
     ids.size,
     violationExcluded,
   );
-  const rate = (rows: any[], col: string) =>
+  const rate = (rows: ArchiveRow[], col: string) =>
     dailyStudentRate(
       rows.map((r) => ({ student_id: r.student_id, date: archiveDate(r[col]) })),
       ids.size,
