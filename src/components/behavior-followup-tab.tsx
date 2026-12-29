@@ -123,7 +123,7 @@ export function BehaviorFollowupTab({ records, students, userId, roles }: Props)
   const student = students.find((s) => s.id === studentId);
   if (years.isLoading) return <Loading />;
   return (
-    <div className="space-y-4">
+    <div className="space-y-4 student-behavior-followup">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h3 className="font-bold">بطاقة متابعة السلوك</h3>
         <Badge variant="secondary">{year?.label ?? "لم يُحدد عام دراسي حالي"}</Badge>
