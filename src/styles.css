@@ -2542,3 +2542,36 @@ main .student-detailed-report-table { min-width: 0; overflow-x: auto; }
   main .student-detailed-report-actions > button { flex: 1 1 calc(50% - .5rem); }
   main .student-detailed-report-total { flex: 1 0 100%; margin-inline-start: 0; text-align: center; }
 }
+
+
+/* Student-only application shell refinement */
+.student-experience-shell .brand-sidebar-shell {
+  border-inline-start-color: color-mix(in oklab, var(--brand-teal) 28%, var(--sidebar-border));
+  box-shadow: 8px 0 30px oklch(0.12 0.035 247 / 7%);
+}
+.student-experience-shell .brand-sidebar-content {
+  gap: .75rem;
+}
+.student-experience-shell .brand-nav-item {
+  min-width: 0;
+  transition: background-color 160ms ease, border-color 160ms ease, color 160ms ease, transform 160ms ease;
+}
+.student-experience-shell .brand-nav-item[ data-state="active" ] {
+  border-color: color-mix(in oklab, var(--brand-teal) 34%, var(--sidebar-border));
+}
+.student-experience-shell .brand-app-content {
+  min-width: 0;
+}
+.student-experience-header {
+  border-bottom-color: color-mix(in oklab, var(--border) 72%, var(--brand-teal) 28%);
+  box-shadow: 0 5px 22px oklch(0.12 0.035 247 / 5%);
+}
+.student-experience-header > div:first-of-type {
+  min-width: 0;
+}
+@media (max-width: 639px) {
+  .student-experience-header { height: 64px; gap: .5rem; padding-inline: .75rem; }
+  .student-experience-header > div:last-child { gap: 0; }
+  .student-experience-header > div:last-child > button { width: 2.25rem; height: 2.25rem; }
+  .student-experience-shell .brand-app-content { padding: .75rem; }
+}
