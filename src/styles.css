@@ -2149,3 +2149,30 @@ main .student-calendar-holidays h4 {
   main .student-calendar-settings,
   main .student-calendar-holidays { padding: .85rem; }
 }
+
+
+/* Student platform guardian communications: clear form and contact hierarchy. */
+main .student-guardian-comms { min-width: 0; }
+main .student-guardian-comms-form,
+main .student-guardian-contact-card {
+  min-width: 0;
+  border-color: color-mix(in oklab, var(--border) 72%, var(--brand-teal) 28%);
+  border-radius: calc(var(--radius) + .3rem);
+  box-shadow: var(--shadow-card);
+}
+main .student-guardian-comms-form {
+  background: color-mix(in oklab, var(--card) 97%, var(--brand-teal) 3%);
+}
+main .student-guardian-contact-card > h3 {
+  padding-bottom: .7rem;
+  border-bottom: 1px solid color-mix(in oklab, var(--border) 78%, var(--brand-teal) 22%);
+}
+main .student-guardian-contact-row {
+  min-width: 0;
+  border-color: color-mix(in oklab, var(--border) 76%, var(--brand-teal) 24%);
+  background: color-mix(in oklab, var(--card) 96%, var(--brand-teal) 4%);
+}
+@media (max-width: 639px) {
+  main .student-guardian-comms-form,
+  main .student-guardian-contact-card { padding: 1rem; }
+}
