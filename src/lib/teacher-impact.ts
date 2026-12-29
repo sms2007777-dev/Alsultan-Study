@@ -1,6 +1,14 @@
 import { supabase } from "@/integrations/supabase/client";
 import type { Database } from "@/integrations/supabase/types";
 
+type ImpactQuery = PromiseLike<{ data: ImpactSourceRow[] | null; error: unknown }> & {
+  select: (columns: string) => ImpactQuery;
+  gte: (column: string, value: string) => ImpactQuery;
+  lte: (column: string, value: string) => ImpactQuery;
+  neq: (column: string, value: string) => ImpactQuery;
+  eq: (column: string, value: boolean | string) => ImpactQuery;
+  range: (from: number, to: number) => ImpactQuery;
+};
 type ImpactSourceRow = {
   student_id: string | null;
   class_id: string | null;
@@ -78,7 +86,7 @@ export async function loadImpactEvents(
   students: Set<string>,
   classIds: string[],
 ) {
-  const db = supabase as unknown as { from: (table: string) => ReturnType<typeof supabase.from> };
+  const db = supabase as unknown as { from: (table: string) => { select: (columns: string) => ImpactQuery } };
   const sources: [string, string, string, string, string][] = [
     ["attendance", "recorded_by", "attendance_date", "attendance", "is_cancelled"],
     ["lateness", "recorded_by", "late_date", "lateness", "is_cancelled"],
