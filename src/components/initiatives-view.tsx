@@ -85,7 +85,11 @@ type InitiativeMetricRecord = {
   status?: string;
 };
 type InitiativeStudent = { id: string; class_id: string | null };
-type InitiativeClass = { id: string; name: string; grades: { name: string; level_number: number } | null };
+type InitiativeClass = {
+  id: string;
+  name: string;
+  grades: { name: string; level_number: number } | null;
+};
 type InitiativeStage = { id: string; name: string };
 type InitiativeHoliday = { holiday_date: string };
 type InitiativeProfile = { id: string; full_name: string };
@@ -267,9 +271,12 @@ async function periodData(
         .range(a, b),
     ),
   ]);
-  const inScope = (r: InitiativeMetricRecord, col: keyof InitiativeMetricRecord) => ids.has(r.student_id) && daySet.has(localDay(r[col]));
+  const inScope = (r: InitiativeMetricRecord, col: keyof InitiativeMetricRecord) =>
+    ids.has(r.student_id) && daySet.has(localDay(r[col]));
   const absences = logicalFullDayAbsences(
-    ((att.data ?? []) as unknown as InitiativeMetricRecord[]).filter((r) => inScope(r, "attendance_date")),
+    ((att.data ?? []) as unknown as InitiativeMetricRecord[]).filter((r) =>
+      inScope(r, "attendance_date"),
+    ),
   );
   // تُحتسب فقط الأيام التي سُجل فيها غياب فعلي (تُستبعد أيام الغياب الصفري وأيام عدم الرصد)
   const absenceDays = new Set(absences.map((r) => r.attendance_date));
@@ -300,7 +307,10 @@ async function periodData(
     violationExcluded,
   );
   const p = positiveActivitySummary(
-    ((pos.data ?? []) as unknown as InitiativeMetricRecord[]).map((r) => ({ student_id: r.student_id, date: r.occurred_on })),
+    ((pos.data ?? []) as unknown as InitiativeMetricRecord[]).map((r) => ({
+      student_id: r.student_id,
+      date: r.occurred_on,
+    })),
     ((bad.data ?? []) as unknown as InitiativeMetricRecord[]).map((r) => ({
       student_id: r.student_id,
       date: localDay(r.awarded_at),
@@ -317,8 +327,11 @@ async function periodData(
     absByDay[r.attendance_date] = (absByDay[r.attendance_date] ?? 0) + 1;
   });
   const posByDay = Object.fromEntries(p.daily.map((d) => [d.date, d.count]));
-  const dailyCount = (rows: InitiativeMetricRecord[], col: keyof InitiativeMetricRecord, date: string) =>
-    rows.filter((r) => inScope(r, col) && localDay(r[col]) === date).length;
+  const dailyCount = (
+    rows: InitiativeMetricRecord[],
+    col: keyof InitiativeMetricRecord,
+    date: string,
+  ) => rows.filter((r) => inScope(r, col) && localDay(r[col]) === date).length;
   return {
     schoolDays: days.length,
     violations: v,
@@ -336,7 +349,11 @@ async function periodData(
       absenceCount: absByDay[d] ?? 0,
       absence: ratePct(absByDay[d] ?? 0, N),
       positive: posByDay[d] ?? 0,
-      tanafas: dailyCount((tan.data ?? []) as unknown as InitiativeMetricRecord[], "achieved_at", d),
+      tanafas: dailyCount(
+        (tan.data ?? []) as unknown as InitiativeMetricRecord[],
+        "achieved_at",
+        d,
+      ),
       late: new Set(
         ((late.data ?? []) as unknown as InitiativeMetricRecord[])
           .filter((r) => inScope(r, "late_date") && r.late_date === d)
@@ -382,15 +399,25 @@ async function computeResults(ini: Initiative) {
         baseStart,
         evalEnd,
         ids,
-        cids ?? [...new Set<string>(((st.data ?? []) as unknown as InitiativeStudent[]).map((s) => s.class_id).filter(Boolean))],
+        cids ?? [
+          ...new Set<string>(
+            ((st.data ?? []) as unknown as InitiativeStudent[])
+              .map((s) => s.class_id)
+              .filter(Boolean),
+          ),
+        ],
       ),
     ]);
     const error = profiles.error ?? roles.error;
     if (error) throw error;
     const teacherIds = new Set(
-      ((roles.data ?? []) as unknown as InitiativeRole[]).filter((r) => r.role === "teacher").map((r) => r.user_id),
+      ((roles.data ?? []) as unknown as InitiativeRole[])
+        .filter((r) => r.role === "teacher")
+        .map((r) => r.user_id),
     );
-    const teachers: { id: string; name: string }[] = ((profiles.data ?? []) as unknown as InitiativeProfile[])
+    const teachers: { id: string; name: string }[] = (
+      (profiles.data ?? []) as unknown as InitiativeProfile[]
+    )
       .filter((p) => teacherIds.has(p.id))
       .map((p) => ({ id: p.id, name: p.full_name }));
     const beforeDates = dayList(baseStart, baseEnd, hs),
