@@ -76,7 +76,7 @@ export function CalendarNowBadge() {
   );
   if (!term && !week && !holiday) return null;
   return (
-    <div className="flex flex-wrap items-center gap-2 rounded-xl border bg-card px-4 py-2.5 text-sm shadow-sm">
+    <div className="student-calendar-current flex flex-wrap items-center gap-2 rounded-xl border bg-card px-4 py-2.5 text-sm shadow-sm">
       <CalendarDays className="size-4 text-primary" />
       {term && <Badge variant="secondary">{term.name}</Badge>}
       {week && <Badge>{week.label}</Badge>}
@@ -390,7 +390,7 @@ export function SchoolCalendarManager({
   if (calendar.isLoading) return <Loading />;
 
   return (
-    <div className="space-y-5 rounded-lg border p-5 lg:col-span-2">
+    <div className="student-calendar-manager space-y-5 rounded-lg border p-5 lg:col-span-2">
       <div className="flex items-center gap-2">
         <CalendarRange className="size-5 text-primary" />
         <div>
@@ -401,7 +401,7 @@ export function SchoolCalendarManager({
         </div>
       </div>
 
-      <div className="grid gap-3 rounded-lg border bg-primary/5 p-4 sm:grid-cols-2">
+      <div className="student-calendar-settings grid gap-3 rounded-lg border bg-primary/5 p-4 sm:grid-cols-2">
         <div>
           <Label>بداية احتساب الانضباط المدرسي</Label>
           <Select
@@ -560,7 +560,7 @@ export function SchoolCalendarManager({
         </div>
       )}
 
-      <div className="space-y-3 rounded-lg border bg-muted/20 p-4">
+      <div className="student-calendar-holidays space-y-3 rounded-lg border bg-muted/20 p-4">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2">
             <CalendarOff className="size-4 text-primary" />
