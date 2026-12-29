@@ -18,7 +18,10 @@ export const Route = createFileRoute("/login")({
       { title: "الدخول بحساب منصة السلطان المدرسية" },
       { name: "description", content: "تسجيل الدخول الموحد عبر حساب منصة السلطان المدرسية." },
       { property: "og:title", content: "الدخول بحساب منصة السلطان المدرسية" },
-      { property: "og:description", content: "تسجيل الدخول الموحد عبر حساب منصة السلطان المدرسية." },
+      {
+        property: "og:description",
+        content: "تسجيل الدخول الموحد عبر حساب منصة السلطان المدرسية.",
+      },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary" },
     ],
