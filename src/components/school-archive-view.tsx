@@ -325,7 +325,7 @@ export function SchoolArchiveView({ schoolId, roles }: { schoolId?: string; role
               {busy}
             </p>
           )}
-          <div className="mb-4 grid gap-3 sm:grid-cols-[1fr_210px]">
+          <div className="student-archive-filters mb-4 grid gap-3 sm:grid-cols-[1fr_210px]">
             <div className="relative">
               <Search className="absolute end-3 top-3 size-4 text-muted-foreground" />
               <Input
