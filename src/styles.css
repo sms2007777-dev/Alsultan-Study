@@ -2604,3 +2604,56 @@ main .student-achievement-badge {
 @media (prefers-reduced-motion: reduce) {
   main .student-achievement-badge { transition: none; }
 }
+
+
+/* Student stars public showcase brand alignment */
+.student-stars-page {
+  background:
+    radial-gradient(ellipse at 12% 8%, color-mix(in oklab, var(--brand-teal) 10%, transparent), transparent 42%),
+    radial-gradient(ellipse at 88% 80%, color-mix(in oklab, var(--brand-gold) 8%, transparent), transparent 38%),
+    var(--background);
+}
+.student-stars-header {
+  color: var(--sidebar-foreground);
+  background: linear-gradient(118deg, oklch(0.19 0.045 247), var(--brand-navy) 58%, oklch(0.29 0.065 224));
+  border-bottom: 1px solid color-mix(in oklab, var(--brand-teal) 42%, transparent);
+}
+.student-stars-header::after {
+  position: absolute;
+  inset: auto 0 0;
+  height: 3px;
+  content: "";
+  background: linear-gradient(90deg, transparent, var(--brand-teal), var(--brand-gold), transparent);
+  opacity: .8;
+}
+.student-stars-header > div.relative {
+  isolation: isolate;
+}
+.student-stars-header .bg-emerald-700,
+.student-stars-header .bg-emerald-600,
+.student-stars-header .text-emerald-700 {
+  color: var(--brand-teal);
+}
+.student-stars-header button {
+  border: 1px solid color-mix(in oklab, var(--brand-teal) 35%, transparent);
+  color: var(--brand-navy);
+  box-shadow: 0 8px 24px oklch(0.12 0.035 247 / 18%);
+}
+.student-stars-main > section {
+  min-width: 0;
+  border-color: color-mix(in oklab, var(--border) 72%, var(--brand-teal) 28%);
+  border-radius: calc(var(--radius) + .35rem);
+  box-shadow: var(--shadow-card);
+}
+.student-stars-footer {
+  border-color: color-mix(in oklab, var(--border) 70%, var(--brand-teal) 30%);
+  background: color-mix(in oklab, var(--card) 92%, var(--brand-teal) 8%);
+}
+@media (max-width: 640px) {
+  .student-stars-main { gap: 1.5rem; padding-inline: 1rem; }
+  .student-stars-header > div.relative { padding-inline: 1rem; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .student-stars-header *,
+  .student-stars-main * { scroll-behavior: auto; }
+}
