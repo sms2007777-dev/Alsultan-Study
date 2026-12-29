@@ -214,7 +214,7 @@ export function DirectorateEmbedded() {
 
   return (
     <>
-      <div className="mb-4 flex flex-wrap items-center gap-2">
+      <div className="student-directorate-toolbar mb-4 flex flex-wrap items-center gap-2">
         <Label>النطاق</Label>
         <Button
           size="sm"
