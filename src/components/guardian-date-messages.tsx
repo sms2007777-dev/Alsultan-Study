@@ -129,8 +129,8 @@ export function GuardianDateMessagesTab() {
   };
 
   return (
-    <div className="space-y-4">
-      <div className="grid gap-3 rounded-xl border bg-card p-4 shadow-sm sm:grid-cols-2 lg:grid-cols-4">
+    <div className="student-guardian-date-messages space-y-4">
+      <div className="student-guardian-date-filters grid gap-3 rounded-xl border bg-card p-4 shadow-sm sm:grid-cols-2 lg:grid-cols-4">
         <div>
           <Label htmlFor="dated-from">من تاريخ</Label>
           <Input
@@ -179,7 +179,7 @@ export function GuardianDateMessagesTab() {
         </div>
       </div>
 
-      <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.3fr)]">
+      <div className="student-guardian-date-workspace grid gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.3fr)]">
         <div className="rounded-xl border bg-card p-4 shadow-sm">
           <h3 className="mb-3 flex items-center gap-2 font-bold">
             <CalendarSearch className="size-4" /> الطلاب المسجّل عليهم ({groups.length})
