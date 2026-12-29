@@ -1643,8 +1643,10 @@ function Dashboard({
             empty: "لا توجد مخالفات مسجلة.",
           },
         ].map((card) => (
-          <section key={card.title}
-              className="dashboard-ranking-card rounded-lg border bg-card p-5">
+          <section
+            key={card.title}
+            className="dashboard-ranking-card rounded-lg border bg-card p-5"
+          >
             <h3 className="font-bold">{card.title}</h3>
             <p className="mt-1 text-xs text-muted-foreground">أعلى ١٠ طلاب</p>
             <div className="mt-4 space-y-2">
