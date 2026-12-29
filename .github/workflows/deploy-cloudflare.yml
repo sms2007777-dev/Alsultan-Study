@@ -65,6 +65,11 @@ jobs:
             exit 1
           fi
 
+      - name: Diagnose Cloudflare token account access
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+        run: bunx wrangler whoami
+
       - name: Deploy to Cloudflare Workers
         uses: cloudflare/wrangler-action@v3
         env:
