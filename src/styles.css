@@ -2512,3 +2512,33 @@ main .student-directorate-toolbar input[type="month"] { min-width: 0; max-width:
   main .student-directorate-toolbar { padding: .6rem; }
   main .student-directorate-toolbar > span { margin-inline-start: 0; }
 }
+
+
+/* Student detailed reports polish */
+main .student-detailed-report-filters {
+  min-width: 0;
+  border-color: color-mix(in oklab, var(--border) 70%, var(--brand-teal) 30%);
+  border-radius: calc(var(--radius) + .35rem);
+  background: color-mix(in oklab, var(--card) 97%, var(--brand-teal) 3%);
+  box-shadow: var(--shadow-card);
+}
+main .student-detailed-report-filters > div { min-width: 0; }
+main .student-detailed-report-actions {
+  padding: .7rem;
+  border: 1px solid var(--border);
+  border-radius: calc(var(--radius) + .25rem);
+  background: var(--card);
+}
+main .student-detailed-report-total {
+  padding: .4rem .7rem;
+  border-radius: 999px;
+  background: color-mix(in oklab, var(--brand-teal) 12%, var(--card));
+  color: var(--foreground);
+}
+main .student-detailed-report-table { min-width: 0; overflow-x: auto; }
+@media (max-width: 639px) {
+  main .student-detailed-report-filters { padding: .75rem; }
+  main .student-detailed-report-actions { gap: .5rem; padding: .55rem; }
+  main .student-detailed-report-actions > button { flex: 1 1 calc(50% - .5rem); }
+  main .student-detailed-report-total { flex: 1 0 100%; margin-inline-start: 0; text-align: center; }
+}
