@@ -4,12 +4,12 @@ import { SchoolPlatform } from "@/components/school-platform";
 export const Route = createFileRoute("/_authenticated/dashboard")({
   head: () => ({
     meta: [
-      { title: "لوحة المدرسة | منصة السلطان الذكية" },
+      { title: "لوحة المدرسة | منصة السلطان المدرسية" },
       {
         name: "description",
         content: "إدارة الحضور والسلوك والإحالات والتواصل المدرسي من مكان واحد.",
       },
-      { property: "og:title", content: "لوحة المدرسة | منصة السلطان الذكية" },
+      { property: "og:title", content: "لوحة المدرسة | منصة السلطان المدرسية" },
       {
         property: "og:description",
         content: "إدارة الحضور والسلوك والإحالات والتواصل المدرسي من مكان واحد.",
