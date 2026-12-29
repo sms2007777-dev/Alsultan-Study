@@ -153,20 +153,22 @@ export function LetterheadSettings() {
 export function LetterheadPreview({ form, logoUrl }: { form: FormState; logoUrl: string | null }) {
   return (
     <div dir="rtl" className="space-y-4 rounded-md border bg-background p-6 print:border-0">
-      <div className="space-y-2 text-center">
-        {logoUrl && <img src={logoUrl} alt="شعار الكليشة" className="mx-auto h-16 object-contain" />}
-      </div>
-      <div className="grid grid-cols-2 gap-2 text-sm">
-        <div className="space-y-1 text-right">
-          {form.educationDirectorate && <p>{form.educationDirectorate}</p>}
-          {form.schoolName && <p>{form.schoolName}</p>}
-        </div>
-        <div className="space-y-1 text-left">
-          {form.academicYear && <p>العام الدراسي: {form.academicYear}</p>}
-          {form.department && <p>{form.department}</p>}
+      <div className="flex min-h-24 items-center justify-center gap-5 border-b border-border pb-4">
+        {logoUrl && <img src={logoUrl} alt="شعار وزارة التعليم" className="h-20 w-24 shrink-0 object-contain" />}
+        <div className="h-16 w-px shrink-0 bg-primary" aria-hidden="true" />
+        <div className="space-y-1 text-right text-sm leading-6">
+          <p className="font-semibold">المملكة العربية السعودية</p>
+          <p className="font-semibold">وزارة التعليم</p>
+          <p>{form.educationDirectorate || "الإدارة العامة للتعليم بالمنطقة الشرقية"}</p>
+          <p className="font-bold">{form.schoolName || "اسم المدرسة"}</p>
         </div>
       </div>
-      <hr />
+      {(form.department || form.academicYear) && (
+        <div className="flex flex-wrap justify-between gap-2 text-xs text-muted-foreground">
+          {form.department && <span>{form.department}</span>}
+          {form.academicYear && <span>العام الدراسي: {form.academicYear}</span>}
+        </div>
+      )}
       <div className="grid h-32 place-items-center rounded-md bg-muted/40 text-xs text-muted-foreground">مساحة محتوى التقرير</div>
       {(form.vicePrincipalName || form.principalName) && (
         <table className="mt-10 w-full border-0 text-center text-sm">
