@@ -181,7 +181,7 @@ export function PeriodAbsenceTab({
 
   return (
     <div>
-      <div className="mb-4 grid gap-3 rounded-lg border bg-card p-4 md:grid-cols-3">
+      <div className="student-absence-filters mb-4 grid gap-3 rounded-lg border bg-card p-4 md:grid-cols-3">
         <div>
           <Label>الصف</Label>
           <Select
