@@ -1525,3 +1525,71 @@ main :where(.app-action-card) {
     transition: none;
   }
 }
+
+
+/* Login and official letterhead finishing details. */
+.brand-login-layout {
+  isolation: isolate;
+}
+
+.brand-login-story {
+  background-color: var(--brand-navy);
+}
+
+.brand-login-form {
+  background-image: radial-gradient(circle at 50% 0%, color-mix(in oklab, var(--brand-teal) 9%, transparent), transparent 26rem);
+}
+
+.brand-login-card {
+  border-color: color-mix(in oklab, var(--border) 72%, var(--brand-teal) 28%);
+}
+
+.brand-login-card input {
+  min-height: 2.85rem;
+}
+
+.brand-login-card button[data-slot="button"] {
+  min-height: 2.8rem;
+  border-radius: var(--radius-md);
+}
+
+.brand-letterhead-settings {
+  border-color: color-mix(in oklab, var(--border) 75%, var(--brand-teal) 25%);
+  background: color-mix(in oklab, var(--card) 96%, var(--brand-teal) 4%);
+  box-shadow: var(--shadow-card);
+}
+
+.brand-letterhead-preview {
+  border-color: color-mix(in oklab, var(--border) 76%, var(--brand-teal) 24%);
+  box-shadow: 0 8px 24px oklch(0.16 0.035 247 / 6%);
+}
+
+.brand-letterhead-preview > div:first-child {
+  border-bottom-color: color-mix(in oklab, var(--brand-teal) 42%, var(--border));
+}
+
+.brand-letterhead-preview > div:first-child > div[aria-hidden="true"] {
+  background: linear-gradient(180deg, var(--brand-teal), var(--brand-gold));
+}
+
+@media (max-width: 639px) {
+  .brand-letterhead-preview {
+    padding: 1rem;
+  }
+
+  .brand-letterhead-preview > div:first-child {
+    gap: 0.75rem;
+  }
+
+  .brand-letterhead-preview > div:first-child img {
+    width: 4.25rem;
+    height: 4rem;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .brand-login-card,
+  .brand-login-card * {
+    scroll-behavior: auto;
+  }
+}
