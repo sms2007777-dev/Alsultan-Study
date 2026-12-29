@@ -575,7 +575,7 @@ export function BadgesView({ userId, roles }: { userId?: string | undefined; rol
         </div>
       )}
       <Tabs defaultValue="grant">
-        <TabsList className="mb-5 flex-wrap">
+        <TabsList className="student-badges-tabs mb-5 flex-wrap">
           <TabsTrigger value="grant">منح شارة</TabsTrigger>
           <TabsTrigger value="records">سجل الشارات</TabsTrigger>
           <TabsTrigger value="by-badge">البحث بالشارة</TabsTrigger>
@@ -589,7 +589,7 @@ export function BadgesView({ userId, roles }: { userId?: string | undefined; rol
         </TabsList>
 
         <TabsContent value="grant">
-          <div className="grid gap-4 rounded-lg border bg-card p-5 md:grid-cols-2 lg:grid-cols-3">
+          <div className="student-badges-grant-form grid gap-4 rounded-lg border bg-card p-5 md:grid-cols-2 lg:grid-cols-3">
             <div>
               <Label>الصف</Label>
               <Select
@@ -727,7 +727,7 @@ export function BadgesView({ userId, roles }: { userId?: string | undefined; rol
         </TabsContent>
 
         <TabsContent value="records">
-          <div className="mb-4 grid gap-3 rounded-lg border p-4 sm:grid-cols-2 lg:grid-cols-4">
+          <div className="student-badges-filters mb-4 grid gap-3 rounded-lg border p-4 sm:grid-cols-2 lg:grid-cols-4">
             <div>
               <Label>الصف</Label>
               <Select
@@ -836,7 +836,7 @@ export function BadgesView({ userId, roles }: { userId?: string | undefined; rol
         </TabsContent>
 
         <TabsContent value="by-badge">
-          <div className="mb-4 grid gap-3 rounded-lg border bg-card p-4 sm:grid-cols-2 lg:grid-cols-5">
+          <div className="student-badges-filters mb-4 grid gap-3 rounded-lg border bg-card p-4 sm:grid-cols-2 lg:grid-cols-5">
             <div className="lg:col-span-2">
               <Label>الشارة</Label>
               <Select value={bsBadgeId} onValueChange={setBsBadgeId}>
