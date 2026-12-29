@@ -123,7 +123,7 @@ export function StandardTestsView({ userId, schoolId }: { userId: string; school
     .filter((s) => s.cycle_id === ctx.cycle.id)
     .sort((a, b) => a.sequence - b.sequence);
   return (
-    <div className="mt-4 space-y-4">
+    <div className="mt-4 space-y-4 student-standard-tests-shell">
       <div className="student-standard-test-selectors grid gap-3 lg:grid-cols-[minmax(0,1fr)_minmax(0,2fr)]">
         {data.cycles.length > 1 ? (
           <Pick
