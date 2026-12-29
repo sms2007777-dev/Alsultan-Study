@@ -18,12 +18,12 @@ export const printFontSources: Record<string, { regular: string; bold: string }>
 };
 
 export function getSelectedPrintFont() {
-  if (typeof window === "undefined") return "Tajawal";
+  if (typeof window === "undefined") return "Thmanyah Sans";
   try {
     const value = JSON.parse(window.localStorage.getItem("sultan-appearance") || "{}");
-    return typeof value.family === "string" && value.family.trim() ? value.family : "Tajawal";
+    return typeof value.family === "string" && value.family.trim() ? value.family : "Thmanyah Sans";
   } catch {
-    return "Tajawal";
+    return "Thmanyah Sans";
   }
 }
 
