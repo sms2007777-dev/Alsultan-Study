@@ -727,3 +727,104 @@ main :where([data-record-pagination]) {
     padding-block: .65rem;
   }
 }
+
+/* Sultan data tables: consistent hierarchy, readable density and mobile behavior. */
+main :where(.data-surface) {
+  overflow: hidden;
+  border: 1px solid color-mix(in oklab, var(--border) 88%, transparent);
+  border-radius: calc(var(--radius-lg) + 2px);
+  background: var(--card);
+}
+
+main :where(.data-table-scroll) {
+  max-width: 100%;
+  border-radius: inherit;
+  background: var(--card);
+}
+
+main :where(.data-table) {
+  border-spacing: 0;
+  border-collapse: separate;
+  font-size: .875rem;
+}
+
+main :where(.data-table thead) {
+  position: sticky;
+  inset-block-start: 0;
+  z-index: 2;
+  background: color-mix(in oklab, var(--sidebar) 94%, var(--primary));
+  color: var(--sidebar-foreground);
+}
+
+main :where(.data-table thead th) {
+  height: 2.85rem;
+  padding-block: .7rem;
+  color: var(--sidebar-foreground);
+  background: transparent;
+  border-bottom: 1px solid color-mix(in oklab, var(--sidebar-foreground) 18%, transparent);
+  font-size: .78rem;
+  font-weight: 700;
+  letter-spacing: .01em;
+}
+
+main :where(.data-table tbody td) {
+  border-bottom: 1px solid color-mix(in oklab, var(--border) 68%, transparent);
+}
+
+main :where(.data-table tbody tr:last-child td) {
+  border-bottom: 0;
+}
+
+main :where(.data-table tbody tr:nth-child(even)) {
+  background: color-mix(in oklab, var(--muted) 30%, var(--card));
+}
+
+main :where(.data-table tbody tr:hover) {
+  background: color-mix(in oklab, var(--accent) 48%, var(--card));
+}
+
+main :where(.data-table tbody tr[data-state="selected"]) {
+  background: color-mix(in oklab, var(--primary) 10%, var(--card));
+  box-shadow: inset -3px 0 0 var(--primary);
+}
+
+main :where(.data-table :is(button, a, input, [role="checkbox"])):focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 2px;
+}
+
+main :where(.data-table td:first-child) {
+  color: var(--foreground);
+  font-weight: 600;
+}
+
+main :where(.data-table td) {
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 639px) {
+  main :where(.data-table thead th) {
+    height: 2.65rem;
+    font-size: .72rem;
+  }
+  main :where(.data-table tbody td) {
+    min-width: 6rem;
+    padding-block: .65rem;
+    font-size: .8rem;
+  }
+}
+
+@media print {
+  main :where(.data-table thead) {
+    position: static;
+    background: #e9eef3 !important;
+    color: #172b43 !important;
+    print-color-adjust: exact;
+    -webkit-print-color-adjust: exact;
+  }
+  main :where(.data-table thead th) {
+    color: #172b43 !important;
+    border-bottom: 1px solid #9aa8b5;
+  }
+}
+
