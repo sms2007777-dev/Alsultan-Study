@@ -68,7 +68,7 @@ export function ReportActions({
 /** On-screen view of exactly what the report prints. */
 export function ReportBlocks({ doc }: { doc: ReportDoc }) {
   return (
-    <div className="space-y-5" data-testid="nafes-report-preview">
+    <div className="brand-nafes-report space-y-5" data-testid="nafes-report-preview">
       <div>
         <h3 className="text-lg font-black text-primary">{doc.title}</h3>
         <p className="text-sm text-muted-foreground">{doc.subtitle}</p>
@@ -76,7 +76,7 @@ export function ReportBlocks({ doc }: { doc: ReportDoc }) {
       {doc.meta.length > 0 && (
         <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
           {doc.meta.map(([k, v]) => (
-            <div key={k} className="rounded-lg border bg-muted/40 px-3 py-2 text-sm">
+            <div key={k} className="brand-nafes-report-meta rounded-lg border bg-muted/40 px-3 py-2 text-sm">
               <span className="block text-xs text-muted-foreground">{k}</span>
               {v}
             </div>
@@ -87,7 +87,7 @@ export function ReportBlocks({ doc }: { doc: ReportDoc }) {
         b.kind === "kpis" ? (
           <div key={i} className="grid grid-cols-2 gap-2 sm:grid-cols-3">
             {b.items.map((x) => (
-              <div key={x.label} className="rounded-lg border p-3 text-center">
+              <div key={x.label} className="brand-nafes-report-kpi rounded-lg border p-3 text-center">
                 <span className="block text-xs text-muted-foreground">{x.label}</span>
                 <b className="text-lg tabular-nums">{x.value}</b>
               </div>
@@ -96,7 +96,7 @@ export function ReportBlocks({ doc }: { doc: ReportDoc }) {
         ) : b.kind === "text" ? (
           b.lines.length ? (
             <div key={i}>
-              <h4 className="mb-1 border-r-4 border-primary pr-2 font-bold">{b.title}</h4>
+              <h4 className="brand-nafes-report-heading mb-1 border-r-4 border-primary pr-2 font-bold">{b.title}</h4>
               <ul className="list-disc space-y-0.5 pr-6 text-sm text-muted-foreground">
                 {b.lines.map((l) => (
                   <li key={l}>{l}</li>
@@ -107,7 +107,7 @@ export function ReportBlocks({ doc }: { doc: ReportDoc }) {
         ) : b.kind === "bars" ? (
           b.items.length ? (
             <div key={i}>
-              <h4 className="mb-2 border-r-4 border-primary pr-2 font-bold">{b.title}</h4>
+              <h4 className="brand-nafes-report-heading mb-2 border-r-4 border-primary pr-2 font-bold">{b.title}</h4>
               <div className="space-y-2">
                 {b.items.map((x) => (
                   <div
@@ -155,7 +155,7 @@ export function ReportBlocks({ doc }: { doc: ReportDoc }) {
                 </table>
               </TableWrap>
             ) : (
-              <p className="rounded-lg border border-dashed p-3 text-center text-sm text-muted-foreground">
+              <p className="brand-nafes-report-empty rounded-lg border border-dashed p-3 text-center text-sm text-muted-foreground">
                 {b.empty ?? "لا توجد بيانات."}
               </p>
             )}
