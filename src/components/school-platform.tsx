@@ -1155,12 +1155,12 @@ function Sidebar({
           <div className="shrink-0 rounded-xl border border-sidebar-border bg-card p-1.5 shadow-md">
             <img
               src={officialLogoAsset.url}
-              alt="شعار منصة السلطان الذكية"
+              alt="شعار منصة السلطان المدرسية"
               className="h-14 w-16 object-contain"
             />
           </div>
           <div className="min-w-0">
-            <p className="truncate font-black text-sidebar-foreground">منصة السلطان الذكية</p>
+            <p className="truncate font-black text-sidebar-foreground">منصة السلطان المدرسية</p>
             <p className="mt-0.5 truncate text-xs text-sidebar-foreground/55">
               {schoolName ?? "منصة تعليمية ذكية"}
             </p>
@@ -1481,7 +1481,7 @@ function Dashboard({
           <div className="relative hidden shrink-0 rounded-lg border border-primary-foreground/15 bg-card/95 p-2 shadow-[var(--shadow-overlay)] sm:block">
             <img
               src={officialLogoAsset.url}
-              alt="شعار منصة السلطان الذكية"
+              alt="شعار منصة السلطان المدرسية"
               className="h-20 w-24 object-contain md:h-24 md:w-28"
             />
           </div>
