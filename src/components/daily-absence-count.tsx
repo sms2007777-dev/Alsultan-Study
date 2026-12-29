@@ -69,8 +69,8 @@ export function DailyAbsenceCountTab({
 
   if (loading) return <Loading />;
   return (
-    <div className="space-y-4">
-      <div className="grid gap-3 rounded-lg border bg-card p-4 md:grid-cols-3">
+    <div className="student-daily-absence space-y-4">
+      <div className="student-daily-absence-filters grid gap-3 rounded-lg border bg-card p-4 md:grid-cols-3">
         <div>
           <Label>من تاريخ</Label>
           <Input
