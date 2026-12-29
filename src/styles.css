@@ -2910,3 +2910,36 @@ main .student-referral-filters > * {
     transition: none;
   }
 }
+
+
+/* NAFES dashboard and remediation workspace refinements */
+main .student-nafes-dashboard,
+main .student-nafes-remediation {
+  min-width: 0;
+}
+main .student-nafes-dashboard > *,
+main .student-nafes-remediation > * {
+  min-width: 0;
+}
+main .student-nafes-dashboard [role="tabpanel"],
+main .student-nafes-remediation [role="tabpanel"] {
+  min-width: 0;
+}
+main .student-nafes-dashboard table,
+main .student-nafes-remediation table {
+  width: 100%;
+}
+main .student-nafes-remediation :is(input, select, textarea) {
+  min-width: 0;
+  max-width: 100%;
+}
+@media (max-width: 640px) {
+  main .student-nafes-dashboard,
+  main .student-nafes-remediation {
+    gap: 1rem;
+  }
+  main .student-nafes-dashboard :is(.grid, [class*="grid-cols-"]),
+  main .student-nafes-remediation :is(.grid, [class*="grid-cols-"]) {
+    min-width: 0;
+  }
+}
