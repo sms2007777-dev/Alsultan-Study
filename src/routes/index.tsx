@@ -14,12 +14,12 @@ import officialLogoAsset from "@/assets/sultan-smart-official-logo.png.asset.jso
 export const Route = createFileRoute("/")({
   head: () => ({
     meta: [
-      { title: "منصة السلطان الذكية | إدارة مدرسية متكاملة" },
+      { title: "منصة السلطان المدرسية | إدارة مدرسية متكاملة" },
       {
         name: "description",
         content: "منصة عربية آمنة لإدارة الحضور والسلوك والإحالات والتواصل المدرسي.",
       },
-      { property: "og:title", content: "منصة السلطان الذكية | إدارة مدرسية متكاملة" },
+      { property: "og:title", content: "منصة السلطان المدرسية | إدارة مدرسية متكاملة" },
       {
         property: "og:description",
         content: "منصة عربية آمنة لإدارة الحضور والسلوك والإحالات والتواصل المدرسي.",
@@ -160,18 +160,18 @@ function Index() {
           <BrandMark dark />
           <div>
             <p className="text-xl font-black">{branding.name}</p>
-            <p className="mt-0.5 text-sm opacity-70">منصة السلطان الذكية</p>
+            <p className="mt-0.5 text-sm opacity-70">منصة السلطان المدرسية</p>
           </div>
         </div>
         <div className="relative max-w-xl">
-          <div className="mb-5 inline-flex items-center gap-2 rounded-full border border-primary-foreground/20 bg-primary-foreground/10 px-3 py-1.5 text-xs font-bold backdrop-blur">
+          <div className="brand-login-kicker mb-5 inline-flex items-center gap-2 rounded-full border px-3 py-1.5 text-xs font-bold backdrop-blur">
             <span className="size-1.5 rounded-full bg-sidebar-primary" />
             بيانات واضحة · قرارات أسرع · رعاية أفضل
           </div>
           <h1 className="text-5xl font-black leading-tight xl:text-6xl">
             كل يوم دراسي
             <br />
-            في صورة واحدة.
+            <span className="brand-login-title-accent">في صورة واحدة.</span>
           </h1>
           <p className="mt-6 max-w-lg text-lg leading-8 opacity-75">
             إدارة الحضور والسلوك والإحالات والتواصل مع أولياء الأمور من مساحة عربية آمنة ومترابطة.
@@ -195,7 +195,7 @@ function Index() {
             <BrandMark />
             <div>
               <p className="text-lg font-black">{branding.name}</p>
-              <p className="text-xs text-muted-foreground">منصة السلطان الذكية</p>
+              <p className="text-xs text-muted-foreground">منصة السلطان المدرسية</p>
             </div>
           </div>
           <div className="mb-2 inline-flex items-center gap-2 rounded-full bg-secondary px-3 py-1.5 text-xs font-bold text-secondary-foreground">
@@ -368,11 +368,11 @@ function Index() {
 function BrandMark({ dark = false }: { dark?: boolean }) {
   return (
     <div
-      className={`shrink-0 rounded-xl border p-2 shadow-md ${dark ? "border-primary-foreground/20 bg-card/95" : "border-border/60 bg-card"}`}
+      className={`brand-login-mark shrink-0 rounded-xl border p-2 shadow-md ${dark ? "border-primary-foreground/20 bg-card/95" : "border-border/60 bg-card"}`}
     >
       <img
         src={officialLogoAsset.url}
-        alt="شعار منصة السلطان الذكية"
+        alt="شعار منصة السلطان المدرسية"
         className="h-20 w-24 object-contain sm:h-24 sm:w-28"
       />
     </div>
