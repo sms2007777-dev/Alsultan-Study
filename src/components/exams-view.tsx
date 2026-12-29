@@ -79,7 +79,7 @@ export function ExamsView({
   return (
     <Module title="الاختبارات" subtitle="رصد درجات الاختبارات من 20 وربطها مباشرة بنقاط الطلاب">
       <Tabs defaultValue="record" dir="rtl">
-        <TabsList className="flex-wrap">
+        <TabsList className="student-exam-tabs flex-wrap">
           <TabsTrigger value="record">رصد الدرجات</TabsTrigger>
           <TabsTrigger value="log">سجل الاختبارات</TabsTrigger>
           <TabsTrigger value="analyze">تحليل الدرجات</TabsTrigger>
@@ -410,7 +410,7 @@ function RecordExam({
               <Printer /> طباعة
             </Button>
           </div>
-          <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
+          <div className="student-exam-stats grid grid-cols-2 gap-3 md:grid-cols-4">
             {[
               ["عدد الطلاب", students.length],
               ["تم الرصد", recorded.length],
@@ -422,7 +422,7 @@ function RecordExam({
                   : "—",
               ],
             ].map(([label, value]) => (
-              <div key={label} className="rounded-lg border bg-card p-3 text-center">
+              <div key={label} className="student-exam-stat rounded-lg border bg-card p-3 text-center">
                 <p className="text-xs text-muted-foreground">{label}</p>
                 <p className="mt-1 text-xl font-black">{value}</p>
               </div>
