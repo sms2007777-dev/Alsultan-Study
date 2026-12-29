@@ -2062,3 +2062,51 @@ main .student-nafes-test-card {
 @media (prefers-reduced-motion: reduce) {
   main .student-nafes-test-card { transition: none; }
 }
+
+
+/* Student platform alerts: readable status hierarchy and compact indicators. */
+main .student-alert-stats { min-width: 0; }
+main .student-alert-stat {
+  min-width: 0;
+  border-color: color-mix(in oklab, var(--border) 72%, var(--brand-teal) 28%);
+  border-radius: calc(var(--radius) + .2rem);
+  background: color-mix(in oklab, var(--card) 96%, var(--brand-teal) 4%);
+  box-shadow: var(--shadow-card);
+}
+main .student-alert-stat p:last-child {
+  margin-top: .25rem;
+  color: var(--primary);
+  font-variant-numeric: tabular-nums;
+}
+main .student-alert-filters {
+  border-color: color-mix(in oklab, var(--border) 72%, var(--brand-teal) 28%);
+  border-radius: calc(var(--radius) + .25rem);
+  background: color-mix(in oklab, var(--muted) 28%, var(--card));
+}
+main .student-alert-item {
+  min-width: 0;
+  border-color: color-mix(in oklab, var(--border) 78%, var(--brand-teal) 22%);
+  border-radius: calc(var(--radius) + .2rem);
+  background: var(--card);
+  transition: border-color 160ms ease, box-shadow 160ms ease;
+}
+main .student-alert-item:not(.opacity-70) {
+  border-inline-start: 3px solid var(--brand-teal);
+}
+main .student-alert-item.opacity-70 {
+  background: color-mix(in oklab, var(--muted) 38%, var(--card));
+}
+@media (hover: hover) and (pointer: fine) {
+  main .student-alert-item:hover {
+    border-color: color-mix(in oklab, var(--brand-teal) 45%, var(--border));
+    box-shadow: var(--shadow-card);
+  }
+}
+@media (max-width: 639px) {
+  main .student-alert-stat { padding: .8rem; }
+  main .student-alert-filters { padding: .85rem; }
+  main .student-alert-item { padding: .85rem; }
+}
+@media (prefers-reduced-motion: reduce) {
+  main .student-alert-item { transition: none; }
+}
