@@ -2743,3 +2743,46 @@ main .student-directory-table { min-width: 0; }
   main .student-directory-class-chips { gap: .5rem; }
   main .student-directory-bulk-actions { align-items: stretch; }
 }
+
+
+/* Student absence reporting: aligned filters, summaries and export actions */
+main .student-monthly-absence-filters,
+main .student-class-absence-filters,
+main .student-repeated-absence-filters {
+  min-width: 0;
+  border-color: color-mix(in oklab, var(--border) 74%, var(--brand-teal) 26%);
+  border-radius: calc(var(--radius) + .25rem);
+  background: color-mix(in oklab, var(--card) 96%, var(--brand-teal) 4%);
+  box-shadow: var(--shadow-card);
+}
+main .student-monthly-absence-actions,
+main .student-class-absence-actions {
+  min-width: 0;
+  padding: .75rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg, .75rem);
+  background: color-mix(in oklab, var(--muted) 28%, var(--card));
+}
+main .student-class-absence-stats > div {
+  min-width: 0;
+  padding: .7rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md, .5rem);
+  background: color-mix(in oklab, var(--brand-teal) 5%, var(--card));
+}
+main .student-class-absence-stats dd {
+  color: var(--primary);
+  font-variant-numeric: tabular-nums;
+}
+main .student-repeated-absence-buckets {
+  align-items: center;
+  padding: .25rem 0;
+}
+@media (max-width: 640px) {
+  main .student-monthly-absence-actions,
+  main .student-class-absence-actions {
+    align-items: stretch;
+    gap: .5rem;
+  }
+  main .student-class-absence-stats > div { padding: .6rem; }
+}
