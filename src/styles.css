@@ -1696,3 +1696,24 @@ main :where(.data-table tbody tr:last-child td:last-child) {
 .brand-sidebar-content > div:last-child > button:first-of-type:hover {
   filter: brightness(1.06);
 }
+
+/* Accessible focus treatment across every branded workspace module. */
+.brand-app-content :where(a, button, [role="button"], input, select, textarea, [tabindex]:not([tabindex="-1"])):focus-visible {
+  outline: 2px solid var(--brand-teal);
+  outline-offset: 3px;
+}
+
+.brand-app-content :where(button:disabled, [aria-disabled="true"]) {
+  cursor: not-allowed;
+}
+
+.brand-app-content ::selection {
+  background: color-mix(in oklab, var(--brand-teal) 28%, transparent);
+  color: var(--foreground);
+}
+
+@media (forced-colors: active) {
+  .brand-app-content :where(a, button, [role="button"], input, select, textarea, [tabindex]:not([tabindex="-1"])):focus-visible {
+    outline: 2px solid Highlight;
+  }
+}
