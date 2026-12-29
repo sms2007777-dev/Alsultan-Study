@@ -83,10 +83,10 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
     meta: [
       { charSet: "utf-8" },
       { name: "viewport", content: "width=device-width, initial-scale=1" },
-      { name: "theme-color", content: "#171717" },
+      { name: "theme-color", content: "#14233b" },
       { name: "apple-mobile-web-app-capable", content: "yes" },
       { name: "apple-mobile-web-app-status-bar-style", content: "default" },
-      { name: "apple-mobile-web-app-title", content: "السلطان الذكية" },
+      { name: "apple-mobile-web-app-title", content: "السلطان المدرسية" },
       { title: "منصة السلطان الذكية" },
       { name: "description", content: "منصة السلطان الذكية للإدارة المدرسية العربية" },
       { name: "author", content: "منصة السلطان الذكية" },
