@@ -339,8 +339,8 @@ export function NafesPlanTab({
         orientation: "landscape",
         summary: [
           `بنود الخطة: ${dashboard.total}`,
-          `نسبة التنفيذ: ${dashboard.completionRate}%`,
-          `متوسط الإنجاز: ${dashboard.averageCompletion}%`,
+          `نسبة تنفيذ بنود الخطة: ${dashboard.completionRate}% (${dashboard.done} من ${dashboard.total} بندًا مكتملًا)`,
+          `متوسط إنجاز البنود: ${dashboard.averageCompletion}% (متوسط نسب إنجاز ${dashboard.total} بندًا)`,
           `إجراءات متأخرة: ${dashboard.late.length}`,
         ],
       });
@@ -396,26 +396,26 @@ export function NafesPlanTab({
         <div className="grid grid-cols-2 gap-3 lg:grid-cols-5">
           {[
             {
-              label: "نسبة تنفيذ الخطة",
-              value: `${dashboard.completionRate}%`,
+              label: "تنفيذ بنود الخطة (مكتمل من الكل)",
+              value: `${dashboard.completionRate}% (${dashboard.done} من ${dashboard.total})`,
               icon: TrendingUp,
               tone: "text-primary bg-primary/10",
             },
             {
-              label: "متوسط الإنجاز",
+              label: "متوسط إنجاز البنود",
               value: `${dashboard.averageCompletion}%`,
               icon: ClipboardList,
               tone: "text-info bg-info/10",
             },
             {
               label: "بنود مكتملة",
-              value: dashboard.done,
+              value: `${dashboard.done} من ${dashboard.total}`,
               icon: CheckCircle2,
               tone: "text-success bg-success/10",
             },
             {
               label: "قيد التنفيذ",
-              value: dashboard.inProgress,
+              value: `${dashboard.inProgress} من ${dashboard.total}`,
               icon: CircleDashed,
               tone: "text-warning bg-warning/10",
             },
@@ -603,11 +603,12 @@ export function NafesPlanTab({
       {/* فجوات التحليل وأولويات التحسين */}
       {gaps.length > 0 && (
         <section className="luxury-card space-y-3 p-4">
-          <h4 className="flex items-center gap-2 font-bold">
-            <TrendingUp className="size-5 text-primary" />
-            جوانب القوة والضعف من تحليل الرصد الفعلي
-          </h4>
-          <ul className="grid gap-2 md:grid-cols-2">
+          <details>
+            <summary className="flex cursor-pointer items-center gap-2 font-bold">
+              <TrendingUp className="size-5 text-primary" />
+              فجوات التحليل وأولويات التحسين ({gaps.length} ناتجًا) — اضغط للعرض
+            </summary>
+          <ul className="mt-3 grid gap-2 md:grid-cols-2">
             {gaps.map(({ outcome, perf }) => (
               <li
                 key={outcome.id}
@@ -636,6 +637,7 @@ export function NafesPlanTab({
               </li>
             ))}
           </ul>
+          </details>
         </section>
       )}
 

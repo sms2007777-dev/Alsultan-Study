@@ -14,6 +14,7 @@ import {
   Pencil,
   Plus,
   Printer,
+  Rocket,
   Save,
   Search,
   Settings2,
@@ -148,9 +149,10 @@ export function TanafasView({ userId, roles }: { userId: string | undefined; rol
       ],
     },
     {
-      value: "plan-group", label: "خطة التحسين", icon: TrendingUp,
+      value: "plan-group", label: "خطط التحسين ونافس", icon: TrendingUp,
       units: [
-        ...(!isStudent ? [{ value: "nafes-plan", label: "خطة نافس", icon: TrendingUp }] : []),
+        ...(!isStudent ? [{ value: "improvement", label: "خطة التحسين", icon: TrendingUp }] : []),
+        ...(!isStudent ? [{ value: "nafes-plan", label: "خطة نافس التنفيذية", icon: Rocket }] : []),
       ],
     },
     {
@@ -205,8 +207,12 @@ export function TanafasView({ userId, roles }: { userId: string | undefined; rol
         </TabsContent>
       )}
       {!isStudent && (
-        <TabsContent value="nafes-plan">
+        <TabsContent value="improvement">
           <SupportToPlan computed={computed} />
+        </TabsContent>
+      )}
+      {!isStudent && (
+        <TabsContent value="nafes-plan">
           <NafesPlanTab data={data} userId={userId} canManage={canManage} />
         </TabsContent>
       )}
@@ -431,21 +437,34 @@ function MasteryPanel({ computed }: { computed: TanafasComputed }) {
 
 /** قائمة الدعم فوق خطة التحسين: جميعهم مجمعين حسب الناتج لتنتقل الأسماء إلى بنود الخطة */
 function SupportToPlan({ computed }: { computed: TanafasComputed }) {
-  if (!computed.supportList.length) return null;
   const groups = groupSupportByOutcome(computed);
+  if (!computed.supportList.length)
+    return (
+      <section className="rounded-[var(--radius)] border border-[#c9a227]/45 bg-[#eef5fd] p-4 dark:bg-white/5">
+        <h3 className="font-bold text-[#0e2f74] dark:text-[#dbeafe]">خطة التحسين</h3>
+        <p className="mt-1 text-sm text-muted-foreground">
+          لا طالب رُصد له تقييم أقل من 3 حاليًا ({computed.totals.supportStudents} من{" "}
+          {computed.totals.students} طالبًا).
+        </p>
+      </section>
+    );
   return (
     <section className="mb-4 rounded-[var(--radius)] border border-[#c9a227]/45 bg-[#eef5fd] p-4 dark:bg-white/5">
       <h3 className="font-bold text-[#0e2f74] dark:text-[#dbeafe]">
-        طلاب يحتاجون دعمًا (تقييم أقل من 3) — {computed.totals.supportStudents} طالبًا مجمعين
-        حسب الناتج لحصص الدعم، أضف نواتجهم إلى بنود خطة التحسين بالأسفل
+        خطة التحسين — ملخص أولًا
       </h3>
-      <div className="mt-3 grid gap-4">
+      <p className="mt-1 text-sm text-muted-foreground">
+        {computed.totals.supportStudents} طالبًا يحتاج دعمًا (تقييم أقل من 3) من{" "}
+        {computed.totals.students} طالبًا، في {groups.length} ناتجًا. افتح أي ناتج لعرض طلابه،
+        وأضف نواتجهم بنودًا في «خطة نافس التنفيذية».
+      </p>
+      <div className="mt-3 grid gap-2">
         {groups.map((g) => (
-          <div key={g.outcomeId}>
-            <p className="mb-1.5 text-sm font-bold">
+          <details key={g.outcomeId} className="rounded-lg border bg-card/70 p-3">
+            <summary className="cursor-pointer text-sm font-bold">
               {g.subjectName}: {g.outcomeTitle}{" "}
               <span className="font-normal text-muted-foreground">({g.entries.length} طالبًا)</span>
-            </p>
+            </summary>
             <DataTable
               headers={["الطالب", "الصف / الفصل", "أضعف تقييم"]}
               rows={g.entries.map((e) => [
@@ -454,7 +473,7 @@ function SupportToPlan({ computed }: { computed: TanafasComputed }) {
                 e.weakestScore,
               ])}
             />
-          </div>
+          </details>
         ))}
       </div>
     </section>
