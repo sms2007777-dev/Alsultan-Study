@@ -297,6 +297,34 @@ export function TanafasAnalysisTab({ data }: { data: TanafasData }) {
               <Badge variant="outline" className="shrink-0">
                 {indicator.points} نقطة للمؤشر
               </Badge>
+              <div className="flex shrink-0 flex-wrap gap-2">
+                <Button
+                  variant="outline"
+                  size="sm"
+                  disabled={!rows.length || printing}
+                  onClick={print}
+                >
+                  <Printer className="size-4" />
+                  {printing ? "جارٍ التجهيز" : "طباعة البيان"}
+                </Button>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  disabled={!rows.length}
+                  onClick={() =>
+                    exportSheet(
+                      "بيان رصد تنافس.xlsx",
+                      reportRows.map((r) =>
+                        Object.fromEntries(headers.map((h, idx) => [h, (r[idx] ?? "") as string | number])),
+                      ),
+                      headers,
+                    )
+                  }
+                >
+                  <FileSpreadsheet className="size-4" />
+                  Excel
+                </Button>
+              </div>
             </div>
             <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
               {[
@@ -344,34 +372,6 @@ export function TanafasAnalysisTab({ data }: { data: TanafasData }) {
                 <Users className="size-5 text-primary" />
                 بيان الطلاب <Badge variant="secondary">{rows.length}</Badge>
               </h3>
-              <div className="flex gap-2">
-                <Button
-                  variant="outline"
-                  size="sm"
-                  disabled={!rows.length || printing}
-                  onClick={print}
-                >
-                  <Printer className="size-4" />
-                  {printing ? "جارٍ التجهيز" : "طباعة البيان"}
-                </Button>
-                <Button
-                  variant="outline"
-                  size="sm"
-                  disabled={!rows.length}
-                  onClick={() =>
-                    exportSheet(
-                      "بيان رصد تنافس.xlsx",
-                      reportRows.map((r) =>
-                        Object.fromEntries(headers.map((h, idx) => [h, (r[idx] ?? "") as string | number])),
-                      ),
-                      headers,
-                    )
-                  }
-                >
-                  <FileSpreadsheet className="size-4" />
-                  Excel
-                </Button>
-              </div>
             </div>
             <div className="grid items-end gap-3 sm:grid-cols-2 lg:grid-cols-4">
               <div className="space-y-2">

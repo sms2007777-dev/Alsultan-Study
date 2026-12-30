@@ -134,7 +134,32 @@ export function TeacherNafesReportTab({
   if (directory.isError) return <Empty subtitle="" title="تعذر تحميل المعلمين" />;
   return (
     <section className="space-y-4">
-      <h2 className="text-lg font-bold">تقرير المعلم</h2>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h2 className="text-lg font-bold">تقرير المعلم</h2>
+        <div className="flex flex-wrap gap-2">
+          <Button
+            disabled={!head.data || !actualTeacher || !subjectId || !report.rows.length}
+            onClick={() =>
+              runAction({ key: "teacher-nafes-print", success: "تم تجهيز التقرير للطباعة" }, () =>
+                printOfficialReport(options),
+              )
+            }
+          >
+            <Printer /> طباعة التقرير والخطاب
+          </Button>
+          <Button
+            variant="outline"
+            disabled={!head.data || !actualTeacher || !subjectId || !report.rows.length}
+            onClick={() =>
+              runAction({ key: "teacher-nafes-pdf", success: "تم حفظ تقرير إنجاز المعلم" }, () =>
+                downloadOfficialReport(options),
+              )
+            }
+          >
+            <FileDown /> PDF
+          </Button>
+        </div>
+      </div>
       <div className="grid gap-3 sm:grid-cols-3">
         <div>
           <Label>المعلم</Label>
@@ -330,29 +355,6 @@ export function TeacherNafesReportTab({
                 onChange={(e) => setPrincipal(e.target.value)}
               />
             </div>
-          </div>
-          <div className="flex flex-wrap gap-2">
-            <Button
-              disabled={!head.data}
-              onClick={() =>
-                runAction({ key: "teacher-nafes-print", success: "تم تجهيز التقرير للطباعة" }, () =>
-                  printOfficialReport(options),
-                )
-              }
-            >
-              <Printer /> طباعة التقرير والخطاب
-            </Button>
-            <Button
-              variant="outline"
-              disabled={!head.data}
-              onClick={() =>
-                runAction({ key: "teacher-nafes-pdf", success: "تم حفظ تقرير إنجاز المعلم" }, () =>
-                  downloadOfficialReport(options),
-                )
-              }
-            >
-              <FileDown /> PDF
-            </Button>
           </div>
         </>
       )}
