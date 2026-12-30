@@ -404,3 +404,70 @@ describe("computeTanafas — النطاق المستهدف: الثالث وال�
     expect(isTanafasTargetGrade({ order_index: 0, name: "الصف الثالث" })).toBe(true);
   });
 });
+
+describe("computeTanafas — صفوف مستهدفة لكل مادة: العلوم سادس فقط", () => {
+  const subject = (id: string, name: string) => ({
+    id, name, icon: "", color: "", order_index: 1, is_active: true,
+  });
+  const mixed: TanafasData = {
+    ...base,
+    grades: [3, 6].map((n) => ({
+      id: `g${n}`, stage_id: "st",
+      name: n === 3 ? "الصف الثالث" : "الصف السادس",
+      order_index: n, is_active: true,
+    })),
+    subjects: [subject("sci", "علوم"), subject("ara", "لغتي"), subject("math", "رياضيات")],
+    students: [
+      { id: "t1", full_name: "ثالث 1", student_number: "1", class_id: "c3", grade_id: "g3", class_name: "أ", grade_name: "الصف الثالث" },
+      { id: "t2", full_name: "ثالث 2", student_number: "2", class_id: "c3", grade_id: "g3", class_name: "أ", grade_name: "الصف الثالث" },
+      { id: "s1", full_name: "سادس 1", student_number: "3", class_id: "c6", grade_id: "g6", class_name: "أ", grade_name: "الصف السادس" },
+      { id: "s2", full_name: "سادس 2", student_number: "4", class_id: "c6", grade_id: "g6", class_name: "أ", grade_name: "الصف السادس" },
+      { id: "s3", full_name: "سادس 3", student_number: "5", class_id: "c6b", grade_id: "g6", class_name: "ب", grade_name: "الصف السادس" },
+    ],
+    outcomes: [
+      { ...base.outcomes[0]!, id: "sci6", grade_id: "g6", subject_id: "sci" },
+      { ...base.outcomes[0]!, id: "sci3", grade_id: "g3", subject_id: "sci" },
+      { ...base.outcomes[0]!, id: "sciGeneral", grade_id: null, subject_id: "sci" },
+      { ...base.outcomes[0]!, id: "ara3", grade_id: "g3", subject_id: "ara" },
+      { ...base.outcomes[0]!, id: "ara6", grade_id: "g6", subject_id: "ara" },
+    ],
+    indicators: ["sci6", "sci3", "sciGeneral", "ara3", "ara6"].map((o) => ({
+      ...base.indicators[0]!, id: `i-${o}`, outcome_id: o,
+    })),
+    achievements: [
+      { id: "a1", student_id: "t1", indicator_id: "i-sci3", class_id: "c3", points: 5, note: null, teacher_id: "t", teacher_name: "م", achieved_at: "2026-01-01" },
+      { id: "a2", student_id: "t1", indicator_id: "i-sciGeneral", class_id: "c3", points: 5, note: null, teacher_id: "t", teacher_name: "م", achieved_at: "2026-01-01" },
+      { id: "a3", student_id: "s1", indicator_id: "i-sci6", class_id: "c6", points: 5, note: null, teacher_id: "t", teacher_name: "م", achieved_at: "2026-01-01" },
+    ],
+  };
+
+  it("الكون العام ثالث+سادس، ومقام العلوم سادس فقط في perSubject والمؤشرات", () => {
+    const c = computeTanafas(mixed);
+    expect(c.totals.students).toBe(5); // الكون العام لم يتغير
+    expect(c.totals.scopeLabel).toBe("طلاب الصفين الثالث والسادس");
+    const sci = c.perSubject.find((s) => s.id === "sci")!;
+    expect(sci.targetGradeLevels).toEqual([6]);
+    expect(sci.scopeLabel).toBe("طلاب الصف السادس");
+    expect(sci.targetStudents).toBe(3);
+    expect(sci.outcomes).toBe(2); // سادس + عام، لا ثالث
+    expect(sci.count).toBe(1); // رصد طالب الثالث في العلوم لا يدخل
+    const ara = c.perSubject.find((s) => s.id === "ara")!;
+    expect(ara.targetGradeLevels).toEqual([3, 6]);
+    expect(ara.targetStudents).toBe(5);
+    // الناتج العام للعلوم مقامه السادس وحده، وناتج علوم ثالث خارج الكون
+    expect(c.perIndicator.find((i) => i.id === "i-sciGeneral")!.total).toBe(3);
+    expect(c.perOutcome.map((o) => o.id)).not.toContain("sci3");
+    // طالب الثالث مطلوب منه لغتي فقط، وطالب السادس علوم (2) + لغتي (1)
+    expect(c.students.find((s) => s.id === "t1")!.requiredIndicators).toBe(1);
+    expect(c.students.find((s) => s.id === "s1")!.requiredIndicators).toBe(3);
+    expect(c.students.find((s) => s.id === "t1")!.achieved).toBe(0);
+  });
+
+  it("فلتر مادة العلوم يضيّق مقام الطلاب للسادس فقط", () => {
+    const c = computeTanafas(mixed, { subjectId: "sci" });
+    expect(c.totals.students).toBe(3);
+    expect(c.students.map((s) => s.id).sort()).toEqual(["s1", "s2", "s3"]);
+    const ara = computeTanafas(mixed, { subjectId: "ara" });
+    expect(ara.totals.students).toBe(5);
+  });
+});

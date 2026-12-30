@@ -117,3 +117,43 @@ describe("Tanafas analysis — target grades only", () => {
     expect(analysisCatalog(general, "s1", "d1", "og").outcomes.map((o) => o.id)).toEqual(["og"]);
   });
 });
+
+describe("Tanafas analysis — صفوف المادة المستهدفة: العلوم سادس فقط", () => {
+  const subject = (id: string, name: string) => ({
+    id, name, icon: "", color: "", order_index: 1, is_active: true,
+  });
+  const sci = {
+    ...data,
+    subjects: [subject("sci", "علوم"), subject("ara", "لغتي")],
+    subdomains: [
+      { id: "d1", subject_id: "sci", name: "مجال علوم", description: null, order_index: 1, is_active: true },
+      { id: "d2", subject_id: "ara", name: "مجال لغتي", description: null, order_index: 1, is_active: true },
+    ],
+    outcomes: [
+      { ...outcome, id: "sci3", grade_id: "g3", subject_id: "sci", subdomain_id: "d1" },
+      { ...outcome, id: "sci6", grade_id: "g6", subject_id: "sci", subdomain_id: "d1" },
+      { ...outcome, id: "sciGeneral", grade_id: null, subject_id: "sci", subdomain_id: "d1" },
+      { ...outcome, id: "ara3", grade_id: "g3", subject_id: "ara", subdomain_id: "d2" },
+      { ...outcome, id: "ara6", grade_id: "g6", subject_id: "ara", subdomain_id: "d2" },
+    ],
+    indicators: ["sci3", "sci6", "sciGeneral", "ara3", "ara6"].map((o) => ({
+      ...indicator, id: `i-${o}`, outcome_id: o,
+    })),
+  };
+
+  it("كتالوج العلوم بلا ناتج ثالث، ولغتي بالثالث والسادس", () => {
+    expect(
+      analysisCatalog(sci, "sci", "d1", "sci6").outcomes.map((o) => o.id).sort(),
+    ).toEqual(["sci6", "sciGeneral"]);
+    expect(
+      analysisCatalog(sci, "ara", "d2", "ara3").outcomes.map((o) => o.id).sort(),
+    ).toEqual(["ara3", "ara6"]);
+  });
+
+  it("بيان مؤشر العلوم العام للسادس وحده، وبيان ناتج علوم ثالث فارغ", () => {
+    // طلاب data: a,b ثالث — c سادس — d رابع
+    expect(buildIndicatorStatement(sci, "i-sciGeneral").map((r) => r.student.id)).toEqual(["c"]);
+    expect(buildIndicatorStatement(sci, "i-sci3")).toEqual([]);
+    expect(buildIndicatorStatement(sci, "i-ara3").map((r) => r.student.id)).toEqual(["a", "b"]);
+  });
+});

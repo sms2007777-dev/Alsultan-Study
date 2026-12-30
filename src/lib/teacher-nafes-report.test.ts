@@ -1,5 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { buildTeacherNafesReport, nafesReportClasses } from "./teacher-nafes-report";
+import {
+  buildTeacherNafesReport,
+  nafesReportClasses,
+  teacherReportClassDiagnostics,
+} from "./teacher-nafes-report";
 import type { TanafasData } from "./tanafas-data";
 
 const data: TanafasData = {
@@ -346,5 +350,142 @@ describe("تقرير المعلم منهجيًا لكل معلم ومادة وف
     expect(nafesReportClasses(multi).map((c) => c.id)).toEqual(["c3", "c6a", "c6b"]);
     expect(buildTeacherNafesReport(multi, "sci-teacher", "science", ["c4"]).rows).toEqual([]);
     expect(buildTeacherNafesReport(multi, "math-teacher", "science", ["c3"]).rows).toEqual([]);
+  });
+});
+
+describe("حالة مذكر: علوم سادس أ وب — فردي وجمع، والثالث غير مستهدف في العلوم", () => {
+  const subject = (id: string, name: string) => ({
+    id, name, icon: "", color: "", order_index: 1, is_active: true,
+  });
+  const student = (id: string, classId: string, gradeId: string, className: string, gradeName: string) => ({
+    id, full_name: `طالب ${id}`, student_number: id, class_id: classId,
+    grade_id: gradeId, class_name: className, grade_name: gradeName,
+  });
+  const outcome = (id: string, gradeId: string, subjectId: string) => ({
+    id, grade_id: gradeId, subject_id: subjectId, subdomain_id: null,
+    title: `ناتج ${id}`, description: null, order_index: 1, is_active: true,
+  });
+  const indicator = (id: string, outcomeId: string) => ({
+    id, outcome_id: outcomeId, title: `مؤشر ${id}`, description: null,
+    points: 5, order_index: 1, is_active: true,
+  });
+  const ach = (studentId: string, indicatorId: string, classId: string) => ({
+    id: `${studentId}-${indicatorId}`, student_id: studentId, indicator_id: indicatorId,
+    class_id: classId, teacher_id: "mathkar", teacher_name: "مذكر",
+    points: 5, note: null, achieved_at: "2026-11-01",
+  });
+  // سادس أ: طالبان رُصد واحد، سادس ب: 3 طلاب رُصدوا كلهم، ثالث أ: طالبان
+  const sci: TanafasData = {
+    ...data,
+    subjects: [subject("sci", "علوم"), subject("ara", "لغتي"), subject("math", "رياضيات")],
+    grades: [3, 6].map((n) => ({
+      id: `g${n}`, name: n === 3 ? "الصف الثالث" : "الصف السادس",
+      stage_id: "s", order_index: n, is_active: true,
+    })),
+    students: [
+      student("a1", "c6a", "g6", "أ", "الصف السادس"),
+      student("a2", "c6a", "g6", "أ", "الصف السادس"),
+      student("b1", "c6b", "g6", "ب", "الصف السادس"),
+      student("b2", "c6b", "g6", "ب", "الصف السادس"),
+      student("b3", "c6b", "g6", "ب", "الصف السادس"),
+      student("t1", "c3a", "g3", "أ", "الصف الثالث"),
+      student("t2", "c3a", "g3", "أ", "الصف الثالث"),
+    ],
+    outcomes: [
+      outcome("sci6", "g6", "sci"),
+      outcome("sci3", "g3", "sci"), // ناتج علوم ثالث: خارج نطاق المادة
+      outcome("ara3", "g3", "ara"),
+      outcome("ara6", "g6", "ara"),
+      outcome("math3", "g3", "math"),
+      outcome("math6", "g6", "math"),
+    ],
+    indicators: ["sci6", "sci3", "ara3", "ara6", "math3", "math6"].map((o) =>
+      indicator(`i-${o}`, o),
+    ),
+    achievements: [
+      ach("a1", "i-sci6", "c6a"),
+      ach("b1", "i-sci6", "c6b"),
+      ach("b2", "i-sci6", "c6b"),
+      ach("b3", "i-sci6", "c6b"),
+      ach("t1", "i-sci3", "c3a"),
+      ach("t2", "i-sci3", "c3a"),
+    ],
+  };
+
+  it("سادس ب وحده مكتمل، وسادس أ وحده ناقص — اكتمال مختلف لكل فصل", () => {
+    const b = buildTeacherNafesReport(sci, "mathkar", "sci", ["c6b"]);
+    expect(b.completeOutcomes).toBe(1);
+    expect(b.outcomeCompletionRate).toBe(100);
+    expect(b.totalStudents).toBe(3);
+    const a = buildTeacherNafesReport(sci, "mathkar", "sci", ["c6a"]);
+    expect(a.completeOutcomes).toBe(0);
+    expect(a.partialOutcomes).toBe(1);
+    expect(a.recorded).toBe(1);
+    expect(a.required).toBe(2);
+  });
+
+  it("الفصلان معًا: الناتج مرة واحدة والمقام طلاب الفصلين والتفصيل لكل فصل", () => {
+    const both = buildTeacherNafesReport(sci, "mathkar", "sci", ["c6a", "c6b"]);
+    expect(both.totalOutcomes).toBe(1);
+    expect(both.outcomeRows).toHaveLength(1);
+    expect(both.totalStudents).toBe(5);
+    expect(both.required).toBe(5);
+    expect(both.recorded).toBe(4);
+    expect(both.completeOutcomes).toBe(0);
+    expect(both.classBreakdown.map((c) => [c.students, c.recorded, c.required])).toEqual([
+      [2, 1, 2],
+      [3, 3, 3],
+    ]);
+    expect(both.scopeLabel).toBe("طلاب الصف السادس");
+    expect(both.targetGradeLevels).toEqual([6]);
+  });
+
+  it("العلوم تستبعد فصل الثالث وناتجه وطلابه ولو أُسند واختير", () => {
+    expect(nafesReportClasses(sci, "sci").map((c) => c.id)).toEqual(["c6a", "c6b"]);
+    const r = buildTeacherNafesReport(sci, "mathkar", "sci", ["c3a", "c6a", "c6b"]);
+    expect(r.totalStudents).toBe(5);
+    expect(r.totalOutcomes).toBe(1);
+    expect(r.outcomeRows[0]?.outcome).toBe("ناتج sci6");
+    expect(r.recorded).toBe(4); // رصد الثالث لا يدخل
+  });
+
+  it("لغتي والرياضيات تشملان الثالث والسادس معًا", () => {
+    for (const subjectId of ["ara", "math"]) {
+      expect(nafesReportClasses(sci, subjectId).map((c) => c.id)).toEqual([
+        "c3a", "c6a", "c6b",
+      ]);
+      const r = buildTeacherNafesReport(sci, "mathkar", subjectId, ["c3a", "c6a"]);
+      expect(r.totalOutcomes).toBe(2); // ناتج ثالث + ناتج سادس
+      expect(r.totalStudents).toBe(4);
+      expect(r.scopeLabel).toBe("طلاب الصفين الثالث والسادس");
+      expect(r.targetGradeLevels).toEqual([3, 6]);
+    }
+  });
+
+  it("تشخيص فصل مختفٍ: مسند بلا طلاب، وإسناد بلا مادة، وثالث مستبعد من العلوم", () => {
+    const diag = teacherReportClassDiagnostics(sci, {
+      subjectId: "sci",
+      assignedClassIds: ["c6a", "c3a", "c-missing"],
+      subjectlessClassIds: ["c6b"],
+    });
+    expect(diag.classes.map((c) => c.id)).toEqual(["c6a"]);
+    expect(diag.missingAssignedClassIds).toEqual(["c-missing"]);
+    expect(diag.excludedAssignedClasses.map((c) => c.label)).toEqual(["الصف الثالث / أ"]);
+    expect(diag.warnings.join(" ")).toContain("غير مستهدف");
+    expect(diag.warnings.join(" ")).toContain("لا طلاب نشطون");
+    expect(diag.warnings.join(" ")).toContain("إسناد بلا مادة");
+    // فصل واحد بلا دليل آخر: تنبيه صريح لا صمت
+    const single = teacherReportClassDiagnostics(sci, {
+      subjectId: "sci",
+      assignedClassIds: ["c6a"],
+    });
+    expect(single.warnings.join(" ")).toContain("فصل واحد فقط");
+    // فصلان ظاهران: لا تنبيه
+    const both = teacherReportClassDiagnostics(sci, {
+      subjectId: "sci",
+      assignedClassIds: ["c6a", "c6b"],
+    });
+    expect(both.classes).toHaveLength(2);
+    expect(both.warnings).toEqual([]);
   });
 });

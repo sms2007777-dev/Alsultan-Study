@@ -1,6 +1,7 @@
 import {
-  isTanafasTargetOutcome,
-  isTanafasTargetStudent,
+  isSubjectTargetOutcome,
+  isSubjectTargetStudent,
+  outcomeLevelsForSubject,
   type TanafasData,
 } from "./tanafas-data";
 
@@ -12,8 +13,14 @@ export function analysisCatalog(
   domainId: string,
   outcomeId: string,
 ) {
+  // نواتج المادة في صفوفها المستهدفة فقط: ناتج علوم ثالث لا يظهر في التحليل
+  const subjectName = data.subjects.find((s) => s.id === subjectId)?.name;
+  const hints = { outcomeLevels: outcomeLevelsForSubject(data, subjectId) };
   const outcomes = data.outcomes.filter(
-    (o) => o.is_active && o.subject_id === subjectId && isTanafasTargetOutcome(o, data.grades),
+    (o) =>
+      o.is_active &&
+      o.subject_id === subjectId &&
+      isSubjectTargetOutcome(subjectName, o, data.grades, hints),
   );
   return {
     domains: data.subdomains
@@ -47,14 +54,23 @@ export function analysisCatalog(
 
 /** وجود سجل للمؤشر يعني تم الرصد؛ لا يُستنتج الإتقان من النقاط. */
 export function buildIndicatorStatement(
-  data: Pick<TanafasData, "students" | "outcomes" | "indicators" | "achievements" | "grades">,
+  data: Pick<TanafasData, "students" | "outcomes" | "indicators" | "achievements" | "grades" | "subjects">,
   indicatorId: string,
   gradeId = "",
   classId = "",
 ) {
   const indicator = data.indicators.find((i) => i.id === indicatorId && i.is_active);
   const outcome = data.outcomes.find((o) => o.id === indicator?.outcome_id && o.is_active);
-  if (!indicator || !outcome || !isTanafasTargetOutcome(outcome, data.grades)) return [];
+  const subjectName = data.subjects.find((s) => s.id === outcome?.subject_id)?.name;
+  const hints = outcome
+    ? { outcomeLevels: outcomeLevelsForSubject(data, outcome.subject_id) }
+    : {};
+  if (
+    !indicator ||
+    !outcome ||
+    !isSubjectTargetOutcome(subjectName, outcome, data.grades, hints)
+  )
+    return [];
   const records = new Map<string, typeof data.achievements>();
   for (const record of data.achievements) {
     if (record.indicator_id !== indicatorId) continue;
@@ -66,7 +82,8 @@ export function buildIndicatorStatement(
   return data.students
     .filter(
       (s) =>
-        isTanafasTargetStudent(s, data.grades) &&
+        // مقام البيان طلاب صفوف المادة المستهدفة: عام العلوم للسادس وحده
+        isSubjectTargetStudent(subjectName, s, data.grades, hints) &&
         (!outcome.grade_id || s.grade_id === outcome.grade_id) &&
         (!gradeId || s.grade_id === gradeId) &&
         (!classId || s.class_id === classId),

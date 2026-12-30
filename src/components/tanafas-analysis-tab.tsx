@@ -31,7 +31,11 @@ import {
   buildIndicatorStatement,
   UNASSIGNED_DOMAIN,
 } from "@/lib/tanafas-analysis";
-import { TANAFAS_SCOPE_LABEL, type TanafasData } from "@/lib/tanafas-data";
+import {
+  outcomeLevelsForSubject,
+  subjectScopeLabel,
+  type TanafasData,
+} from "@/lib/tanafas-data";
 
 const wrap =
   "h-auto min-h-11 whitespace-normal py-2 text-start [&>span]:whitespace-normal [&>span]:break-words";
@@ -50,6 +54,10 @@ export function TanafasAnalysisTab({ data }: { data: TanafasData }) {
   const [printing, setPrinting] = useState(false);
   const catalog = analysisCatalog(data, subjectId, domainId, outcomeId);
   const subject = data.subjects.find((s) => s.id === subjectId);
+  // نطاق المادة وحدها: العلوم «طلاب الصف السادس» لا الثالث والسادس
+  const scopeLabel = subjectScopeLabel(subject?.name, {
+    outcomeLevels: subjectId ? outcomeLevelsForSubject(data, subjectId) : [],
+  });
   const domain =
     domainId === UNASSIGNED_DOMAIN
       ? "بدون مجال"
@@ -114,9 +122,9 @@ export function TanafasAnalysisTab({ data }: { data: TanafasData }) {
         rows: reportRows,
         orientation: "landscape",
         summary: [
-          `النطاق: ${TANAFAS_SCOPE_LABEL} فقط — صفوف هذا البيان بعد الفلاتر: ${rows.length} من طلاب النطاق ${scoped.length}`,
+          `النطاق: ${scopeLabel} فقط — صفوف هذا البيان بعد الفلاتر: ${rows.length} من طلاب النطاق ${scoped.length}`,
           `تم الرصد في النطاق: ${recorded} — لم يتم: ${scoped.length - recorded}`,
-          `اكتمال رصد المؤشر في النطاق: ${coverage ?? "—"}% (${recorded} من ${scoped.length} طالبًا من ${TANAFAS_SCOPE_LABEL})`,
+          `اكتمال رصد المؤشر في النطاق: ${coverage ?? "—"}% (${recorded} من ${scoped.length} طالبًا من ${scopeLabel})`,
         ],
       });
     } finally {
