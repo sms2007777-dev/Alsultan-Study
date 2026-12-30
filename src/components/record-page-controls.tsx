@@ -19,6 +19,7 @@ export function RecordPageControls({
   if (count <= 1) return null;
   return (
     <nav
+      data-record-pagination
       aria-label="صفحات السجلات"
       className="my-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border/60 bg-card/70 px-3 py-2.5 text-sm print:hidden"
       dir="rtl"
@@ -38,7 +39,7 @@ export function RecordPageControls({
         >
           <ChevronRight className="size-4" />
         </Button>
-        <span className="min-w-20 rounded-lg bg-muted/70 px-3 py-2 text-center font-bold tabular-nums">
+        <span className="record-page-current min-w-20 rounded-lg px-3 py-2 text-center font-black tabular-nums">
           {page} / {count}
         </span>
         <Button

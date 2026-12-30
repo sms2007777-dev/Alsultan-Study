@@ -150,7 +150,7 @@ export function DataTable({
     <div>
       {controls}
       <div
-        className="data-surface overflow-hidden rounded-lg border border-border/70 bg-card shadow-[var(--shadow-card)]"
+        className="data-surface luxury-table-frame overflow-hidden rounded-lg border bg-card"
         dir="rtl"
       >
         <Table>

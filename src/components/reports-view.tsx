@@ -2,7 +2,28 @@ import { StudentWhatsAppName } from "@/components/guardian-whatsapp-button";
 import { gradeOrderOf } from "@/lib/school-data";
 import { useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { Download, FileDown, FileSpreadsheet, Printer } from "lucide-react";
+import {
+  AlertTriangle,
+  Award,
+  BarChart3,
+  BookOpenCheck,
+  CalendarRange,
+  CalendarX2,
+  ClipboardCheck,
+  ClipboardList,
+  ClipboardPenLine,
+  Clock3,
+  FileDown,
+  FileSpreadsheet,
+  FileText,
+  FolderKanban,
+  GraduationCap,
+  Printer,
+  ShieldCheck,
+  Sparkles,
+  UserRoundCheck,
+  Users,
+} from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import {
@@ -59,6 +80,26 @@ const labels: Record<ReportKind, string> = {
   "class-violations": "تقرير مخالفات الفصل",
   permits: "تقرير الاستئذان",
   notes: "تقرير الملاحظات",
+};
+
+const reportKindMeta: Record<ReportKind, { icon: typeof ClipboardCheck; tone: string }> = {
+  attendance: { icon: ClipboardCheck, tone: "tone-teal" },
+  "absence-detail": { icon: CalendarX2, tone: "tone-ruby" },
+  "absence-by-class": { icon: Users, tone: "tone-sapphire" },
+  "no-absence": { icon: Award, tone: "tone-gold" },
+  lateness: { icon: Clock3, tone: "tone-amber" },
+  positive: { icon: Sparkles, tone: "tone-emerald" },
+  violations: { icon: AlertTriangle, tone: "tone-ruby" },
+  "violations-by-class": { icon: BarChart3, tone: "tone-amethyst" },
+  cases: { icon: FolderKanban, tone: "tone-royal" },
+  student: { icon: UserRoundCheck, tone: "tone-sapphire" },
+  monthly: { icon: CalendarRange, tone: "tone-aqua" },
+  teachers: { icon: GraduationCap, tone: "tone-teal" },
+  "teacher-custom": { icon: ClipboardList, tone: "tone-amethyst" },
+  "teacher-classes": { icon: BookOpenCheck, tone: "tone-royal" },
+  "class-violations": { icon: ShieldCheck, tone: "tone-navy-gold" },
+  permits: { icon: ClipboardPenLine, tone: "tone-aqua" },
+  notes: { icon: FileText, tone: "tone-slate" },
 };
 const permitTypeText: Record<string, string> = {
   enter_class: "السماح له بدخول الفصل",
@@ -927,22 +968,27 @@ export function DetailedReportsView() {
       title="التقارير التفصيلية"
       subtitle="تقارير مستقلة للغياب والتأخر والسلوك والمخالفات، حسب الطالب أو الفصل"
     >
-      <div className="student-detailed-report-filters mb-5 grid gap-3 rounded-lg border bg-card p-4 md:grid-cols-3">
-        <div>
-          <Label>نوع التقرير</Label>
-          <Select value={kind} onValueChange={(v) => setKind(v as ReportKind)}>
-            <SelectTrigger className="mt-2">
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              {Object.entries(labels).map(([v, l]) => (
-                <SelectItem key={v} value={v}>
-                  {l}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-        </div>
+      <div className="report-kind-grid mb-5" role="group" aria-label="نوع التقرير">
+        {(Object.entries(labels) as [ReportKind, string][]).map(([value, label]) => {
+          const { icon: Icon, tone } = reportKindMeta[value];
+          const selected = kind === value;
+          return (
+            <button
+              key={value}
+              type="button"
+              aria-pressed={selected}
+              onClick={() => setKind(value)}
+              className={`report-kind-card${selected ? " is-selected" : ""}`}
+            >
+              <span className={`app-icon-tile ${tone}`} style={{ width: "2.5rem", height: "2.5rem" }}>
+                <Icon className="size-5" />
+              </span>
+              <span className="min-w-0">{label}</span>
+            </button>
+          );
+        })}
+      </div>
+      <div className="student-detailed-report-filters luxury-toolbar mb-5 grid gap-3 p-4 md:grid-cols-3">
         {kind === "teacher-custom" && (
           <div>
             <Label>الصف</Label>
@@ -1019,14 +1065,14 @@ export function DetailedReportsView() {
           </div>
         )}
       </div>
-      <div className="student-detailed-report-actions mb-4 flex flex-wrap items-center gap-2">
-        <Button onClick={excel}>
+      <div className="student-detailed-report-actions export-actions mb-4">
+        <Button className="export-btn export-excel" onClick={excel}>
           <FileSpreadsheet /> Excel
         </Button>
-        <Button variant="outline" onClick={pdf}>
+        <Button variant="outline" className="export-btn export-pdf" onClick={pdf}>
           <FileDown /> PDF
         </Button>
-        <Button variant="outline" onClick={print}>
+        <Button variant="outline" className="export-btn export-print" onClick={print}>
           <Printer /> طباعة
         </Button>
         {monthly ? (
