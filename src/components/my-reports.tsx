@@ -191,14 +191,14 @@ export function MyReportsView({
           : "جميع السجلات التي أدخلتها في المنصة مع بحث وفرز وتصدير"
       }
       actions={
-        <div className="flex flex-wrap gap-2">
-          <Button size="sm" variant="outline" onClick={exportExcel}>
+        <div className="export-actions">
+          <Button size="sm" variant="outline" className="export-btn export-excel" onClick={exportExcel}>
             <FileSpreadsheet className="size-4" /> تصدير Excel
           </Button>
-          <Button size="sm" variant="outline" onClick={() => exportPdf(false)}>
+          <Button size="sm" variant="outline" className="export-btn export-pdf" onClick={() => exportPdf(false)}>
             <FileDown className="size-4" /> تصدير PDF
           </Button>
-          <Button size="sm" variant="outline" onClick={() => exportPdf(true)}>
+          <Button size="sm" variant="outline" className="export-btn export-print" onClick={() => exportPdf(true)}>
             <Printer className="size-4" /> طباعة التقرير
           </Button>
           <Button size="sm" variant="ghost" onClick={clearFilters}>
@@ -209,7 +209,7 @@ export function MyReportsView({
     >
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-4 xl:grid-cols-8">
         {stats.map(([label, value]) => (
-          <div key={label} className="rounded-lg border bg-card p-3 text-center shadow-sm">
+          <div key={label} className="luxury-kpi p-3 text-center">
             <p className="text-xs text-muted-foreground">{label}</p>
             <p className="mt-1 text-xl font-black text-card-foreground">{value}</p>
           </div>

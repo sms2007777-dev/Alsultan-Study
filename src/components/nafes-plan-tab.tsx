@@ -426,7 +426,7 @@ export function NafesPlanTab({
               tone: "text-destructive bg-destructive/10",
             },
           ].map(({ label, value, icon: Icon, tone }) => (
-            <div key={label} className="flex items-center gap-3 rounded-lg border bg-card p-4">
+            <div key={label} className="luxury-kpi flex items-center gap-3 p-4">
               <span className={`grid size-9 shrink-0 place-items-center rounded-md ${tone}`}>
                 <Icon className="size-5" />
               </span>
@@ -446,7 +446,7 @@ export function NafesPlanTab({
                 { title: "الإنجاز حسب الفصل", stats: dashboard.byClass, nameOf: className },
               ] as const
             ).map(({ title, stats, nameOf }) => (
-              <section key={title} className="rounded-xl border bg-card p-4">
+              <section key={title} className="luxury-card p-4">
                 <h4 className="mb-3 font-bold">{title}</h4>
                 {stats.size ? (
                   <ul className="space-y-2">
@@ -602,7 +602,7 @@ export function NafesPlanTab({
 
       {/* فجوات التحليل وأولويات التحسين */}
       {gaps.length > 0 && (
-        <section className="space-y-3 rounded-xl border bg-card p-4">
+        <section className="luxury-card space-y-3 p-4">
           <h4 className="flex items-center gap-2 font-bold">
             <TrendingUp className="size-5 text-primary" />
             جوانب القوة والضعف من تحليل الرصد الفعلي
