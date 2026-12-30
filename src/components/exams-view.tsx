@@ -1,3 +1,4 @@
+import { ClipboardList, BarChart3 } from "lucide-react";
 import { lazy, Suspense, useEffect, useMemo, useState, type ReactNode } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
@@ -30,8 +31,8 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { DataTable, Empty, Loading, Module, SearchField } from "@/components/shared-ui";
+import { Tabs, TabsContent } from "@/components/ui/tabs";
+import { DataTable, Empty, Loading, Module, SearchField, UnitHub, StatCard } from "@/components/shared-ui";
 import { getStudentsForClass } from "@/lib/school-data";
 import { sortByArabicName } from "@/lib/people-data";
 import {
@@ -78,16 +79,14 @@ export function ExamsView({
     );
   return (
     <Module title="الاختبارات" subtitle="رصد درجات الاختبارات من 20 وربطها مباشرة بنقاط الطلاب">
-      <Tabs defaultValue="record" dir="rtl">
-        <TabsList className="student-exam-tabs flex-wrap">
-          <TabsTrigger value="record">رصد الدرجات</TabsTrigger>
-          <TabsTrigger value="log">سجل الاختبارات</TabsTrigger>
-          <TabsTrigger value="analyze">تحليل الدرجات</TabsTrigger>
-          <TabsTrigger value="standard">
-            <ClipboardCheck className="ml-1 size-4" />
-            متابعة الاختبارات المعيارية
-          </TabsTrigger>
-        </TabsList>
+      <UnitHub defaultValue="record" items={[
+          { value: "record", label: "رصد الدرجات", icon: ClipboardPenLine },
+          { value: "log", label: "سجل الاختبارات", icon: ClipboardList },
+          { value: "analyze", label: "تحليل الدرجات", icon: BarChart3 },
+          { value: "standard", label: "متابعة الاختبارات المعيارية", icon: ClipboardCheck },
+        ]}>
+        {(tab, setTab) => (
+          <Tabs value={tab} onValueChange={setTab} dir="rtl">
         <TabsContent value="record">
           <RecordExam userId={userId} schoolId={schoolId} canSeeAll={canSeeAll} />
         </TabsContent>
@@ -103,6 +102,8 @@ export function ExamsView({
           </Suspense>
         </TabsContent>
       </Tabs>
+        )}
+      </UnitHub>
     </Module>
   );
 }
@@ -422,10 +423,7 @@ function RecordExam({
                   : "—",
               ],
             ].map(([label, value]) => (
-              <div key={label} className="student-exam-stat rounded-lg border bg-card p-3 text-center">
-                <p className="text-xs text-muted-foreground">{label}</p>
-                <p className="mt-1 text-xl font-black">{value}</p>
-              </div>
+              <StatCard key={label} label={label} value={value} icon={ClipboardCheck} tone="sapphire" />
             ))}
           </div>
           <div className="space-y-2">

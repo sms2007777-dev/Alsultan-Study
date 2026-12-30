@@ -1,3 +1,4 @@
+import { ClipboardList, Trophy, School, Users } from "lucide-react";
 import { StudentWhatsAppName } from "@/components/guardian-whatsapp-button";
 import { errorReason, notifyError, notifySuccess } from "@/lib/action-feedback";
 import { lazy, Suspense, useEffect, useMemo, useState } from "react";
@@ -18,8 +19,8 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { DataTable, Empty, Loading, Module, SearchField, formatDate } from "@/components/shared-ui";
+import { Tabs, TabsContent } from "@/components/ui/tabs";
+import { DataTable, Empty, Loading, Module, SearchField, formatDate, UnitHub } from "@/components/shared-ui";
 import {
   BulkDeleteBar,
   CancelledBadge,
@@ -446,24 +447,15 @@ export function PositiveModule({
         </>
       }
     >
-      <Tabs defaultValue="records" dir="rtl" className="max-w-full">
-        <TabsList className="student-positive-tabs flex-nowrap overflow-x-auto pb-1 max-w-full">
-          <TabsTrigger value="records" className="whitespace-nowrap">
-            السجلات
-          </TabsTrigger>
-          <TabsTrigger value="students" className="whitespace-nowrap">
-            متصدرو الطلاب
-          </TabsTrigger>
-          <TabsTrigger value="classes" className="whitespace-nowrap">
-            متصدرو الفصول
-          </TabsTrigger>
-          <TabsTrigger value="teachers" className="whitespace-nowrap">
-            تفاعل المعلمين
-          </TabsTrigger>
-          <TabsTrigger value="types" className="whitespace-nowrap">
-            أنواع السلوك
-          </TabsTrigger>
-        </TabsList>
+      <UnitHub defaultValue="records" items={[
+          { value: "records", label: "السجلات", icon: ClipboardList },
+          { value: "students", label: "متصدرو الطلاب", icon: Trophy },
+          { value: "classes", label: "متصدرو الفصول", icon: School },
+          { value: "teachers", label: "تفاعل المعلمين", icon: Users },
+          { value: "types", label: "أنواع السلوك", icon: Sparkles },
+        ]}>
+        {(tab, setTab) => (
+          <Tabs value={tab} onValueChange={setTab} dir="rtl" className="max-w-full">
 
         <TabsContent value="records" className="student-positive-records space-y-4 max-w-full overflow-hidden">
           <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
@@ -831,6 +823,8 @@ export function PositiveModule({
           </Suspense>
         </TabsContent>
       </Tabs>
+        )}
+      </UnitHub>
 
       <Dialog open={open} onOpenChange={setOpen}>
         <DialogContent dir="rtl" className="max-h-[90vh] overflow-y-auto">

@@ -12,8 +12,8 @@ import {
   PenLine,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { Empty, Loading, Module } from "@/components/shared-ui";
+import { Tabs } from "@/components/ui/tabs";
+import { Empty, Loading, Module, UnitHub } from "@/components/shared-ui";
 import {
   getNafesCatalog,
   getNafesPlans,
@@ -206,15 +206,12 @@ function NafesUnit({ userId, roles }: { userId: string; roles: string[] }) {
       ) : !ctx ? (
         <Loading />
       ) : (
-        <Tabs value={tab} onValueChange={(v) => setTab(v as NafesTab)} dir="rtl">
-          <TabsList className="student-nafes-tabs mb-5 flex h-auto w-full justify-start gap-1 overflow-x-auto whitespace-nowrap p-1 xl:flex-wrap [&>*]:shrink-0 [&>*]:text-xs">
-            {tabs.map(({ id, label, icon: Icon }) => (
-              <TabsTrigger key={id} value={id}>
-                <Icon className="ml-1 size-3.5" />
-                {label}
-              </TabsTrigger>
-            ))}
-          </TabsList>
+        <UnitHub
+          value={tab}
+          onChange={(v) => setTab(v as NafesTab)}
+          items={tabs.map(({ id, label, icon }) => ({ value: id, label, icon }))}
+        >
+          <Tabs value={tab} onValueChange={(v) => setTab(v as NafesTab)} dir="rtl">
           <Suspense fallback={<Loading />}>
             {tab === "dashboard" && <DashboardTab ctx={ctx} />}
             {tab === "tests" && <TestsTab ctx={ctx} />}
@@ -226,6 +223,7 @@ function NafesUnit({ userId, roles }: { userId: string; roles: string[] }) {
             {tab === "reports" && <ReportsTab ctx={ctx} />}
           </Suspense>
         </Tabs>
+        </UnitHub>
       )}
     </Module>
   );

@@ -1,3 +1,4 @@
+import { ClipboardList, Search } from "lucide-react";
 import { notifySuccess } from "@/lib/action-feedback";
 import { useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -28,8 +29,8 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { DataTable, Empty, Loading, Module, SearchField, formatDate } from "@/components/shared-ui";
+import { Tabs, TabsContent } from "@/components/ui/tabs";
+import { DataTable, Empty, Loading, Module, SearchField, formatDate, UnitHub } from "@/components/shared-ui";
 import { printFontHead } from "@/lib/print-font";
 import { officialLetterheadCss, officialLetterheadHtml } from "@/lib/print-letterhead-html";
 import { getMyAssignedClasses } from "@/lib/people-data";
@@ -578,19 +579,18 @@ export function BadgesView({ userId, roles }: { userId?: string | undefined; rol
           🎉 {celebrate} 🎉
         </div>
       )}
-      <Tabs defaultValue="grant">
-        <TabsList className="student-badges-tabs mb-5 flex-wrap">
-          <TabsTrigger value="grant">منح شارة</TabsTrigger>
-          <TabsTrigger value="records">سجل الشارات</TabsTrigger>
-          <TabsTrigger value="by-badge">البحث بالشارة</TabsTrigger>
-          {canManage && <TabsTrigger value="catalog">إدارة الشارات</TabsTrigger>}
-          {canManage && <TabsTrigger value="rules">القواعد التلقائية</TabsTrigger>}
-          {canManage && (
-            <TabsTrigger value="quick-settings">
-              <Settings2 className="ml-1 size-4" /> إعدادات الرصد السريع
-            </TabsTrigger>
-          )}
-        </TabsList>
+      <UnitHub defaultValue="grant" items={[
+          { value: "grant", label: "منح شارة", icon: Award },
+          { value: "records", label: "سجل الشارات", icon: ClipboardList },
+          { value: "by-badge", label: "البحث بالشارة", icon: Search },
+          ...(canManage ? [{ value: "catalog", label: "إدارة الشارات", icon: Medal }] : []),
+          ...(canManage ? [{ value: "rules", label: "القواعد التلقائية", icon: Sparkles }] : []),
+          ...(canManage
+            ? [{ value: "quick-settings", label: "إعدادات الرصد السريع", icon: Settings2 }]
+            : []),
+        ]}>
+        {(tab, setTab) => (
+          <Tabs value={tab} onValueChange={setTab} dir="rtl">
 
         <TabsContent value="grant">
           <div className="student-badges-grant-form grid gap-4 rounded-lg border bg-card p-5 md:grid-cols-2 lg:grid-cols-3">
@@ -1157,6 +1157,8 @@ export function BadgesView({ userId, roles }: { userId?: string | undefined; rol
           </TabsContent>
         )}
       </Tabs>
+        )}
+      </UnitHub>
 
       <Dialog
         open={quickOpen}

@@ -1,3 +1,4 @@
+import { School, GraduationCap } from "lucide-react";
 import { useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { FileDown, Printer } from "lucide-react";
@@ -11,8 +12,8 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { DataTable, Empty, Loading, Module } from "@/components/shared-ui";
+import { Tabs, TabsContent } from "@/components/ui/tabs";
+import { DataTable, Empty, Loading, Module, UnitHub } from "@/components/shared-ui";
 import { periodLabels, type PeriodKey } from "@/lib/badges-data";
 import { gradeOrderOf } from "@/lib/school-data";
 import { getSchoolContext } from "@/lib/people-data";
@@ -346,11 +347,12 @@ export function DisciplineView() {
           subtitle="لم يُسجَّل أي يوم دراسي فعلي ضمن الفترة المختارة."
         />
       ) : (
-        <Tabs defaultValue="classes">
-          <TabsList className="student-discipline-tabs">
-            <TabsTrigger value="classes">🏫 انضباط الفصول</TabsTrigger>
-            <TabsTrigger value="students">👨‍🎓 انضباط الطلاب</TabsTrigger>
-          </TabsList>
+        <UnitHub defaultValue="classes" items={[
+          { value: "classes", label: "انضباط الفصول", icon: School },
+          { value: "students", label: "انضباط الطلاب", icon: GraduationCap },
+        ]}>
+        {(tab, setTab) => (
+          <Tabs value={tab} onValueChange={setTab} dir="rtl">
 
           <TabsContent value="classes" className="mt-5 space-y-5">
             <div className="grid gap-3 md:grid-cols-3">
@@ -456,6 +458,8 @@ export function DisciplineView() {
             />
           </TabsContent>
         </Tabs>
+        )}
+      </UnitHub>
       )}
     </Module>
   );

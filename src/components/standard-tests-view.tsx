@@ -1,10 +1,11 @@
+import { CalendarRange, ListChecks, Users, Wrench, BarChart3, HeartHandshake, Gauge, FolderCheck, FileBarChart } from "lucide-react";
 import { lazy, Suspense, useCallback, useMemo, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { Empty, Loading } from "@/components/shared-ui";
+import { Tabs } from "@/components/ui/tabs";
+import { Empty, Loading, UnitHub } from "@/components/shared-ui";
 import { notifySuccess } from "@/lib/action-feedback";
 import {
   createStandardCycle,
@@ -158,14 +159,26 @@ export function StandardTestsView({ userId, schoolId }: { userId: string; school
           التالية على هذا الاختبار، عدا لوحة المؤشرات ومركز الشواهد.
         </p>
       )}
-      <Tabs value={tab} onValueChange={setTab} dir="rtl">
-        <TabsList className="student-standard-test-tabs mb-4 flex h-auto w-full justify-start gap-1 overflow-x-auto whitespace-nowrap p-1 xl:flex-wrap [&>*]:shrink-0 [&>*]:text-xs">
-          {TABS.map(([id, label]) => (
-            <TabsTrigger key={id} value={id}>
-              {label}
-            </TabsTrigger>
-          ))}
-        </TabsList>
+      <UnitHub
+        value={tab}
+        onChange={setTab}
+        items={TABS.map(([id, label], i) => ({
+          value: id,
+          label,
+          icon: [
+            CalendarRange,
+            ListChecks,
+            Users,
+            Wrench,
+            BarChart3,
+            HeartHandshake,
+            Gauge,
+            FolderCheck,
+            FileBarChart,
+          ][i],
+        }))}
+      >
+        <Tabs value={tab} onValueChange={setTab} dir="rtl">
         <Suspense fallback={<Loading />}>
           {tab === "schedule" && (
             <ScheduleTab
@@ -186,6 +199,7 @@ export function StandardTestsView({ userId, schoolId }: { userId: string; school
           {tab === "reports" && <ReportsTab ctx={ctx} />}
         </Suspense>
       </Tabs>
+      </UnitHub>
     </div>
   );
 }
