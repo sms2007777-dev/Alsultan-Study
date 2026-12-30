@@ -303,7 +303,7 @@ const navigation = [
   { id: "teachers" as const, label: "المعلمون", icon: GraduationCap },
   { id: "staff" as const, label: "الهيئة الإدارية", icon: ShieldCheck },
   { id: "classes" as const, label: "إدارة الفصول", icon: BookOpenCheck },
-  { id: "attendance" as const, tone: "tone-teal", label: "الحضور والتأخر", icon: ClipboardCheck },
+  { id: "attendance" as const, label: "الحضور والتأخر", icon: ClipboardCheck },
   { id: "permits" as const, label: "الاستئذان والملاحظات", icon: ClipboardCheck },
   { id: "violations" as const, label: "المخالفات", icon: AlertTriangle },
   { id: "behavior-forms" as const, label: "نماذج قواعد السلوك والمواظبة", icon: FileSpreadsheet },
@@ -323,7 +323,7 @@ const navigation = [
   { id: "archive" as const, label: "ذاكرة المدرسة", icon: FolderKanban },
   { id: "tanafas" as const, label: "تنافس", icon: Trophy },
   { id: "nafes-tests" as const, label: "تحليل اختبارات نافس", icon: FileSpreadsheet },
-  { id: "positive" as const, tone: "tone-gold", label: "السلوكيات الإيجابية", icon: Sparkles },
+  { id: "positive" as const, label: "السلوكيات الإيجابية", icon: Sparkles },
   { id: "cases" as const, label: "الحالات والإحالات", icon: FolderKanban },
   { id: "communications" as const, label: "التواصل", icon: MessageCircle },
   { id: "student-file" as const, label: "ملف الطالب", icon: UserRoundCheck },
@@ -1840,10 +1840,10 @@ function Dashboard({
 }
 
 const actionKinds = [
-  { id: "attendance" as const, label: "تسجيل الحضور", icon: ClipboardCheck },
+  { id: "attendance" as const, tone: "tone-teal", label: "تسجيل الحضور", icon: ClipboardCheck },
   { id: "late" as const, tone: "tone-amber", label: "تسجيل تأخر", icon: Clock3 },
   { id: "violation" as const, tone: "tone-ruby", label: "إضافة مخالفة", icon: AlertTriangle },
-  { id: "positive" as const, label: "سلوك إيجابي", icon: Sparkles },
+  { id: "positive" as const, tone: "tone-gold", label: "سلوك إيجابي", icon: Sparkles },
   { id: "case" as const, tone: "tone-royal", label: "فتح إحالة", icon: FolderKanban },
 ];
 
