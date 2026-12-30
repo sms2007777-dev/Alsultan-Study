@@ -1,5 +1,6 @@
 import { useMemo, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { toast } from "sonner";
 import { FileDown, Printer } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
@@ -17,6 +18,14 @@ import { Empty } from "@/components/shared-ui";
 import { runAction } from "@/lib/action-feedback";
 import { downloadOfficialReport, printOfficialReport } from "@/lib/official-pdf";
 import { buildOutcomeTracking, type TrackingOverride } from "@/lib/outcome-tracking";
+import { getSubjects, getTeacherList } from "@/lib/people-data";
+import {
+  assertRecordingAllowed,
+  resolveTeacherScope,
+  scopeAllClassIds,
+  scopeClassIds,
+  scopeSubjectIds,
+} from "@/lib/teacher-assignment";
 import type { TanafasData } from "@/lib/tanafas-data";
 
 export function OutcomeTrackingTab({
@@ -51,6 +60,25 @@ export function OutcomeTrackingTab({
   const [subjectId, setSubjectId] = useState("");
   const editable = !!teacherId && (teacherId === userId || canManage);
 
+  // التتبع مربوط بإسناد المعلم المختار: مواده وفصوله فيها فقط، حتى عند عرض الإدارة له
+  const directory = useQuery({ queryKey: ["teacher-nafes-directory"], queryFn: getTeacherList });
+  const catalog = useQuery({ queryKey: ["subjects"], queryFn: getSubjects });
+  const scope = useMemo(
+    () =>
+      resolveTeacherScope(
+        directory.data?.assignments ?? [],
+        catalog.data ?? [],
+        data.subjects.filter((s) => s.is_active),
+        teacherId,
+      ),
+    [directory.data, catalog.data, data.subjects, teacherId],
+  );
+  const allowedSubjectIds = new Set(scopeSubjectIds(scope));
+  const allowedClassIds = new Set(
+    subjectId ? scopeClassIds(scope, subjectId) : scopeAllClassIds(scope),
+  );
+  const scopedClasses = classes.filter(([id]) => allowedClassIds.has(id));
+
   const overridesQuery = useQuery({
     queryKey: ["tanafas-outcome-tracking", teacherId, classId],
     enabled: !!teacherId && !!classId,
@@ -82,6 +110,18 @@ export function OutcomeTrackingTab({
   }, [data, teacherId, classId, subjectId, overridesQuery.data, cls?.gradeId]);
 
   const save = async (outcomeId: string, patch: Partial<TrackingOverride>) => {
+    try {
+      assertRecordingAllowed({
+        isAdmin: canManage && teacherId !== userId,
+        scope,
+        tanafasSubjectId: subjectId,
+        classIds: [classId],
+        subjectName: data.subjects.find((s) => s.id === subjectId)?.name,
+      });
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : "الحفظ خارج إسناد المعلم ممنوع");
+      return;
+    }
     const current = (overridesQuery.data ?? []).find((o) => o.outcome_id === outcomeId);
     await runAction({ key: `outcome-track-${outcomeId}`, success: "تم الحفظ" }, async () => {
       const { error } = await supabase.from("tanafas_outcome_tracking").upsert(
@@ -133,7 +173,15 @@ export function OutcomeTrackingTab({
       <div className="mb-4 grid gap-3 sm:grid-cols-3">
         <div>
           <Label>المعلم</Label>
-          <Select value={teacherId} disabled={!canManage} onValueChange={setTeacherId}>
+          <Select
+            value={teacherId}
+            disabled={!canManage}
+            onValueChange={(v) => {
+              setTeacherId(v);
+              setClassId("");
+              setSubjectId("");
+            }}
+          >
             <SelectTrigger>
               <SelectValue placeholder="اختر المعلم" />
             </SelectTrigger>
@@ -153,7 +201,7 @@ export function OutcomeTrackingTab({
               <SelectValue placeholder="اختر الفصل" />
             </SelectTrigger>
             <SelectContent>
-              {classes.map(([id, c]) => (
+              {scopedClasses.map(([id, c]) => (
                 <SelectItem key={id} value={id}>
                   {c.grade} {c.name}
                 </SelectItem>
@@ -163,13 +211,19 @@ export function OutcomeTrackingTab({
         </div>
         <div>
           <Label>المادة</Label>
-          <Select value={subjectId} onValueChange={setSubjectId}>
+          <Select
+            value={subjectId}
+            onValueChange={(v) => {
+              setSubjectId(v);
+              setClassId("");
+            }}
+          >
             <SelectTrigger>
               <SelectValue placeholder="اختر المادة" />
             </SelectTrigger>
             <SelectContent>
               {data.subjects
-                .filter((s) => s.is_active)
+                .filter((s) => s.is_active && allowedSubjectIds.has(s.id))
                 .map((s) => (
                   <SelectItem key={s.id} value={s.id}>
                     {s.icon} {s.name}
@@ -179,8 +233,16 @@ export function OutcomeTrackingTab({
           </Select>
         </div>
       </div>
-      {!classId || !subjectId ? (
-        <Empty title="اختر الفصل والمادة" subtitle="يظهر جدول تتبع نواتج التعلم بعد الاختيار." />
+      {directory.data && teacherId && !scope.groups.length ? (
+        <Empty
+          title="لا يوجد إسناد مادة وفصول لهذا المعلم في تنافس"
+          subtitle="أسند للمعلم مادته وفصوله من شاشة المعلمين ليظهر تتبع نواتجه."
+        />
+      ) : !classId || !subjectId ? (
+        <Empty
+          title="اختر المادة والفصل"
+          subtitle="تظهر مواد المعلم المسندة وفصوله فيها فقط، ويظهر جدول التتبع بعد الاختيار."
+        />
       ) : !rows.length ? (
         <Empty title="لا توجد نواتج تعلم" subtitle="لا توجد نواتج لهذه المادة في هذا الصف." />
       ) : (

@@ -54,6 +54,13 @@ import {
   formatDate, UnitHub } from "@/components/shared-ui";
 import { confirmAction } from "@/components/ui/confirm-dialog";
 import { runAction } from "@/lib/action-feedback";
+import {
+  assertRecordingAllowed,
+  fetchTeacherScope,
+  scopeAllClassIds,
+  scopeClassIds,
+  scopeSubjectIds,
+} from "@/lib/teacher-assignment";
 import { OutcomeTrackingTab } from "@/components/outcome-tracking-tab";
 import { TanafasAnalysisTab } from "@/components/tanafas-analysis-tab";
 import { NafesPlanTab } from "@/components/nafes-plan-tab";
@@ -986,6 +993,20 @@ function RecordTab({
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [saving, setSaving] = useState(false);
 
+  // ربط المعلم بإسناده: لا يرى ولا يرصد إلا مادته المسندة وفصوله فيها.
+  // الإدارة (canManage) لها كامل الصلاحية دون إسناد.
+  const scopeQuery = useQuery({
+    queryKey: ["tanafas-teacher-scope", userId],
+    enabled: !canManage && !!userId,
+    queryFn: () => fetchTeacherScope(userId!, data.subjects.filter((s) => s.is_active)),
+  });
+  const scope = canManage ? null : (scopeQuery.data ?? null);
+  const restricted = !canManage;
+  const allowedSubjectIds = scope ? new Set(scopeSubjectIds(scope)) : null;
+  const allowedClassIds = scope
+    ? new Set(subjectId ? scopeClassIds(scope, subjectId) : scopeAllClassIds(scope))
+    : null;
+
   const term = contentSearch.trim().toLowerCase();
   const eligibleOutcomes = data.outcomes.filter(
     (o) => o.is_active && (!gradeId || !o.grade_id || o.grade_id === gradeId),
@@ -993,7 +1014,10 @@ function RecordTab({
   const eligibleSubdomainIds = new Set(eligibleOutcomes.map((o) => o.subdomain_id).filter(Boolean));
   const eligibleSubjectIds = new Set(eligibleOutcomes.map((o) => o.subject_id));
   const subjects = data.subjects.filter(
-    (s) => s.is_active && (!gradeId || eligibleSubjectIds.has(s.id)),
+    (s) =>
+      s.is_active &&
+      (!gradeId || eligibleSubjectIds.has(s.id)) &&
+      (!restricted || (allowedSubjectIds?.has(s.id) ?? false)),
   );
   const subdomains = data.subdomains
     .filter(
@@ -1008,6 +1032,7 @@ function RecordTab({
       (o) =>
         o.is_active &&
         (!gradeId || !o.grade_id || o.grade_id === gradeId) &&
+        (!restricted || (allowedSubjectIds?.has(o.subject_id) ?? false)) &&
         (!subjectId || o.subject_id === subjectId) &&
         (!subdomainId || o.subdomain_id === subdomainId) &&
         (!term ||
@@ -1026,7 +1051,10 @@ function RecordTab({
   const indicatorIds = activeIndicator ? [activeIndicator.id] : indicators.map((i) => i.id);
   const inGrade = data.students.filter((s) => s.class_id && s.grade_id === gradeId);
   // صف بلا طلاب = قائمة فارغة صراحة، لا انفتاح صامت على المدرسة كلها
-  const scopedStudents = gradeId ? inGrade : data.students.filter((s) => s.class_id);
+  // والمعلم مقصور على فصوله المسندة في المادة المختارة (أو كل فصوله قبل اختيارها)
+  const scopedStudents = (gradeId ? inGrade : data.students.filter((s) => s.class_id)).filter(
+    (s) => !restricted || (s.class_id !== null && (allowedClassIds?.has(s.class_id) ?? false)),
+  );
   const classes = [
     ...new Map(
       scopedStudents.map((s) => [
@@ -1064,7 +1092,8 @@ function RecordTab({
       )
       .sort((a, b) => a.full_name.localeCompare(b.full_name, "ar"));
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [data.students, gradeId, classId, search]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [data.students, gradeId, classId, search, subjectId, scope]);
 
   const toggle = (id: string) =>
     setSelected((prev) => {
@@ -1097,6 +1126,20 @@ function RecordTab({
       .filter((st) => !st || (outcome.grade_id && st.grade_id !== outcome.grade_id));
     if (mismatched.length) {
       toast.error("يوجد طلاب لا يطابق صفهم صف ناتج التعلم — أُلغي الرصد");
+      return;
+    }
+    try {
+      assertRecordingAllowed({
+        isAdmin: canManage,
+        scope,
+        tanafasSubjectId: outcome.subject_id,
+        classIds: ids.map(
+          (id) => data.students.find((st) => st.id === id)?.class_id ?? null,
+        ),
+        subjectName: data.subjects.find((s) => s.id === outcome.subject_id)?.name,
+      });
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : "الرصد خارج إسنادك ممنوع");
       return;
     }
     ids = ids.filter((id) => (doneRows.get(id)?.ids.length ?? 0) < indicatorIds.length);
@@ -1166,6 +1209,20 @@ function RecordTab({
     if (!canManage && ![...row.owners].every((o) => o === userId)) {
       toast.error("حذف رصد الغير للإدارة فقط");
       return;
+    }
+    if (!canManage && outcome) {
+      try {
+        assertRecordingAllowed({
+          isAdmin: false,
+          scope,
+          tanafasSubjectId: outcome.subject_id,
+          classIds: [data.students.find((st) => st.id === studentId)?.class_id ?? null],
+          subjectName: data.subjects.find((s) => s.id === outcome.subject_id)?.name,
+        });
+      } catch (e) {
+        toast.error(e instanceof Error ? e.message : "الحذف خارج إسنادك ممنوع");
+        return;
+      }
     }
     if (
       !(await confirmAction({
@@ -1247,6 +1304,20 @@ function RecordTab({
       toast.error("حذف رصد الغير للإدارة فقط");
       return;
     }
+    if (!canManage && target && outcome) {
+      try {
+        assertRecordingAllowed({
+          isAdmin: false,
+          scope,
+          tanafasSubjectId: outcome.subject_id,
+          classIds: [target.class_id],
+          subjectName: data.subjects.find((s) => s.id === outcome.subject_id)?.name,
+        });
+      } catch (e) {
+        toast.error(e instanceof Error ? e.message : "الحذف خارج إسنادك ممنوع");
+        return;
+      }
+    }
     if (
       !(await confirmAction({
         title: "حذف المُدخل",
@@ -1263,8 +1334,44 @@ function RecordTab({
     qc.invalidateQueries({ queryKey: ["tanafas"] });
   }
 
+  if (restricted && scopeQuery.isLoading) return <Loading />;
+  if (restricted && scopeQuery.isError)
+    return (
+      <Empty
+        title="تعذر تحميل إسنادك"
+        subtitle="لا يمكن الرصد قبل التأكد من مادتك وفصولك المسندة — حدّث الصفحة أو تواصل مع الإدارة."
+      />
+    );
+  if (restricted && scope && !scope.groups.length)
+    return (
+      <Empty
+        title="لا يوجد إسناد مادة وفصول لحسابك في تنافس"
+        subtitle={
+          scope.unmatched.length
+            ? `مادة إسنادك «${scope.unmatched.map((u) => u.subjectName).join("، ")}» لا تطابق أي مادة في تنافس — اطلب من الإدارة تصحيح اسم المادة في الإسناد أو في مواد تنافس.`
+            : "اطلب من إدارة المدرسة إسناد مادتك وفصولك من شاشة المعلمين (لكل مادة مجموعة فصول)، ثم عد للرصد."
+        }
+      />
+    );
+
   return (
     <div className="mt-4 space-y-5">
+      {restricted && scope && (
+        <p className="rounded-[var(--radius)] border bg-muted/40 p-3 text-xs leading-relaxed text-muted-foreground">
+          رصدك مقصور على إسنادك:{" "}
+          {scope.groups
+            .map(
+              (g) =>
+                `${g.subjectName} (${g.classIds
+                  .map((id) => {
+                    const st = data.students.find((s) => s.class_id === id);
+                    return st ? `${st.grade_name} / ${st.class_name}` : "فصل مسند";
+                  })
+                  .join(" + ")})`,
+            )
+            .join(" · ")}
+        </p>
+      )}
       <div className="rounded-[var(--radius)] border bg-card p-3">
         <p className="mb-2 text-xs font-bold text-muted-foreground">
           الصف ← المادة / المجال ← المجال الفرعي ← ناتج التعلم ← الفصل
@@ -1287,7 +1394,17 @@ function RecordTab({
               </SelectTrigger>
               <SelectContent>
                 {data.grades
-                  .filter((g) => g.is_active)
+                  .filter(
+                    (g) =>
+                      g.is_active &&
+                      (!restricted ||
+                        data.students.some(
+                          (st) =>
+                            st.grade_id === g.id &&
+                            st.class_id !== null &&
+                            (allowedClassIds?.has(st.class_id) ?? false),
+                        )),
+                  )
                   .map((g) => (
                     <SelectItem key={g.id} value={g.id} className={itemWrap}>
                       {g.name}
@@ -1305,6 +1422,8 @@ function RecordTab({
                 setSubjectId(v);
                 setSubdomainId("");
                 setOutcomeId("");
+                setClassId("");
+                setSelected(new Set());
               }}
             >
               <SelectTrigger className={triggerWrap}>

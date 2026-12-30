@@ -31,7 +31,9 @@ export function buildTeacherNafesReport(
   subjectId: string,
   classIds: string[],
 ) {
-  const classes = nafesReportClasses(data).filter((c) => classIds.includes(c.id));
+  // إزالة تكرار الفصول المختارة حتى لا يتضاعف أي مقام عند جمع الفصلين
+  const selectedClassIds = [...new Set(classIds)];
+  const classes = nafesReportClasses(data).filter((c) => selectedClassIds.includes(c.id));
   const rows = classes.flatMap((cls) => {
     const students = data.students.filter(
       (s) => s.class_id === cls.id && s.grade_id === cls.gradeId,
@@ -95,11 +97,13 @@ export function buildTeacherNafesReport(
         }),
     );
   });
-  // الناتج مكتمل للمعلم فقط إذا رصد كل مؤشراته لجميع طلابه؛ نقص طالب واحد = غير مكتمل
+  // الناتج مكتمل للمعلم فقط إذا رصد كل مؤشراته لجميع طلابه؛ نقص طالب واحد = غير مكتمل.
+  // عند جمع فصلين (أ + ب) يُحتسب الناتج مرة واحدة لا مرتين: مقامه كل طلاب
+  // الفصول المختارة، ولا يكتمل إلا برصد جميعهم في الفصلين معًا. الطالب ينتمي
+  // لفصل واحد فلا يتكرر، والمؤشرات تُعدّ مميزة لا بعدد الفصول.
   const outcomeMap = new Map<string, typeof rows>();
   for (const r of rows) {
-    const key = `${r.classId}:${r.outcomeId}`;
-    outcomeMap.set(key, [...(outcomeMap.get(key) ?? []), r]);
+    outcomeMap.set(r.outcomeId, [...(outcomeMap.get(r.outcomeId) ?? []), r]);
   }
   const outcomeRows = [...outcomeMap.values()].map((group) => {
     const first = group[0]!;
@@ -108,6 +112,11 @@ export function buildTeacherNafesReport(
       for (const st of r.missingStudents) missingByStudent.set(st.id, st.full_name);
     const recordedPairs = group.reduce((sum, r) => sum + r.recorded, 0);
     const requiredPairs = group.reduce((sum, r) => sum + r.total, 0);
+    const classNames = [...new Set(group.map((r) => r.className))];
+    const totalStudents = [...new Map(group.map((r) => [r.classId, r.total])).values()].reduce(
+      (sum, n) => sum + n,
+      0,
+    );
     const status =
       recordedPairs === 0
         ? ("unrecorded" as const)
@@ -115,11 +124,11 @@ export function buildTeacherNafesReport(
           ? ("complete" as const)
           : ("partial" as const);
     return {
-      key: `${first.classId}:${first.outcomeId}`,
-      className: first.className,
+      key: first.outcomeId,
+      className: classNames.join(" + "),
       outcome: first.outcome,
-      indicators: group.length,
-      totalStudents: first.total,
+      indicators: new Set(group.map((r) => r.indicatorId)).size,
+      totalStudents,
       recordedPairs,
       requiredPairs,
       missingStudents: [...missingByStudent.values()].sort((a, b) => a.localeCompare(b, "ar")),
