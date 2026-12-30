@@ -41,3 +41,15 @@ describe("outcome tracking", () => {
     expect(ov.reinforcementDone).toBe(true);
   });
 });
+
+describe("outcome tracking — دعم أقل من 3", () => {
+  it("تقييم 3 قريب من الإتقان لا يحتاج دعمًا، وأقل من 3 يحتاج", () => {
+    const near = buildOutcomeTracking({
+      ...base,
+      achievements: all.map((a, i) => (i === 0 ? { ...a, points: 3 } : a)),
+    })[0]!;
+    expect(near.support).toBe(0);
+    expect(near.near).toBe(1);
+    expect(near.needs).toBe(false);
+  });
+});
