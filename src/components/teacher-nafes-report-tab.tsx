@@ -87,8 +87,8 @@ export function TeacherNafesReportTab({
       "لم ينفذ: لم يتم رصد نقاط للمؤشر.",
     ].join("\n"),
     headers: ["الفصل", "ناتج التعلم", "المؤشر", "الحالة", "المرصود", "المتبقي", "النقاط"],
-    rows: report.rows.map((r, i) => {
-      const previous = report.rows[i - 1];
+    rows: visible.map((r, i) => {
+      const previous = visible[i - 1];
       const newOutcome = previous?.outcomeId !== r.outcomeId || previous?.classId !== r.classId;
       return [
         newOutcome ? r.className : "",

@@ -305,17 +305,23 @@ export function outcomePerformance(
   if (!indicators.length || !students.length) return empty;
   const indicatorIds = new Set(indicators.map((i) => i.id));
   const studentIds = new Set(students.map((s) => s.id));
-  const relevant = data.achievements.filter(
-    (a) => indicatorIds.has(a.indicator_id) && studentIds.has(a.student_id),
-  );
+  // أزواج مميزة (طالب×مؤشر) بأحدث سجل، ومقام نسبة النقاط هو المطلوب كله
+  // لا المرصود فقط، حتى لا تتضخم النسبة عند نقص القياس.
+  const pairMap = new Map<string, (typeof data.achievements)[number]>();
+  for (const a of data.achievements) {
+    if (!indicatorIds.has(a.indicator_id) || !studentIds.has(a.student_id)) continue;
+    const key = `${a.student_id}|${a.indicator_id}`;
+    const old = pairMap.get(key);
+    if (!old || a.achieved_at > old.achieved_at) pairMap.set(key, a);
+  }
+  const relevant = [...pairMap.values()];
   const required = indicators.length * students.length;
-  const possible = relevant.reduce((sum, a) => {
-    const indicator = indicators.find((i) => i.id === a.indicator_id);
-    return sum + (indicator?.points ?? 0);
-  }, 0);
-  const earned = relevant.reduce((sum, a) => sum + a.points, 0);
+  const earnedRatio = relevant.reduce(
+    (sum, a) => sum + Math.min(1, a.points > 5 ? a.points / 10 : a.points / 5),
+    0,
+  );
   const coverage = relevant.length / required;
-  const pointsRatio = possible ? earned / possible : 0;
+  const pointsRatio = required ? earnedRatio / required : 0;
   return {
     students: students.length,
     indicators: indicators.length,
