@@ -245,6 +245,9 @@ export function buildTeacherNafesReport(
       status,
     };
   });
+  // ترتيب العرض والطباعة: المكتمل أولًا، ثم الناقص، ثم لم ينفذ أخيرًا
+  const statusRank = { complete: 0, partial: 1, unrecorded: 2 } as const;
+  outcomeRows.sort((a, b) => statusRank[a.status] - statusRank[b.status]);
   const required = rows.reduce((sum, r) => sum + r.total, 0);
   const recorded = rows.reduce((sum, r) => sum + r.recorded, 0);
   // تفصيل كل فصل مختار وحده حتى يظهر أن اختيار فصل واحد لا يخلط غيره،
@@ -358,7 +361,7 @@ export function buildTeacherNafesReport(
   };
 }
 
-/** نص «11 من 33» بترتيب قراءة ثابت؛ يُعرض داخل عنصر dir="ltr" معزول */
+/** نص «11 من 33» بترتيبه المنطقي؛ يُعرض معزولًا بـ <bdi> (انظر components/bidi) لا dir="ltr" */
 export function formatCountOf(a: number, b: number, unit?: string) {
   return `${a} من ${b}${unit ? ` ${unit}` : ""}`;
 }

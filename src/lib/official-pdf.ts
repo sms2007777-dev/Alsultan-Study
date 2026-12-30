@@ -2,6 +2,7 @@ import type { jsPDF } from "jspdf";
 import { loadLetterheadForReports } from "@/lib/letterhead";
 import { getPdfPrintFontSources } from "@/lib/print-font";
 import { wrapPrintWords } from "@/lib/print-text";
+import { percentOnly, toVisualOrder } from "@/lib/bidi";
 import type { CellHookData } from "jspdf-autotable";
 
 export type OfficialReportOptions = {
@@ -63,6 +64,26 @@ export async function loadArabicFont(doc: jsPDF) {
   doc.addFont("ArabicPdf-Regular.ttf", "Tajawal", "normal");
   doc.addFont("ArabicPdf-Bold.ttf", "Tajawal", "bold");
   doc.setFont("Tajawal");
+  // jsPDF يشكّل الحروف العربية دون إعادة ترتيب مقاطع الجملة، فتظهر الأرقام
+  // والأقواس معكوسة («33 من 11»). نحوّل كل نص إلى ترتيبه البصري قبل الرسم،
+  // فيغطي ذلك الجداول والملخصات والتوقيعات وأرقام الصفحات دفعة واحدة.
+  const flagged = doc as unknown as { __bidiVisualOrder?: boolean };
+  if (!flagged.__bidiVisualOrder) {
+    flagged.__bidiVisualOrder = true;
+    const originalText = doc.text.bind(doc) as (
+      text: string | string[],
+      x: number,
+      y: number,
+      options?: Record<string, unknown>,
+    ) => unknown;
+    doc.text = ((text: string | string[], x: number, y: number, options?: Record<string, unknown>) =>
+      originalText(
+        Array.isArray(text) ? text.map(toVisualOrder) : toVisualOrder(String(text)),
+        x,
+        y,
+        options,
+      )) as typeof doc.text;
+  }
   // jsPDF's default splitter breaks long words into individual letter fragments.
   doc.splitTextToSize = (text, maxWidth, options = {}) => {
     const size = typeof options.fontSize === "number" ? options.fontSize : doc.getFontSize();
@@ -257,7 +278,8 @@ export async function buildOfficialReport(options: OfficialReportOptions) {
         doc.circle(cx, cy, radius * 0.58, "F");
         doc.setFont("Tajawal", "bold");
         doc.setFontSize(9);
-        doc.text(chart.percentLabel.split("٪")[0] + "٪", cx, cy + 1.5, { align: "center" });
+        // مركز الدونات للنسبة وحدها؛ العبارة كاملة في العنوان خارجها فلا تتداخل
+        doc.text(percentOnly(chart.percentLabel), cx, cy + 1.5, { align: "center" });
         doc.setFont("Tajawal", "normal");
       }
       // الشريط العام وأشرطة الفصول على يمين الدونات
@@ -315,7 +337,8 @@ export async function buildOfficialReport(options: OfficialReportOptions) {
     tableWidth: "auto",
     columnStyles,
     showHead: "everyPage",
-    rowPageBreak: "avoid",
+    // صف طويل (أسماء ناقصين) ينقسم على الصفحات بدل ترك نصف صفحة فارغًا
+    rowPageBreak: "auto",
     pageBreak: "auto",
     styles: {
       font: "Tajawal",
