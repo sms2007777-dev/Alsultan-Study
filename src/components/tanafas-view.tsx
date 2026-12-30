@@ -1919,6 +1919,9 @@ function HeroesTab({ data, computed }: { data: TanafasData; computed: TanafasCom
                 <p className="mt-1 text-sm text-muted-foreground">
                   {sub.points} نقطة · {sub.count} مؤشر
                 </p>
+                <p className="mt-1 text-sm text-muted-foreground">
+                  النطاق: {sub.scopeLabel} ({sub.targetStudents} طالبًا) · {sub.outcomes} ناتجًا
+                </p>
                 <p className="mt-2 text-sm">
                   البطل: <b>{leader && (leader.bySubject[sub.id] ?? 0) > 0 ? leader.name : "—"}</b>
                 </p>

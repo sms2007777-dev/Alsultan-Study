@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { FileDown, Printer } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -21,7 +21,7 @@ import { downloadOfficialReport, printOfficialReport } from "@/lib/official-pdf"
 import { runAction } from "@/lib/action-feedback";
 import {
   buildTeacherNafesReport,
-  nafesReportClasses,
+  teacherReportClassDiagnostics,
   teacherReportStatus,
 } from "@/lib/teacher-nafes-report";
 import type { TanafasData } from "@/lib/tanafas-data";
@@ -112,11 +112,35 @@ export function TeacherNafesReportTab({
   const teacherSubjects = data.subjects.filter(
     (s) => s.is_active && scope.groups.some((g) => g.tanafasSubjectId === s.id),
   );
-  const classes = useMemo(() => {
-    if (!subjectId) return [];
-    const assigned = new Set(scopeClassIds(scope, subjectId));
-    return nafesReportClasses(data).filter((c) => assigned.has(c.id));
-  }, [data, scope, subjectId]);
+  // معلم بمادة واحدة تُختار مادته تلقائيًا — لا تقرير فارغ بانتظار نقرة
+  const singleSubjectId = teacherSubjects.length === 1 ? teacherSubjects[0]!.id : "";
+  useEffect(() => {
+    if (actualTeacher && singleSubjectId && subjectId !== singleSubjectId) {
+      setSubjectId(singleSubjectId);
+      setClassId("all");
+      setSelected(null);
+    }
+  }, [actualTeacher, singleSubjectId, subjectId]);
+  // تشخيص الفصول: الظاهرة في صفوف المادة المستهدفة، والمختفية بسببها
+  // الصريح (إسناد بلا مادة/بلا طلاب/صف غير مستهدف) بدل الصمت
+  const diagnostics = useMemo(
+    () =>
+      subjectId
+        ? teacherReportClassDiagnostics(data, {
+            subjectId,
+            assignedClassIds: scopeClassIds(scope, subjectId),
+            subjectlessClassIds: scope.subjectlessClassIds,
+            unmatchedSubjectNames: scope.unmatched.map((u) => u.subjectName),
+          })
+        : null,
+    [data, scope, subjectId],
+  );
+  const classes = diagnostics?.classes ?? [];
+  // فصل مختار لم يعد ظاهرًا (تغيّرت المادة/الإسناد) يعود للجمع الافتراضي
+  useEffect(() => {
+    if (classId !== "all" && classes.length && !classes.some((c) => c.id === classId))
+      setClassId("all");
+  }, [classId, classes]);
   const selectedClasses = classes.filter((c) => classId === "all" || c.id === classId);
   const selectedClassNames = selectedClasses.map((c) => `${c.gradeName} / ${c.name}`).join(" + ");
   const report = useMemo(
@@ -234,7 +258,7 @@ export function TeacherNafesReportTab({
           </Button>
         </div>
       </div>
-      <div className="grid gap-3 sm:grid-cols-3">
+      <div className="grid gap-3 sm:grid-cols-2">
         <div>
           <Label>المعلم</Label>
           <Select
@@ -281,23 +305,53 @@ export function TeacherNafesReportTab({
             </SelectContent>
           </Select>
         </div>
-        <div>
-          <Label>فصول المعلم في المادة</Label>
-          <Select value={classId} onValueChange={setClassId}>
-            <SelectTrigger>
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="all">فصوله المسندة في المادة معًا{classes.length > 1 ? ` (${classes.map((c) => c.name).join(" + ")})` : ""}</SelectItem>
-              {classes.map((c) => (
-                <SelectItem key={c.id} value={c.id}>
-                  {c.gradeName} / {c.name}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-        </div>
       </div>
+      {subjectId && classes.length > 0 && (
+        <div>
+          <Label>فصول المعلم في المادة — فصل واحد أو الفصول معًا</Label>
+          <div className="mt-1.5 flex flex-wrap gap-2" role="group" aria-label="اختيار الفصل">
+            {classes.map((c) => (
+              <Button
+                key={c.id}
+                type="button"
+                variant={classId === c.id ? "default" : "outline"}
+                aria-pressed={classId === c.id}
+                onClick={() => {
+                  setClassId(c.id);
+                  setSelected(null);
+                }}
+              >
+                {c.gradeName.replace(/^الصف\s+/, "")} {c.name} ({c.students} طالبًا)
+              </Button>
+            ))}
+            {classes.length > 1 && (
+              <Button
+                type="button"
+                variant={classId === "all" ? "default" : "outline"}
+                aria-pressed={classId === "all"}
+                onClick={() => {
+                  setClassId("all");
+                  setSelected(null);
+                }}
+              >
+                {classes.length === 2 ? "الفصلان معًا" : "كل الفصول معًا"} (
+                {classes.map((c) => c.name).join(" + ")} —{" "}
+                {classes.reduce((sum, c) => sum + c.students, 0)} طالبًا)
+              </Button>
+            )}
+          </div>
+        </div>
+      )}
+      {diagnostics && diagnostics.warnings.length > 0 && (
+        <div
+          role="alert"
+          className="space-y-1 rounded-[var(--radius)] border border-amber-500/50 bg-amber-500/10 p-3 text-sm leading-relaxed"
+        >
+          {diagnostics.warnings.map((w) => (
+            <p key={w}>{w}</p>
+          ))}
+        </div>
+      )}
       {!actualTeacher ? (
         <Empty subtitle="" title="اختر المعلم" />
       ) : !scope.groups.length ? (
@@ -312,7 +366,14 @@ export function TeacherNafesReportTab({
       ) : !subjectId ? (
         <Empty subtitle="تظهر هنا مواد المعلم المسندة فقط" title="اختر المادة" />
       ) : !classes.length ? (
-        <Empty subtitle="" title="لا توجد فصول مسندة لهذا المعلم في المادة المختارة" />
+        <Empty
+          subtitle={
+            diagnostics?.warnings.length
+              ? "انظر التنبيه أعلاه لسبب عدم ظهور أي فصل وكيفية تصحيح الإسناد."
+              : "أسند للمعلم فصوله في هذه المادة من شاشة المعلمين."
+          }
+          title="لا توجد فصول ظاهرة لهذا المعلم في المادة المختارة"
+        />
       ) : !report.rows.length ? (
         <Empty subtitle="" title="لا توجد مؤشرات نشطة لهذه المادة في الفصول المحددة" />
       ) : (

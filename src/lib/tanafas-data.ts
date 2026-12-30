@@ -169,6 +169,137 @@ export function isTanafasTargetOutcome(
   return grade ? isTanafasTargetGrade(grade) : false;
 }
 
+/**
+ * الصفوف المستهدفة لكل مادة — ليست كل مادة للثالث والسادس معًا:
+ * العلوم للسادس فقط (الثالث غير مستهدف فيها)، ولغتي والرياضيات
+ * للثالث والسادس. مادة بلا إعداد صريح تُشتق صفوفها من صفوف نواتجها
+ * النشطة (ثم من صفوف فصول المعلم المسندة) مقاطعةً مع [3, 6]، فإن لم
+ * يوجد مصدر فالنطاق العام [3, 6]. الكون العام لتنافس يبقى الثالث
+ * والسادس؛ التضييق هنا لمقام المادة وحدها.
+ */
+const subjectTargetConfig: Record<string, readonly number[]> = {
+  علوم: [6],
+  لغتي: [3, 6],
+  "لغه عربيه": [3, 6],
+  عربي: [3, 6],
+  رياضيات: [3, 6],
+};
+
+function normalizeSubjectKey(name: string): string {
+  return name
+    .trim()
+    .replace(/[ً-ٰٟ]/g, "")
+    .replace(/ـ/g, "")
+    .replace(/[إأآ]/g, "ا")
+    .replace(/ى/g, "ي")
+    .replace(/ة/g, "ه")
+    .replace(/\s+/g, " ")
+    .replace(/^ال/, "")
+    .trim();
+}
+
+export type SubjectTargetHints = {
+  /** مستويات صفوف نواتج المادة النشطة */
+  outcomeLevels?: readonly number[];
+  /** مستويات صفوف فصول المعلم المسندة في المادة */
+  assignedLevels?: readonly number[];
+};
+
+/** مستويات الصفوف المستهدفة في مادة بعينها، مرتبة */
+export function subjectTargetGradeLevels(
+  subjectName: string | null | undefined,
+  hints: SubjectTargetHints = {},
+): number[] {
+  const configured = subjectName ? subjectTargetConfig[normalizeSubjectKey(subjectName)] : undefined;
+  if (configured) return [...configured];
+  for (const source of [hints.outcomeLevels, hints.assignedLevels]) {
+    const levels = [...new Set(source ?? [])]
+      .filter((level) => (TANAFAS_TARGET_GRADE_LEVELS as readonly number[]).includes(level))
+      .sort((a, b) => a - b);
+    if (levels.length) return levels;
+  }
+  return [...TANAFAS_TARGET_GRADE_LEVELS];
+}
+
+/** مستويات صفوف نواتج مادة نشطة — مصدر اشتقاق المواد غير المعدّة صراحة */
+export function outcomeLevelsForSubject(
+  data: Pick<TanafasData, "outcomes" | "grades">,
+  subjectId: string,
+): number[] {
+  const levels = new Set<number>();
+  for (const outcome of data.outcomes) {
+    if (!outcome.is_active || outcome.subject_id !== subjectId || !outcome.grade_id) continue;
+    const level = gradeLevelOf(data.grades.find((g) => g.id === outcome.grade_id));
+    if (level !== null) levels.add(level);
+  }
+  return [...levels].sort((a, b) => a - b);
+}
+
+/** مستويات مادة من بيانات تنافس مباشرة (الاسم للإعداد، والنواتج للاشتقاق) */
+export function subjectTargetLevelsFor(
+  data: Pick<TanafasData, "subjects" | "outcomes" | "grades">,
+  subjectId: string,
+  assignedLevels?: readonly number[],
+): number[] {
+  return subjectTargetGradeLevels(data.subjects.find((s) => s.id === subjectId)?.name, {
+    outcomeLevels: outcomeLevelsForSubject(data, subjectId),
+    ...(assignedLevels ? { assignedLevels } : {}),
+  });
+}
+
+const gradeLevelNames: Record<number, string> = {
+  1: "الأول", 2: "الثاني", 3: "الثالث", 4: "الرابع", 5: "الخامس", 6: "السادس",
+};
+
+/** وصف نطاق مستويات: «طلاب الصف السادس» أو «طلاب الصفين الثالث والسادس» */
+export function scopeLabelForLevels(levels: readonly number[]): string {
+  const sorted = [...new Set(levels)].sort((a, b) => a - b);
+  if (sorted.length === 2 && sorted[0] === 3 && sorted[1] === 6) return TANAFAS_SCOPE_LABEL;
+  if (sorted.length === 1) return `طلاب الصف ${gradeLevelNames[sorted[0]!] ?? sorted[0]}`;
+  if (sorted.length === 2)
+    return `طلاب الصفين ${gradeLevelNames[sorted[0]!] ?? sorted[0]} و${gradeLevelNames[sorted[1]!] ?? sorted[1]}`;
+  return `طلاب الصفوف ${sorted.map((l) => gradeLevelNames[l] ?? l).join(" و")}`;
+}
+
+export function subjectScopeLabel(
+  subjectName: string | null | undefined,
+  hints: SubjectTargetHints = {},
+): string {
+  return scopeLabelForLevels(subjectTargetGradeLevels(subjectName, hints));
+}
+
+/** مستوى صف طالب: بسجل صفه، وإن غاب فباسم صفه */
+export function studentGradeLevel(
+  student: Pick<TanafasStudent, "grade_id" | "grade_name">,
+  grades: TanafasGrade[],
+): number | null {
+  const grade = student.grade_id ? grades.find((g) => g.id === student.grade_id) : undefined;
+  return grade ? gradeLevelOf(grade) : parseGradeLevelName(student.grade_name);
+}
+
+/** طالب داخل نطاق مادة بعينها؟ (طالب الثالث خارج العلوم ولو كان في كون تنافس) */
+export function isSubjectTargetStudent(
+  subjectName: string | null | undefined,
+  student: Pick<TanafasStudent, "grade_id" | "grade_name">,
+  grades: TanafasGrade[],
+  hints: SubjectTargetHints = {},
+): boolean {
+  const level = studentGradeLevel(student, grades);
+  return level !== null && subjectTargetGradeLevels(subjectName, hints).includes(level);
+}
+
+/** ناتج داخل نطاق مادة؟ العام داخل، والمربوط بصف غير مستهدف في المادة خارج */
+export function isSubjectTargetOutcome(
+  subjectName: string | null | undefined,
+  outcome: Pick<TanafasOutcome, "grade_id">,
+  grades: TanafasGrade[],
+  hints: SubjectTargetHints = {},
+): boolean {
+  if (!outcome.grade_id) return true;
+  const level = gradeLevelOf(grades.find((g) => g.id === outcome.grade_id));
+  return level !== null && subjectTargetGradeLevels(subjectName, hints).includes(level);
+}
+
 export const conditionLabels: Record<string, string> = {
   first: "أول مؤشر مُنجز",
   indicators: "عدد المؤشرات المنجزة",
@@ -826,10 +957,16 @@ export function computeTanafas(data: TanafasData, filters: TanafasFilters = {}) 
     o.is_active &&
     (subjectById.get(o.subject_id)?.is_active ?? false) &&
     (!o.subdomain_id || (subdomainById.get(o.subdomain_id)?.is_active ?? false));
+  // مستويات كل مادة مرة واحدة: العلوم سادس فقط، وغير المعدّة من نواتجها
+  const levelsBySubject = new Map(
+    data.subjects.map((subject) => [subject.id, subjectTargetLevelsFor(data, subject.id)]),
+  );
   const outcomeInScope = (o: TanafasOutcome) => {
     if (!outcomeActive(o)) return false;
-    // ناتج مربوط بصف غير الثالث والسادس خارج كون تنافس كليًا
-    if (!isTanafasTargetOutcome(o, data.grades)) return false;
+    // ناتج مربوط بصف غير مستهدف في مادته خارج الكون (ناتج علوم ثالث مثلًا)
+    if (!isSubjectTargetOutcome(subjectById.get(o.subject_id)?.name, o, data.grades, {
+      outcomeLevels: outcomeLevelsForSubject(data, o.subject_id),
+    })) return false;
     if (filters.subjectId && o.subject_id !== filters.subjectId) return false;
     if (filters.gradeId && o.grade_id && o.grade_id !== filters.gradeId) return false;
     if (filters.stageId && o.grade_id) {
@@ -855,17 +992,29 @@ export function computeTanafas(data: TanafasData, filters: TanafasFilters = {}) 
   const inClassScope = (s: TanafasStudent) => !filters.classId || s.class_id === filters.classId;
   // المقام دائمًا طلاب الصفين الثالث والسادس النشطون؛ فلتر صف/مرحلة يضيّق
   // داخل النطاق فقط، وفلتر بصف غير مستهدف يعطي صفرًا صريحًا لا المدرسة كلها.
+  // فلتر مادة واحدة يضيّق المقام لصفوفها المستهدفة (علوم = سادس فقط)،
+  // وبلا فلتر مادة يبقى الكون العام ثالثًا وسادسًا
+  const filterSubjectLevels = filters.subjectId
+    ? (levelsBySubject.get(filters.subjectId) ?? [...TANAFAS_TARGET_GRADE_LEVELS])
+    : null;
   const scopedStudents = data.students.filter(
     (s) =>
       isTanafasTargetStudent(s, data.grades) &&
+      (!filterSubjectLevels ||
+        filterSubjectLevels.includes(studentGradeLevel(s, data.grades) ?? -1)) &&
       inClassScope(s) &&
       (!filters.gradeId || s.grade_id === filters.gradeId) &&
       (!filters.stageId ||
         data.grades.find((g) => g.id === s.grade_id)?.stage_id === filters.stageId),
   );
   const scopedStudentIds = new Set(scopedStudents.map((s) => s.id));
+  // الناتج العام يطبق على صفوف مادته المستهدفة فقط: عام العلوم للسادس
+  // وحده، فلا يدخل طالب الثالث في مقام العلوم أبدًا
   const outcomeAppliesTo = (o: TanafasOutcome, s: TanafasStudent) =>
-    !o.grade_id || s.grade_id === o.grade_id;
+    (levelsBySubject.get(o.subject_id) ?? [...TANAFAS_TARGET_GRADE_LEVELS]).includes(
+      studentGradeLevel(s, data.grades) ?? -1,
+    ) &&
+    (!o.grade_id || s.grade_id === o.grade_id);
 
   // سجلات صحيحة فقط: طالب نشط في النطاق، مؤشر مفعّل، صف الطالب يطابق صف الناتج
   const seenPair = new Set<string>();
@@ -1104,9 +1253,17 @@ export function computeTanafas(data: TanafasData, filters: TanafasFilters = {}) 
       const rows = achievements.filter(
         (a) => outcomeById.get(indicatorById.get(a.indicator_id)!.outcome_id)?.subject_id === subject.id,
       );
+      const targetGradeLevels = levelsBySubject.get(subject.id) ?? [...TANAFAS_TARGET_GRADE_LEVELS];
       return {
         id: subject.id, name: subject.name, icon: subject.icon,
         points: rows.reduce((sum, a) => sum + a.points, 0), count: rows.length,
+        // مقام المادة وحدها: صفوفها المستهدفة وطلابها، لا الكون العام
+        targetGradeLevels,
+        scopeLabel: scopeLabelForLevels(targetGradeLevels),
+        targetStudents: scopedStudents.filter((s) =>
+          targetGradeLevels.includes(studentGradeLevel(s, data.grades) ?? -1),
+        ).length,
+        outcomes: measurableOutcomes.filter((o) => o.subject_id === subject.id).length,
       };
     })
     .sort((a, b) => b.points - a.points);
