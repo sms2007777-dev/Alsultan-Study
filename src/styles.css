@@ -3526,3 +3526,82 @@ main .dashboard-ranking-card [data-slot="badge"] {
   font-weight: 800;
   font-variant-numeric: tabular-nums;
 }
+
+/* ===== Approved mockups pass: calmer luxury colours & backgrounds ===== */
+/* Jewel tiles desaturated one step; ruby/amber kept calm, gold reserved for excellence. */
+:root {
+  --jewel-sapphire-from: oklch(0.55 0.12 258); --jewel-sapphire-to: oklch(0.36 0.09 255);
+  --jewel-teal-from: oklch(0.68 0.09 185); --jewel-teal-to: oklch(0.47 0.085 193);
+  --jewel-gold-from: oklch(0.8 0.11 85); --jewel-gold-to: oklch(0.62 0.11 72);
+  --jewel-royal-from: oklch(0.49 0.13 268); --jewel-royal-to: oklch(0.32 0.1 264);
+  --jewel-amethyst-from: oklch(0.58 0.11 305); --jewel-amethyst-to: oklch(0.42 0.1 300);
+  --jewel-aqua-from: oklch(0.73 0.085 190); --jewel-aqua-to: oklch(0.55 0.09 196);
+  --jewel-ruby-from: oklch(0.57 0.13 20); --jewel-ruby-to: oklch(0.42 0.115 18);
+  --jewel-emerald-from: oklch(0.65 0.11 158); --jewel-emerald-to: oklch(0.47 0.1 163);
+  --jewel-amber-from: oklch(0.74 0.11 78); --jewel-amber-to: oklch(0.58 0.11 66);
+  --gradient-hero: linear-gradient(150deg, #081f52 0%, #0e2f74 55%, #0b5560 118%);
+}
+/* Calm warm background, no checker grid. */
+body {
+  background-color: #f7f5f0;
+  background-image: linear-gradient(165deg, #eef3fa 0%, #f8f6f1 52%, #f4f8f7 100%);
+}
+.student-experience-shell {
+  background-image: linear-gradient(165deg, #eef3fa 0%, #f8f6f1 52%, #f4f8f7 100%);
+}
+.dark body, body:has(.dark), .dark .student-experience-shell { background-image: none; }
+/* Login: deep royal navy fills the screen, faint grid, crown watermark. */
+.brand-login-layout {
+  background:
+    radial-gradient(ellipse at 85% 6%, rgb(46 196 198 / 16%), transparent 28rem),
+    radial-gradient(ellipse at 8% 96%, rgb(201 162 39 / 10%), transparent 24rem),
+    linear-gradient(150deg, #061a45 0%, #0e2f74 55%, #0b4a56 118%);
+}
+.brand-login-layout::before { background-size: 64px 64px; opacity: .55; }
+.brand-login-card {
+  border: 1px solid rgb(201 162 39 / 55%);
+  background: #fff;
+  box-shadow: 0 34px 90px rgb(3 18 54 / 45%), inset 0 1px 0 #fff;
+}
+.brand-login-card .brand-login-input {
+  border: 1.5px solid rgb(14 47 116 / 45%);
+  background: #fff;
+  border-radius: .85rem;
+}
+.brand-login-card .brand-login-input:focus-visible {
+  border-color: #0e8c86;
+  box-shadow: 0 0 0 3px rgb(46 196 198 / 28%);
+  outline: none;
+}
+.brand-login-card .brand-login-submit {
+  background: linear-gradient(120deg, #0b6e6a, #0e8c86 55%, #2aa8a6);
+  color: #fff; font-weight: 900; border-radius: .85rem;
+  box-shadow: 0 12px 28px -12px rgb(14 140 134 / 65%);
+}
+.brand-login-card .brand-login-submit:hover { filter: brightness(1.06); }
+/* Dashboard hero + discipline: deep navy, soft gradient, faint grid. */
+.dashboard-brand-hero, .discipline-luxury {
+  background:
+    radial-gradient(ellipse at 92% 0%, rgb(46 196 198 / 18%), transparent 24rem),
+    radial-gradient(ellipse at 0% 112%, rgb(201 162 39 / 12%), transparent 22rem),
+    linear-gradient(150deg, #081f52 0%, #0e2f74 55%, #0b5560 118%);
+}
+.dashboard-brand-hero::before { opacity: .5; background-size: 64px 64px; }
+/* Metric cards: thin unified gold border, soft shadow, no teal side bar. */
+main .dashboard-metric-card {
+  border: 1px solid rgb(201 162 39 / 42%);
+  background: linear-gradient(170deg, #fff, #fbf9f4);
+  box-shadow: 0 12px 30px -20px rgb(14 47 116 / 45%);
+}
+main .dashboard-metric-card::before { content: none; }
+main .dashboard-metric-card:hover {
+  border-color: rgb(201 162 39 / 75%);
+  box-shadow: 0 18px 38px -20px rgb(14 47 116 / 50%);
+}
+@media (max-width: 639px) { main .dashboard-metric-card { min-height: 7rem; padding: 1rem; } }
+/* Calendar badge capsule. */
+main .calendar-now-capsule {
+  border: 1px solid rgb(201 162 39 / 60%);
+  background: linear-gradient(120deg, #0b5560 0%, #0e2f74 52%, #081f52 100%);
+  box-shadow: 0 16px 36px -18px rgb(8 31 82 / 65%), inset 0 1px 0 rgb(255 255 255 / 18%);
+}

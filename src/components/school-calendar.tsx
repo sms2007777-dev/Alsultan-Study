@@ -76,18 +76,23 @@ export function CalendarNowBadge() {
   );
   if (!term && !week && !holiday) return null;
   return (
-    <div className="student-calendar-current flex flex-wrap items-center gap-2 rounded-xl border bg-card px-4 py-2.5 text-sm shadow-sm">
-      <CalendarDays className="size-4 text-primary" />
-      {term && <Badge variant="secondary">{term.name}</Badge>}
-      {week && <Badge>{week.label}</Badge>}
-      {holiday && <Badge variant="destructive">إجازة اليوم: {holiday.label}</Badge>}
+    <div className="student-calendar-current calendar-now-capsule flex flex-wrap items-center justify-center gap-x-2.5 gap-y-1 rounded-full px-5 py-3 text-sm">
+      <CalendarDays className="size-4.5 shrink-0 text-[#E3B959]" />
+      {term && <span className="font-black text-white">{term.name}</span>}
+      {term && week && <span className="size-1.5 shrink-0 rounded-full bg-[#E3B959]" aria-hidden="true" />}
+      {week && <span className="font-black text-[#7FE3E4]">{week.label}</span>}
+      {holiday && (
+        <span className="rounded-full border border-[#E3B959]/60 bg-white/10 px-2.5 py-0.5 text-xs font-black text-white">
+          إجازة اليوم: {holiday.label}
+        </span>
+      )}
       {week && (
-        <span className="text-xs text-muted-foreground">
+        <span className="text-xs font-bold text-white/65">
           {formatDate(week.starts_on)} — {formatDate(week.ends_on)}
         </span>
       )}
       {!week && term && (
-        <span className="text-xs text-muted-foreground">
+        <span className="text-xs font-bold text-white/65">
           {formatDate(term.starts_on)} — {formatDate(term.ends_on)}
         </span>
       )}
