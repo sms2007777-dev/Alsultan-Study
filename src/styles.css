@@ -3605,3 +3605,91 @@ main .calendar-now-capsule {
   background: linear-gradient(120deg, #0b5560 0%, #0e2f74 52%, #081f52 100%);
   box-shadow: 0 16px 36px -18px rgb(8 31 82 / 65%), inset 0 1px 0 rgb(255 255 255 / 18%);
 }
+
+/* ===== Approved mockups: light-blue crown-geometric background, navy login hero, white stat cards ===== */
+:root {
+  --crown-pattern-light: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='200' height='200' viewBox='0 0 200 200'%3E%3Cg fill='none' stroke='%231540A9' stroke-opacity='.10' stroke-width='2' stroke-linejoin='round'%3E%3Cpath d='M40 122V70l35 26 25-42 25 42 35-26v52'/%3E%3C/g%3E%3Cg fill='%231540A9' fill-opacity='.07'%3E%3Crect x='68' y='96' width='12' height='26' rx='6'/%3E%3Crect x='94' y='84' width='12' height='38' rx='6'/%3E%3Crect x='120' y='72' width='12' height='50' rx='6'/%3E%3C/g%3E%3Ccircle cx='134' cy='40' r='4' fill='%232EC4C6' fill-opacity='.45'/%3E%3Crect x='40' y='132' width='120' height='4' rx='2' fill='%23C9A227' fill-opacity='.38'/%3E%3Cg stroke='%231540A9' stroke-opacity='.05'%3E%3Cpath d='M0 200L200 0M0 0l200 200'/%3E%3C/g%3E%3C/svg%3E");
+  --crown-pattern-dark: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='200' height='200' viewBox='0 0 200 200'%3E%3Cg fill='none' stroke='%23759BFE' stroke-opacity='.16' stroke-width='2' stroke-linejoin='round'%3E%3Cpath d='M40 122V70l35 26 25-42 25 42 35-26v52'/%3E%3C/g%3E%3Cg fill='%23759BFE' fill-opacity='.10'%3E%3Crect x='68' y='96' width='12' height='26' rx='6'/%3E%3Crect x='94' y='84' width='12' height='38' rx='6'/%3E%3Crect x='120' y='72' width='12' height='50' rx='6'/%3E%3C/g%3E%3Ccircle cx='134' cy='40' r='4' fill='%232EC4C6' fill-opacity='.55'/%3E%3Crect x='40' y='132' width='120' height='4' rx='2' fill='%23C9A227' fill-opacity='.45'/%3E%3C/svg%3E");
+}
+body,
+.student-experience-shell {
+  background-color: #e8f1fb;
+  background-image: var(--crown-pattern-light), linear-gradient(160deg, #f5faff 0%, #e2eefb 48%, #edf7f6 100%);
+  background-size: 200px 200px, cover;
+  background-attachment: fixed;
+}
+@media (max-width: 1023px) {
+  body, .student-experience-shell { background-attachment: scroll; }
+}
+.dark body,
+.dark .student-experience-shell {
+  background-color: #0a1730;
+  background-image: var(--crown-pattern-dark), linear-gradient(160deg, #0d1d3d 0%, #0a1730 55%, #0a2428 100%);
+}
+.student-experience-shell .brand-app-content,
+.brand-app-content { background: transparent; }
+.student-experience-shell .brand-app-header {
+  background: rgb(240 247 253 / 86%);
+  backdrop-filter: blur(14px);
+}
+.dark .student-experience-shell .brand-app-header { background: rgb(13 29 61 / 86%); }
+
+/* Inner-section stat cards: white, thin gold border, navy numbers (was pale mint). */
+main .student-alert-stat,
+main .student-participation-stat,
+main .student-exam-stat,
+main .student-nafes-test-card,
+.student-experience-shell main :where(.bg-card) {
+  background: #fff;
+  border: 1px solid rgb(201 162 39 / 42%);
+  box-shadow: 0 12px 30px -22px rgb(14 47 116 / 45%);
+}
+main .student-alert-stat p:last-child,
+main .student-participation-stat p:last-child,
+main .student-exam-stat p:last-child {
+  color: #0e2f74;
+  font-weight: 900;
+}
+main .student-alert-filters,
+main .student-participation-tabs,
+main .student-alert-item {
+  background: #fff;
+  border: 1px solid rgb(201 162 39 / 35%);
+}
+.dark main .student-alert-stat,
+.dark main .student-participation-stat,
+.dark main .student-exam-stat,
+.dark .student-experience-shell main :where(.bg-card),
+.dark main .student-alert-filters,
+.dark main .student-alert-item {
+  background: var(--card);
+}
+.dark main .student-alert-stat p:last-child,
+.dark main .student-participation-stat p:last-child { color: #dbeafe; }
+main :where(button.bg-primary, a.bg-primary) {
+  background-image: linear-gradient(120deg, #0b6e6a, #0e8c86 60%, #2aa8a6);
+}
+
+/* Login: navy crown-pattern hero + white sheet. */
+.brand-login-story {
+  background:
+    radial-gradient(ellipse at 85% 0%, rgb(46 196 198 / 20%), transparent 22rem),
+    linear-gradient(155deg, #061a45 0%, #0e2f74 55%, #0b5560 125%);
+}
+.brand-login-crown-pattern {
+  background-image: var(--crown-pattern-dark);
+  background-size: 190px 190px;
+  opacity: .8;
+}
+.brand-login-form { background-image: none; }
+@media (min-width: 1024px) {
+  .brand-login-form {
+    background-color: #e8f1fb;
+    background-image: var(--crown-pattern-light), linear-gradient(160deg, #f5faff, #e2eefb 55%, #edf7f6);
+    background-size: 200px 200px, cover;
+  }
+}
+.brand-login-card .brand-login-submit {
+  background: linear-gradient(120deg, #0e2f74 0%, #0b6e6a 58%, #14a39b 100%);
+  box-shadow: 0 14px 30px -14px rgb(14 47 116 / 65%);
+}

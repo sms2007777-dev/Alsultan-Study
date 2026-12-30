@@ -2,7 +2,7 @@ import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useEffect, useState, type FormEvent } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { LockKeyhole, MailCheck, ShieldCheck } from "lucide-react";
+import { Lock, LockKeyhole, Mail, MailCheck, ShieldCheck } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { requestLoginOtp, verifyLoginOtp } from "@/lib/auth.functions";
 import { getPublicSchoolBranding } from "@/lib/branding.functions";
@@ -154,16 +154,18 @@ function Index() {
   return (
     <main
       dir="rtl"
-      className="brand-login-layout relative grid min-h-screen overflow-hidden lg:grid-cols-[1.08fr_.92fr]"
+      className="brand-login-layout relative flex min-h-screen flex-col overflow-hidden lg:grid lg:grid-cols-[1.08fr_.92fr]"
     >
-      <section className="brand-login-story relative hidden overflow-hidden bg-[image:var(--gradient-hero)] p-12 text-primary-foreground lg:flex lg:flex-col lg:justify-between xl:p-16">
-        <div className="absolute inset-0 opacity-[.08] school-pattern" />
+      <section className="brand-login-story relative overflow-hidden bg-[image:var(--gradient-hero)] px-6 pb-20 pt-10 text-primary-foreground lg:flex lg:flex-col lg:justify-between lg:p-12 xl:p-16">
+        <div className="brand-login-crown-pattern absolute inset-0" aria-hidden="true" />
         <div className="absolute inset-x-0 top-0 h-52 bg-gradient-to-b from-card/10 to-transparent" />
-        <div className="relative">
-          <BrandMark dark />
+        <div className="relative text-center lg:text-start">
+          <div className="flex justify-center lg:justify-start">
+            <BrandMark dark />
+          </div>
           <p className="mt-3 text-sm font-bold opacity-80">{branding.name}</p>
         </div>
-        <div className="relative max-w-xl">
+        <div className="relative hidden max-w-xl lg:block">
           <div className="brand-login-kicker mb-5 inline-flex items-center gap-2 rounded-full border px-3 py-1.5 text-xs font-bold backdrop-blur">
             <span className="size-1.5 rounded-full bg-sidebar-primary" />
             بيانات واضحة · قرارات أسرع · رعاية أفضل
@@ -177,7 +179,7 @@ function Index() {
             إدارة الحضور والسلوك والإحالات والتواصل مع أولياء الأمور من مساحة عربية آمنة ومترابطة.
           </p>
         </div>
-        <div className="relative flex gap-6 text-sm opacity-80">
+        <div className="relative hidden gap-6 text-sm opacity-80 lg:flex">
           <span className="flex items-center gap-2">
             <ShieldCheck className="size-4" />
             صلاحيات دقيقة
@@ -188,14 +190,10 @@ function Index() {
           </span>
         </div>
       </section>
-      <section className="brand-login-form relative flex items-center justify-center overflow-hidden p-5 md:p-10">
+      <section className="brand-login-form relative -mt-12 flex flex-1 items-start justify-center rounded-t-[2.5rem] border-t border-[#C9A227]/60 bg-white px-5 pb-10 pt-8 shadow-[0_-18px_50px_-20px_rgb(8_31_82/45%)] md:p-10 lg:mt-0 lg:items-center lg:rounded-none lg:border-t-0 lg:bg-transparent lg:shadow-none">
         <SultanCrownIcon className="pointer-events-none absolute -bottom-16 -left-16 h-80 w-auto opacity-[.07] lg:hidden" />
         
-        <div className="brand-login-card relative w-full max-w-[26rem] rounded-3xl border border-[#C9A227]/55 bg-white p-6 shadow-[var(--shadow-overlay)] sm:p-7">
-          <div className="mb-5 text-center lg:hidden">
-            <div className="flex justify-center"><BrandMark /></div>
-            <p className="mt-2 text-xs font-bold text-muted-foreground">{branding.name}</p>
-          </div>
+        <div className="brand-login-card relative w-full max-w-[26rem] bg-white lg:rounded-3xl lg:border lg:border-[#C9A227]/55 lg:p-7 lg:shadow-[var(--shadow-overlay)]">
           <div className="mb-2 inline-flex items-center gap-2 rounded-full bg-secondary px-3 py-1.5 text-xs font-bold text-secondary-foreground">
             <span className="size-1.5 rounded-full bg-primary" />
             مرحبًا بعودتك
@@ -211,6 +209,8 @@ function Index() {
                 <form onSubmit={requestCode}>
                   <div className="mt-8">
                     <Label htmlFor="email">البريد الإلكتروني</Label>
+                    <div className="relative mt-2">
+                      <Mail className="pointer-events-none absolute start-3 top-1/2 size-5 -translate-y-1/2 text-[#0E8C86]" />
                     <Input
                       id="email"
                       type="email"
@@ -218,9 +218,10 @@ function Index() {
                       value={email}
                       onChange={(e) => setEmail(e.target.value)}
                       placeholder="name@school.edu.sa"
-                      className="brand-login-input mt-2 h-12 bg-white"
+                      className="brand-login-input h-12 bg-white ps-11"
                       required
                     />
+                    </div>
                   </div>
                   <Button className="brand-login-submit mt-6 h-12 w-full" disabled={busy}>
                     {busy ? "جارٍ الإرسال..." : "إرسال رمز الدخول"}
@@ -284,27 +285,33 @@ function Index() {
               <div className="mt-8 space-y-5">
                 <div>
                   <Label htmlFor="admin-email">البريد الإلكتروني</Label>
+                  <div className="relative mt-2">
+                    <Mail className="pointer-events-none absolute start-3 top-1/2 size-5 -translate-y-1/2 text-[#0E8C86]" />
                   <Input
                     id="admin-email"
                     type="email"
                     autoComplete="email"
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
-                    className="brand-login-input mt-2 h-12 bg-white"
+                    className="brand-login-input h-12 bg-white ps-11"
                     required
                   />
+                  </div>
                 </div>
                 <div>
                   <Label htmlFor="password">كلمة المرور</Label>
+                  <div className="relative mt-2">
+                    <Lock className="pointer-events-none absolute start-3 top-1/2 size-5 -translate-y-1/2 text-[#0E8C86]" />
                   <Input
                     id="password"
                     type="password"
                     autoComplete="current-password"
                     value={password}
                     onChange={(e) => setPassword(e.target.value)}
-                    className="brand-login-input mt-2 h-12 bg-white"
+                    className="brand-login-input h-12 bg-white ps-11"
                     required
                   />
+                  </div>
                 </div>
               </div>
               <Button className="brand-login-submit mt-6 h-12 w-full" disabled={busy}>
