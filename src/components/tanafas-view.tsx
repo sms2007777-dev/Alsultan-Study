@@ -1,14 +1,31 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
+  Award,
+  BarChart3,
+  BookOpen,
+  ClipboardList,
+  Crown,
   FileDown,
   FileSpreadsheet,
+  GraduationCap,
+  Lock,
+  Medal,
+  Pencil,
   Plus,
   Printer,
+  Save,
   Search,
   Settings2,
   Sparkles,
+  Star,
+  Target,
   Trash2,
+  TrendingUp,
+  Trophy,
+  UserRoundCheck,
+  Users,
+  Zap,
 } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -62,7 +79,34 @@ import {
   type TanafasLevel,
 } from "@/lib/tanafas-data";
 
-const medals = ["🥇", "🥈", "🥉"];
+/** علامة المركز: تاج ذهبي للأول وميدالية للثاني والثالث، ورقم لما بعدهما */
+function RankMark({ rank }: { rank: number }) {
+  if (rank === 0)
+    return <Crown className="inline size-5 shrink-0 text-[#CE9A43]" aria-label="المركز الأول" />;
+  if (rank === 1)
+    return <Medal className="inline size-5 shrink-0 text-[#8FA3B8]" aria-label="المركز الثاني" />;
+  if (rank === 2)
+    return <Medal className="inline size-5 shrink-0 text-[#B07D4F]" aria-label="المركز الثالث" />;
+  return <span className="tabular-nums">{rank + 1}.</span>;
+}
+
+/** أيقونات المستويات الثابتة حسب ترتيب المستوى، بدل إيموجي النص الحر في العرض */
+const levelIcons = [Sparkles, TrendingUp, Star, Award, Crown];
+function LevelMark({ levels, points }: { levels: TanafasLevel[]; points: number }) {
+  const level = levelFor(points, levels);
+  const sorted = [...levels].sort((a, b) => a.min - b.min);
+  const idx = Math.max(
+    0,
+    sorted.findIndex((l) => l.name === level.name && l.min === level.min),
+  );
+  const Icon = levelIcons[Math.min(idx, levelIcons.length - 1)]!;
+  return (
+    <span className="inline-flex items-center gap-1">
+      <Icon className="size-3.5 shrink-0 text-primary" aria-hidden />
+      {level.name}
+    </span>
+  );
+}
 
 export function TanafasView({ userId, roles }: { userId: string | undefined; roles: string[] }) {
   const canManage = roles.some((r) => ["main_admin", "principal", "vice_principal"].includes(r));
@@ -83,8 +127,8 @@ export function TanafasView({ userId, roles }: { userId: string | undefined; rol
     return <Empty title="تعذر تحميل برنامج تنافس" subtitle="حاول تحديث الصفحة." />;
 
   return (
-    <Module title="🏆 تنافس" subtitle="نتعلم، نتقن، نتنافس، نتميز">
-      <div className="mb-5 rounded-xl border bg-gradient-to-l from-primary/10 to-transparent p-5">
+    <Module title="تنافس" subtitle="نتعلم، نتقن، نتنافس، نتميز">
+      <div className="mb-5 rounded-[var(--radius)] border bg-gradient-to-l from-primary/10 to-transparent p-5">
         <p className="text-lg font-black text-primary">«{quote}»</p>
         <p className="mt-1 text-sm text-muted-foreground">
           برنامج تحفيزي لرفع التحصيل وإتقان نواتج التعلم ومؤشرات الأداء.
@@ -96,18 +140,74 @@ export function TanafasView({ userId, roles }: { userId: string | undefined; rol
         dir="rtl"
         className="mt-5"
       >
-        <TabsList className="student-tanafas-tabs flex h-auto w-full justify-start gap-1 overflow-x-auto whitespace-nowrap p-1 sm:flex-wrap sm:justify-center [&>*]:shrink-0 [&>*]:text-xs sm:[&>*]:text-sm">
-          {canRecord && <TabsTrigger value="record">⚡ الرصد السريع</TabsTrigger>}
-          {!isStudent && <TabsTrigger value="saved">المؤشرات المرصودة</TabsTrigger>}
-          <TabsTrigger value="heroes">🏆 أبطال تنافس</TabsTrigger>
-          <TabsTrigger value="classes">🏫 تنافس الفصول</TabsTrigger>
-          <TabsTrigger value="student">🎓 لوحة الطالب</TabsTrigger>
-          {canRecord && <TabsTrigger value="tracking">📋 تتبع نواتج التعلم</TabsTrigger>}
-          {canRecord && <TabsTrigger value="teacher-report">تقرير المعلم</TabsTrigger>}
-          {!isStudent && <TabsTrigger value="analysis">📊 تحليل تنافس</TabsTrigger>}
-          {!isStudent && <TabsTrigger value="nafes-plan">📈 خطة نافس</TabsTrigger>}
-          {!isStudent && <TabsTrigger value="reports">🖨 التقارير</TabsTrigger>}
-          {canManage && <TabsTrigger value="manage">⚙ إدارة المحتوى</TabsTrigger>}
+        <TabsList className="student-tanafas-tabs flex h-auto w-full flex-wrap justify-start gap-2 whitespace-nowrap p-2 [&_button]:shrink-0 [&_button]:text-xs sm:[&_button]:text-sm">
+          {(canRecord || !isStudent) && (
+            <div className="flex items-center gap-1">
+              <span className="px-1 text-[11px] font-black text-muted-foreground">الرصد</span>
+              {canRecord && (
+                <TabsTrigger value="record" className="gap-1.5">
+                  <Zap className="size-4" /> الرصد السريع
+                </TabsTrigger>
+              )}
+              {!isStudent && (
+                <TabsTrigger value="saved" className="gap-1.5">
+                  <ClipboardList className="size-4" /> سجل الرصد
+                </TabsTrigger>
+              )}
+              {canRecord && (
+                <TabsTrigger value="tracking" className="gap-1.5">
+                  <Target className="size-4" /> تتبع نواتج التعلم
+                </TabsTrigger>
+              )}
+            </div>
+          )}
+          <div className="flex items-center gap-1">
+            <span className="px-1 text-[11px] font-black text-muted-foreground">التتويج</span>
+            <TabsTrigger value="heroes" className="gap-1.5">
+              <Trophy className="size-4" /> أبطال تنافس
+            </TabsTrigger>
+            <TabsTrigger value="classes" className="gap-1.5">
+              <Users className="size-4" /> تنافس الفصول
+            </TabsTrigger>
+            <TabsTrigger value="student" className="gap-1.5">
+              <GraduationCap className="size-4" /> لوحة الطالب
+            </TabsTrigger>
+          </div>
+          {(!isStudent || canRecord) && (
+            <div className="flex items-center gap-1">
+              <span className="px-1 text-[11px] font-black text-muted-foreground">
+                التحليل والتقارير
+              </span>
+              {!isStudent && (
+                <TabsTrigger value="analysis" className="gap-1.5">
+                  <BarChart3 className="size-4" /> تحليل تنافس
+                </TabsTrigger>
+              )}
+              {canRecord && (
+                <TabsTrigger value="teacher-report" className="gap-1.5">
+                  <UserRoundCheck className="size-4" /> تقرير المعلم
+                </TabsTrigger>
+              )}
+              {!isStudent && (
+                <TabsTrigger value="nafes-plan" className="gap-1.5">
+                  <TrendingUp className="size-4" /> خطة نافس
+                </TabsTrigger>
+              )}
+              {!isStudent && (
+                <TabsTrigger value="reports" className="gap-1.5">
+                  <Printer className="size-4" /> التقارير
+                </TabsTrigger>
+              )}
+            </div>
+          )}
+          {canManage && (
+            <div className="flex items-center gap-1">
+              <span className="px-1 text-[11px] font-black text-muted-foreground">الإدارة</span>
+              <TabsTrigger value="manage" className="gap-1.5">
+                <Settings2 className="size-4" /> إدارة المحتوى
+              </TabsTrigger>
+            </div>
+          )}
         </TabsList>
         {canRecord && (
           <TabsContent value="record">
@@ -223,23 +323,24 @@ function OverviewPanel({
         ]}
       />
       <div className="grid gap-4 lg:grid-cols-2">
-        <section className="rounded-xl border bg-card p-4">
-          <h3 className="mb-3 font-bold">🏅 المتصدرون في النقاط — الطلاب</h3>
+        <section className="rounded-[var(--radius)] border bg-card p-4">
+          <h3 className="mb-3 flex items-center gap-2 font-bold">
+            <Trophy className="size-5 text-primary" /> المتصدرون في النقاط — الطلاب
+          </h3>
           {topStudents.length ? (
             <ol className="space-y-2">
               {topStudents.map((s, i) => (
                 <li
                   key={s.id}
-                  className="flex items-center justify-between gap-2 rounded-lg border p-3"
+                  className="flex items-center justify-between gap-2 rounded-[var(--radius)] border p-3"
                 >
                   <div className="min-w-0">
                     <p className="break-words font-bold leading-relaxed">
-                      {medals[i] ?? `${i + 1}.`} {s.name}
+                      <RankMark rank={i} /> {s.name}
                     </p>
                     <p className="break-words text-xs text-muted-foreground">
                       {[s.gradeName, s.className].filter(Boolean).join(" / ")} ·{" "}
-                      {levelFor(s.points, data.settings.levels).icon}{" "}
-                      {levelFor(s.points, data.settings.levels).name}
+                      <LevelMark levels={data.settings.levels} points={s.points} />
                     </p>
                   </div>
                   <div className="flex shrink-0 items-center gap-1">
@@ -247,13 +348,13 @@ function OverviewPanel({
                     {canDelete && (
                       <Button
                         size="sm"
-                        variant="outline"
-                        className="gap-1 border-destructive/50 text-destructive hover:bg-destructive/10"
+                        variant="ghost"
+                        className="text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
                         aria-label="حذف نقاط الطالب"
+                        title="حذف نقاط الطالب"
                         onClick={() => clearPoints("student", s.id, s.name)}
                       >
-                        <Trash2 className="h-4 w-4" />
-                        <span className="text-xs">حذف</span>
+                        <Trash2 className="size-4" />
                       </Button>
                     )}
                   </div>
@@ -264,18 +365,20 @@ function OverviewPanel({
             <p className="text-sm text-muted-foreground">لا توجد نقاط مرصودة بعد.</p>
           )}
         </section>
-        <section className="rounded-xl border bg-card p-4">
-          <h3 className="mb-3 font-bold">🏫 المتصدرون في النقاط — الفصول</h3>
+        <section className="rounded-[var(--radius)] border bg-card p-4">
+          <h3 className="mb-3 flex items-center gap-2 font-bold">
+            <Users className="size-5 text-primary" /> المتصدرون في النقاط — الفصول
+          </h3>
           {topClasses.length ? (
             <ol className="space-y-2">
               {topClasses.map((c, i) => (
                 <li
                   key={c.id}
-                  className="flex items-center justify-between gap-2 rounded-lg border p-3"
+                  className="flex items-center justify-between gap-2 rounded-[var(--radius)] border p-3"
                 >
                   <div className="min-w-0">
                     <p className="break-words font-bold leading-relaxed">
-                      {medals[i] ?? `${i + 1}.`} {c.name}
+                      <RankMark rank={i} /> {c.name}
                     </p>
                     <p className="text-xs text-muted-foreground">
                       {c.participants} مشاركًا · متوسط {c.average} نقطة
@@ -286,13 +389,13 @@ function OverviewPanel({
                     {canDelete && (
                       <Button
                         size="sm"
-                        variant="outline"
-                        className="gap-1 border-destructive/50 text-destructive hover:bg-destructive/10"
+                        variant="ghost"
+                        className="text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
                         aria-label="حذف نقاط الفصل"
+                        title="حذف نقاط الفصل"
                         onClick={() => clearPoints("class", c.id, c.name)}
                       >
-                        <Trash2 className="h-4 w-4" />
-                        <span className="text-xs">حذف</span>
+                        <Trash2 className="size-4" />
                       </Button>
                     )}
                   </div>
@@ -304,18 +407,20 @@ function OverviewPanel({
           )}
         </section>
       </div>
-      <section className="mt-4 rounded-xl border bg-card p-4">
-        <h3 className="mb-3 font-bold">👩‍🏫 المعلمون الأعلى رصدًا للنقاط</h3>
+      <section className="mt-4 rounded-[var(--radius)] border bg-card p-4">
+        <h3 className="mb-3 flex items-center gap-2 font-bold">
+          <UserRoundCheck className="size-5 text-primary" /> المعلمون الأعلى رصدًا للنقاط
+        </h3>
         {topTeachers.length ? (
           <ol className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
             {topTeachers.map((t, i) => (
               <li
                 key={t.id}
-                className="flex items-center justify-between gap-2 rounded-lg border p-3"
+                className="flex items-center justify-between gap-2 rounded-[var(--radius)] border p-3"
               >
                 <div className="min-w-0">
                   <p className="break-words font-bold leading-relaxed">
-                    {medals[i] ?? `${i + 1}.`} {t.name}
+                    <RankMark rank={i} /> {t.name}
                   </p>
                   <p className="text-xs text-muted-foreground">
                     {t.records} سجل رصد · {t.students} طالبًا
@@ -333,32 +438,69 @@ function OverviewPanel({
   );
 }
 
+const statIcons = [Users, Star, Target, TrendingUp];
 function Stats({ items }: { items: [string, string | number][] }) {
   return (
     <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-      {items.map(([label, value]) => (
-        <div key={label} className="rounded-lg border bg-card p-4">
-          <p className="text-sm text-muted-foreground">{label}</p>
-          <p className="mt-1 text-2xl font-black">{value}</p>
-        </div>
-      ))}
+      {items.map(([label, value], i) => {
+        const Icon = statIcons[i % statIcons.length]!;
+        return (
+          <div
+            key={label}
+            className="flex items-center gap-3 rounded-[var(--radius)] border bg-card p-4"
+          >
+            <span className="app-icon-tile flex size-11 shrink-0 items-center justify-center rounded-[var(--radius)] border border-primary/20">
+              <Icon className="size-5" aria-hidden />
+            </span>
+            <span className="min-w-0">
+              <span className="block text-sm text-muted-foreground">{label}</span>
+              <span className="mt-0.5 block text-2xl font-black tabular-nums">{value}</span>
+            </span>
+          </div>
+        );
+      })}
     </div>
   );
 }
 
 function Podium({ rows }: { rows: { name: string; note: string; points: number }[] }) {
   if (!rows.length) return null;
+  const top = rows.slice(0, 3);
+  // الثاني، الأول، الثالث: الأول في المنتصف وأعلى وأكبر بإطار ذهبي وتاج
+  const order = [1, 0, 2].filter((i) => i < top.length);
   return (
-    <div className="grid gap-3 sm:grid-cols-3">
-      {rows.slice(0, 3).map((row, i) => (
-        <div key={row.name + i} className="rounded-xl border bg-card p-5 text-center shadow-sm">
-          <p className="text-4xl">{medals[i]}</p>
-          <p className="mt-2 truncate font-black">{row.name}</p>
-          <p className="text-xs text-muted-foreground">{row.note}</p>
-          <p className="mt-2 text-2xl font-black text-primary">{row.points}</p>
-          <p className="text-xs text-muted-foreground">نقطة</p>
-        </div>
-      ))}
+    <div className="grid items-end gap-3 sm:grid-cols-3">
+      {order.map((i) => {
+        const row = top[i]!;
+        const first = i === 0;
+        return (
+          <div
+            key={row.name + i}
+            className={`rounded-[var(--radius)] border bg-card text-center ${
+              first ? "border-2 border-[#CE9A43] p-6 sm:-translate-y-2" : "p-5 sm:mt-6"
+            }`}
+          >
+            <p className="flex justify-center">
+              {first ? (
+                <Crown className="size-10 text-[#CE9A43]" aria-label="المركز الأول" />
+              ) : (
+                <Medal
+                  className={`size-8 ${i === 1 ? "text-[#8FA3B8]" : "text-[#B07D4F]"}`}
+                  aria-label={i === 1 ? "المركز الثاني" : "المركز الثالث"}
+                />
+              )}
+            </p>
+            <p className={`mt-2 truncate font-black ${first ? "text-lg" : ""}`}>{row.name}</p>
+            <p className="text-xs text-muted-foreground">{row.note}</p>
+            <p
+              className={`mt-2 font-black tabular-nums text-primary ${first ? "text-3xl" : "text-2xl"}`}
+            >
+              {row.points}
+            </p>
+            <p className="text-xs text-muted-foreground">نقطة</p>
+          </div>
+        );
+      })}
     </div>
   );
 }
@@ -373,10 +515,10 @@ const scoreLabels: Record<number, string> = {
 };
 const scoreColors: Record<number, string> = {
   1: "bg-destructive/10 text-destructive border-destructive/40",
-  2: "bg-amber-500/10 text-amber-600 border-amber-500/40",
-  3: "bg-sky-500/10 text-sky-600 border-sky-500/40",
-  4: "bg-emerald-500/10 text-emerald-600 border-emerald-500/40",
-  5: "bg-primary/15 text-primary border-primary/50",
+  2: "bg-warning/10 text-warning border-warning/40",
+  3: "bg-info/10 text-info border-info/40",
+  4: "bg-primary/10 text-primary border-primary/40",
+  5: "bg-[var(--brand-navy)] text-white border-[#CE9A43]",
 };
 
 /** تنسيق يسمح للجمل الطويلة بالنزول إلى سطرين أو ثلاثة بدل قصّها */
@@ -748,13 +890,13 @@ function RecordTab({
 
   return (
     <div className="mt-4 space-y-5">
-      <div className="rounded-lg border bg-card p-3">
+      <div className="rounded-[var(--radius)] border bg-card p-3">
         <p className="mb-2 text-xs font-bold text-muted-foreground">
-          🎓 الصف ← 📚 المادة / المجال ← 📂 المجال الفرعي ← 🎯 ناتج التعلم ← 🏫 الفصل
+          الصف ← المادة / المجال ← المجال الفرعي ← ناتج التعلم ← الفصل
         </p>
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
           <div>
-            <Label>🎓 الصف</Label>
+            <Label>الصف</Label>
             <Select
               value={gradeId}
               onValueChange={(v) => {
@@ -780,7 +922,7 @@ function RecordTab({
             </Select>
           </div>
           <div>
-            <Label>📚 المادة / المجال</Label>
+            <Label>المادة / المجال</Label>
             <Select
               value={subjectId}
               disabled={!gradeId}
@@ -796,14 +938,14 @@ function RecordTab({
               <SelectContent>
                 {subjects.map((s) => (
                   <SelectItem key={s.id} value={s.id} className={itemWrap}>
-                    {s.icon} {s.name}
+                    {s.name}
                   </SelectItem>
                 ))}
               </SelectContent>
             </Select>
           </div>
           <div>
-            <Label>📂 المجال الفرعي</Label>
+            <Label>المجال الفرعي</Label>
             <Select
               value={subdomainId}
               onValueChange={(v) => {
@@ -824,7 +966,7 @@ function RecordTab({
             </Select>
           </div>
           <div className="sm:col-span-2">
-            <Label>🎯 ناتج التعلم</Label>
+            <Label>ناتج التعلم</Label>
             <Select
               value={outcomeId}
               onValueChange={(v) => {
@@ -845,7 +987,7 @@ function RecordTab({
             </Select>
           </div>
           <div className="sm:col-span-2">
-            <Label>🔢 المؤشر (رصد كل مؤشر على حدة)</Label>
+            <Label>المؤشر (رصد كل مؤشر على حدة)</Label>
             <Select
               value={indicatorId || "all"}
               disabled={!outcomeId}
@@ -863,14 +1005,14 @@ function RecordTab({
                 </SelectItem>
                 {indicators.map((i, idx) => (
                   <SelectItem key={i.id} value={i.id} className={itemWrap}>
-                    {idx + 1}. {i.title} — ⭐ {i.points}
+                    {idx + 1}. {i.title} — {i.points} نقطة
                   </SelectItem>
                 ))}
               </SelectContent>
             </Select>
           </div>
           <div>
-            <Label>🏫 الفصل</Label>
+            <Label>الفصل</Label>
             <Select value={classId} onValueChange={setClassId}>
               <SelectTrigger className={triggerWrap}>
                 <SelectValue placeholder="اختر الفصل" />
@@ -902,9 +1044,9 @@ function RecordTab({
           </div>
         </div>
         {outcomeId && (
-          <div className="mt-3 rounded-lg border bg-muted/40 p-3">
+          <div className="mt-3 rounded-[var(--radius)] border bg-muted/40 p-3">
             <p className="mb-2 text-xs font-bold text-muted-foreground">
-              🔢 مؤشرات هذا الناتج ({indicators.length}) — اضغط على المؤشر لرصده وحده
+              مؤشرات هذا الناتج ({indicators.length}) — اضغط على المؤشر لرصده وحده
             </p>
             {indicators.length ? (
               <div className="grid gap-2 sm:grid-cols-2">
@@ -919,7 +1061,7 @@ function RecordTab({
                         setIndicatorId(active ? "" : i.id);
                         setManualPoints(active ? 5 : i.points || 5);
                       }}
-                      className={`rounded-lg border p-3 text-right leading-relaxed transition ${active ? "border-primary bg-primary/10 ring-2 ring-primary/30" : "bg-card hover:bg-muted"}`}
+                      className={`rounded-[var(--radius)] border p-3 text-right leading-relaxed transition ${active ? "border-primary bg-primary/10 ring-2 ring-primary/30" : "bg-card hover:bg-muted"}`}
                     >
                       <span
                         className="block text-sm font-bold"
@@ -933,8 +1075,8 @@ function RecordTab({
                         {idx + 1}. {i.title}
                       </span>
                       <span className="mt-1 block text-xs text-muted-foreground">
-                        ⭐ {i.points} نقطة · تم رصده لـ {done} طالب
-                        {active ? " · ✅ محدد للرصد" : ""}
+                        {i.points} نقطة · تم رصده لـ {done} طالب
+                        {active ? " · محدد للرصد" : ""}
                       </span>
                     </button>
                   );
@@ -970,7 +1112,7 @@ function RecordTab({
         />
       ) : (
         <>
-          <div className="space-y-3 rounded-lg border bg-muted/40 p-3">
+          <div className="space-y-3 rounded-[var(--radius)] border bg-muted/40 p-3">
             <SearchField
               placeholder="بحث باسم الطالب أو رقمه"
               value={search}
@@ -1013,7 +1155,7 @@ function RecordTab({
                 </Button>
               ))}
             </div>
-            <div className="flex flex-wrap items-end gap-2 rounded-lg border bg-card p-3">
+            <div className="flex flex-wrap items-end gap-2 rounded-[var(--radius)] border bg-card p-3">
               <div className="min-w-32">
                 <Label>نقاط يدوية</Label>
                 <Input
@@ -1041,8 +1183,8 @@ function RecordTab({
               </p>
             </div>
             <p className="text-xs text-muted-foreground">
-              التقييم من ١ (مقبول) إلى ٥ (متميز)، أو أدخل النقاط يدويًا. يُطبَّق على الطلاب
-              المحددين، أو على جميع طلاب القائمة عند عدم التحديد.
+              التقييم من ١ (مقبول) إلى ٥ (متميز)، أو أدخل النقاط يدويًا. يُطبَّق على الطلاب المحددين، أو
+              على جميع طلاب القائمة عند عدم التحديد.
             </p>
           </div>
           <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
@@ -1052,7 +1194,7 @@ function RecordTab({
               return (
                 <div
                   key={s.id}
-                  className={`rounded-lg border p-3 ${row ? "border-primary/50 bg-primary/5" : checked ? "border-primary bg-muted" : "bg-card"}`}
+                  className={`rounded-[var(--radius)] border p-3 ${row ? "border-primary/50 bg-primary/5" : checked ? "border-primary bg-muted" : "bg-card"}`}
                 >
                   <div className="flex items-center gap-2">
                     <button
@@ -1092,7 +1234,7 @@ function RecordTab({
                         variant="outline"
                         disabled={saving || !availableStudents.some((a) => a.id === s.id)}
                         onClick={() => submit([s.id], n)}
-                        className={`rounded-md border py-1.5 text-sm font-bold transition ${row?.points === n ? scoreColors[n] : "bg-background text-muted-foreground hover:bg-muted"}`}
+                        className={`rounded-[calc(var(--radius)-4px)] border py-1.5 text-sm font-bold transition ${row?.points === n ? scoreColors[n] : "bg-background text-muted-foreground hover:bg-muted"}`}
                       >
                         {n}
                       </Button>
@@ -1116,14 +1258,15 @@ function RecordTab({
           <p className="text-xs text-muted-foreground">
             إجمالي نقاط البرنامج حتى الآن: {computed.totals.points} نقطة.
           </p>
-          <section className="rounded-lg border bg-card p-3">
-            <h3 className="mb-2 text-sm font-bold">
-              💾 المدخلات المحفوظة لهذا الناتج ({savedRows.length})
+          <section className="rounded-[var(--radius)] border bg-card p-3">
+            <h3 className="mb-2 flex items-center gap-2 text-sm font-bold">
+              <Save className="size-4 text-primary" /> المدخلات المحفوظة لهذا الناتج (
+              {savedRows.length})
             </h3>
             {savedRows.length ? (
               <div className="space-y-2">
                 {savedRows.map((row) => (
-                  <div key={row.id} className="rounded-lg border p-3">
+                  <div key={row.id} className="rounded-[var(--radius)] border p-3">
                     <div className="flex flex-wrap items-start justify-between gap-2">
                       <div className="min-w-0">
                         <p className="break-words font-bold leading-relaxed">{row.studentName}</p>
@@ -1166,26 +1309,26 @@ function HeroesTab({ data, computed }: { data: TanafasData; computed: TanafasCom
   const heroesReport = () => {
     const headers = ["المركز", "الاسم", "الصف / الفصل", "المؤشرات", "النقاط", "المستوى والشارات"];
     const rows: (string | number)[][] = [];
-    rows.push(["", "👨‍🎓 أبطال الطلاب", "", "", "", ""]);
+    rows.push(["", "أبطال الطلاب", "", "", "", ""]);
     top.forEach((s, i) => {
       const level = levelFor(s.points, data.settings.levels);
       const badges =
         earnedBadges(s, data.badges)
-          .map((b) => `${b.icon} ${b.title}`)
+          .map((b) => b.title)
           .join(" · ") || "—";
       rows.push([
-        `${medals[i] ?? i + 1}`,
+        i + 1,
         s.name,
         [s.gradeName, s.className].filter(Boolean).join(" / "),
         s.achieved,
         s.points,
-        `${level.icon} ${level.name} — ${badges}`,
+        `${level.name} — ${badges}`,
       ]);
     });
-    rows.push(["", "🏫 أبطال الفصول", "", "", "", ""]);
+    rows.push(["", "أبطال الفصول", "", "", "", ""]);
     computed.classes.forEach((c, i) => {
       rows.push([
-        `${medals[i] ?? i + 1}`,
+        i + 1,
         c.name,
         `${c.members} طالب · ${c.participants} مشارك`,
         c.achieved,
@@ -1241,20 +1384,24 @@ function HeroesTab({ data, computed }: { data: TanafasData; computed: TanafasCom
             [s.gradeName, s.className].filter(Boolean).join(" / "),
             s.achieved,
             s.points,
-            `${level.icon} ${level.name}`,
+            `${level.name}`,
           ];
         })}
       />
       <section>
-        <h3 className="mb-3 font-bold">📚 أبطال المواد</h3>
+        <h3 className="mb-3 flex items-center gap-2 font-bold">
+          <BookOpen className="size-5 text-primary" /> أبطال المواد
+        </h3>
         <div className="grid gap-3 sm:grid-cols-3">
           {computed.perSubject.map((sub) => {
             const leader = [...computed.students].sort(
               (a, b) => (b.bySubject[sub.id] ?? 0) - (a.bySubject[sub.id] ?? 0),
             )[0];
             return (
-              <div key={sub.id} className="rounded-lg border bg-card p-4">
-                <p className="text-2xl">{sub.icon}</p>
+              <div key={sub.id} className="rounded-[var(--radius)] border bg-card p-4">
+                <p className="app-icon-tile flex size-11 items-center justify-center rounded-[var(--radius)] border border-primary/20">
+                  <BookOpen className="size-5" aria-hidden />
+                </p>
                 <p className="font-bold">{sub.name}</p>
                 <p className="mt-1 text-sm text-muted-foreground">
                   {sub.points} نقطة · {sub.count} مؤشر
@@ -1332,7 +1479,7 @@ function ClassBoard({ data, computed }: { data: TanafasData; computed: TanafasCo
         return {
           id,
           title: indicator?.title ?? "—",
-          subject: subject ? `${subject.icon} ${subject.name}` : "—",
+          subject: subject ? subject.name : "—",
           outcome: outcome?.title ?? "—",
           count,
           rate: students.length ? Math.round((count / students.length) * 100) : 0,
@@ -1368,10 +1515,10 @@ function ClassBoard({ data, computed }: { data: TanafasData; computed: TanafasCo
   };
 
   return (
-    <section className="rounded-xl border bg-card p-4">
+    <section className="rounded-[var(--radius)] border bg-card p-4">
       <div className="mb-4 flex flex-wrap items-end gap-3">
         <div className="min-w-56 flex-1">
-          <Label>🏫 اللوحة الفصلية</Label>
+          <Label>اللوحة الفصلية</Label>
           <Select value={activeId} onValueChange={setClassId}>
             <SelectTrigger>
               <SelectValue />
@@ -1402,18 +1549,18 @@ function ClassBoard({ data, computed }: { data: TanafasData; computed: TanafasCo
       />
       <div className="mt-4 grid gap-5 lg:grid-cols-2">
         <Panel
-          title="🎖 ترتيب طلاب الفصل"
+          title="ترتيب طلاب الفصل"
           headers={["المركز", "الطالب", "المؤشرات", "النقاط", "المستوى"]}
           rows={students.map((s, i) => [
-            `${medals[i] ?? i + 1}`,
+            i + 1,
             s.name,
             s.achieved,
             s.points,
-            `${levelFor(s.points, data.settings.levels).icon} ${levelFor(s.points, data.settings.levels).name}`,
+            levelFor(s.points, data.settings.levels).name,
           ])}
         />
         <Panel
-          title="📈 أعلى المؤشرات إنجازًا في الفصل"
+          title="أعلى المؤشرات إنجازًا في الفصل"
           headers={["المؤشر", "المادة", "منجزون", "النسبة"]}
           rows={topIndicators.map((i) => [i.title, i.subject, i.count, `${i.rate}%`])}
         />
@@ -1525,14 +1672,14 @@ function StudentTab({ data, computed }: { data: TanafasData; computed: TanafasCo
         <Empty title="اختر طالبًا" subtitle="ستظهر نقاطه ومستواه وشاراته وترتيبه." />
       ) : (
         <>
-          <div className="rounded-xl border bg-gradient-to-l from-primary/10 to-transparent p-5">
-            <p className="text-sm text-muted-foreground">🏆 إنجازي في تنافس</p>
+          <div className="rounded-[var(--radius)] border bg-gradient-to-l from-primary/10 to-transparent p-5">
+            <p className="flex items-center gap-2 text-sm text-muted-foreground">
+              <Trophy className="size-4 text-primary" /> إنجازي في تنافس
+            </p>
             <h3 className="text-2xl font-black">{stat.name}</h3>
             <p className="mt-1 text-sm">
               {[stat.gradeName, stat.className].filter(Boolean).join(" / ")} · المستوى:{" "}
-              <b>
-                {level?.icon} {level?.name}
-              </b>
+              <b>{level && <LevelMark levels={data.settings.levels} points={stat.points} />}</b>
             </p>
           </div>
           <Stats
@@ -1562,7 +1709,9 @@ function StudentTab({ data, computed }: { data: TanafasData; computed: TanafasCo
             ]}
           />
           <section>
-            <h3 className="mb-2 font-bold">🏅 شارات الإنجاز</h3>
+            <h3 className="mb-2 flex items-center gap-2 font-bold">
+              <Award className="size-5 text-primary" /> شارات الإنجاز
+            </h3>
             <div className="flex flex-wrap gap-2">
               {data.badges
                 .filter((b) => b.is_active)
@@ -1571,9 +1720,15 @@ function StudentTab({ data, computed }: { data: TanafasData; computed: TanafasCo
                   return (
                     <div
                       key={b.id}
-                      className={`rounded-lg border p-3 text-center ${earned ? "border-primary bg-card" : "bg-muted/40 opacity-60"}`}
+                      className={`rounded-[var(--radius)] border p-3 text-center ${earned ? "border-primary bg-card" : "bg-muted/40 opacity-60"}`}
                     >
-                      <p className="text-2xl">{earned ? b.icon : "🔒"}</p>
+                      <p className="flex justify-center">
+                        {earned ? (
+                          <Award className="size-7 text-primary" aria-hidden />
+                        ) : (
+                          <Lock className="size-7 text-muted-foreground" aria-hidden />
+                        )}
+                      </p>
                       <p className="text-sm font-bold">{b.title}</p>
                       <p className="text-xs text-muted-foreground">
                         {b.description ?? conditionLabels[b.condition_type]}
@@ -1617,51 +1772,51 @@ function AnalysisTab({ computed }: { computed: TanafasComputed }) {
       />
       <Stats
         items={[
-          ["✅ مؤشرات منجزة بالكامل", computed.indicatorStatus.done.length],
-          ["⚠️ مؤشرات تحتاج متابعة", computed.indicatorStatus.follow.length],
-          ["🔴 مؤشرات لم تُرصد", computed.indicatorStatus.none.length],
+          ["مؤشرات منجزة بالكامل", computed.indicatorStatus.done.length],
+          ["مؤشرات تحتاج متابعة", computed.indicatorStatus.follow.length],
+          ["مؤشرات لم تُرصد", computed.indicatorStatus.none.length],
         ]}
       />
       <div className="grid gap-5 lg:grid-cols-2">
         <Panel
-          title="📈 المؤشرات الأعلى إتقانًا"
+          title="المؤشرات الأعلى إتقانًا"
           headers={["المؤشر", "المادة", "منجزون", "النسبة"]}
           rows={best.map((i) => [i.title, i.subject, i.count, `${i.rate}%`])}
         />
         <Panel
-          title="📉 المؤشرات الأقل إتقانًا"
+          title="المؤشرات الأقل إتقانًا"
           headers={["المؤشر", "المادة", "منجزون", "النسبة"]}
           rows={weakest.map((i) => [i.title, i.subject, i.count, `${i.rate}%`])}
         />
         <Panel
-          title="🌟 الطلاب المتقدمون"
+          title="الطلاب المتقدمون"
           headers={["الطالب", "الفصل", "النقاط"]}
           rows={advanced.map((s) => [s.name, s.className, s.points])}
         />
         <Panel
-          title="🤝 طلاب يحتاجون دعمًا"
+          title="طلاب يحتاجون دعمًا"
           headers={["الطالب", "الفصل", "النقاط"]}
           rows={needSupport.map((s) => [s.name, s.className, s.points])}
         />
         <Panel
-          title="🏫 الفصول الأعلى أداءً"
+          title="الفصول الأعلى أداءً"
           headers={["الفصل", "النقاط", "المتوسط"]}
           rows={computed.classes.slice(0, 5).map((c) => [c.name, c.points, c.average])}
         />
         <Panel
-          title="🚧 فصول تحتاج تدخلًا"
+          title="فصول تحتاج تدخلًا"
           headers={["الفصل", "النقاط", "المتوسط"]}
           rows={weakClasses.map((c) => [c.name, c.points, c.average])}
         />
         <Panel
-          title="👩‍🏫 المعلمون الأعلى رصدًا للنقاط"
+          title="المعلمون الأعلى رصدًا للنقاط"
           headers={["المركز", "المعلم", "النقاط", "سجلات", "طلاب"]}
           rows={computed.perTeacher
             .slice(0, 10)
             .map((t, i) => [i + 1, t.name, t.points, t.records, t.students])}
         />
         <Panel
-          title="⚠️ مؤشرات تحتاج متابعة (قلة الرصد)"
+          title="مؤشرات تحتاج متابعة (قلة الرصد)"
           headers={["المؤشر", "المادة", "مرصود لـ", "النسبة", "الفصول المتبقية"]}
           rows={computed.indicatorStatus.follow
             .slice(0, 10)
@@ -1676,14 +1831,14 @@ function AnalysisTab({ computed }: { computed: TanafasComputed }) {
             ])}
         />
         <Panel
-          title="🔴 مؤشرات لم تُرصد إطلاقًا"
+          title="مؤشرات لم تُرصد إطلاقًا"
           headers={["المؤشر", "ناتج التعلم", "المادة", "الصف"]}
           rows={computed.indicatorStatus.none
             .slice(0, 10)
             .map((i) => [i.title, i.outcome, i.subject, i.grade])}
         />
         <Panel
-          title="✅ مؤشرات منجزة بالكامل"
+          title="مؤشرات منجزة بالكامل"
           headers={["المؤشر", "المادة", "النقاط المرصودة"]}
           rows={computed.indicatorStatus.done
             .slice(0, 10)
@@ -1704,7 +1859,7 @@ function Panel({
   rows: (string | number)[][];
 }) {
   return (
-    <section className="rounded-lg border bg-card p-4">
+    <section className="rounded-[var(--radius)] border bg-card p-4">
       <h3 className="mb-3 font-bold">{title}</h3>
       <DataTable headers={headers} rows={rows} />
     </section>
@@ -1787,11 +1942,7 @@ function ReportsTab({
           i.outcome,
           i.subject,
           i.grade,
-          i.status === "done"
-            ? "✅ منجز بالكامل"
-            : i.status === "follow"
-              ? "⚠️ يحتاج متابعة"
-              : "🔴 لم يُرصد",
+          i.status === "done" ? "منجز بالكامل" : i.status === "follow" ? "يحتاج متابعة" : "لم يُرصد",
           i.covered,
           i.total,
           `${i.rate}%`,
@@ -1915,11 +2066,10 @@ function ManageTab({ data, userId }: { data: TanafasData; userId: string | undef
 
   return (
     <div className="mt-4 space-y-6">
-      <div className="rounded-xl border-2 border-primary/30 bg-primary/5 p-4">
+      <div className="rounded-[var(--radius)] border-2 border-primary/30 bg-primary/5 p-4">
         <h2 className="text-lg font-black">إدارة المحتوى في تنافس</h2>
         <p className="mt-1 text-xs leading-6 text-muted-foreground">
-          🎓 الصف ← 📚 المادة / المجال ← 📂 المجال الفرعي ← 🎯 ناتج التعلم ← 🔢 المؤشر ← ⭐ نقاط
-          الناتج
+          الصف ← المادة / المجال ← المجال الفرعي ← ناتج التعلم ← المؤشر ← نقاط الناتج
           <br />
           كل ما تحفظه هنا يظهر مباشرة في «الرصد السريع» بالترتيب نفسه.
         </p>
@@ -1934,7 +2084,7 @@ function ManageTab({ data, userId }: { data: TanafasData; userId: string | undef
             table: "tanafas_badges",
             values: {
               title: "",
-              icon: "🏅",
+              icon: "",
               description: "",
               condition_type: "points",
               threshold: 100,
@@ -1946,7 +2096,7 @@ function ManageTab({ data, userId }: { data: TanafasData; userId: string | undef
         }
         headers={["الشارة", "الشرط", "الحد", "المادة", "الحالة", "إجراءات"]}
         rows={data.badges.map((b) => [
-          `${b.icon} ${b.title}`,
+          b.title,
           conditionLabels[b.condition_type] ?? b.condition_type,
           b.threshold,
           b.subject_id ? subjectName(b.subject_id) : "—",
@@ -2017,7 +2167,7 @@ function ContentManager({
           gradeId: outcome.grade_id ?? "",
           gradeName: data.grades.find((row) => row.id === outcome.grade_id)?.name ?? "—",
           subjectId: outcome.subject_id,
-          subjectName: subject ? `${subject.icon} ${subject.name}` : "—",
+          subjectName: subject ? subject.name : "—",
           subdomainName: subdomain?.name ?? "",
           title: outcome.title,
           officialCode: outcome.official_code ?? "",
@@ -2078,7 +2228,7 @@ function ContentManager({
           onSaved();
         }}
       />
-      <section className="rounded-lg border bg-card p-4">
+      <section className="rounded-[var(--radius)] border bg-card p-4">
         <h3 className="mb-3 font-bold">
           المحتوى المحفوظ في قاعدة البيانات ({filtered.length} من {saved.length})
         </h3>
@@ -2102,19 +2252,24 @@ function ContentManager({
         ) : (
           <div className="space-y-2">
             {filtered.map((row) => (
-              <div key={row.id} className="rounded-md border p-3">
+              <div key={row.id} className="rounded-[calc(var(--radius)-4px)] border p-3">
                 <div className="flex flex-wrap items-start justify-between gap-2">
                   <div className="min-w-0 flex-1">
                     <p className="text-xs text-muted-foreground">
-                      🎓 {row.gradeName} ← 📚 {row.subjectName} ← 📂 {row.subdomainName || "—"}
+                      {row.gradeName} ← {row.subjectName} ← {row.subdomainName || "—"}
                     </p>
-                    <p className="mt-1 break-words font-bold leading-6">🎯 {row.title}</p>
+                    <p className="mt-1 flex items-start gap-1.5 break-words font-bold leading-6">
+                      <Target className="mt-1 size-4 shrink-0 text-primary" aria-hidden />{" "}
+                      {row.title}
+                    </p>
                     <p className="mt-1 break-words text-xs leading-6 text-muted-foreground">
-                      🔢 {row.indicators.map((i) => i.title).join(" • ") || "—"}
+                      {row.indicators.map((i) => i.title).join(" • ") || "—"}
                     </p>
                   </div>
                   <div className="flex shrink-0 items-center gap-1">
-                    <Badge variant="secondary">⭐ {row.points}</Badge>
+                    <Badge variant="secondary" className="gap-1 tabular-nums">
+                      <Star className="size-3.5" aria-hidden /> {row.points}
+                    </Badge>
                     <Button size="sm" variant="outline" onClick={() => setEditing(row)}>
                       تعديل
                     </Button>
@@ -2261,11 +2416,12 @@ function QuickContentBuilder({
   return (
     <section
       ref={formRef}
-      className={`rounded-lg border-2 bg-card p-4 ${editing ? "border-amber-500 ring-2 ring-amber-500/30" : "border-primary/30"}`}
+      className={`rounded-[var(--radius)] border-2 bg-card p-4 ${editing ? "border-warning ring-2 ring-warning/30" : "border-primary/30"}`}
     >
       <div className="mb-4">
-        <h3 className="font-black">
-          {editing ? "✏️ تعديل محتوى محفوظ" : "إضافة محتوى للرصد السريع"}
+        <h3 className="flex items-center gap-2 font-black">
+          {editing && <Pencil className="size-4 text-primary" aria-hidden />}
+          {editing ? "تعديل محتوى محفوظ" : "إضافة محتوى للرصد السريع"}
         </h3>
         <p className="mt-1 text-xs text-muted-foreground">
           {editing
@@ -2318,7 +2474,7 @@ function QuickContentBuilder({
                 .filter((row) => row.is_active)
                 .map((row) => (
                   <SelectItem key={row.id} value={row.id}>
-                    {row.icon} {row.name}
+                    {row.name}
                   </SelectItem>
                 ))}
             </SelectContent>
@@ -2436,7 +2592,7 @@ function Section({
   onAdd: () => void;
 }) {
   return (
-    <section className="rounded-lg border bg-card p-4">
+    <section className="rounded-[var(--radius)] border bg-card p-4">
       <div className="mb-3 flex items-center justify-between">
         <h3 className="font-bold">{title}</h3>
         <Button size="sm" onClick={onAdd}>
@@ -2670,7 +2826,7 @@ function EditDialog({
             </div>
           )}
           {has("is_active") && (
-            <div className="flex items-center justify-between rounded-md border p-3">
+            <div className="flex items-center justify-between rounded-[calc(var(--radius)-4px)] border p-3">
               <Label>مفعّل</Label>
               <Switch
                 checked={Boolean(values["is_active"])}
@@ -2720,7 +2876,7 @@ function SettingsPanel({
   }
 
   return (
-    <section className="rounded-lg border bg-card p-4">
+    <section className="rounded-[var(--radius)] border bg-card p-4">
       <h3 className="mb-3 flex items-center gap-2 font-bold">
         <Settings2 className="size-4" /> المستويات والعبارات التحفيزية
       </h3>
@@ -2755,7 +2911,7 @@ function SettingsPanel({
         size="sm"
         variant="outline"
         className="mt-2"
-        onClick={() => setLevels([...levels, { name: "مستوى جديد", min: 0, icon: "🔹" }])}
+        onClick={() => setLevels([...levels, { name: "مستوى جديد", min: 0, icon: "" }])}
       >
         <Plus className="size-4" /> مستوى
       </Button>
