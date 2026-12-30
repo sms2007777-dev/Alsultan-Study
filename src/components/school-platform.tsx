@@ -303,7 +303,7 @@ const navigation = [
   { id: "teachers" as const, label: "المعلمون", icon: GraduationCap },
   { id: "staff" as const, label: "الهيئة الإدارية", icon: ShieldCheck },
   { id: "classes" as const, label: "إدارة الفصول", icon: BookOpenCheck },
-  { id: "attendance" as const, label: "الحضور والتأخر", icon: ClipboardCheck },
+  { id: "attendance" as const, tone: "tone-teal", label: "الحضور والتأخر", icon: ClipboardCheck },
   { id: "permits" as const, label: "الاستئذان والملاحظات", icon: ClipboardCheck },
   { id: "violations" as const, label: "المخالفات", icon: AlertTriangle },
   { id: "behavior-forms" as const, label: "نماذج قواعد السلوك والمواظبة", icon: FileSpreadsheet },
@@ -323,7 +323,7 @@ const navigation = [
   { id: "archive" as const, label: "ذاكرة المدرسة", icon: FolderKanban },
   { id: "tanafas" as const, label: "تنافس", icon: Trophy },
   { id: "nafes-tests" as const, label: "تحليل اختبارات نافس", icon: FileSpreadsheet },
-  { id: "positive" as const, label: "السلوكيات الإيجابية", icon: Sparkles },
+  { id: "positive" as const, tone: "tone-gold", label: "السلوكيات الإيجابية", icon: Sparkles },
   { id: "cases" as const, label: "الحالات والإحالات", icon: FolderKanban },
   { id: "communications" as const, label: "التواصل", icon: MessageCircle },
   { id: "student-file" as const, label: "ملف الطالب", icon: UserRoundCheck },
@@ -335,33 +335,76 @@ const navigation = [
 ];
 
 /** تجميع الأيقونات في مجموعات مرتبة داخل القائمة الجانبية */
-const navGroups: { id: string; label: string; icon: typeof Activity; items: Section[] }[] = [
+const navGroups: { id: string; label: string; icon: typeof Activity; tone: string; items: Section[] }[] = [
   {
     id: "g-users",
+    tone: "tone-sapphire",
     label: "إدارة المستخدمين",
     icon: Users,
     items: ["students", "teachers", "staff", "classes"],
   },
   {
     id: "g-discipline",
+    tone: "tone-teal",
     label: "الانضباط المدرسي",
     icon: ShieldCheck,
     items: ["attendance", "permits", "violations", "behavior-forms"],
   },
   {
     id: "g-motivation",
+    tone: "tone-gold",
     label: "التحفيز",
     icon: Trophy,
     items: ["positive", "boards", "motivation", "badges", "leaderboard"],
   },
   {
     id: "g-records",
+    tone: "tone-royal",
     label: "الملفات والسجلات",
     icon: FolderKanban,
     items: ["archive", "rules", "cancelled", "audit"],
   },
 ];
 const groupedIds = new Set<string>(navGroups.flatMap((g) => g.items));
+
+/** لون الجوهرة الثابت لكل قسم في الشريط الجانبي */
+const sectionTone: Record<string, string> = {
+  dashboard: "tone-teal",
+  alerts: "tone-amber",
+  teacher: "tone-sapphire",
+  "vice-inbox": "tone-royal",
+  students: "tone-sapphire",
+  teachers: "tone-sapphire",
+  staff: "tone-sapphire",
+  classes: "tone-sapphire",
+  attendance: "tone-teal",
+  permits: "tone-teal",
+  violations: "tone-ruby",
+  "behavior-forms": "tone-teal",
+  positive: "tone-gold",
+  boards: "tone-gold",
+  motivation: "tone-gold",
+  badges: "tone-gold",
+  leaderboard: "tone-gold",
+  archive: "tone-royal",
+  rules: "tone-royal",
+  cancelled: "tone-slate",
+  audit: "tone-royal",
+  participation: "tone-aqua",
+  exams: "tone-amethyst",
+  wheel: "tone-amethyst",
+  "follow-up": "tone-royal",
+  initiatives: "tone-emerald",
+  tanafas: "tone-gold",
+  "nafes-tests": "tone-amethyst",
+  cases: "tone-royal",
+  communications: "tone-aqua",
+  "student-file": "tone-sapphire",
+  "teacher-activity": "tone-emerald",
+  reports: "tone-navy-gold",
+  "my-reports": "tone-navy-gold",
+  settings: "tone-slate",
+};
 const topOrder: Section[] = ["dashboard", "alerts", "teacher", "vice-inbox"];
 const bottomOrder: Section[] = ["reports", "settings"];
 
@@ -1136,13 +1179,13 @@ function Sidebar({
   }) => (
     <Button
       variant="ghost"
-      className={`brand-nav-item w-full rounded-xl border transition-all duration-200 ${nested ? "aspect-square h-auto flex-col justify-center gap-2 px-2 py-3 text-center text-xs font-bold leading-5 " + (section === item.id ? "border-sidebar-primary/45 bg-sidebar-primary/12 text-sidebar-primary shadow-md" : "border-sidebar-border/70 bg-sidebar/55 text-sidebar-foreground/80 hover:border-sidebar-primary/35 hover:bg-sidebar-accent") : "h-11 justify-start gap-3 " + (section === item.id ? "border-sidebar-primary/25 bg-sidebar-accent text-sidebar-accent-foreground shadow-sm" : "border-transparent text-sidebar-foreground/75 hover:bg-sidebar-accent hover:text-sidebar-accent-foreground") + " font-semibold"}`}
+      className={`brand-nav-item w-full rounded-xl border transition-all duration-200 ${nested ? "aspect-square h-auto flex-col justify-center gap-2 px-2 py-3 text-center text-xs font-bold leading-5 " + (section === item.id ? "border-sidebar-primary/45 bg-sidebar-primary/12 text-sidebar-primary shadow-md" : "border-sidebar-border/70 bg-sidebar/55 text-sidebar-foreground/80 hover:border-sidebar-primary/35 hover:bg-sidebar-accent") : "h-11 justify-start gap-3 " + (section === item.id ? "border-sidebar-primary/25 bg-sidebar-accent text-sidebar-accent-foreground shadow-[inset_-3px_0_0_0_var(--brand-gold)]" : "border-transparent text-sidebar-foreground/75 hover:bg-sidebar-accent hover:text-sidebar-accent-foreground") + " font-semibold"}`}
       onClick={() => setSection(item.id)}
     >
       <span
-        className={`grid shrink-0 place-items-center border ${nested ? "size-11 rounded-xl " + (section === item.id ? "border-sidebar-primary/30 bg-sidebar-primary/15 text-sidebar-primary" : "border-sidebar-border bg-sidebar-accent/70 text-sidebar-foreground/70") : "size-7 rounded-md " + (section === item.id ? "border-sidebar-primary/25 bg-sidebar-primary/10 text-sidebar-primary" : "border-sidebar-border bg-sidebar-accent/60 text-sidebar-foreground/60")}`}
+        className={`app-icon-tile jewel-nav-tile ${sectionTone[item.id] ?? "tone-teal"} ${nested ? "size-11" : "size-8"} ${section === item.id ? "is-active" : ""}`}
       >
-        <item.icon className="size-4" />
+        <item.icon className={nested ? "size-5" : "size-4"} />
       </span>
       <span className={nested ? "line-clamp-2 whitespace-normal break-words" : "truncate"}>{item.label}</span>
       {countFor(item.id) !== null && (
@@ -1201,7 +1244,7 @@ function Sidebar({
                 }
                 className="flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-right text-sm font-bold text-sidebar-foreground/85 transition-colors hover:bg-sidebar-accent"
               >
-                <span className="grid size-7 shrink-0 place-items-center rounded-md border border-sidebar-primary/20 bg-sidebar-primary/10 text-sidebar-primary">
+                <span className={`app-icon-tile jewel-nav-tile size-8 ${group.tone}`}>
                   <group.icon className="size-4" />
                 </span>
                 <span className="flex-1 truncate">{group.label}</span>
@@ -1273,13 +1316,14 @@ function Dashboard({
   const fullDayStudentsToday = new Set(fullDayToday.map((a) => a.student_id));
   const totalStudents = data?.students.length ?? 0;
   const metrics = [
-    ["إجمالي الطلاب", totalStudents, Users, "مسجل نشط", "students"],
+    ["إجمالي الطلاب", totalStudents, Users, "مسجل نشط", "students", "tone-sapphire"],
     [
       "الحضور اليوم",
       Math.max(totalStudents - fullDayStudentsToday.size, 0),
       UserRoundCheck,
       "حاضر تلقائيًا (غير المسجلين غيابًا ليوم كامل)",
       "attendance",
+      "tone-teal",
     ],
     [
       "غياب يوم كامل اليوم",
@@ -1287,6 +1331,7 @@ function Dashboard({
       UserX,
       `${fullDayToday.filter((a) => a.status === "excused").length} بعذر · ${fullDayToday.filter((a) => a.status !== "excused").length} بدون عذر`,
       "attendance",
+      "tone-ruby",
     ],
     [
       "غياب عن الحصص اليوم",
@@ -1294,6 +1339,7 @@ function Dashboard({
       ClipboardCheck,
       `${new Set(periodToday.map((a) => a.student_id)).size} طالب · من رصد المعلمين والوكيل والموجه`,
       "attendance",
+      "tone-amber",
     ],
     [
       "حالات التأخر",
@@ -1301,6 +1347,7 @@ function Dashboard({
       Clock3,
       "اليوم",
       "attendance",
+      "tone-amber",
     ],
     [
       "طلاب السلوك الإيجابي",
@@ -1308,6 +1355,7 @@ function Dashboard({
       Sparkles,
       "طلاب حاصلون على نقاط",
       "positive",
+      "tone-gold",
     ],
     [
       "طلاب لديهم مخالفات",
@@ -1315,6 +1363,7 @@ function Dashboard({
       AlertTriangle,
       "طلاب مسجل عليهم مخالفات",
       "violations",
+      "tone-ruby",
     ],
     [
       "الحالات المفتوحة",
@@ -1322,6 +1371,7 @@ function Dashboard({
       FolderKanban,
       "تحتاج متابعة",
       "cases",
+      "tone-royal",
     ],
     [
       "لدى وكيل شؤون الطلاب",
@@ -1330,6 +1380,7 @@ function Dashboard({
       ShieldCheck,
       "بانتظار إجراء الوكيل",
       "cases",
+      "tone-sapphire",
     ],
     [
       "لدى الموجه الطلابي",
@@ -1339,6 +1390,7 @@ function Dashboard({
       UserRoundCheck,
       "إحالات إرشادية",
       "cases",
+      "tone-aqua",
     ],
     [
       "الحالات المغلقة",
@@ -1346,6 +1398,7 @@ function Dashboard({
       CheckCircle2,
       "مكتملة ومعتمدة",
       "cases",
+      "tone-emerald",
     ],
   ] as const;
   const teacherActivity = useQuery({
@@ -1497,7 +1550,7 @@ function Dashboard({
       <CalendarNowBadge />
       <DisciplineSummaryCard onOpen={() => navigate("motivation")} />
       <div className="app-card-grid">
-        {metrics.map(([label, value, Icon, note, target]) => (
+        {metrics.map(([label, value, Icon, note, target, tone]) => (
           <button
             type="button"
             onClick={() => navigate(target)}
@@ -1509,7 +1562,7 @@ function Dashboard({
                 <p className="text-sm font-medium text-muted-foreground">{label}</p>
                 <p className="mt-2 text-3xl font-black">{value}</p>
               </div>
-              <div className="app-icon-tile transition-transform duration-200 group-hover:scale-105">
+              <div className={`app-icon-tile ${tone} transition-transform duration-200 group-hover:-translate-y-0.5`}>
                 <Icon className="size-5" />
               </div>
             </div>
@@ -1533,7 +1586,7 @@ function Dashboard({
               className="app-action-card group"
               onClick={() => onAction(a.id)}
             >
-              <span className="app-icon-tile size-10 transition-transform duration-200 group-hover:scale-105">
+              <span className={`app-icon-tile size-10 ${a.tone} transition-transform duration-200 group-hover:-translate-y-0.5`}>
                 <a.icon className="size-5" />
               </span>
               <span className="w-full text-sm">{a.label}</span>
@@ -1788,10 +1841,10 @@ function Dashboard({
 
 const actionKinds = [
   { id: "attendance" as const, label: "تسجيل الحضور", icon: ClipboardCheck },
-  { id: "late" as const, label: "تسجيل تأخر", icon: Clock3 },
-  { id: "violation" as const, label: "إضافة مخالفة", icon: AlertTriangle },
+  { id: "late" as const, tone: "tone-amber", label: "تسجيل تأخر", icon: Clock3 },
+  { id: "violation" as const, tone: "tone-ruby", label: "إضافة مخالفة", icon: AlertTriangle },
   { id: "positive" as const, label: "سلوك إيجابي", icon: Sparkles },
-  { id: "case" as const, label: "فتح إحالة", icon: FolderKanban },
+  { id: "case" as const, tone: "tone-royal", label: "فتح إحالة", icon: FolderKanban },
 ];
 
 function BehaviorView({

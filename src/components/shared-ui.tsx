@@ -184,8 +184,8 @@ export function DataTable({
 export function Empty({ title, subtitle }: { title: string; subtitle: string }) {
   return (
     <div className="rounded-lg border border-dashed border-primary/25 bg-card/60 p-10 text-center shadow-sm">
-      <div className="mx-auto grid size-12 place-items-center rounded-lg bg-secondary">
-        <BookOpenCheck className="text-primary" />
+      <div className="app-icon-tile tone-royal mx-auto size-12">
+        <BookOpenCheck className="size-6" />
       </div>
       <h3 className="mt-4 font-bold">{title}</h3>
       <p className="mt-1 text-sm text-muted-foreground">{subtitle}</p>

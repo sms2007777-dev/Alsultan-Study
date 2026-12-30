@@ -153,6 +153,29 @@
   --brand-gold: oklch(0.72 0.12 78);
   --brand-teal: oklch(0.68 0.12 185);
   --brand-navy: oklch(0.225 0.05 248);
+  /* Jewel icon tiles: one fixed gem colour per domain. */
+  --jewel-sapphire-from: oklch(0.56 0.16 258);
+  --jewel-sapphire-to: oklch(0.35 0.11 255);
+  --jewel-teal-from: oklch(0.7 0.12 185);
+  --jewel-teal-to: oklch(0.48 0.11 193);
+  --jewel-gold-from: oklch(0.82 0.13 85);
+  --jewel-gold-to: oklch(0.63 0.13 72);
+  --jewel-royal-from: oklch(0.5 0.17 268);
+  --jewel-royal-to: oklch(0.31 0.13 264);
+  --jewel-amethyst-from: oklch(0.6 0.14 305);
+  --jewel-amethyst-to: oklch(0.41 0.13 300);
+  --jewel-aqua-from: oklch(0.76 0.11 190);
+  --jewel-aqua-to: oklch(0.56 0.12 196);
+  --jewel-navy-from: oklch(0.34 0.08 250);
+  --jewel-navy-to: oklch(0.2 0.06 250);
+  --jewel-slate-from: oklch(0.54 0.04 250);
+  --jewel-slate-to: oklch(0.37 0.045 252);
+  --jewel-ruby-from: oklch(0.62 0.2 22);
+  --jewel-ruby-to: oklch(0.46 0.18 20);
+  --jewel-emerald-from: oklch(0.68 0.15 158);
+  --jewel-emerald-to: oklch(0.49 0.13 163);
+  --jewel-amber-from: oklch(0.78 0.14 80);
+  --jewel-amber-to: oklch(0.62 0.14 68);
   --gradient-brand: linear-gradient(135deg, oklch(0.23 0.055 248), oklch(0.52 0.11 190));
   --gradient-hero: linear-gradient(
     145deg,
@@ -301,15 +324,148 @@
 }
 
 @utility app-icon-tile {
+  position: relative;
+  isolation: isolate;
   display: grid;
   width: 2.75rem;
   height: 2.75rem;
   flex-shrink: 0;
   place-items: center;
-  border: 1px solid color-mix(in oklab, var(--primary) 12%, transparent);
+  overflow: hidden;
+  border: 1px solid color-mix(in oklab, white 38%, transparent);
   border-radius: var(--radius-lg);
-  background: var(--secondary);
-  color: var(--primary);
+  background: linear-gradient(
+    145deg,
+    var(--tile-from, var(--jewel-teal-from)),
+    var(--tile-to, var(--jewel-teal-to))
+  );
+  color: var(--tile-fg, oklch(0.99 0.005 210));
+  box-shadow:
+    inset 0 1px 0 oklch(1 0 0 / 38%),
+    inset 0 -10px 16px oklch(0.12 0.04 250 / 18%),
+    0 10px 20px -10px var(--tile-glow, var(--jewel-teal-to));
+  transition:
+    transform 200ms ease,
+    box-shadow 200ms ease,
+    filter 200ms ease;
+
+  &::after {
+    position: absolute;
+    inset: 0;
+    z-index: 0;
+    background:
+      linear-gradient(180deg, oklch(1 0 0 / 26%), transparent 52%),
+      linear-gradient(115deg, transparent 32%, oklch(1 0 0 / 34%) 50%, transparent 66%);
+    content: "";
+    pointer-events: none;
+    transform: translateX(130%);
+    transition: transform 550ms ease;
+  }
+
+  & > svg {
+    position: relative;
+    z-index: 1;
+    filter: drop-shadow(0 1px 1px oklch(0.1 0.04 250 / 35%));
+  }
+}
+
+/* Jewel tones: fixed gem colour per domain across the platform. */
+.tone-sapphire {
+  --tile-from: var(--jewel-sapphire-from);
+  --tile-to: var(--jewel-sapphire-to);
+  --tile-glow: var(--jewel-sapphire-to);
+}
+.tone-teal {
+  --tile-from: var(--jewel-teal-from);
+  --tile-to: var(--jewel-teal-to);
+  --tile-glow: var(--jewel-teal-to);
+}
+.tone-gold {
+  --tile-from: var(--jewel-gold-from);
+  --tile-to: var(--jewel-gold-to);
+  --tile-glow: var(--jewel-gold-to);
+  --tile-fg: oklch(0.3 0.07 72);
+}
+.tone-royal {
+  --tile-from: var(--jewel-royal-from);
+  --tile-to: var(--jewel-royal-to);
+  --tile-glow: var(--jewel-royal-to);
+}
+.tone-amethyst {
+  --tile-from: var(--jewel-amethyst-from);
+  --tile-to: var(--jewel-amethyst-to);
+  --tile-glow: var(--jewel-amethyst-to);
+}
+.tone-aqua {
+  --tile-from: var(--jewel-aqua-from);
+  --tile-to: var(--jewel-aqua-to);
+  --tile-glow: var(--jewel-aqua-to);
+}
+.tone-navy-gold {
+  --tile-from: var(--jewel-navy-from);
+  --tile-to: var(--jewel-navy-to);
+  --tile-glow: var(--jewel-navy-to);
+  border-color: color-mix(in oklab, var(--brand-gold) 65%, transparent);
+}
+.tone-slate {
+  --tile-from: var(--jewel-slate-from);
+  --tile-to: var(--jewel-slate-to);
+  --tile-glow: var(--jewel-slate-to);
+}
+.tone-ruby {
+  --tile-from: var(--jewel-ruby-from);
+  --tile-to: var(--jewel-ruby-to);
+  --tile-glow: var(--jewel-ruby-to);
+}
+.tone-emerald {
+  --tile-from: var(--jewel-emerald-from);
+  --tile-to: var(--jewel-emerald-to);
+  --tile-glow: var(--jewel-emerald-to);
+}
+.tone-amber {
+  --tile-from: var(--jewel-amber-from);
+  --tile-to: var(--jewel-amber-to);
+  --tile-glow: var(--jewel-amber-to);
+  --tile-fg: oklch(0.32 0.07 70);
+}
+
+/* Shine sweep + deeper coloured shadow when the host control is hovered. */
+:where(button, a):hover .app-icon-tile::after {
+  transform: translateX(-130%);
+}
+:where(button, a):hover .app-icon-tile {
+  box-shadow:
+    inset 0 1px 0 oklch(1 0 0 / 42%),
+    inset 0 -10px 16px oklch(0.12 0.04 250 / 16%),
+    0 14px 26px -10px var(--tile-glow, var(--jewel-teal-to));
+}
+
+/* Sidebar jewel tiles: calmer at rest, full gem + gold ring when active. */
+.jewel-nav-tile {
+  border-radius: 0.65rem;
+  filter: saturate(0.82) brightness(0.96);
+}
+:where(button, a):hover .jewel-nav-tile,
+.jewel-nav-tile.is-active {
+  filter: none;
+}
+.jewel-nav-tile.is-active {
+  box-shadow:
+    inset 0 1px 0 oklch(1 0 0 / 42%),
+    inset 0 -10px 16px oklch(0.12 0.04 250 / 16%),
+    0 0 0 2px var(--brand-gold),
+    0 12px 24px -10px var(--tile-glow, var(--jewel-teal-to));
+}
+
+.dark .app-icon-tile {
+  border-color: color-mix(in oklab, white 26%, transparent);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .app-icon-tile,
+  .app-icon-tile::after {
+    transition: none;
+  }
 }
 
 @utility app-action-card {
@@ -773,10 +929,6 @@ main :where(button.rounded-md, button.rounded-lg):hover {
     border-bottom: 1px solid color-mix(in oklab, var(--border) 68%, transparent);
   }
 
-  .app-icon-tile {
-    background: color-mix(in oklab, var(--sultan-teal) 13%, var(--card));
-    color: color-mix(in oklab, var(--sultan-teal) 78%, var(--sidebar));
-  }
 }
 
 @media (max-width: 639px) {
@@ -1297,11 +1449,6 @@ main .dashboard-metric-card:hover::before {
   opacity: 1;
 }
 
-main .dashboard-metric-card .app-icon-tile {
-  border-color: color-mix(in oklab, var(--brand-teal) 22%, var(--border));
-  background: color-mix(in oklab, var(--brand-teal) 12%, var(--card));
-  color: color-mix(in oklab, var(--brand-teal) 82%, var(--foreground));
-}
 
 main .dashboard-content-panel,
 main .dashboard-ranking-card {
