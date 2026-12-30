@@ -26,7 +26,11 @@ import {
   scopeClassIds,
   scopeSubjectIds,
 } from "@/lib/teacher-assignment";
-import type { TanafasData } from "@/lib/tanafas-data";
+import {
+  isTanafasTargetStudent,
+  TANAFAS_SCOPE_LABEL,
+  type TanafasData,
+} from "@/lib/tanafas-data";
 
 export function OutcomeTrackingTab({
   data,
@@ -48,12 +52,12 @@ export function OutcomeTrackingTab({
   const classes = useMemo(() => {
     const m = new Map<string, { name: string; grade: string; gradeId: string | null }>();
     for (const s of data.students)
-      if (s.class_id && !m.has(s.class_id))
+      if (s.class_id && isTanafasTargetStudent(s, data.grades) && !m.has(s.class_id))
         m.set(s.class_id, { name: s.class_name, grade: s.grade_name, gradeId: s.grade_id });
     return [...m.entries()].sort((a, b) =>
       `${a[1].grade} ${a[1].name}`.localeCompare(`${b[1].grade} ${b[1].name}`, "ar"),
     );
-  }, [data.students]);
+  }, [data.students, data.grades]);
 
   const [teacherId, setTeacherId] = useState(userId ?? "");
   const [classId, setClassId] = useState("");
@@ -99,13 +103,14 @@ export function OutcomeTrackingTab({
     return buildOutcomeTracking({
       outcomes: data.outcomes,
       indicators: data.indicators,
-      studentIds: data.students.filter((s) => s.class_id === classId).map((s) => s.id),
-      achievements: data.achievements.filter(
-        (a) => a.teacher_id === teacherId && a.class_id === classId,
-      ),
+      studentIds: data.students
+        .filter((s) => s.class_id === classId && isTanafasTargetStudent(s, data.grades))
+        .map((s) => s.id),
+      achievements: data.achievements.filter((a) => a.teacher_id === teacherId),
       overrides: overridesQuery.data ?? [],
       gradeId: cls?.gradeId ?? null,
       subjectId,
+      grades: data.grades,
     });
   }, [data, teacherId, classId, subjectId, overridesQuery.data, cls?.gradeId]);
 
@@ -147,7 +152,7 @@ export function OutcomeTrackingTab({
   const subjectName = data.subjects.find((s) => s.id === subjectId)?.name ?? "";
   const report = {
     title: "تتبع مؤشرات نواتج التعلم",
-    subtitle: `المعلم: ${teacherName} — الفصل: ${cls ? `${cls.grade} ${cls.name}` : ""} — المادة: ${subjectName}`,
+    subtitle: `المعلم: ${teacherName} — الفصل: ${cls ? `${cls.grade} ${cls.name}` : ""} — المادة: ${subjectName} — النطاق: ${TANAFAS_SCOPE_LABEL} فقط`,
     headers: ["م", "ناتج التعلم", "التنفيذ", "الحاجة إلى التعزيز", "تكرار التعزيز"],
     rows: rows.map(
       (r, i) =>

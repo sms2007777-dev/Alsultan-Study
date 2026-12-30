@@ -31,7 +31,7 @@ import {
   buildIndicatorStatement,
   UNASSIGNED_DOMAIN,
 } from "@/lib/tanafas-analysis";
-import type { TanafasData } from "@/lib/tanafas-data";
+import { TANAFAS_SCOPE_LABEL, type TanafasData } from "@/lib/tanafas-data";
 
 const wrap =
   "h-auto min-h-11 whitespace-normal py-2 text-start [&>span]:whitespace-normal [&>span]:break-words";
@@ -114,9 +114,9 @@ export function TanafasAnalysisTab({ data }: { data: TanafasData }) {
         rows: reportRows,
         orientation: "landscape",
         summary: [
-          `صفوف هذا البيان بعد الفلاتر: ${rows.length} من طلاب النطاق ${scoped.length}`,
+          `النطاق: ${TANAFAS_SCOPE_LABEL} فقط — صفوف هذا البيان بعد الفلاتر: ${rows.length} من طلاب النطاق ${scoped.length}`,
           `تم الرصد في النطاق: ${recorded} — لم يتم: ${scoped.length - recorded}`,
-          `اكتمال رصد المؤشر في النطاق: ${coverage ?? "—"}% (${recorded} من ${scoped.length} طالبًا)`,
+          `اكتمال رصد المؤشر في النطاق: ${coverage ?? "—"}% (${recorded} من ${scoped.length} طالبًا من ${TANAFAS_SCOPE_LABEL})`,
         ],
       });
     } finally {
@@ -387,7 +387,7 @@ export function TanafasAnalysisTab({ data }: { data: TanafasData }) {
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent dir="rtl">
-                    <SelectItem value="all">كل الصفوف</SelectItem>
+                    <SelectItem value="all">الصفان الثالث والسادس</SelectItem>
                     {grades.map((g) => (
                       <SelectItem key={g.id} value={g.id}>
                         {g.name}

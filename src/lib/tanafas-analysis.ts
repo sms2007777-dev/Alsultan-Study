@@ -1,4 +1,8 @@
-import type { TanafasData } from "./tanafas-data";
+import {
+  isTanafasTargetOutcome,
+  isTanafasTargetStudent,
+  type TanafasData,
+} from "./tanafas-data";
 
 export const UNASSIGNED_DOMAIN = "unassigned-domain";
 
@@ -8,7 +12,9 @@ export function analysisCatalog(
   domainId: string,
   outcomeId: string,
 ) {
-  const outcomes = data.outcomes.filter((o) => o.is_active && o.subject_id === subjectId);
+  const outcomes = data.outcomes.filter(
+    (o) => o.is_active && o.subject_id === subjectId && isTanafasTargetOutcome(o, data.grades),
+  );
   return {
     domains: data.subdomains
       .filter(
@@ -48,7 +54,7 @@ export function buildIndicatorStatement(
 ) {
   const indicator = data.indicators.find((i) => i.id === indicatorId && i.is_active);
   const outcome = data.outcomes.find((o) => o.id === indicator?.outcome_id && o.is_active);
-  if (!indicator || !outcome) return [];
+  if (!indicator || !outcome || !isTanafasTargetOutcome(outcome, data.grades)) return [];
   const records = new Map<string, typeof data.achievements>();
   for (const record of data.achievements) {
     if (record.indicator_id !== indicatorId) continue;
@@ -60,6 +66,7 @@ export function buildIndicatorStatement(
   return data.students
     .filter(
       (s) =>
+        isTanafasTargetStudent(s, data.grades) &&
         (!outcome.grade_id || s.grade_id === outcome.grade_id) &&
         (!gradeId || s.grade_id === gradeId) &&
         (!classId || s.class_id === classId),

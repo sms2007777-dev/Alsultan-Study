@@ -26,6 +26,50 @@ import {
 } from "@/lib/teacher-nafes-report";
 import type { TanafasData } from "@/lib/tanafas-data";
 
+/** رقم «11 من 33» معزول الاتجاه حتى لا ينعكس ترتيبه في النص العربي */
+function Num({ a, b, unit }: { a: number; b: number; unit?: string }) {
+  return (
+    <bdi dir="rtl" className="tabular-nums [unicode-bidi:isolate]">
+      {a} من {b}
+      {unit ? ` ${unit}` : ""}
+    </bdi>
+  );
+}
+
+/** أسماء الناقصين: العدد أولًا ثم قائمة مرقمة مرتبة أبجديًا بلا تداخل */
+function MissingNames({ names }: { names: string[] }) {
+  const sorted = [...names].sort((a, b) => a.localeCompare(b, "ar"));
+  return (
+    <span className="block">
+      <span className="font-bold">الناقصون: {sorted.length}</span>
+      <span className="mt-1.5 flex flex-wrap gap-1.5">
+        {sorted.map((name, i) => (
+          <span
+            key={`${name}-${i}`}
+            className="inline-flex max-w-full items-center gap-1 rounded-full border bg-muted/50 px-2 py-0.5 text-xs leading-relaxed"
+          >
+            <bdi dir="ltr" className="tabular-nums text-muted-foreground">{i + 1}.</bdi>
+            <span className="break-words">{name}</span>
+          </span>
+        ))}
+      </span>
+    </span>
+  );
+}
+
+/** حالة رصد ناتج بلغة بشرية، لا أزواج خام */
+function outcomeRecordingText(r: {
+  status: string;
+  totalStudents: number;
+  indicators: number;
+  missingStudents: string[];
+}) {
+  if (r.status === "complete")
+    return `رُصد لجميع الطلاب (${r.totalStudents} طالبًا × ${r.indicators} مؤشرًا)`;
+  if (r.status === "unrecorded") return "لم يُرصد لأي طالب";
+  return `ناقص ${r.missingStudents.length} طالبًا من ${r.totalStudents} طالبًا`;
+}
+
 export function TeacherNafesReportTab({
   data,
   userId,
@@ -88,41 +132,71 @@ export function TeacherNafesReportTab({
   const visible = report.rows.filter((r) => status === "all" || r.status === status);
   const detail = report.rows.find((r) => r.key === selected);
   const subject = data.subjects.find((s) => s.id === subjectId)?.name ?? "";
+  // تفسير مقام أزواج طالب×مؤشر فصلًا فصلًا، فلا تظهر آلاف بلا مصدر
+  const denominatorText = report.classBreakdown
+    .map((c) => `${c.className}: ${c.students} طالبًا × ${c.indicators} مؤشرًا = ${c.required} زوجًا`)
+    .join(" + ");
+  // طباعة/PDF: الصفحة الأولى خطاب + ملخص مؤشرات + شريط حالة، ثم جدول
+  // مجمع بالحالة. أسماء الناقصين للناقص جزئيًا فقط؛ لم ينفذ = «جميع طلاب
+  // الفصل (N طالبًا)» بلا تكرار القائمة، والمكتمل = «رُصد جميع الطلاب».
+  const statusOrder = ["partial", "unrecorded", "complete"] as const;
+  const groupedRows: (string | number)[][] = [];
+  const highlightedRowIndices: number[] = [];
+  for (const status of statusOrder) {
+    const group = report.outcomeRows.filter((r) => r.status === status);
+    if (!group.length) continue;
+    highlightedRowIndices.push(groupedRows.length);
+    groupedRows.push([
+      `نواتج ${teacherReportStatus[status]} (${group.length} من ${report.totalOutcomes} ناتجًا)`,
+      "",
+      teacherReportStatus[status],
+      "",
+      "",
+    ]);
+    for (const r of group) {
+      groupedRows.push([
+        r.className,
+        r.outcome,
+        teacherReportStatus[r.status],
+        outcomeRecordingText(r),
+        r.status === "complete"
+          ? "رُصد جميع الطلاب"
+          : r.status === "unrecorded"
+            ? `جميع طلاب الفصل (${r.totalStudents} طالبًا)`
+            : `الناقصون: ${r.missingStudents.length} — ${[...r.missingStudents].sort((a, b) => a.localeCompare(b, "ar")).map((n, i) => `${i + 1}. ${n}`).join("، ")}`,
+      ]);
+    }
+  }
   const options = {
     title: "تقرير إنجاز المعلم في نافس",
     subtitle: `المعلم: ${teacherName} — المادة: ${subject} — الفصول: ${selectedClassNames}`,
     introduction: [
       "الموضوع: تقرير متابعة إنجاز مبادرة (تنافس) – مؤشرات نافس",
-      `المعلم/ ${teacherName || "...................................."} المحترم`,
-      "السلام عليكم ورحمة الله وبركاته، وبعد:",
-      "إشارةً إلى تنفيذ مبادرة (تنافس) المرتبطة بمؤشرات نافس، نرفق لكم تقرير الإنجاز المسجل في المنصة، والذي يوضح مستوى تنفيذ المبادرة من خلال رصد النقاط المخصصة لكل طالب وفق المؤشرات المعتمدة.",
-      "نأمل الاطلاع على التقرير ومراجعة حالة الإنجاز لكل مؤشر وفق التصنيف الموضح:",
+      `المعلم/ ${teacherName || "...................................."} المحترم — السلام عليكم ورحمة الله وبركاته، وبعد:`,
+      `نرفق تقرير رصد مؤشرات نافس لمادة ${subject} في ${selectedClassNames || "—"} (${report.totalStudents} طالبًا من ${report.scopeLabel}، فصول المعلم المسندة فقط).`,
+      `ملخص المؤشرات: إجمالي النواتج ${report.totalOutcomes} ناتجًا = مكتمل ${report.completeOutcomes} + ناقص ${report.partialOutcomes} + لم ينفذ ${report.unrecordedOutcomes}.`,
+      `اكتمال رصد النواتج: ${report.outcomeCompletionRate ?? "—"}٪ (${report.completeOutcomes} من ${report.totalOutcomes} ناتجًا) — الناتج مكتمل فقط برصد كل مؤشراته لجميع الطلاب.`,
+      `المؤشرات: ${report.rows.length} مؤشرًا = مكتمل ${report.complete} + ناقص ${report.partial} + لم ينفذ ${report.unrecorded} — اكتمال رصدها ${report.coverage ?? "—"}٪ من المطلوب لجميع الطلاب.`,
+      `تفصيل ثانوي: أزواج طالب×مؤشر مرصودة ${report.recorded} من ${report.required} زوجًا — المقام: ${denominatorText}.`,
       `التاريخ: ${new Intl.DateTimeFormat("ar-SA", { dateStyle: "long" }).format(new Date())}`,
-      `نطاق التقرير: مادة ${subject} في ${selectedClassNames || "—"} (الفصول المسندة للمعلم في هذه المادة فقط).`,
-      "الناتج مكتمل فقط إذا رُصدت كل مؤشراته لجميع طلاب الفصول المحددة؛ نقص طالب واحد يجعله غير مكتمل، وعند جمع فصلين يُحتسب الناتج مرة واحدة بمقام طلابهما معًا.",
-      "مكتمل: رُصدت كل مؤشرات الناتج لجميع الطلاب. ناقص: رُصد لبعض الطلاب أو بعض المؤشرات. لم ينفذ: لم يُرصد أي طالب في الناتج.",
     ].join("\n"),
-    headers: ["الفصل", "ناتج التعلم", "الحالة", "رصد المؤشرات", "الطلاب الناقصون"],
-    rows: report.outcomeRows.map((r) => [
-      r.className,
-      r.outcome,
-      teacherReportStatus[r.status],
-      `${r.recordedPairs} من ${r.requiredPairs}`,
-      r.missingStudents.length
-        ? `${r.missingStudents.length} طالبًا: ${r.missingStudents.join("، ")}`
-        : "لا يوجد — رُصد جميع الطلاب",
-    ]),
+    kpiChart: {
+      title: "حالة النواتج",
+      percentLabel: `اكتمال رصد النواتج ${report.outcomeCompletionRate ?? "—"}٪ (${report.completeOutcomes} من ${report.totalOutcomes})`,
+      segments: [
+        { label: "مكتمل", value: report.completeOutcomes, color: [20, 155, 151] as [number, number, number] },
+        { label: "ناقص", value: report.partialOutcomes, color: [201, 162, 39] as [number, number, number] },
+        { label: "لم ينفذ", value: report.unrecordedOutcomes, color: [176, 65, 62] as [number, number, number] },
+      ],
+    },
+    headers: ["الفصل", "ناتج التعلم", "الحالة", "حالة الرصد", "الطلاب الناقصون"],
+    rows: groupedRows,
+    highlightedRowIndices,
     compact: true,
-    columnWidths: [26, 52, 18, 24, 68],
+    columnWidths: [20, 82, 16, 30, 38],
     summary: [
-      `نواتج المعلم: إجمالي ${report.totalOutcomes} = مكتمل ${report.completeOutcomes} + ناقص ${report.partialOutcomes} + لم ينفذ ${report.unrecordedOutcomes}`,
-      `اكتمال رصد النواتج الحقيقي: ${report.outcomeCompletionRate ?? "—"}٪ (${report.completeOutcomes} من ${report.totalOutcomes} ناتجًا) — الناتج لا يُحتسب مكتملًا إلا برصد كل مؤشراته لجميع الطلاب`,
-      `تفصيل المؤشرات: ${report.rows.length} مؤشرًا — مكتمل: ${report.complete} — ناقص: ${report.partial} — لم ينفذ: ${report.unrecorded}`,
-      `رصد الطلاب × المؤشرات: ${report.recorded} من ${report.required} — المتبقي: ${report.remaining} — اكتمال رصد المؤشرات: ${report.coverage ?? "—"}٪ (${report.recorded} من ${report.required})`,
       ...(notes.trim() ? [`ملاحظات المتابعة: ${notes.trim()}`] : []),
-      "وعليه، نأمل العمل على استكمال المؤشرات الناقصة، ومعالجة المؤشرات التي لم تنفذ، وتحديث الرصد في المنصة بما يعكس التنفيذ الفعلي للمبادرة.",
-      "ونؤكد أن الهدف من هذه المتابعة هو ضمان شمولية تنفيذ المبادرة لجميع الطلاب، وعدم اقتصار فرص التدريب والتنافس على فئة دون أخرى، بما يحقق الأثر التعليمي المستهدف ويسهم في تحسين نواتج التعلم والاستعداد لاختبارات نافس.",
-      "شاكرين لكم جهودكم، ومقدّرين حرصكم على استكمال الأعمال وتحقيق مستهدفات المبادرة.",
+      "نأمل استكمال النواتج الناقصة ومعالجة ما لم ينفذ وتحديث الرصد في المنصة بما يعكس التنفيذ الفعلي. شاكرين لكم جهودكم.",
     ],
     signatures: [
       { role: "توقيع المعلم", name: teacherName },
@@ -133,7 +207,7 @@ export function TeacherNafesReportTab({
   if (directory.isLoading) return <Loading />;
   if (directory.isError) return <Empty subtitle="" title="تعذر تحميل المعلمين" />;
   return (
-    <section className="space-y-4">
+    <section className="space-y-4" dir="rtl">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h2 className="text-lg font-bold">تقرير المعلم</h2>
         <div className="flex flex-wrap gap-2">
@@ -243,22 +317,108 @@ export function TeacherNafesReportTab({
         <Empty subtitle="" title="لا توجد مؤشرات نشطة لهذه المادة في الفصول المحددة" />
       ) : (
         <>
-          <div className="grid grid-cols-2 gap-3 border-y py-4 sm:grid-cols-4">
-            {[
-              ["نواتج مكتملة", `${report.completeOutcomes} من ${report.totalOutcomes}`],
-              ["نواتج ناقصة", report.partialOutcomes],
-              ["نواتج لم تنفذ", report.unrecordedOutcomes],
-              ["اكتمال رصد النواتج", `${report.outcomeCompletionRate ?? "—"}٪ (${report.completeOutcomes} من ${report.totalOutcomes})`],
-            ].map(([label, count]) => (
-              <div key={label}>
-                <p className="text-sm text-muted-foreground">{label}</p>
-                <p className="text-2xl font-bold">{count}</p>
-              </div>
-            ))}
+          <p className="text-sm text-muted-foreground">
+            النطاق: {report.scopeLabel} — الفصول المحددة: {selectedClassNames} (
+            {report.totalStudents} طالبًا) · نواتج المادة في هذا النطاق: {report.totalOutcomes}{" "}
+            ناتجًا · مؤشراتها: {report.totalIndicators} مؤشرًا
+          </p>
+          <div className="rounded-[var(--radius)] border bg-card p-4">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <p className="font-bold">حالة النواتج</p>
+              <p className="text-sm text-muted-foreground">
+                اكتمال رصد النواتج{" "}
+                <bdi dir="rtl" className="tabular-nums [unicode-bidi:isolate]">
+                  {report.outcomeCompletionRate ?? "—"}٪
+                </bdi>{" "}
+                (<Num a={report.completeOutcomes} b={report.totalOutcomes} unit="ناتجًا" />)
+              </p>
+            </div>
+            <div
+              className="mt-3 flex h-4 overflow-hidden rounded-full bg-muted"
+              role="img"
+              aria-label={`مكتمل ${report.completeOutcomes} من ${report.totalOutcomes}، ناقص ${report.partialOutcomes}، لم ينفذ ${report.unrecordedOutcomes}`}
+            >
+              {[
+                ["#149b97", report.completeOutcomes],
+                ["#c9a227", report.partialOutcomes],
+                ["#b0413e", report.unrecordedOutcomes],
+              ].map(([color, value]) =>
+                Number(value) > 0 && report.totalOutcomes > 0 ? (
+                  <div
+                    key={String(color)}
+                    style={{
+                      backgroundColor: String(color),
+                      width: `${(Number(value) / report.totalOutcomes) * 100}%`,
+                    }}
+                  />
+                ) : null,
+              )}
+            </div>
+            <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-sm">
+              <span><i className="me-1 inline-block size-2.5 rounded-full bg-[#149b97]" />مكتمل <Num a={report.completeOutcomes} b={report.totalOutcomes} /></span>
+              <span><i className="me-1 inline-block size-2.5 rounded-full bg-[#c9a227]" />ناقص <Num a={report.partialOutcomes} b={report.totalOutcomes} /></span>
+              <span><i className="me-1 inline-block size-2.5 rounded-full bg-[#b0413e]" />لم ينفذ <Num a={report.unrecordedOutcomes} b={report.totalOutcomes} /></span>
+              <span className="text-muted-foreground">
+                اكتمال رصد المؤشرات{" "}
+                <bdi dir="rtl" className="tabular-nums [unicode-bidi:isolate]">{report.coverage ?? "—"}٪</bdi>{" "}
+                من المطلوب لجميع الطلاب (مؤشرات مكتملة <Num a={report.complete} b={report.rows.length} />)
+              </span>
+            </div>
           </div>
+          <div className="grid grid-cols-2 gap-3 border-y py-4 sm:grid-cols-4">
+            <div>
+              <p className="text-sm text-muted-foreground">نواتج مكتملة</p>
+              <p className="text-2xl font-bold">
+                <Num a={report.completeOutcomes} b={report.totalOutcomes} />
+              </p>
+            </div>
+            <div>
+              <p className="text-sm text-muted-foreground">نواتج ناقصة</p>
+              <p className="text-2xl font-bold tabular-nums">{report.partialOutcomes}</p>
+            </div>
+            <div>
+              <p className="text-sm text-muted-foreground">نواتج لم تنفذ</p>
+              <p className="text-2xl font-bold tabular-nums">{report.unrecordedOutcomes}</p>
+            </div>
+            <div>
+              <p className="text-sm text-muted-foreground">اكتمال رصد النواتج</p>
+              <p className="text-2xl font-bold">
+                <bdi dir="rtl" className="tabular-nums [unicode-bidi:isolate]">
+                  {report.outcomeCompletionRate ?? "—"}٪
+                </bdi>{" "}
+                <span className="text-base font-semibold text-muted-foreground">
+                  (<Num a={report.completeOutcomes} b={report.totalOutcomes} />)
+                </span>
+              </p>
+            </div>
+          </div>
+          {report.classBreakdown.length > 1 && (
+            <div className="grid gap-2 sm:grid-cols-2">
+              {report.classBreakdown.map((c) => (
+                <div key={c.classId} className="rounded-[var(--radius)] border bg-card p-3 text-sm">
+                  <p className="font-bold">{c.className}</p>
+                  <p className="mt-1 text-muted-foreground">
+                    {c.students} طالبًا · نواتج مكتملة{" "}
+                    <Num a={c.completeOutcomes} b={c.outcomes} /> · ناقصة {c.partialOutcomes} ·
+                    لم تنفذ {c.unrecordedOutcomes}
+                  </p>
+                  <p className="text-muted-foreground">
+                    اكتمال رصد مؤشرات الفصل {c.coverage ?? "—"}٪ من المطلوب لطلابه ({c.students}{" "}
+                    طالبًا × {c.indicators} مؤشرًا)
+                  </p>
+                </div>
+              ))}
+            </div>
+          )}
           <div className="flex flex-wrap items-center gap-3">
-            <Badge variant="outline">
-              رصد المؤشرات {report.recorded} من {report.required} ({report.coverage ?? "—"}٪) · متبقي {report.remaining}
+            <Badge variant="outline" className="h-auto whitespace-normal py-1 text-start leading-relaxed">
+              المؤشرات: مكتمل <Num a={report.complete} b={report.rows.length} /> · ناقص{" "}
+              {report.partial} · لم ينفذ {report.unrecorded} · اكتمال رصد المؤشرات{" "}
+              {report.coverage ?? "—"}٪ من المطلوب لجميع الطلاب
+              <span className="block text-xs text-muted-foreground">
+                تفصيل ثانوي: أزواج طالب×مؤشر مرصودة{" "}
+                <Num a={report.recorded} b={report.required} unit="زوجًا" /> — المقام: {denominatorText}
+              </span>
             </Badge>
             <Select value={status} onValueChange={setStatus}>
               <SelectTrigger className="w-40">
@@ -274,74 +434,124 @@ export function TeacherNafesReportTab({
               </SelectContent>
             </Select>
           </div>
-          <div className="overflow-x-auto">
+          <section>
             <h3 className="mb-2 font-bold">حالة نواتج المعلم — المكتمل فقط برصد جميع الطلاب</h3>
-            <table className="mb-5 w-full min-w-[760px] text-sm">
-              <thead className="bg-muted">
-                <tr>
-                  {["الفصل", "ناتج التعلم", "الحالة", "رصد المؤشرات", "الطلاب الناقصون"].map((h) => (
-                    <th className="p-2 text-start" key={h}>{h}</th>
+            {/* الجوال: بطاقات مقروءة بلا أعمدة مقصوصة ولا نص كلمة في كل سطر */}
+            <div className="grid gap-2 sm:hidden">
+              {report.outcomeRows.map((r) => (
+                <article key={r.key} className="rounded-[var(--radius)] border bg-card p-3">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <span className="text-xs font-bold text-muted-foreground">{r.className}</span>
+                    <Badge variant={r.status === "complete" ? "default" : "outline"}>
+                      {teacherReportStatus[r.status]}
+                    </Badge>
+                  </div>
+                  <p className="mt-1.5 font-semibold leading-relaxed">{r.outcome}</p>
+                  <p className="mt-1 text-sm text-muted-foreground">{outcomeRecordingText(r)}</p>
+                  <p className="mt-1 text-sm leading-relaxed">
+                    {r.status === "complete"
+                      ? "رُصد جميع الطلاب"
+                      : r.status === "unrecorded"
+                        ? `جميع طلاب الفصل (${r.totalStudents} طالبًا)`
+                        : <MissingNames names={r.missingStudents} />}
+                  </p>
+                </article>
+              ))}
+            </div>
+            <div className="hidden overflow-x-auto sm:block">
+              <table className="mb-5 w-full text-sm">
+                <thead className="bg-muted">
+                  <tr>
+                    {["الفصل", "ناتج التعلم", "الحالة", "حالة الرصد", "الطلاب الناقصون"].map((h) => (
+                      <th className="p-2 text-start" key={h}>{h}</th>
+                    ))}
+                  </tr>
+                </thead>
+                <tbody>
+                  {report.outcomeRows.map((r) => (
+                    <tr key={r.key} className="border-b align-top">
+                      <td className="whitespace-nowrap p-2">{r.className}</td>
+                      <td className="min-w-56 p-2 font-semibold leading-relaxed">{r.outcome}</td>
+                      <td className="p-2">
+                        <Badge variant={r.status === "complete" ? "default" : "outline"}>
+                          {teacherReportStatus[r.status]}
+                        </Badge>
+                      </td>
+                      <td className="min-w-40 p-2 leading-relaxed">{outcomeRecordingText(r)}</td>
+                      <td className="min-w-48 p-2 leading-relaxed">
+                        {r.status === "complete"
+                          ? "رُصد جميع الطلاب"
+                          : r.status === "unrecorded"
+                            ? `جميع طلاب الفصل (${r.totalStudents} طالبًا)`
+                            : <MissingNames names={r.missingStudents} />}
+                      </td>
+                    </tr>
                   ))}
-                </tr>
-              </thead>
-              <tbody>
-                {report.outcomeRows.map((r) => (
-                  <tr key={r.key} className="border-b align-top">
-                    <td className="p-2">{r.className}</td>
-                    <td className="max-w-60 p-2 font-semibold">{r.outcome}</td>
-                    <td className="p-2">
-                      <Badge variant={r.status === "complete" ? "default" : "outline"}>
-                        {teacherReportStatus[r.status]}
-                      </Badge>
-                    </td>
-                    <td className="p-2 tabular-nums">{r.recordedPairs} من {r.requiredPairs}</td>
-                    <td className="p-2">
-                      {r.missingStudents.length
-                        ? `${r.missingStudents.length} طالبًا: ${r.missingStudents.join("، ")}`
-                        : "لا يوجد"}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
+                </tbody>
+              </table>
+            </div>
+          </section>
+          <section>
             <h3 className="mb-2 font-bold">تفصيل المؤشرات</h3>
-            <table className="w-full min-w-[760px] text-sm">
-              <thead className="bg-muted">
-                <tr>
-                  {["الفصل", "ناتج التعلم", "المؤشر", "الحالة", "المرصود", "المتبقي", "النقاط"].map(
-                    (h) => (
-                      <th className="p-2 text-start" key={h}>
-                        {h}
-                      </th>
-                    ),
-                  )}
-                </tr>
-              </thead>
-              <tbody>
-                {visible.map((r) => (
-                  <tr key={r.key} className="border-b align-top">
-                    <td className="p-2">{r.className}</td>
-                    <td className="max-w-60 p-2 text-muted-foreground">{r.outcome}</td>
-                    <td className="max-w-60 p-2 font-semibold">{r.indicator}</td>
-                    <td className="p-2">
-                      <Badge variant={r.status === "complete" ? "default" : "outline"}>
-                        {teacherReportStatus[r.status]}
-                      </Badge>
-                    </td>
-                    <td className="p-2">
-                      {r.recorded} / {r.total}
-                    </td>
-                    <td className="p-2">
-                      <Button variant="ghost" size="sm" onClick={() => setSelected(r.key)}>
-                        {r.remaining}
-                      </Button>
-                    </td>
-                    <td className="p-2">{r.points}</td>
+            <div className="grid gap-2 sm:hidden">
+              {visible.map((r) => (
+                <article key={r.key} className="rounded-[var(--radius)] border bg-card p-3">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <span className="text-xs font-bold text-muted-foreground">{r.className}</span>
+                    <Badge variant={r.status === "complete" ? "default" : "outline"}>
+                      {teacherReportStatus[r.status]}
+                    </Badge>
+                  </div>
+                  <p className="mt-1.5 font-semibold leading-relaxed">{r.indicator}</p>
+                  <p className="mt-1 text-sm leading-relaxed text-muted-foreground">{r.outcome}</p>
+                  <p className="mt-1 text-sm">
+                    المرصود <Num a={r.recorded} b={r.total} unit="طالبًا" /> · النقاط {r.points}
+                  </p>
+                  <Button variant="outline" size="sm" className="mt-2" onClick={() => setSelected(r.key)}>
+                    المتبقي {r.remaining} طالبًا — عرضهم
+                  </Button>
+                </article>
+              ))}
+            </div>
+            <div className="hidden overflow-x-auto sm:block">
+              <table className="w-full text-sm">
+                <thead className="bg-muted">
+                  <tr>
+                    {["الفصل", "ناتج التعلم", "المؤشر", "الحالة", "المرصود", "المتبقي", "النقاط"].map(
+                      (h) => (
+                        <th className="p-2 text-start" key={h}>
+                          {h}
+                        </th>
+                      ),
+                    )}
                   </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+                </thead>
+                <tbody>
+                  {visible.map((r) => (
+                    <tr key={r.key} className="border-b align-top">
+                      <td className="whitespace-nowrap p-2">{r.className}</td>
+                      <td className="min-w-48 p-2 leading-relaxed text-muted-foreground">{r.outcome}</td>
+                      <td className="min-w-48 p-2 font-semibold leading-relaxed">{r.indicator}</td>
+                      <td className="p-2">
+                        <Badge variant={r.status === "complete" ? "default" : "outline"}>
+                          {teacherReportStatus[r.status]}
+                        </Badge>
+                      </td>
+                      <td className="whitespace-nowrap p-2">
+                        <Num a={r.recorded} b={r.total} unit="طالبًا" />
+                      </td>
+                      <td className="p-2">
+                        <Button variant="ghost" size="sm" onClick={() => setSelected(r.key)}>
+                          {r.remaining}
+                        </Button>
+                      </td>
+                      <td className="p-2 tabular-nums">{r.points}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </section>
           {!visible.length && <Empty subtitle="" title="لا توجد مؤشرات بهذه الحالة" />}
           <div className="grid gap-3 border-t pt-4 sm:grid-cols-2">
             <div>

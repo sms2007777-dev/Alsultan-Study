@@ -19,6 +19,12 @@ export type OfficialReportOptions = {
   columnWidths?: number[];
   compact?: boolean;
   highlightedRowIndices?: number[];
+  /** شريط حالة مكدس في الصفحة الأولى فوق الجدول: ملخص بصري قبل التفاصيل */
+  kpiChart?: {
+    title: string;
+    percentLabel: string;
+    segments: { label: string; value: number; color: [number, number, number] }[];
+  };
 };
 
 const fontCache = new Map<string, Promise<string>>();
@@ -98,12 +104,14 @@ export async function buildOfficialReport(options: OfficialReportOptions) {
   const introductionLines = options.introduction
     ? (doc.splitTextToSize(options.introduction, width - 24) as string[])
     : [];
-  const introductionTop = headerBottom + (hasSubtitle ? 20 : 14);
+  const introductionTop = headerBottom + (hasSubtitle ? 24 : 16);
   const pageTop = headerBottom + (hasSubtitle ? 14 : 8) + 4;
+  const chartHeight = options.kpiChart ? 20 : 0;
   const tableTop =
     headerBottom +
     (hasSubtitle ? 14 : 8) +
-    (introductionLines.length ? introductionLines.length * 5 + 12 : 0);
+    (introductionLines.length ? introductionLines.length * 5.5 + 12 : 0) +
+    chartHeight;
 
   const drawHeader = () => {
     doc.setFont("Tajawal");
@@ -152,12 +160,14 @@ export async function buildOfficialReport(options: OfficialReportOptions) {
     doc.setDrawColor(190, 202, 214);
     doc.setLineWidth(0.35);
     doc.line(left, headerBottom, right, headerBottom);
-    doc.setFontSize(13);
+    doc.setFont("Tajawal", "bold");
+    doc.setFontSize(14);
     doc.text(options.title, width / 2, headerBottom + 7, { align: "center" });
     doc.setFontSize(9);
     doc.text(`التاريخ: ${today}`, left, headerBottom + 7, { align: "left" });
     if (hasSubtitle) {
-      doc.setFontSize(10);
+      doc.setFont("Tajawal", "normal");
+      doc.setFontSize(10.5);
       doc.text(
         [options.stage, options.subtitle].filter(Boolean).join(" — "),
         width / 2,
@@ -166,8 +176,38 @@ export async function buildOfficialReport(options: OfficialReportOptions) {
       );
     }
     if (introductionLines.length && doc.getCurrentPageInfo().pageNumber === 1) {
+      doc.setFont("Tajawal", "normal");
       doc.setFontSize(10);
+      doc.setLineHeightFactor(1.55);
       doc.text(introductionLines, right, introductionTop, { align: "right" });
+      doc.setLineHeightFactor(1.15);
+    }
+    if (options.kpiChart && doc.getCurrentPageInfo().pageNumber === 1) {
+      const chart = options.kpiChart;
+      const total = chart.segments.reduce((sum, seg) => sum + seg.value, 0);
+      const chartTop = tableTop - chartHeight + 2;
+      doc.setFontSize(10);
+      doc.setFont("Tajawal", "bold");
+      doc.text(`${chart.title} — ${chart.percentLabel}`, right, chartTop, { align: "right" });
+      doc.setFont("Tajawal", "normal");
+      // شريط مكدس يبدأ من اليمين: مكتمل ثم ناقص ثم لم ينفذ
+      const barRight = right;
+      const barWidth = width - 24;
+      let x = barRight;
+      if (total > 0) {
+        for (const seg of chart.segments) {
+          if (!seg.value) continue;
+          const w = (seg.value / total) * barWidth;
+          doc.setFillColor(seg.color[0], seg.color[1], seg.color[2]);
+          doc.rect(x - w, chartTop + 3, w, 6, "F");
+          x -= w;
+        }
+      }
+      doc.setFontSize(9);
+      const legend = chart.segments
+        .map((seg) => `${seg.label}: ${seg.value} من ${total}`)
+        .join("   ·   ");
+      doc.text(legend, right, chartTop + 15, { align: "right" });
     }
   };
 
@@ -187,7 +227,7 @@ export async function buildOfficialReport(options: OfficialReportOptions) {
     head: [tableHeaders],
     body: tableRows,
     startY: tableTop,
-    margin: { top: introductionLines.length ? pageTop : tableTop, right: 10, left: 10, bottom: 18 },
+    margin: { top: pageTop, right: 10, left: 10, bottom: 18 },
     tableWidth: "auto",
     columnStyles,
     showHead: "everyPage",
@@ -197,12 +237,12 @@ export async function buildOfficialReport(options: OfficialReportOptions) {
       font: "Tajawal",
       fontSize: options.compact ? 7.5 : tableFontSize,
       halign: "right",
-      cellPadding: options.compact ? 1 : columnCount > 9 ? 1.25 : 2,
+      cellPadding: options.compact ? { top: 1.1, right: 1.6, bottom: 1.1, left: 1.6 } : columnCount > 9 ? 1.25 : 2,
       overflow: "linebreak",
       valign: "middle",
       lineColor: [210, 218, 228],
       lineWidth: 0.15,
-      minCellHeight: options.compact ? 5 : 7,
+      minCellHeight: options.compact ? 5.5 : 7,
     },
     headStyles: {
       font: "Tajawal",
@@ -233,10 +273,12 @@ export async function buildOfficialReport(options: OfficialReportOptions) {
       drawHeader();
       cursor = introductionLines.length ? pageTop : tableTop;
     }
-    doc.setFontSize(9);
+    doc.setFontSize(9.5);
+    doc.setLineHeightFactor(1.55);
     const wrapped = doc.splitTextToSize(line, width - 24) as string[];
     doc.text(wrapped, right, cursor, { align: "right" });
-    cursor += Math.max(0, wrapped.length - 1) * 4;
+    doc.setLineHeightFactor(1.15);
+    cursor += Math.max(0, wrapped.length - 1) * 5;
   });
 
   // Official signature area (vice principal on the right, principal on the left).
@@ -248,21 +290,21 @@ export async function buildOfficialReport(options: OfficialReportOptions) {
     ].filter((s) => s.name);
   const hasSignatures = signatures.length > 0;
   if (hasSignatures) {
-    const blockHeight = 34;
+    const blockHeight = 26;
     if (cursor + blockHeight > height - 16) {
       doc.addPage();
       drawHeader();
       cursor = introductionLines.length ? pageTop : tableTop;
     }
-    const top = cursor + 14;
+    const top = cursor + 10;
     const columnCenter = { rightSide: width * 0.75, leftSide: width * 0.25 };
     const column = (centerX: number, role: string, name: string) => {
       doc.setFontSize(11);
       doc.text(role, centerX, top, { align: "center" });
       doc.setFontSize(11);
-      doc.text(name, centerX, top + 8, { align: "center" });
+      doc.text(name, centerX, top + 7, { align: "center" });
       doc.setFontSize(10);
-      doc.text("التوقيع: ..............................", centerX, top + 20, { align: "center" });
+      doc.text("التوقيع: ..............................", centerX, top + 16, { align: "center" });
     };
     signatures.forEach((s, i) =>
       column(

@@ -53,3 +53,33 @@ describe("outcome tracking — دعم أقل من 3", () => {
     expect(near.needs).toBe(false);
   });
 });
+
+describe("outcome tracking — target grades only", () => {
+  const grades = [3, 4, 6].map((n) => ({
+    id: `g${n}`,
+    stage_id: "st",
+    name: `صف ${n}`,
+    order_index: n,
+    is_active: true,
+  }));
+  it("grade 4 class gets no tracking rows; grade 3/6 outcomes only", () => {
+    expect(buildOutcomeTracking({ ...base, achievements: all, grades, gradeId: "g4" })).toEqual([]);
+    const rows = buildOutcomeTracking({
+      ...base,
+      outcomes: [
+        ...base.outcomes,
+        { id: "o4", title: "رابع", subject_id: "s", grade_id: "g4", is_active: true, order_index: 2 },
+        { id: "o6", title: "سادس", subject_id: "s", grade_id: "g6", is_active: true, order_index: 3 },
+      ],
+      indicators: [
+        ...base.indicators,
+        { id: "i4", outcome_id: "o4", points: 5, is_active: true },
+        { id: "i6", outcome_id: "o6", points: 5, is_active: true },
+      ],
+      achievements: all,
+      grades,
+      gradeId: "g6",
+    });
+    expect(rows.map((r) => r.outcomeId)).toEqual(["o1", "o6"]);
+  });
+});
