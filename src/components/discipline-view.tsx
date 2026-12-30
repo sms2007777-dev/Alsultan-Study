@@ -43,7 +43,7 @@ export function useDisciplineData(filters: DisciplineFilters) {
   return { ...source, result };
 }
 
-/** بطاقة مختصرة لمستوى الانضباط في الصفحة الرئيسية */
+/** لوحة مستوى الانضباط في الصفحة الرئيسية: نسب ورسومات بيانية فخمة بنفس الحسابات */
 export function DisciplineSummaryCard({ onOpen }: { onOpen?: () => void }) {
   const { result, isLoading } = useDisciplineData({
     period: "month",
@@ -52,65 +52,103 @@ export function DisciplineSummaryCard({ onOpen }: { onOpen?: () => void }) {
     countExcused: readExcused(),
     excuseView: "all",
   });
-  const level = disciplineLevel(result.totals.disciplineRate);
+  const t = result.totals;
+  const level = disciplineLevel(t.disciplineRate);
+  const pct = (v: number, max: number) => (max > 0 ? Math.min(100, Math.round((v / max) * 100)) : 0);
+  const ring = 2 * Math.PI * 52;
+  const bars = [
+    { label: "الحضور", value: `${t.attendanceScore}/50`, percent: pct(t.attendanceScore, 50), color: "linear-gradient(90deg,#0e8c86,#2ec4c6)" },
+    { label: "السلوك", value: `${t.behaviorScore}/50`, percent: pct(t.behaviorScore, 50), color: "linear-gradient(90deg,#1540a9,#759bfe)" },
+    { label: "طلاب بلا غياب", value: `${t.cleanStudents}/${t.students}`, percent: pct(t.cleanStudents, t.students), color: "linear-gradient(90deg,#0b7a55,#2fbf8f)" },
+    { label: "فصول بمؤشر 100", value: `${t.perfectClasses}`, percent: pct(t.perfectClasses, result.classes.length), color: "linear-gradient(90deg,#c9a227,#e3b959)" },
+  ];
+  const counts = [
+    { label: "إجمالي الطلاب", value: t.students, tone: "tone-sapphire" },
+    { label: "أيام الغياب الكامل", value: t.absenceDays, tone: "tone-ruby" },
+    { label: "عدد المخالفات", value: t.violations, tone: "tone-amber" },
+    { label: "مرات التأخر", value: t.lateCount, tone: "tone-amber" },
+  ];
   return (
-    <div className="student-discipline-overview rounded-xl border bg-gradient-to-l from-primary/10 to-transparent p-5">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <h3 className="flex items-center gap-2 font-black">📊 مستوى الانضباط المدرسي</h3>
+    <section className="relative overflow-hidden rounded-3xl border border-[#C9A227]/45 bg-gradient-to-l from-[#0e2f74] via-[#1540a9] to-[#0e7c86] p-5 text-white shadow-[var(--shadow-card-hover)] md:p-6">
+      <div className="pointer-events-none absolute inset-0 opacity-[.06] [background-image:linear-gradient(rgb(255_255_255/60%)_1px,transparent_1px),linear-gradient(90deg,rgb(255_255_255/60%)_1px,transparent_1px)] [background-size:52px_52px]" />
+      <div className="relative flex flex-wrap items-center justify-between gap-2">
+        <h3 className="text-lg font-black">لوحة مستوى الانضباط المدرسي</h3>
         {onOpen && (
-          <Button size="sm" variant="outline" onClick={onOpen}>
+          <Button size="sm" variant="outline" onClick={onOpen} className="border-[#C9A227]/60 bg-white/10 font-bold text-white hover:bg-white/20 hover:text-white">
             فتح لوحة الانضباط
           </Button>
         )}
       </div>
       {isLoading ? (
-        <p className="mt-3 text-sm text-muted-foreground">جارٍ الحساب…</p>
+        <p className="relative mt-4 text-sm text-white/75">جارٍ الحساب…</p>
       ) : (
-        <>
-          <div className="mt-3 flex items-end gap-3">
-            <p className="text-4xl font-black">
-              {result.totals.disciplineRate}
-              <span className="text-lg font-bold text-muted-foreground"> / 100</span>
+        <div className="relative mt-5 grid items-center gap-6 lg:grid-cols-[auto_1fr_1fr]">
+          <div className="mx-auto text-center">
+            <div className="relative size-36">
+              <svg viewBox="0 0 120 120" className="size-36 -rotate-90">
+                <defs>
+                  <linearGradient id="discipline-ring" x1="0" y1="0" x2="1" y2="1">
+                    <stop offset="0" stopColor="#2ec4c6" />
+                    <stop offset=".6" stopColor="#759bfe" />
+                    <stop offset="1" stopColor="#e3b959" />
+                  </linearGradient>
+                </defs>
+                <circle cx="60" cy="60" r="52" fill="none" stroke="rgb(255 255 255 / 16%)" strokeWidth="11" />
+                <circle cx="60" cy="60" r="52" fill="none" stroke="url(#discipline-ring)" strokeWidth="11" strokeLinecap="round"
+                  strokeDasharray={ring} strokeDashoffset={ring * (1 - Math.min(100, Math.max(0, t.disciplineRate)) / 100)} />
+              </svg>
+              <div className="absolute inset-0 grid place-items-center">
+                <p className="text-4xl font-black tabular-nums">{t.disciplineRate}<span className="text-base font-bold text-white/65"> /100</span></p>
+              </div>
+            </div>
+            <Badge className="mt-2 border border-[#C9A227]/60 bg-white/10 font-black text-white hover:bg-white/10">{level.label}</Badge>
+            <p className="mt-2 text-xs text-white/70">نسبة الانضباط العامة · {periodLabels.month}</p>
+          </div>
+          <div className="space-y-4">
+            {bars.map((bar) => (
+              <div key={bar.label}>
+                <div className="mb-1.5 flex items-center justify-between text-sm font-bold">
+                  <span>{bar.label}</span>
+                  <span className="tabular-nums text-white/85">{bar.value} · {bar.percent}%</span>
+                </div>
+                <div className="h-3 overflow-hidden rounded-full bg-white/15 shadow-inner">
+                  <div className="h-full rounded-full shadow-[inset_0_1px_0_rgb(255_255_255/45%)]" style={{ width: `${bar.percent}%`, background: bar.color }} />
+                </div>
+              </div>
+            ))}
+            <div className="grid grid-cols-2 gap-2.5 pt-1 sm:grid-cols-4">
+              {counts.map((c) => (
+                <div key={c.label} className="rounded-2xl border border-[#C9A227]/35 bg-white/10 p-3 text-center backdrop-blur">
+                  <p className="text-2xl font-black tabular-nums">{c.value}</p>
+                  <p className="mt-0.5 text-[11px] font-bold text-white/70">{c.label}</p>
+                </div>
+              ))}
+            </div>
+          </div>
+          <div className="rounded-2xl border border-[#C9A227]/35 bg-white/10 p-4 backdrop-blur">
+            <h4 className="mb-3 text-sm font-black">مقارنة الفصول الأعلى انضباطًا</h4>
+            <div className="space-y-3">
+              {result.classes.slice(0, 5).map((c, i) => (
+                <div key={c.gradeName + c.className}>
+                  <div className="mb-1 flex items-center justify-between gap-2 text-xs font-bold">
+                    <span className="min-w-0 truncate">{i + 1}. {c.gradeName} / {c.className}</span>
+                    <span className="shrink-0 tabular-nums text-[#f6e7b8]">{c.disciplineRate}%</span>
+                  </div>
+                  <div className="h-2.5 overflow-hidden rounded-full bg-white/15">
+                    <div className="h-full rounded-full" style={{ width: `${Math.min(100, Math.max(0, c.disciplineRate))}%`, background: i === 0 ? "linear-gradient(90deg,#c9a227,#e3b959)" : "linear-gradient(90deg,#0e8c86,#2ec4c6)" }} />
+                  </div>
+                </div>
+              ))}
+              {!result.classes.length && <p className="text-sm text-white/70">لا توجد فصول محتسبة بعد.</p>}
+            </div>
+            <p className="mt-3 border-t border-white/15 pt-3 text-xs leading-5 text-white/70">
+              أعلى طالب: <span className="font-bold text-white">{t.topStudents[0]?.studentName ?? "—"}</span>
+              {" · "}المؤشر = الحضور (50، شامل التأخر) + السلوك (50) خلال {result.schoolDays} يوم دراسي فعلي.
             </p>
-            <Badge className={level.tone}>
-              {level.icon} {level.label}
-            </Badge>
           </div>
-          <div className="mt-4 grid grid-cols-2 gap-3 text-sm md:grid-cols-3">
-            <Stat label="مؤشر الحضور (من 50)" value={result.totals.attendanceScore} />
-            <Stat label="مؤشر السلوك (من 50)" value={result.totals.behaviorScore} />
-            <Stat label="إجمالي الطلاب" value={result.totals.students} />
-            <Stat label="أيام الغياب الكامل" value={result.totals.absenceDays} />
-            <Stat label="عدد المخالفات" value={result.totals.violations} />
-            <Stat label="مرات التأخر" value={result.totals.lateCount} />
-            <Stat label="طلاب بلا غياب" value={result.totals.cleanStudents} />
-            <Stat
-              label="🥇 أعلى فصل"
-              value={
-                result.totals.topClass
-                  ? `${result.totals.topClass.gradeName} / ${result.totals.topClass.className}`
-                  : "—"
-              }
-            />
-            <Stat label="🥇 أعلى طالب" value={result.totals.topStudents[0]?.studentName ?? "—"} />
-            <Stat label="فصول بمؤشر 100" value={result.totals.perfectClasses} />
-          </div>
-          <p className="mt-3 text-xs text-muted-foreground">
-            المؤشر من 100 نقطة = الحضور (50، ويشمل التأخر) + السلوك (50) خلال {periodLabels.month} (
-            {result.schoolDays} يوم دراسي فعلي).
-          </p>
-        </>
+        </div>
       )}
-    </div>
-  );
-}
-
-function Stat({ label, value }: { label: string; value: string | number }) {
-  return (
-    <div className="rounded-lg border bg-background p-3">
-      <p className="text-xs text-muted-foreground">{label}</p>
-      <p className="mt-1 truncate font-bold">{value}</p>
-    </div>
+    </section>
   );
 }
 

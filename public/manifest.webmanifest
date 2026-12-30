@@ -9,9 +9,15 @@
   "scope": "/",
   "display": "standalone",
   "orientation": "any",
-  "background_color": "#f4f7fa",
-  "theme_color": "#14233b",
+  "background_color": "#0E2F74",
+  "theme_color": "#0E2F74",
   "icons": [
+    {
+      "src": "/icons/sultan-crown.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    },
     {
       "src": "/icons/pwa-192.png",
       "sizes": "192x192",

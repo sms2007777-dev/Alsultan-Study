@@ -3421,3 +3421,108 @@ body { background-image: radial-gradient(ellipse at 88% 0%, color-mix(in oklab,v
     .report-kind-card:hover, .export-btn:hover { transform: none; }
   }
 }
+
+/* ===== New crown identity: royal navy, periwinkle crown, teal, restrained gold ===== */
+:root {
+  --brand-royal: #1540a9;
+  --brand-royal-deep: #0e2f74;
+  --brand-crown: #759bfe;
+  --brand-crown-teal: #2ec4c6;
+  --gradient-hero: linear-gradient(145deg, #0e2f74 0%, #1540a9 58%, #0e7c86 115%);
+  --gradient-brand: linear-gradient(135deg, #0e2f74, #1540a9 58%, #0e8c86);
+}
+body {
+  background-color: #eef4fb;
+  background-image:
+    radial-gradient(ellipse at 88% 0%, rgb(46 196 198 / 14%), transparent 34rem),
+    radial-gradient(ellipse at 8% 100%, rgb(201 162 39 / 8%), transparent 30rem),
+    linear-gradient(160deg, #f4f8fd, #e8f0fa 55%, #eef7f6);
+  background-attachment: fixed;
+}
+.dark body, body:has(.dark) { background-color: var(--background); }
+.student-experience-shell {
+  background-image:
+    radial-gradient(circle at 92% 0%, rgb(46 196 198 / 13%), transparent 30rem),
+    radial-gradient(circle at 0% 100%, rgb(117 155 254 / 12%), transparent 28rem),
+    linear-gradient(160deg, #f4f8fd, #e9f1fb 55%, #eef7f6);
+}
+.dark .student-experience-shell { background-image: none; background-color: var(--background); }
+.student-experience-shell .brand-sidebar-shell {
+  background:
+    radial-gradient(ellipse at 100% 0%, rgb(46 196 198 / 20%), transparent 19rem),
+    radial-gradient(ellipse at 0% 100%, rgb(201 162 39 / 10%), transparent 18rem),
+    linear-gradient(180deg, #123a8c, #0a2560 60%, #071c49);
+}
+.brand-login-layout {
+  background:
+    radial-gradient(ellipse at 85% 8%, rgb(46 196 198 / 22%), transparent 30rem),
+    radial-gradient(ellipse at 8% 95%, rgb(201 162 39 / 14%), transparent 26rem),
+    linear-gradient(145deg, #0e2f74 0%, #1540a9 58%, #0e7c86 118%);
+  color: #fff;
+}
+.brand-login-layout::before {
+  position: absolute; inset: 0; pointer-events: none; content: "";
+  background-image:
+    linear-gradient(rgb(255 255 255 / 5%) 1px, transparent 1px),
+    linear-gradient(90deg, rgb(255 255 255 / 5%) 1px, transparent 1px);
+  background-size: 56px 56px;
+}
+.brand-login-story { background: transparent; }
+.brand-login-story::before {
+  position: absolute; inset-inline-start: -6rem; bottom: -8rem; width: 34rem; height: 30rem;
+  pointer-events: none; content: ""; opacity: .1;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 240 214'%3E%3Ccircle cx='168' cy='26' r='15' fill='%232EC4C6'/%3E%3Cpath d='M28 152V74l48 38 44-62 44 62 48-38v78c0 8-6 14-14 14H42c-8 0-14-6-14-14Z' fill='%23759BFE'/%3E%3Crect x='24' y='178' width='192' height='20' rx='10' fill='%23C9A227'/%3E%3C/svg%3E") center / contain no-repeat;
+}
+.brand-login-form { background: transparent; }
+.brand-login-card {
+  color: #0b1f4d;
+  background: linear-gradient(165deg, rgb(255 255 255 / 97%), rgb(244 248 253 / 94%));
+  box-shadow: 0 34px 90px rgb(3 18 54 / 42%), inset 0 1px 0 #fff;
+}
+.dashboard-brand-hero {
+  background:
+    radial-gradient(ellipse at 92% 0%, rgb(46 196 198 / 26%), transparent 24rem),
+    radial-gradient(ellipse at 0% 110%, rgb(201 162 39 / 16%), transparent 22rem),
+    linear-gradient(145deg, #0e2f74 0%, #1540a9 58%, #0e7c86 118%);
+}
+.dashboard-brand-hero::before {
+  position: absolute; inset: 0; pointer-events: none; content: "";
+  background-image:
+    linear-gradient(rgb(255 255 255 / 5%) 1px, transparent 1px),
+    linear-gradient(90deg, rgb(255 255 255 / 5%) 1px, transparent 1px);
+  background-size: 56px 56px;
+}
+/* Organized, framed ranking/list panels on the home dashboard */
+main .dashboard-ranking-card {
+  overflow: hidden;
+  border: 1px solid rgb(201 162 39 / 42%) !important;
+  border-radius: 1.15rem;
+  background: linear-gradient(165deg, #fff, #f2f7fc);
+  box-shadow: 0 18px 42px -24px rgb(14 47 116 / 45%), var(--shadow-card);
+}
+main .dashboard-ranking-card > h3 {
+  margin: -1.25rem -1.25rem .35rem;
+  padding: .85rem 1.25rem;
+  background: linear-gradient(120deg, #0e2f74, #1540a9 60%, #0e7c86);
+  color: #fff;
+  box-shadow: inset 0 -2px 0 rgb(201 162 39 / 85%);
+}
+main .dashboard-ranking-card > h3 + p { padding-top: .35rem; }
+main .dashboard-ranking-card button[class*="bg-muted"] {
+  border: 1px solid rgb(21 64 169 / 10%);
+  background: linear-gradient(140deg, #fff, #eef4fb);
+}
+main .dashboard-ranking-card div > button[class*="bg-muted"]:nth-child(even) {
+  background: linear-gradient(140deg, #f2f7fc, #e7f0fa);
+}
+main .dashboard-ranking-card button[class*="bg-muted"]:hover {
+  border-color: rgb(46 196 198 / 55%);
+  box-shadow: 0 10px 22px -16px rgb(14 47 116 / 55%);
+}
+main .dashboard-ranking-card [data-slot="badge"] {
+  border: 1px solid rgb(201 162 39 / 45%);
+  background: linear-gradient(140deg, #fdf6df, #f6e7b8);
+  color: #6d5210;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
