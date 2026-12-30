@@ -226,14 +226,26 @@ export async function exportSheet(
   rows: Record<string, string>[],
   headers?: string[],
   notes?: string[],
+  officialTitle?: string,
 ) {
   const XLSX = await import("xlsx");
   const book = XLSX.utils.book_new();
-  XLSX.utils.book_append_sheet(
-    book,
-    XLSX.utils.json_to_sheet(rows, headers ? { header: headers } : undefined),
-    "البيانات",
-  );
+  // ترويسة رسمية اختيارية أعلى البيانات؛ بدونها يبقى التصدير كما كان تمامًا.
+  const sheet = officialTitle
+    ? XLSX.utils.aoa_to_sheet([
+        ["المملكة العربية السعودية"],
+        ["وزارة التعليم"],
+        ["الإدارة العامة للتعليم بالمنطقة الشرقية"],
+        ["ابتدائية طارق بن زياد"],
+        [officialTitle],
+        [],
+        ...(headers ? [headers] : []),
+        ...rows.map((row) =>
+          (headers ?? Object.keys(row)).map((header) => row[header] ?? ""),
+        ),
+      ])
+    : XLSX.utils.json_to_sheet(rows, headers ? { header: headers } : undefined);
+  XLSX.utils.book_append_sheet(book, sheet, "البيانات");
   if (notes?.length)
     XLSX.utils.book_append_sheet(book, XLSX.utils.aoa_to_sheet(notes.map((n) => [n])), "التعليمات");
   XLSX.writeFile(book, fileName);

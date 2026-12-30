@@ -36,30 +36,39 @@ export async function buildRecognitionCertificates(students: Honoree[], period: 
   };
   for (const [index, s] of students.entries()) {
     if (index) doc.addPage();
-    doc.setDrawColor(170, 140, 65);
+    doc.setDrawColor(206, 154, 67);
     doc.setLineWidth(0.8);
     doc.rect(9, 9, 279, 192);
-    doc.setDrawColor(35, 95, 72);
+    doc.setDrawColor(20, 155, 151);
     doc.setLineWidth(0.4);
     doc.rect(12, 12, 273, 186);
-    doc.setTextColor(35, 65, 52);
-    doc.setFont("Tajawal", "normal");
-    text("المملكة العربية السعودية", 271, 23, 11, "right", 90);
-    text("وزارة التعليم", 271, 30, 11, "right", 90);
-    text(head.educationDirectorate, 271, 37, 10, "right", 90);
-    text(head.schoolName, 271, 44, 11, "right", 90);
+    doc.setTextColor(6, 29, 50);
+    // الكليشة الموحدة: شعار الوزارة في المنتصف، خط طولي فيروزي بجانبه، ثم الأسطر الأربعة.
+    const groupWidth = 142;
+    const groupLeft = (297 - groupWidth) / 2;
+    const logoW = head.logoData ? Math.min(18 * head.logoData.ratio, 30) : 0;
+    const logoX = groupLeft + groupWidth - logoW;
     if (head.logoData) {
-      const w = Math.min(25 * head.logoData.ratio, 40);
-      doc.addImage(head.logoData.data, head.logoData.format, (297 - w) / 2, 20, w, 25);
+      doc.addImage(head.logoData.data, head.logoData.format, logoX, 15, logoW, 18);
     }
+    const dividerX = logoX - 4;
+    doc.setDrawColor(20, 155, 151);
+    doc.setLineWidth(0.8);
+    doc.line(dividerX, 14, dividerX, 36);
+    doc.setFont("Tajawal", "normal");
+    text("المملكة العربية السعودية", dividerX - 4, 19, 10, "right", 90);
+    text("وزارة التعليم", dividerX - 4, 25, 10, "right", 90);
+    text(head.educationDirectorate, dividerX - 4, 31, 9, "right", 90);
+    doc.setFont("Tajawal", "bold");
+    text(head.schoolName, dividerX - 4, 37, 10, "right", 90);
     doc.setFont("Tajawal", "bold");
     text("شهادة شكر وتقدير", 148.5, 65, 30);
     doc.setFont("Tajawal", "normal");
     text("تتشرف إدارة المدرسة بتكريم الطالب", 148.5, 82, 16);
     doc.setFont("Tajawal", "bold");
-    doc.setTextColor(145, 108, 28);
+    doc.setTextColor(160, 120, 40);
     text(s.full_name, 148.5, 101, 28);
-    doc.setTextColor(35, 65, 52);
+    doc.setTextColor(6, 29, 50);
     doc.setFont("Tajawal", "normal");
     text(`${s.grade} — الفصل ${s.className}`, 148.5, 113, 14);
     text(

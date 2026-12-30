@@ -282,23 +282,46 @@ export function FollowUpRecordsView({ userId, schoolId }: { userId?: string; sch
       const header = (doc: InstanceType<typeof jsPDF>) => {
         const w = doc.internal.pageSize.getWidth();
         doc.setFont("Tajawal");
-        doc.setTextColor(20, 20, 20);
-        doc.setFontSize(10);
-        let y = 10;
+        doc.setTextColor(25, 43, 63);
+        doc.setFontSize(9);
+        // الكليشة الموحدة: شعار الوزارة في المنتصف، خط طولي فيروزي، ثم الأسطر الأربعة.
+        const groupWidth = 142;
+        const groupLeft = (w - groupWidth) / 2;
+        const lw = lh.logoData ? Math.min(18 * (lh.logoData.ratio || 1), 30) : 0;
+        const logoX = groupLeft + groupWidth - lw;
         if (lh.logoData) {
-          const lw = Math.min(14 * (lh.logoData.ratio || 1), 40);
           try {
-            doc.addImage(lh.logoData.data, lh.logoData.format, (w - lw) / 2, 6, lw, 14);
+            doc.addImage(lh.logoData.data, lh.logoData.format, logoX, 6, lw, 18);
           } catch {
             /* ignore */
           }
-          y = 24;
         }
-        if (lh.educationDirectorate)
-          doc.text(lh.educationDirectorate, w - 12, y, { align: "right" });
-        if (lh.schoolName) doc.text(lh.schoolName, w - 12, y + 6, { align: "right" });
+        const dividerX = logoX - 4;
+        doc.setDrawColor(20, 155, 151);
+        doc.setLineWidth(0.8);
+        doc.line(dividerX, 5, dividerX, 27);
+        const lines = [
+          "المملكة العربية السعودية",
+          "وزارة التعليم",
+          lh.educationDirectorate,
+          lh.schoolName,
+        ];
+        lines.forEach((line, i) => {
+          doc.setFont("Tajawal", i === lines.length - 1 ? "bold" : "normal");
+          doc.text(line, dividerX - 4, 10 + i * 5.5, { align: "right" });
+        });
+        doc.setFont("Tajawal", "normal");
+        const y = 24;
         if (lh.academicYear)
-          doc.text(`العام الدراسي: ${lh.academicYear}`, 12, y, { align: "left" });
+          doc.text(`العام الدراسي: ${lh.academicYear}`, 12, y - 8, { align: "left" });
+        doc.text(
+          `تاريخ الإصدار: ${new Intl.DateTimeFormat("ar-SA", { dateStyle: "long" }).format(new Date())}`,
+          12,
+          y - 2,
+          { align: "left" },
+        );
+        doc.setDrawColor(210, 218, 228);
+        doc.setLineWidth(0.3);
         doc.line(12, y + 9, w - 12, y + 9);
         doc.setFontSize(14);
         doc.text(m.title || "سجل متابعة", w / 2, y + 16, { align: "center" });
@@ -307,7 +330,7 @@ export function FollowUpRecordsView({ userId, schoolId }: { userId?: string; sch
           align: "center",
         });
       };
-      const top = lh.logoData ? 52 : 38;
+      const top = 56;
       const rev = <T,>(a: T[]) => [...a].reverse();
       const head: { content: string; colSpan?: number; rowSpan?: number }[][] = [];
       head.push(
@@ -387,6 +410,17 @@ export function FollowUpRecordsView({ userId, schoolId }: { userId?: string; sch
         doc.setTextColor(20, 20, 20);
         doc.setFontSize(9);
         doc.text(`صفحة ${p} من ${pages}`, w / 2, h - 7, { align: "center" });
+        if (p === pages) {
+          doc.setFontSize(10);
+          doc.text("وكيل الشؤون التعليمية", w - 35, h - 22, { align: "center" });
+          doc.text(lh.vicePrincipalName || "..............................", w - 35, h - 15, {
+            align: "center",
+          });
+          doc.text("مدير المدرسة", 35, h - 22, { align: "center" });
+          doc.text(lh.principalName || "..............................", 35, h - 15, {
+            align: "center",
+          });
+        }
       }
       if (mode === "download") {
         doc.save(`${m.title || "سجل متابعة"}.pdf`);

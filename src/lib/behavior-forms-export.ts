@@ -38,7 +38,7 @@ export async function generateRulesQrDataUrl(url: string): Promise<string | null
     return await QRCode.toDataURL(clean, {
       width: 148,
       margin: 1,
-      color: { dark: "#0d3b49", light: "#ffffff" },
+      color: { dark: "#061d32", light: "#ffffff" },
     });
   } catch {
     return null;
@@ -179,14 +179,14 @@ export function buildBehaviorFormHtml(opts: BehaviorFormRenderOptions): string {
 @font-face{font-family:"ThmanyahForm";src:url("${regularFont.url}") format("woff2");font-weight:400;font-display:block}
 @font-face{font-family:"ThmanyahForm";src:url("${boldFont.url}") format("woff2");font-weight:700;font-display:block}
 *{box-sizing:border-box}
-:root{--hd:#0d3b49;--bl:#3b79b6;--gr:#3fb67a;--gy:#f0f2f2;--line:#11262d;--ink:#11262d}
+:root{--hd:#061d32;--bl:#1e407c;--gr:#149b97;--gy:#f0f2f2;--line:#192b3f;--ink:#192b3f}
 body{margin:0;background:#fff;color:var(--ink);font-family:"ThmanyahForm",Tahoma,Arial,sans-serif;font-size:13px;line-height:1.65;letter-spacing:0}
 .sheet{width:794px;min-height:1123px;margin:0 auto;background:#fff;overflow:hidden;display:flex;flex-direction:column}
 .hd{background:var(--hd);color:#fff;border-radius:0 0 28px 28px;padding:16px 20px 26px;border-top:6px solid transparent;background-image:linear-gradient(var(--hd),var(--hd)),linear-gradient(90deg,var(--bl),var(--gr));background-origin:border-box;background-clip:padding-box,border-box}
 .hd-in{display:flex;align-items:center;justify-content:center;gap:18px}
 .hd-txt{display:flex;flex-direction:column;text-align:right;font-size:14px;line-height:1.5}
-.hd-txt b{font-weight:700}.hd-txt span{color:#5fd1ad;font-weight:700}
-.hd-sep{width:1px;height:46px;background:#3f7a87}
+.hd-txt b{font-weight:700}.hd-txt span{color:#20cbba;font-weight:700}
+.hd-sep{width:1px;height:46px;background:#149b97}
 .hd-logo img{max-height:48px;max-width:140px;object-fit:contain;filter:brightness(0) invert(1)}
 .pill{width:fit-content;margin:-14px 24px 0 auto;position:relative;background:var(--hd);color:#fff;border:1px solid var(--bl);border-radius:8px;padding:3px 16px;font-size:12.5px;font-weight:700}
 .body{flex:1;padding:14px 26px 18px;display:flex;flex-direction:column;gap:12px}
@@ -231,7 +231,7 @@ td.cell{min-height:24px}
 .qrline{display:flex;gap:12px;align-items:center;font-size:12px;margin-top:4px;break-inside:avoid}
 .qrimg{width:76px;height:76px;border:1px solid #d4dde0;border-radius:6px;flex:none}
 .qrbox{width:76px;height:76px;border:1.5px dashed #9fb2b8;display:grid;place-items:center;font-size:10px;color:#55696f;text-align:center;flex:none}
-.qrlink{color:#0d6b5c;direction:ltr;unicode-bidi:embed}
+.qrlink{color:#149b97;direction:ltr;unicode-bidi:embed}
 .ft{margin-top:auto;border-radius:16px 16px 0 0;background:linear-gradient(90deg,var(--bl),var(--gr));color:#fff;text-align:center;padding:8px 12px;font-size:12.5px;font-weight:700}
 @page{size:A4;margin:0}
 @media print{html,body{margin:0;width:210mm}.sheet{width:210mm;height:297mm;min-height:0;page-break-after:avoid}*{print-color-adjust:exact;-webkit-print-color-adjust:exact}}
@@ -239,12 +239,12 @@ td.cell{min-height:24px}
 <article class="sheet">
   <header class="hd">
     <div class="hd-in">
-      <div class="hd-txt"><b>${esc(opts.school.edara || "وزارة التعليم")}</b></div>
+      <div class="hd-txt"><span>المملكة العربية السعودية</span><span>وزارة التعليم</span><b>${esc(opts.school.edara || "الإدارة العامة للتعليم بالمنطقة الشرقية")}</b><b>${esc(opts.school.school || "ابتدائية طارق بن زياد")}</b></div>
       <div class="hd-sep"></div>
       <div class="hd-logo"><img src="${esc(logoUrl)}" alt="شعار وزارة التعليم" /></div>
     </div>
   </header>
-  ${schoolShort ? `<div class="pill">مدرسة: ${esc(schoolShort)}</div>` : ""}
+  ${schoolShort ? `<div class="pill">${esc(opts.school.school || schoolShort)}</div>` : ""}
   <div class="body">
     ${opts.form.secret ? `<div class="secret">سري</div>` : ""}
     <div class="ttl">${esc(opts.form.t)}</div>

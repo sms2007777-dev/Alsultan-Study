@@ -4,6 +4,10 @@ import { resolveSchoolLeadership } from "@/lib/school-leadership";
 
 export const defaultMinistryLogoUrl = ministryLogoAsset.url;
 
+/** الكليشة الرسمية المعتمدة: قيم افتراضية عند غياب إعدادات الترويسة، وقابلة للتعديل منها. */
+export const DEFAULT_EDUCATION_DIRECTORATE = "الإدارة العامة للتعليم بالمنطقة الشرقية";
+export const DEFAULT_SCHOOL_NAME = "ابتدائية طارق بن زياد";
+
 export type Letterhead = {
   educationDirectorate: string;
   schoolName: string;
@@ -18,8 +22,8 @@ export type Letterhead = {
 };
 
 export const emptyLetterhead: Letterhead = {
-  educationDirectorate: "",
-  schoolName: "",
+  educationDirectorate: DEFAULT_EDUCATION_DIRECTORATE,
+  schoolName: DEFAULT_SCHOOL_NAME,
   department: "",
   academicYear: "",
   ...resolveSchoolLeadership({}),
@@ -60,8 +64,8 @@ export async function getLetterhead(): Promise<Letterhead & { schoolId: string |
     .maybeSingle();
   return {
     schoolId: school?.id ?? null,
-    educationDirectorate: data?.education_directorate ?? "",
-    schoolName: data?.school_name ?? school?.name ?? "",
+    educationDirectorate: data?.education_directorate?.trim() || DEFAULT_EDUCATION_DIRECTORATE,
+    schoolName: data?.school_name?.trim() || school?.name?.trim() || DEFAULT_SCHOOL_NAME,
     department: data?.department ?? "",
     academicYear: data?.academic_year ?? school?.academic_year_label ?? "",
     ...resolveSchoolLeadership({

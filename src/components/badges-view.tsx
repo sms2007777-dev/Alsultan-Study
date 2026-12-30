@@ -31,6 +31,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/u
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { DataTable, Empty, Loading, Module, SearchField, formatDate } from "@/components/shared-ui";
 import { printFontHead } from "@/lib/print-font";
+import { officialLetterheadCss, officialLetterheadHtml } from "@/lib/print-letterhead-html";
 import { getMyAssignedClasses } from "@/lib/people-data";
 import { sortGradeNames } from "@/lib/school-data";
 import {
@@ -494,17 +495,20 @@ export function BadgesView({ userId, roles }: { userId?: string | undefined; rol
       h2 { font-size: 15px; margin: 18px 0 6px; }
       p { text-align: center; color: #666; font-size: 13px; margin: 0 0 16px; }
       table { width: 100%; border-collapse: collapse; font-size: 13px; margin-bottom: 8px; }
-      th, td { border: 1px solid #999; padding: 6px 8px; text-align: right; vertical-align: top; }
-      th { background: #f0f0f0; }
+      th, td { border: 1px solid #d2dae4; padding: 6px 8px; text-align: right; vertical-align: top; }
+      th { background: #1e407c; color: #fff; }
+      tbody tr:nth-child(even) td { background: #f4f7fc; }
+      ${officialLetterheadCss}
     </style>${printFontHead()}</head><body>
-      <h1>حاصلون على شارة: ${bsEscape(bsBadge.icon)} ${bsEscape(bsBadge.title)}</h1>
-      <p>عدد الطلاب: ${bsTotals.studentsCount} — إجمالي مرات المنح: ${bsTotals.awardsCount}</p>
+      ${officialLetterheadHtml()}
+      <h1>حاصلون على شارة: ${bsEscape(bsBadge.title)}</h1>
+      <p>عدد الطلاب: ${bsTotals.studentsCount} — إجمالي مرات المنح: ${bsTotals.awardsCount} — تاريخ الإصدار: ${formatDate(new Date().toISOString())}</p>
       <h2>الترتيب العام من المركز الأول إلى الأخير</h2>
-      <table><thead><tr><th>المركز</th><th>الطالب</th><th>الصف</th><th>الفصل</th><th>عدد مرات الحصول</th><th>آخر منح</th></tr></thead><tbody>${overallRows || '<tr><td colspan="6" style="text-align:center">لا توجد نتائج</td></tr>'}</tbody></table>
+      <table class="official-table"><thead><tr><th>المركز</th><th>الطالب</th><th>الصف</th><th>الفصل</th><th>عدد مرات الحصول</th><th>آخر منح</th></tr></thead><tbody>${overallRows || '<tr><td colspan="6" style="text-align:center">لا توجد نتائج</td></tr>'}</tbody></table>
       <h2>حصر الفصول</h2>
-      <table><thead><tr><th>الفصل</th><th>عدد الطلاب</th></tr></thead><tbody>${summaryRows || '<tr><td colspan="2" style="text-align:center">لا توجد نتائج</td></tr>'}</tbody></table>
+      <table class="official-table"><thead><tr><th>الفصل</th><th>عدد الطلاب</th></tr></thead><tbody>${summaryRows || '<tr><td colspan="2" style="text-align:center">لا توجد نتائج</td></tr>'}</tbody></table>
       <h2>أسماء الطلاب حسب الفصول</h2>
-      <table><thead><tr><th>المركز</th><th>الصف</th><th>الفصل</th><th>الطالب</th><th>عدد مرات الحصول</th><th>آخر منح</th></tr></thead><tbody>${nameRows || '<tr><td colspan="6" style="text-align:center">لا توجد نتائج</td></tr>'}</tbody></table>
+      <table class="official-table"><thead><tr><th>المركز</th><th>الصف</th><th>الفصل</th><th>الطالب</th><th>عدد مرات الحصول</th><th>آخر منح</th></tr></thead><tbody>${nameRows || '<tr><td colspan="6" style="text-align:center">لا توجد نتائج</td></tr>'}</tbody></table>
       <script>window.onload = function() { document.fonts.ready.then(() => window.print()); };</script>
     </body></html>`);
     win.document.close();

@@ -1,5 +1,6 @@
 import { notifyError, notifySuccess } from "@/lib/action-feedback";
 import { printFontHead } from "@/lib/print-font";
+import { officialLetterheadCss, officialLetterheadHtml } from "@/lib/print-letterhead-html";
 import { useMemo, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { FileSpreadsheet, FileText, Pencil, Plus, Printer, Search, Trash2 } from "lucide-react";
@@ -322,12 +323,15 @@ export function PermitsView({ userId }: { userId?: string | undefined }) {
       h1 { font-size: 20px; text-align: center; margin: 0 0 4px; }
       p { text-align: center; color: #666; font-size: 13px; margin: 0 0 16px; }
       table { width: 100%; border-collapse: collapse; font-size: 13px; }
-      th, td { border: 1px solid #999; padding: 6px 8px; text-align: right; vertical-align: top; }
-      th { background: #f0f0f0; }
+      th, td { border: 1px solid #d2dae4; padding: 6px 8px; text-align: right; vertical-align: top; }
+      th { background: #1e407c; color: #fff; }
+      tbody tr:nth-child(even) td { background: #f4f7fc; }
+      ${officialLetterheadCss}
     </style>${printFontHead()}</head><body>
+      ${officialLetterheadHtml()}
       <h1>تقرير الاستئذان والملاحظات</h1>
       <p>عدد السجلات: ${rows.length} — تاريخ التصدير: ${today()}</p>
-      <table><thead><tr><th>م</th><th>الصف</th><th>الفصل</th><th>الطالب</th><th>التاريخ</th><th>وقت الخروج</th><th>حالة الطلب</th><th>التفاصيل</th><th>مقدم الاستئذان</th></tr></thead><tbody>${body || '<tr><td colspan="9" style="text-align:center">لا توجد سجلات</td></tr>'}</tbody></table>
+      <table class="official-table"><thead><tr><th>م</th><th>الصف</th><th>الفصل</th><th>الطالب</th><th>التاريخ</th><th>وقت الخروج</th><th>حالة الطلب</th><th>التفاصيل</th><th>مقدم الاستئذان</th></tr></thead><tbody>${body || '<tr><td colspan="9" style="text-align:center">لا توجد سجلات</td></tr>'}</tbody></table>
       <script>window.onload = function() { document.fonts.ready.then(() => window.print()); };</script>
     </body></html>`);
     win.document.close();

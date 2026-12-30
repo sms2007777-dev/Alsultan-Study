@@ -18,64 +18,26 @@ export const printFontSources: Record<string, { regular: string; bold: string }>
 };
 
 export function getSelectedPrintFont() {
-  if (typeof window === "undefined") return "Thmanyah Sans";
-  try {
-    const value = JSON.parse(window.localStorage.getItem("sultan-appearance") || "{}");
-    return typeof value.family === "string" && value.family.trim() ? value.family : "Thmanyah Sans";
-  } catch {
-    return "Thmanyah Sans";
-  }
+  // خط الطباعة مثبّت على ثمانية لكل المطبوعات، لا يتبع إعدادات مظهر المستخدم.
+  return "Thmanyah Sans";
 }
 
-function customSource(family: string): string | undefined {
-  if (typeof window === "undefined") return;
-  try {
-    const fonts = JSON.parse(window.localStorage.getItem("sultan-custom-fonts") || "[]");
-    if (!Array.isArray(fonts)) return;
-    return fonts.find((font) => font?.label === family && typeof font.url === "string")?.url;
-  } catch {
-    return;
-  }
-}
 
-const attr = (value: string) =>
-  value.replace(
-    /[&<>"']/g,
-    (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c] ?? c,
-  );
 const cssString = (value: string) => JSON.stringify(value).replace(/</g, "\\3c ");
 const absolute = (url: string) =>
   typeof window === "undefined" ? url : new URL(url, window.location.origin).href;
 
-/** Print documents carry their own font declarations rather than inheriting from the app window. */
-export function printFontHead(family = getSelectedPrintFont()) {
+/** Print documents carry their own fixed Thmanyah declarations rather than inheriting from the app window. */
+export function printFontHead(_ignoredFamily?: string) {
+  const family = "Thmanyah Sans";
   const source = printFontSources[family];
-  let declarations = "";
-  let link = "";
-  if (source) {
-    declarations = [400, 700]
-      .map(
-        (weight) =>
-          `@font-face{font-family:${cssString(family)};src:url(${cssString(absolute(weight === 400 ? source.regular : source.bold))});font-weight:${weight};font-display:block}`,
-      )
-      .join("");
-  } else {
-    const url = customSource(family);
-    if (url) {
-      try {
-        const parsed = new URL(url);
-        if (parsed.protocol === "https:") {
-          if (parsed.hostname === "fonts.googleapis.com")
-            link = `<link rel="stylesheet" href="${attr(url)}">`;
-          else
-            declarations = `@font-face{font-family:${cssString(family)};src:url(${cssString(url)});font-display:block}`;
-        }
-      } catch {
-        /* invalid saved URL */
-      }
-    }
-  }
-  return `${link}<style id="selected-print-font">${declarations}html body,html body *{font-family:${cssString(family)},Tahoma,Arial,sans-serif!important}html body :is(th,td),html body :is(th,td) *{word-break:normal!important;overflow-wrap:normal!important;hyphens:none!important;letter-spacing:0!important}</style>`;
+  const declarations = [400, 700]
+    .map(
+      (weight) =>
+        `@font-face{font-family:${cssString(family)};src:url(${cssString(absolute(weight === 400 ? source.regular : source.bold))});font-weight:${weight};font-display:block}`,
+    )
+    .join("");
+  return `<style id="selected-print-font">${declarations}html body,html body *{font-family:${cssString(family)},Tahoma,Arial,sans-serif!important}html body :is(th,td),html body :is(th,td) *{word-break:normal!important;overflow-wrap:normal!important;hyphens:none!important;letter-spacing:0!important}</style>`;
 }
 
 export function withSelectedPrintFont(html: string) {
@@ -88,17 +50,7 @@ export async function waitForPrintFonts(doc: Document) {
   await doc.fonts.ready;
 }
 
-export async function getPdfPrintFontSources(family = getSelectedPrintFont()) {
-  const source = printFontSources[family];
-  if (source) return source;
-  let url = customSource(family);
-  if (url && new URL(url).hostname === "fonts.googleapis.com") {
-    const response = await fetch(url);
-    const css = await response.text();
-    url = css.match(/url\((https:[^)]+\.ttf)\)/)?.[1];
-  }
-  if (url && /\.ttf(?:\?|$)/i.test(url)) return { regular: url, bold: url };
-  throw new Error(
-    "لطباعة هذا الخط في PDF، أضفه برابط نسخة TTF؛ يمكنك استخدام الخط نفسه في الطباعة المباشرة.",
-  );
+export async function getPdfPrintFontSources(_ignoredFamily?: string) {
+  // مثبّت على ثمانية؛ ملفاته مضمّنة في المنصة فلا حاجة لبديل خارجي.
+  return printFontSources["Thmanyah Sans"];
 }
