@@ -1,4 +1,6 @@
 import { printFontHead, waitForPrintFonts } from "@/lib/print-font";
+import ministryLogoAsset from "@/assets/ministry-of-education-logo-transparent.png.asset.json";
+import { DEFAULT_EDUCATION_DIRECTORATE, DEFAULT_SCHOOL_NAME } from "@/lib/letterhead";
 import {
   monthlyRegisterExcelRows,
   monthlyRegisterTitle,
@@ -96,8 +98,10 @@ export function buildMonthlyRegisterHtml(
 
       return `<section class="sheet${fitOnePage ? " compact" : ""}">
       <header class="hdr">
-        <div class="hdr-top">
-          <div class="school">${esc(meta.schoolName || "المدرسة")}</div>
+        <div class="official">
+          <img src="${esc(ministryLogoAsset.url)}" alt="شعار وزارة التعليم" />
+          <span class="divider" aria-hidden="true"></span>
+          <div class="lines"><span>المملكة العربية السعودية</span><span>وزارة التعليم</span><span>${esc(DEFAULT_EDUCATION_DIRECTORATE)}</span><strong>${esc(meta.schoolName || DEFAULT_SCHOOL_NAME)}</strong></div>
           <div class="meta-line">${esc(meta.yearLabel)} · ${esc(meta.termLabel)}</div>
         </div>
         <h1>${esc(title)}${esc(partBadge)}</h1>
@@ -129,7 +133,7 @@ export function buildMonthlyRegisterHtml(
       <footer class="ftr">
         ${signatures}
         <div class="pg-line">
-          <span>يُعتمد السجل من واقع بيانات الحضور والغياب المسجلة في منصة السلطان الذكية</span>
+          <span>يُعتمد السجل من واقع بيانات الحضور والغياب المسجلة في منصة السلطان المدرسية</span>
           <strong>صفحة ${index + 1} من ${totalPages}</strong>
         </div>
       </footer>
@@ -150,16 +154,22 @@ ${printFontHead()}
     background: #fff; page-break-after: always; break-after: page; overflow: hidden;
   }
   .sheet:last-child { page-break-after: auto; break-after: auto; }
-  .hdr { border-bottom: 1.2px solid #0d4b5a; padding-bottom: ${fitOnePage ? "1.2mm" : "2.5mm"}; margin-bottom: ${fitOnePage ? "1.5mm" : "2.5mm"}; }
+  .hdr { border-bottom: 1.2px solid #149b97; padding-bottom: ${fitOnePage ? "1.2mm" : "2.5mm"}; margin-bottom: ${fitOnePage ? "1.5mm" : "2.5mm"}; }
   .hdr-top { display: flex; justify-content: space-between; align-items: center; font-size: ${fitOnePage ? "8pt" : "9.5pt"}; color: #334155; }
-  .school { font-weight: 700; color: #0d4b5a; font-size: ${fitOnePage ? "9pt" : "10.5pt"}; }
+  .official { display: flex; align-items: center; justify-content: center; gap: 3mm; position: relative; }
+  .official img { height: ${fitOnePage ? "11mm" : "14mm"}; max-width: 24mm; object-fit: contain; }
+  .official .divider { width: 0.8mm; height: ${fitOnePage ? "13mm" : "16mm"}; background: #149b97; flex: none; }
+  .official .lines { display: flex; flex-direction: column; text-align: right; color: #192b3f; font-size: ${fitOnePage ? "7pt" : "8.5pt"}; line-height: 1.45; }
+  .official .lines strong { color: #061d32; }
+  .official .meta-line { position: absolute; left: 0; top: 0; color: #334155; font-size: ${fitOnePage ? "7.5pt" : "9pt"}; }
+  .school { font-weight: 700; color: #1e407c; font-size: ${fitOnePage ? "9pt" : "10.5pt"}; }
   h1 { margin: ${fitOnePage ? "0.5mm 0 0.8mm" : "1.5mm 0 1.5mm"}; font-size: ${fitOnePage ? "10.5pt" : "13pt"}; font-weight: 700; text-align: center; color: #0f172a; }
   .sub { display: flex; justify-content: center; flex-wrap: wrap; gap: ${fitOnePage ? "4.5mm" : "6mm"}; font-size: ${fitOnePage ? "7.5pt" : "9pt"}; color: #334155; }
   .sub b { color: #0f172a; }
   .tbl-wrap { flex: 1 1 auto; min-height: 0; }
   table { width: 100%; border-collapse: collapse; table-layout: fixed; font-size: 8.5pt; }
   th, td { border: 0.6px solid #94a3b8; padding: ${fitOnePage ? "0.35mm 0.4mm" : "1.2mm 1mm"}; text-align: center; vertical-align: middle; line-height: 1.15; }
-  thead th { background: #0d4b5a; color: #ffffff; font-weight: 700; }
+  thead th { background: #1e407c; color: #ffffff; font-weight: 700; }
   .num-col { width: ${numColMm}mm; font-size: ${fitOnePage ? "6.8pt" : "8.5pt"}; }
   .name-col { width: ${nameColMm}mm; text-align: right; padding-right: ${fitOnePage ? "1.5mm" : "2.5mm"}; font-size: ${fitOnePage ? "7.2pt" : "8.5pt"}; }
   .tot-col { width: ${totColMm}mm; font-size: ${fitOnePage ? "6.2pt" : "8pt"}; }
@@ -182,7 +192,7 @@ ${printFontHead()}
   .ftr { margin-top: ${fitOnePage ? "1.2mm" : "2.5mm"}; }
   .sigs { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4mm; margin-bottom: ${fitOnePage ? "1mm" : "2.5mm"}; padding-top: ${fitOnePage ? "1mm" : "2mm"}; border-top: 1px dashed #cbd5e1; }
   .sig { text-align: center; font-size: ${fitOnePage ? "7pt" : "8.5pt"}; }
-  .sig span { display: block; font-weight: 700; color: #0d4b5a; margin-bottom: 0.4mm; }
+  .sig span { display: block; font-weight: 700; color: #1e407c; margin-bottom: 0.4mm; }
   .sig strong { display: block; color: #0f172a; margin-bottom: 0.4mm; }
   .sig i { display: block; font-style: normal; color: #64748b; font-size: ${fitOnePage ? "6.5pt" : "7.8pt"}; }
   .pg-line { display: flex; justify-content: space-between; align-items: center; font-size: ${fitOnePage ? "6.6pt" : "7.8pt"}; color: #475569; border-top: 0.6px solid #cbd5e1; padding-top: ${fitOnePage ? "0.8mm" : "1.5mm"}; }

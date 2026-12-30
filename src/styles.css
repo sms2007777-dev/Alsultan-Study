@@ -530,7 +530,7 @@ main :where(button.rounded-md, button.rounded-lg):hover {
 
   body,
   body * {
-    font-family: var(--app-font-family, "Thmanyah Sans", sans-serif) !important;
+    font-family: "Thmanyah Sans", Tahoma, Arial, sans-serif !important;
   }
 
   html {
@@ -546,7 +546,7 @@ main :where(button.rounded-md, button.rounded-lg):hover {
     background: white !important;
     background-image: none !important;
     color: black !important;
-    font-family: var(--app-font-family, "Thmanyah Sans", sans-serif) !important;
+    font-family: "Thmanyah Sans", Tahoma, Arial, sans-serif !important;
     print-color-adjust: exact;
     -webkit-print-color-adjust: exact;
   }
@@ -945,14 +945,15 @@ main :where(.data-table td) {
 @media print {
   main :where(.data-table thead) {
     position: static;
-    background: #e9eef3 !important;
-    color: #172b43 !important;
+    background: #1e407c !important;
+    color: #ffffff !important;
     print-color-adjust: exact;
     -webkit-print-color-adjust: exact;
   }
   main :where(.data-table thead th) {
-    color: #172b43 !important;
-    border-bottom: 1px solid #9aa8b5;
+    color: #ffffff !important;
+    background: #1e407c !important;
+    border-bottom: 1px solid #d2dae4;
   }
 }
 

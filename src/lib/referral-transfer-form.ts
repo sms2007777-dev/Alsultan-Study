@@ -250,7 +250,7 @@ export function buildTransferFormHtml(
   const schoolName = school.school.trim();
   return `<!doctype html><html dir="rtl" lang="ar"><head><meta charset="utf-8"><title>${esc(TRANSFER_FORM_TITLE)}${str(values, "studentName") ? ` - ${esc(str(values, "studentName"))}` : ""}</title><style>
 *{box-sizing:border-box}
-:root{--hd:#0d3b49;--bl:#3b79b6;--gr:#3fb67a;--ink:#11262d;--green:#3d7d2a}
+:root{--hd:#061d32;--bl:#1e407c;--gr:#149b97;--ink:#192b3f;--green:#0e7c74}
 body{margin:0;background:#fff;color:var(--ink);font-family:Tahoma,Arial,sans-serif;font-size:13px;line-height:1.6}
 .sheet{width:794px;height:1123px;margin:0 auto;background:#fff;overflow:hidden;display:flex;flex-direction:column}
 .hd{background:var(--hd);color:#fff;border-radius:0 0 34px 34px;padding:16px 24px 34px;border-top:7px solid transparent;background-image:linear-gradient(var(--hd),var(--hd)),linear-gradient(90deg,var(--bl),var(--gr));background-origin:border-box;background-clip:padding-box,border-box}
@@ -286,8 +286,8 @@ h3::before{content:"●";margin-left:8px;font-size:10px;vertical-align:middle}
 @media print{html,body{margin:0;width:210mm}.sheet{width:210mm;height:297mm}*{print-color-adjust:exact;-webkit-print-color-adjust:exact}}
 </style></head><body>
 <article class="sheet">
-  <header class="hd"><div class="hd-in"><div class="hd-txt">${esc(school.edara || "وزارة التعليم")}</div><div class="hd-sep"></div><img src="${esc(school.logo)}" alt="شعار وزارة التعليم" /></div></header>
-  ${schoolName ? `<div class="pill">${esc(schoolName.startsWith("مدرسة") ? schoolName : `مدرسة ${schoolName}`)}</div>` : ""}
+  <header class="hd"><div class="hd-in"><div class="hd-txt">المملكة العربية السعودية<br>وزارة التعليم<br>${esc(school.edara || "الإدارة العامة للتعليم بالمنطقة الشرقية")}<br><b>${esc(schoolName || "ابتدائية طارق بن زياد")}</b></div><div class="hd-sep"></div><img src="${esc(school.logo)}" alt="شعار وزارة التعليم" /></div></header>
+  ${schoolName ? `<div class="pill">${esc(schoolName)}</div>` : ""}
   <div class="body">
     <div class="meta"><span>اسم النموذج : ${esc(TRANSFER_FORM_TITLE)}</span><span>رمز النموذج : ${esc(TRANSFER_FORM_CODE)}</span></div>
     <div class="ttl">${esc(TRANSFER_FORM_TITLE)}</div>
