@@ -3104,3 +3104,54 @@ body { background-image: radial-gradient(ellipse at 88% 0%, color-mix(in oklab,v
 @media(max-width:1023px){.student-experience-shell .brand-sidebar-shell{display:none}.brand-login-story::after{inset:.75rem}}
 @media(max-width:640px){.student-experience-shell .brand-app-content{padding:1rem .8rem 2rem}.student-experience-shell .brand-app-header{min-height:4.25rem;height:auto;padding-block:.6rem}.student-experience-shell .brand-nav-item.aspect-square{min-height:6.5rem}.brand-login-card{padding:1.25rem;border-radius:1.2rem}}
 @media(prefers-reduced-motion:reduce){.student-experience-shell *,.brand-login-layout *{transition-duration:.01ms!important;animation-duration:.01ms!important}}
+
+/* NEW DESIGN — أزرق المعرفة (يلغي ألوان ما قبله) */
+:root {
+  --background: #fbfaf7; --foreground: #14204d; --card: #ffffff; --card-foreground: #14204d;
+  --popover: #ffffff; --popover-foreground: #14204d; --primary: #2b4bc0; --primary-foreground: #ffffff;
+  --secondary: #e6ecfd; --secondary-foreground: #14204d; --muted: #f1f0ea; --muted-foreground: #525a70;
+  --accent: #e6ecfd; --accent-foreground: #14204d; --border: #e3e1d8; --input: #cfd3e3; --ring: #2b4bc0;
+  --sidebar: #14204d; --sidebar-primary: #f0c65a; --sidebar-primary-foreground: #14204d;
+  --sidebar-accent: #222f66; --sidebar-ring: #f0c65a;
+  --brand-navy: #14204d; --brand-teal: #2b4bc0; --brand-gold: #f0c65a;
+  --gradient-hero: linear-gradient(145deg, #14204d, #1c2c6b);
+  --gradient-brand: linear-gradient(125deg, #14204d, #2b4bc0);
+}
+body, .student-experience-shell { background-image: none; }
+.student-experience-shell main :where(button.bg-primary, a.bg-primary) { background-image: none; }
+
+.bento-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .75rem; }
+@media (min-width: 768px) { .bento-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+.student-experience-shell main .bento-tile, .student-experience-shell main .section-tiles > button {
+  display: flex; flex-direction: column; align-items: flex-start; justify-content: space-between; gap: .75rem;
+  min-height: 7.5rem; border: 0; border-radius: 1.75rem; padding: 1rem; text-align: start;
+  font-size: 1rem; font-weight: 800; line-height: 1.5; white-space: normal;
+}
+.bento-icon { display: grid; place-items: center; width: 2.75rem; height: 2.75rem; border-radius: 999px; background: #ffffffcc; }
+.student-experience-shell main .tone-sky { background: #dbe7ff; color: #17337f; }
+.student-experience-shell main .tone-coral { background: #ffe1d8; color: #8a2c17; }
+.student-experience-shell main .tone-gold { background: #ffedbd; color: #6b4c00; }
+.student-experience-shell main .tone-mint { background: #d5f1e4; color: #0d5a41; }
+.student-experience-shell main .tone-lilac { background: #e9e1fb; color: #46298a; }
+
+/* أقسام الحضور: شبكة بدل الشريط المقطوع */
+.student-experience-shell main .section-tiles { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .75rem; width: 100%; height: auto; background: transparent; padding: 0; }
+@media (min-width: 768px) { .student-experience-shell main .section-tiles { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+.student-experience-shell main .section-tiles > button { background: #dbe7ff; color: #17337f; }
+.student-experience-shell main .section-tiles > button:nth-child(5n+2) { background: #ffe1d8; color: #8a2c17; }
+.student-experience-shell main .section-tiles > button:nth-child(5n+3) { background: #ffedbd; color: #6b4c00; }
+.student-experience-shell main .section-tiles > button:nth-child(5n+4) { background: #d5f1e4; color: #0d5a41; }
+.student-experience-shell main .section-tiles > button:nth-child(5n) { background: #e9e1fb; color: #46298a; }
+.student-experience-shell main .section-tiles > button:first-child { grid-column: 1 / -1; background: #2b4bc0; color: #fff; }
+.student-experience-shell main .section-tiles svg { width: 1.5rem; height: 1.5rem; }
+
+/* حقول التاريخ لا تخرج عن الشاشة في الآيفون */
+.student-experience-shell input[type="date"] { min-width: 0; max-width: 100%; -webkit-appearance: none; appearance: none; }
+.student-experience-shell main :where(.grid > *) { min-width: 0; }
+
+.bottom-nav { position: fixed; inset-inline: .75rem; bottom: calc(.6rem + env(safe-area-inset-bottom, 0px)); z-index: 30; display: flex; gap: .25rem; padding: .4rem; border-radius: 2rem; background: #14204d; color: #c9d0ee; }
+.bottom-nav button { flex: 1; display: flex; flex-direction: column; align-items: center; gap: .15rem; padding: .5rem 0; border-radius: 1.5rem; font-size: .75rem; }
+.bottom-nav button[aria-current="page"] { background: #fff; color: #14204d; font-weight: 800; }
+@media (max-width: 1023px) { .student-experience-shell .brand-app-content { padding-bottom: 6.5rem; } }
+@media print { .bottom-nav { display: none; } }
+@media (max-width: 1023px) { .student-experience-shell footer { padding-bottom: 6.5rem; } }
