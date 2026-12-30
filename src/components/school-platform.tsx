@@ -211,6 +211,7 @@ import { NotificationBody } from "@/components/notification-body";
 import { CalendarNowBadge, SchoolCalendarManager } from "@/components/school-calendar";
 import { BehaviorFormsView } from "@/components/behavior-forms-view";
 import { DisciplineView, DisciplineSummaryCard } from "@/components/discipline-view";
+import { UnitHub } from "@/components/shared-ui";
 import { LetterheadSettings } from "@/components/letterhead-settings";
 const CommunicationsView = lazy(() =>
   import("@/components/communications-view").then((module) => ({
@@ -786,10 +787,31 @@ export function SchoolPlatform() {
                 />
               )}
               {section === "teacher" && <TeacherWorkspace userId={profile?.id} />}
-              {section === "students" && <StudentsView />}
-              {section === "teachers" && <TeachersView />}
-              {section === "staff" && <StaffView />}
-              {section === "classes" && <ClassesView />}
+              {(["students", "teachers", "staff", "classes"] as Section[]).includes(section) && (
+                <UnitHub
+                  items={(
+                    [
+                      { value: "students", label: "الطلاب", icon: Users },
+                      { value: "teachers", label: "المعلمون", icon: GraduationCap },
+                      { value: "staff", label: "الهيئة الإدارية", icon: ShieldCheck },
+                      { value: "classes", label: "إدارة الفصول", icon: BookOpenCheck },
+                    ] as const
+                  ).filter(
+                    (item) =>
+                      roles.includes("main_admin") ||
+                      ((item.value === "students" || item.value === "classes") &&
+                        !roles.includes("teacher") &&
+                        !roles.includes("student")),
+                  )}
+                  value={section}
+                  onChange={(value) => openSection(value as Section)}
+                >
+                  {section === "students" && <StudentsView />}
+                  {section === "teachers" && <TeachersView />}
+                  {section === "staff" && <StaffView />}
+                  {section === "classes" && <ClassesView />}
+                </UnitHub>
+              )}
               {section === "teacher-activity" && <TeacherActivityView />}
               {section === "positive" && (
                 <PositiveModule
@@ -1527,28 +1549,33 @@ function Dashboard({
         </div>
       </section>
       <CalendarNowBadge />
-      <DisciplineSummaryCard onOpen={() => navigate("motivation")} />
-      <div className="app-card-grid">
+      <section
+        aria-label="لوحة الانضباط ومؤشرات اليوم"
+        className="discipline-metrics-suite space-y-3 rounded-[2rem] border border-[#c9a227]/45 bg-gradient-to-b from-[#eef5fd]/80 to-white/40 p-2.5 shadow-[0_24px_50px_-30px_rgb(14_47_116/55%)] sm:p-3"
+      >
+        <DisciplineSummaryCard onOpen={() => navigate("motivation")} />
+        <div className="app-card-grid">
         {metrics.map(([label, value, Icon, note, target, tone]) => (
           <button
             type="button"
             onClick={() => navigate(target)}
             key={label}
-            className="dashboard-metric-card group flex min-h-28 flex-col rounded-2xl border bg-card p-4 text-right transition-all duration-200 hover:-translate-y-0.5"
+            className={`dashboard-metric-card jewel-metric ${tone} group flex min-h-28 flex-col rounded-2xl border p-4 text-right text-white transition-all duration-200 hover:-translate-y-0.5`}
           >
             <div className="flex w-full items-start justify-between gap-4">
               <div className="min-w-0">
-                <p className="text-sm font-medium text-muted-foreground">{label}</p>
-                <p className="mt-2 text-3xl font-black">{value}</p>
+                <p className="text-sm font-bold text-white/90">{label}</p>
+                <p className="mt-2 text-4xl font-black tabular-nums text-white">{value}</p>
               </div>
-              <div className={`app-icon-tile ${tone} transition-transform duration-200 group-hover:-translate-y-0.5`}>
+              <div className="jewel-metric-icon grid size-11 shrink-0 place-items-center rounded-xl border border-white/35 bg-white/20 text-white shadow-inner backdrop-blur transition-transform duration-200 group-hover:-translate-y-0.5">
                 <Icon className="size-5" />
               </div>
             </div>
-            <p className="mt-auto pt-3 text-xs leading-5 text-muted-foreground">{note}</p>
+            <p className="mt-auto border-t border-white/25 pt-2.5 text-xs font-medium leading-5 text-white/80">{note}</p>
           </button>
-        ))}
-      </div>
+          ))}
+        </div>
+      </section>
       {(() => {
         type PanelRow = { id: string; name: string; sub?: string; badge: string; onClick?: () => void };
         type Panel = {
