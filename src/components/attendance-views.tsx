@@ -166,7 +166,23 @@ export function AttendanceModule({
   role?: string | undefined;
 }) {
   const queryClient = useQueryClient();
-  const [tab, setTab] = useState("absence");
+  // كل قسم صفحة مستقلة برابط خاص (?t=)، و"menu" هي صفحة الأيقونات
+  const readTab = () =>
+    typeof window === "undefined" ? "menu" : (new URLSearchParams(window.location.search).get("t") ?? "menu");
+  const [tab, setTabState] = useState(readTab);
+  useEffect(() => {
+    const onPop = () => setTabState(readTab());
+    window.addEventListener("popstate", onPop);
+    return () => window.removeEventListener("popstate", onPop);
+  }, []);
+  function setTab(next: string) {
+    const url = new URL(window.location.href);
+    if (next === "menu") url.searchParams.delete("t");
+    else url.searchParams.set("t", next);
+    window.history.pushState({ ...window.history.state, schoolSection: true }, "", url.toString());
+    setTabState(next);
+    window.scrollTo(0, 0);
+  }
   const [dialogKind, setDialogKind] = useState<"absence" | "late" | null>(null);
   const [form, setForm] = useState<FormState>(emptyForm());
 
@@ -364,8 +380,13 @@ export function AttendanceModule({
       </div>
       <div className="h-4" />
       <Tabs value={tab} onValueChange={setTab}>
-        <div className="-mx-1 mb-5 overflow-x-auto px-1 pb-1">
-          <TabsList className="student-attendance-tabs w-max min-w-full justify-start gap-1">
+        {tab !== "menu" && (
+          <Button variant="outline" className="mb-4" onClick={() => setTab("menu")}>
+            رجوع إلى أقسام الحضور
+          </Button>
+        )}
+        <div className={tab === "menu" ? "mb-5" : "hidden"}>
+          <TabsList className="section-tiles">
             <TabsTrigger className="shrink-0 whitespace-nowrap text-xs sm:text-sm" value="quick">
               <Users className="me-1 size-4" /> رصد سريع
             </TabsTrigger>

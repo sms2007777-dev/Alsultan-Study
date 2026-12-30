@@ -365,6 +365,127 @@ const groupedIds = new Set<string>(navGroups.flatMap((g) => g.items));
 const topOrder: Section[] = ["dashboard", "alerts", "teacher", "vice-inbox"];
 const bottomOrder: Section[] = ["reports", "settings"];
 
+function allowed(code: string, item: (typeof navigation)[number]) {
+  if (item.id === "nafes-tests")
+    return [
+      "main_admin",
+      "principal",
+      "vice_principal",
+      "counselor",
+      "teacher",
+      "administrative_staff",
+      "activity_leader",
+    ].includes(code);
+  if (item.id === "archive")
+    return [
+      "main_admin",
+      "principal",
+      "vice_principal",
+      "counselor",
+      "administrative_staff",
+      "activity_leader",
+    ].includes(code);
+  if (item.id === "wheel" || item.id === "follow-up") return code !== "student";
+  if (item.id === "initiatives") return code !== "student";
+  if (code === "student")
+    return ["dashboard", "boards", "motivation", "leaderboard", "tanafas"].includes(item.id);
+  if (item.id === "teacher") return code === "teacher";
+  if (item.id === "vice-inbox")
+    return ["vice_principal", "main_admin", "principal"].includes(code);
+  if (item.id === "rules" || item.id === "behavior-forms") return code !== "student";
+  if (item.id === "teacher-activity")
+    return [
+      "main_admin",
+      "principal",
+      "vice_principal",
+      "counselor",
+      "activity_leader",
+      "teacher",
+      "administrative_staff",
+    ].includes(code);
+  if (code === "teacher")
+    return [
+      "dashboard",
+      "teacher",
+      "attendance",
+      "participation",
+      "exams",
+      "wheel",
+      "positive",
+      "violations",
+      "behavior-forms",
+      "boards",
+      "motivation",
+      "badges",
+      "leaderboard",
+      "cases",
+      "reports",
+      "student-file",
+      "rules",
+      "tanafas",
+    ].includes(item.id);
+  if (item.id === "communications") return canSendWhatsApp([code]);
+  if (item.id === "alerts") return code === "main_admin" || code === "principal";
+  if (item.id === "exams")
+    return [
+      "main_admin",
+      "principal",
+      "vice_principal",
+      "counselor",
+      "administrative_staff",
+    ].includes(code);
+  if (item.id === "participation") return code === "main_admin" || code === "principal";
+  if (item.id === "audit" || item.id === "cancelled")
+    return code === "main_admin" || code === "principal";
+  if (item.id === "settings" || item.id === "staff" || item.id === "teachers")
+    return code === "main_admin";
+  return true;
+}
+
+function visibleSections(codes: string[], canTanafas: boolean) {
+  return navigation.filter((item) =>
+    item.id === "tanafas" && !canTanafas ? false : codes.some((code) => allowed(code, item)),
+  );
+}
+
+const tileTones: Partial<Record<Section, string>> = {
+  students: "tone-sky", teachers: "tone-sky", staff: "tone-sky", classes: "tone-sky",
+  attendance: "tone-coral", permits: "tone-coral", violations: "tone-gold", "behavior-forms": "tone-gold",
+  positive: "tone-mint", boards: "tone-mint", motivation: "tone-mint", badges: "tone-mint", leaderboard: "tone-mint",
+};
+
+/** بطاقات الأقسام: كل بطاقة تفتح صفحة القسم المستقلة، وحسب صلاحيات المستخدم فقط */
+function SectionTiles({ codes, canTanafas, navigate }: { codes: string[]; canTanafas: boolean; navigate: (s: Section) => void }) {
+  const items = visibleSections(codes, canTanafas).filter((item) => item.id !== "dashboard");
+  return (
+    <nav aria-label="أقسام المنصة" className="bento-grid">
+      {items.map((item) => (
+        <button key={item.id} type="button" className={`bento-tile ${tileTones[item.id] ?? "tone-lilac"}`} onClick={() => navigate(item.id)}>
+          <span className="bento-icon"><item.icon className="size-5" /></span>
+          <span className="bento-label">{item.label}</span>
+        </button>
+      ))}
+    </nav>
+  );
+}
+
+/** شريط التنقل السفلي على الجوال */
+function BottomNav({ codes, canTanafas, section, navigate }: { codes: string[]; canTanafas: boolean; section: Section; navigate: (s: Section) => void }) {
+  const short: Partial<Record<Section, string>> = { dashboard: "الرئيسية", students: "الطلاب", attendance: "الرصد", reports: "التقارير" };
+  const items = visibleSections(codes, canTanafas).filter((item) => short[item.id]);
+  if (items.length < 2) return null;
+  return (
+    <nav aria-label="التنقل السريع" className="bottom-nav lg:hidden">
+      {items.map((item) => (
+        <button key={item.id} type="button" aria-current={section === item.id ? "page" : undefined} onClick={() => navigate(item.id)}>
+          <item.icon className="size-5" />
+          <span>{short[item.id]}</span>
+        </button>
+      ))}
+    </nav>
+  );
+}
+
 /** قراءة القسم المفتوح من رابط الصفحة حتى لا يعود المستخدم للرئيسية عند التحديث */
 function readSectionFromUrl(): Section {
   if (typeof window === "undefined") return "dashboard";
@@ -550,6 +671,7 @@ export function SchoolPlatform() {
   function openSection(nextSection: Section) {
     if (nextSection === section) return;
     const url = new URL(window.location.href);
+    url.searchParams.delete("t");
     if (nextSection === "dashboard") url.searchParams.delete("s");
     else url.searchParams.set("s", nextSection);
     window.history.pushState({ ...window.history.state, schoolSection: true }, "", url.toString());
@@ -635,16 +757,16 @@ export function SchoolPlatform() {
           )}
           <div className="brand-header-mark hidden shrink-0 items-center justify-center rounded-xl border border-primary/15 bg-card/90 p-1 shadow-sm sm:flex">
             <img
-              src={officialLogoAsset.url}
+              src="/sultan-crown.svg"
               alt="شعار منصة السلطان المدرسية"
-              className="h-10 w-12 object-contain"
+              className="h-10 w-10 object-contain"
             />
           </div>
           <div className="min-w-0">
             <p className="truncate text-xs font-medium text-muted-foreground">
-              منصة السلطان المدرسية
+              السلطان المدرسية · الطلاب
             </p>
-            <h1 className="truncate text-lg font-black">{title}</h1>
+            <h1 className="text-base font-black leading-tight sm:text-lg">{title}</h1>
           </div>
           <div className="ms-auto flex items-center gap-1 rounded-xl border border-border/60 bg-card/70 p-1 shadow-sm">
             <Button variant="ghost" size="icon" onClick={() => step(-1)} aria-label="تصغير الخط">
@@ -733,6 +855,8 @@ export function SchoolPlatform() {
                 ) : dashboard.error ? (
                   <Empty title="تعذر تحميل البيانات" subtitle="تحقق من الاتصال ثم حاول مجددًا." />
                 ) : (
+                  <div className="space-y-6">
+                  <SectionTiles codes={roles.length ? roles : role ? [role] : []} canTanafas={canTanafas} navigate={openSection} />
                   <Dashboard
                     data={dashboard.data}
                     onAction={setDialog}
@@ -740,6 +864,7 @@ export function SchoolPlatform() {
                     {...(profile?.id ? { userId: profile.id } : {})}
                     {...(role ? { role } : {})}
                   />
+                  </div>
                 ))}
               {section === "alerts" && <AlertsView userId={profile?.id} />}
               {section === "attendance" && (
@@ -872,6 +997,7 @@ export function SchoolPlatform() {
             </Suspense>
           )}
         </main>
+        <BottomNav codes={roles.length ? roles : role ? [role] : []} canTanafas={canTanafas} section={section} navigate={openSection} />
         <footer className="border-t border-border/60 bg-card/35 py-5 text-center text-sm text-muted-foreground">
           {data?.school?.principal_name && (
             <p className="font-semibold text-foreground">
@@ -1012,85 +1138,7 @@ function Sidebar({
   }, []);
   const sultanReturnHref = `https://sultan-vision-platform.lovable.app/return?email=${encodeURIComponent(sultanEmail ?? "")}`;
   const codes = roles && roles.length ? roles : roleCode ? [roleCode] : [];
-  const allowed = (code: string, item: (typeof navigation)[number]) => {
-    if (item.id === "nafes-tests")
-      return [
-        "main_admin",
-        "principal",
-        "vice_principal",
-        "counselor",
-        "teacher",
-        "administrative_staff",
-        "activity_leader",
-      ].includes(code);
-    if (item.id === "archive")
-      return [
-        "main_admin",
-        "principal",
-        "vice_principal",
-        "counselor",
-        "administrative_staff",
-        "activity_leader",
-      ].includes(code);
-    if (item.id === "wheel" || item.id === "follow-up") return code !== "student";
-    if (item.id === "initiatives") return code !== "student";
-    if (code === "student")
-      return ["dashboard", "boards", "motivation", "leaderboard", "tanafas"].includes(item.id);
-    if (item.id === "teacher") return code === "teacher";
-    if (item.id === "vice-inbox")
-      return ["vice_principal", "main_admin", "principal"].includes(code);
-    if (item.id === "rules" || item.id === "behavior-forms") return code !== "student";
-    if (item.id === "teacher-activity")
-      return [
-        "main_admin",
-        "principal",
-        "vice_principal",
-        "counselor",
-        "activity_leader",
-        "teacher",
-        "administrative_staff",
-      ].includes(code);
-    if (code === "teacher")
-      return [
-        "dashboard",
-        "teacher",
-        "attendance",
-        "participation",
-        "exams",
-        "wheel",
-        "positive",
-        "violations",
-        "behavior-forms",
-        "boards",
-        "motivation",
-        "badges",
-        "leaderboard",
-        "cases",
-        "reports",
-        "student-file",
-        "rules",
-        "tanafas",
-      ].includes(item.id);
-    if (item.id === "communications") return canSendWhatsApp([code]);
-    if (item.id === "alerts") return code === "main_admin" || code === "principal";
-    if (item.id === "exams")
-      return [
-        "main_admin",
-        "principal",
-        "vice_principal",
-        "counselor",
-        "administrative_staff",
-      ].includes(code);
-    if (item.id === "participation") return code === "main_admin" || code === "principal";
-    if (item.id === "audit" || item.id === "cancelled")
-      return code === "main_admin" || code === "principal";
-    if (item.id === "settings" || item.id === "staff" || item.id === "teachers")
-      return code === "main_admin";
-    return true;
-  };
-  const visible = navigation.filter((item) =>
-    item.id === "tanafas" && !canTanafas ? false : codes.some((code) => allowed(code, item)),
-  );
+  const visible = visibleSections(codes, canTanafas);
   const byId = new Map(visible.map((item) => [item.id as string, item]));
   const [open, setOpen] = useState<string[]>(() =>
     navGroups.filter((g) => (g.items as string[]).includes(section)).map((g) => g.id),
