@@ -21,9 +21,17 @@ describe("outcome tracking", () => {
     expect(buildOutcomeTracking({ ...base, achievements: all })[0]!.executed).toBe(true);
     expect(buildOutcomeTracking({ ...base, achievements: all.slice(1) })[0]!.executed).toBe(false);
   });
-  it("suggests reinforcement when incomplete, teacher override wins", () => {
-    const row = buildOutcomeTracking({ ...base, achievements: all.slice(1) })[0]!;
-    expect(row.needs).toBe(true);
+  it("incomplete measurement alone does not suggest reinforcement; below-mastery does", () => {
+    const incomplete = buildOutcomeTracking({ ...base, achievements: all.slice(1) })[0]!;
+    expect(incomplete.needs).toBe(false);
+    expect(incomplete.unmeasured).toBe(1);
+    const weak = buildOutcomeTracking({
+      ...base,
+      achievements: all.map((a, i) => (i === 0 ? { ...a, points: 2 } : a)),
+    })[0]!;
+    expect(weak.needs).toBe(true);
+    expect(weak.support).toBe(1);
+    const row = weak;
     const ov = buildOutcomeTracking({
       ...base,
       achievements: all.slice(1),

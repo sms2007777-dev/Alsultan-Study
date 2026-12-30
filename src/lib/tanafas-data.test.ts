@@ -140,3 +140,53 @@ describe("computeTanafas — نطاق المؤشر والفصول المتبقي
     expect(indicator.pendingClasses).toEqual([]);
   });
 });
+
+describe("computeTanafas — قاموس التعريفات والإتقان", () => {
+  const ach = (id: string, student_id: string, points: number, teacher_id = "t") => ({
+    id, student_id, indicator_id: "ind", class_id: null, points, note: null,
+    teacher_id, teacher_name: "معلم", achieved_at: "2026-01-01",
+  });
+  it("اكتمال القياس مقامه طلاب صف المؤشر فقط فيصل 100 لا 17", () => {
+    const c = computeTanafas({ ...base, achievements: [ach("a1", "s1", 5), ach("a2", "s2", 4)] });
+    expect(c.totals.requiredPairs).toBe(2);
+    expect(c.totals.completionRate).toBe(100);
+    expect(c.totals.masteryRate).toBe(100);
+    expect(c.totals.mastered).toBe(2);
+  });
+  it("يفصل متقنًا ويحتاج دعمًا ولم يكتمل قياسه، والغائب لا يذوب في الضعيف", () => {
+    const c = computeTanafas({ ...base, achievements: [ach("a1", "s1", 5), ach("a2", "s2", 2)] });
+    expect(c.totals.mastered).toBe(1);
+    expect(c.totals.support).toBe(1);
+    expect(c.totals.masteryRate).toBe(50);
+    expect(c.supportList.map((e) => e.studentId)).toEqual(["s2"]);
+    const none = computeTanafas({ ...base, achievements: [] });
+    expect(none.totals.masteryRate).toBeNull();
+    expect(none.totals.unmeasured).toBe(2);
+  });
+  it("نقاط المعلم مجموع فعلي لا عدد سجلات، ومراكز مشتركة عند التعادل", () => {
+    const c = computeTanafas({
+      ...base,
+      achievements: [ach("a1", "s1", 5, "t1"), ach("a2", "s2", 5, "t2")],
+    });
+    expect(c.perTeacher.map((t) => t.points)).toEqual([5, 5]);
+    expect(c.perTeacher.map((t) => t.rank)).toEqual([1, 1]);
+    expect(c.students.filter((s) => s.points === 5).map((s) => s.rank)).toEqual([1, 1]);
+  });
+  it("سجل طالب من صف آخر أو مؤشر موقوف لا يدخل أي بسط", () => {
+    const wrongGrade = computeTanafas({ ...base, achievements: [ach("a1", "s3", 5)] });
+    expect(wrongGrade.totals.achieved).toBe(0);
+    expect(wrongGrade.totals.points).toBe(0);
+    const inactive = computeTanafas({
+      ...base,
+      indicators: [{ ...base.indicators[0]!, is_active: false }],
+      achievements: [ach("a1", "s1", 5)],
+    });
+    expect(inactive.totals.completionRate).toBeNull();
+    expect(inactive.totals.achieved).toBe(0);
+  });
+  it("ترتيب الفصول بالإتقان لا بالمجموع", () => {
+    const c = computeTanafas({ ...base, achievements: [ach("a1", "s1", 5), ach("a2", "s2", 1)] });
+    expect(c.classes[0]!.id).toBe("c1");
+    expect(c.classes[0]!.masteryRate).toBe(100);
+  });
+});

@@ -74,8 +74,10 @@ export function buildTeacherNafesReport(
             total,
             recorded,
             remaining: total - recorded,
-            coverage: total ? Math.round((recorded / total) * 100) : 0,
+            coverage: total ? Math.round((recorded / total) * 1000) / 10 : null,
             points: entries.reduce((sum, a) => sum + a.points, 0),
+            mastered: entries.filter((a) => (a.points > 5 ? a.points / 10 : a.points / 5) >= 0.8).length,
+            support: entries.filter((a) => (a.points > 5 ? a.points / 10 : a.points / 5) < 0.8).length,
             lastRecorded:
               entries
                 .map((a) => a.achieved_at)
@@ -100,7 +102,7 @@ export function buildTeacherNafesReport(
     required,
     recorded,
     remaining: required - recorded,
-    coverage: required ? Math.round((recorded / required) * 100) : 0,
+    coverage: required ? Math.round((recorded / required) * 1000) / 10 : null,
     complete: rows.filter((r) => r.status === "complete").length,
     partial: rows.filter((r) => r.status === "partial").length,
     unrecorded: rows.filter((r) => r.status === "unrecorded").length,

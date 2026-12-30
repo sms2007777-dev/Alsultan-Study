@@ -104,7 +104,7 @@ export function TeacherNafesReportTab({
     columnWidths: [22, 54, 58, 18, 14, 11, 11],
     summary: [
       `المؤشرات: ${report.rows.length} — مكتمل: ${report.complete} — ناقص: ${report.partial} — لم ينفذ: ${report.unrecorded}`,
-      `رصد الطلاب × المؤشرات: ${report.recorded} من ${report.required} — المتبقي: ${report.remaining} — نسبة الإنجاز: ${report.coverage}٪`,
+      `رصد الطلاب × المؤشرات: ${report.recorded} من ${report.required} — المتبقي: ${report.remaining} — اكتمال القياس: ${report.coverage ?? "—"}٪`,
       ...(notes.trim() ? [`ملاحظات المتابعة: ${notes.trim()}`] : []),
       "وعليه، نأمل العمل على استكمال المؤشرات الناقصة، ومعالجة المؤشرات التي لم تنفذ، وتحديث الرصد في المنصة بما يعكس التنفيذ الفعلي للمبادرة.",
       "ونؤكد أن الهدف من هذه المتابعة هو ضمان شمولية تنفيذ المبادرة لجميع الطلاب، وعدم اقتصار فرص التدريب والتنافس على فئة دون أخرى، بما يحقق الأثر التعليمي المستهدف ويسهم في تحسين نواتج التعلم والاستعداد لاختبارات نافس.",
@@ -189,7 +189,7 @@ export function TeacherNafesReportTab({
               ["مكتمل", report.complete],
               ["ناقص", report.partial],
               ["لم ينفذ", report.unrecorded],
-              ["نسبة الإنجاز", `${report.coverage}٪`],
+              ["اكتمال القياس", `${report.coverage ?? "—"}٪`],
             ].map(([label, count]) => (
               <div key={label}>
                 <p className="text-sm text-muted-foreground">{label}</p>

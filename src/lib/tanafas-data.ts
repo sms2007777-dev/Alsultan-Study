@@ -226,6 +226,8 @@ export async function awardIndicator(input: {
   students: { id: string; classId: string | null }[];
   note?: string;
 }) {
+  if (!Number.isInteger(input.points) || input.points < 1 || input.points > 10)
+    throw new Error("النقاط يجب أن تكون عددًا صحيحًا من 1 إلى 10");
   if (!input.students.length) return 0;
   const rows = input.students.map((s) => ({
     indicator_id: input.indicatorId,
@@ -621,6 +623,40 @@ export async function saveTanafasSettings(input: {
 }
 
 // ================= الحسابات =================
+/**
+ * قاموس تعريفات تنافس (مصدر حساب واحد للشاشة والتقرير والطباعة وExcel):
+ * - الكون: طلاب نشطون فقط، ومحتوى مفعّل فقط (مادة/مجال فرعي/ناتج/مؤشر)،
+ *   وناتج بصف محدد لا يُحسب إلا لطلاب صفه؛ الناتج بلا صف «عام» لكل الصفوف.
+ * - اكتمال القياس = أزواج (طالب×مؤشر) مرصودة صحيحة ÷ الأزواج المطلوبة
+ *   (مجموع طلاب صف كل مؤشر)، فلا تتجاوز 100 ولا تستحيل.
+ * - الإتقان: تقييم المؤشر ≥80% من مقياسه (4/5 أو 8/10 يدويًا).
+ *   ناتج الطالب: «متقن» إن رُصدت كل مؤشراته وكلها ≥80%، و«يحتاج دعمًا»
+ *   إن رُصد مؤشر واحد على الأقل دون 80%، و«لم يكتمل قياسه» غير ذلك.
+ * - نسبة الإتقان = متقنون ÷ (متقنون+يحتاجون دعمًا)؛ من لم يكتمل قياسه
+ *   لا يذوب في الضعيف ولا يُحسب متقنًا، وتظهر نسبة اكتمال القياس بجانبها.
+ * - نقاط الطالب مجموع تحفيزي كما هي تاريخيًا، لكن ترتيب الفصول بالإتقان
+ *   ثم اكتمال القياس ثم متوسط النقاط، لا بالمجموع الذي يتوّج الأكبر عددًا.
+ * - نقاط المعلم = مجموع النقاط الفعلية التي رصدها، وعمليات الرصد عددها.
+ * - النسب بخانة عشرية واحدة، والمقام صفر يعرض «—» لا 0%.
+ */
+export const MASTERY_RATIO = 0.8;
+export const CLASS_MASTERY_BADGE = { mastery: 90, coverage: 90 } as const;
+
+export function percent(part: number, whole: number): number | null {
+  if (!whole) return null;
+  return Math.round((part / whole) * 1000) / 10;
+}
+export function formatPercent(value: number | null | undefined): string {
+  if (value === null || value === undefined || !Number.isFinite(value)) return "—";
+  return `${Number.isInteger(value) ? value : value.toFixed(1)}%`;
+}
+/** نسبة تقييم مؤشر من مقياسه: 1-5 تقييم، و6-10 يدوي */
+export function scoreRatio(points: number): number {
+  return points > 5 ? points / 10 : points / 5;
+}
+export function isMasteredScore(points: number): boolean {
+  return scoreRatio(points) >= MASTERY_RATIO;
+}
 
 export function levelFor(points: number, levels: TanafasLevel[]) {
   const sorted = [...levels].sort((a, b) => a.min - b.min);
@@ -639,84 +675,145 @@ export type TanafasFilters = {
 };
 
 export type StudentStat = {
-  id: string;
-  name: string;
-  number: string;
-  classId: string | null;
-  className: string;
-  gradeName: string;
-  points: number;
-  achieved: number;
-  bySubject: Record<string, number>;
+  id: string; name: string; number: string; classId: string | null;
+  className: string; gradeName: string; gradeId: string | null;
+  points: number; achieved: number; bySubject: Record<string, number>;
+  rank: number; masteredOutcomes: number; supportOutcomes: number;
+  unmeasuredOutcomes: number; requiredIndicators: number;
+  completionRate: number | null; masteryRate: number | null;
 };
-
 export type ClassStat = {
-  id: string;
-  name: string;
-  points: number;
-  achieved: number;
-  members: number;
-  participants: number;
-  average: number;
-  top: string;
+  id: string; name: string; points: number; achieved: number; members: number;
+  participants: number; average: number; top: string; rank: number;
+  mastered: number; support: number; unmeasured: number;
+  masteryRate: number | null; coverageRate: number | null;
+  completionRate: number | null; isMasteredClass: boolean;
 };
-/** إحصاء رصْد المعلم: مجموع النقاط التي رصدها وعدد السجلات والطلاب المغطَّين */
 export type TeacherStat = {
-  id: string;
-  name: string;
-  points: number;
-  records: number;
-  students: number;
+  id: string; name: string; points: number; records: number; students: number; rank: number;
+};
+export type SupportEntry = {
+  studentId: string; studentName: string; className: string; gradeName: string;
+  outcomeId: string; outcomeTitle: string; subjectName: string;
+  weakestScore: number; recordedIndicators: number; totalIndicators: number;
 };
 
-/** تحويل بيانات البرنامج إلى إحصائيات جاهزة للعرض */
-export function computeTanafas(data: TanafasData, filters: TanafasFilters = {}) {
-  const indicatorById = new Map(data.indicators.map((i) => [i.id, i]));
-  const outcomeById = new Map(data.outcomes.map((o) => [o.id, o]));
+/** مراكز مشتركة عند التعادل: 1،1،3 */
+function assignRanks<T>(rows: T[], key: (r: T) => string, set: (r: T, rank: number) => void) {
+  let rank = 0; let prev = "";
+  rows.forEach((row, i) => {
+    const k = key(row);
+    if (k !== prev) { rank = i + 1; prev = k; }
+    set(row, rank);
+  });
+}
 
-  const indicatorInScope = (indicatorId: string) => {
-    const indicator = indicatorById.get(indicatorId);
-    if (!indicator) return false;
-    const outcome = outcomeById.get(indicator.outcome_id);
-    if (!outcome) return false;
-    if (filters.subjectId && outcome.subject_id !== filters.subjectId) return false;
-    if (filters.gradeId && outcome.grade_id && outcome.grade_id !== filters.gradeId) return false;
-    if (filters.stageId && outcome.grade_id) {
-      const grade = data.grades.find((g) => g.id === outcome.grade_id);
+export function computeTanafas(data: TanafasData, filters: TanafasFilters = {}) {
+  const subjectById = new Map(data.subjects.map((s) => [s.id, s]));
+  const subdomainById = new Map(data.subdomains.map((s) => [s.id, s]));
+  const outcomeById = new Map(data.outcomes.map((o) => [o.id, o]));
+  const indicatorById = new Map(data.indicators.map((i) => [i.id, i]));
+  const studentById = new Map(data.students.map((s) => [s.id, s]));
+
+  const outcomeActive = (o: TanafasOutcome) =>
+    o.is_active &&
+    (subjectById.get(o.subject_id)?.is_active ?? false) &&
+    (!o.subdomain_id || (subdomainById.get(o.subdomain_id)?.is_active ?? false));
+  const outcomeInScope = (o: TanafasOutcome) => {
+    if (!outcomeActive(o)) return false;
+    if (filters.subjectId && o.subject_id !== filters.subjectId) return false;
+    if (filters.gradeId && o.grade_id && o.grade_id !== filters.gradeId) return false;
+    if (filters.stageId && o.grade_id) {
+      const grade = data.grades.find((g) => g.id === o.grade_id);
       if (!grade || grade.stage_id !== filters.stageId) return false;
     }
     return true;
   };
+  const scopedOutcomes = data.outcomes.filter(outcomeInScope);
+  const scopedOutcomeIds = new Set(scopedOutcomes.map((o) => o.id));
+  const scopedIndicators = data.indicators.filter(
+    (i) => i.is_active && scopedOutcomeIds.has(i.outcome_id),
+  );
+  const scopedIndicatorIds = new Set(scopedIndicators.map((i) => i.id));
+  const indicatorsOfOutcome = new Map<string, TanafasIndicator[]>();
+  for (const i of scopedIndicators) {
+    const list = indicatorsOfOutcome.get(i.outcome_id) ?? [];
+    list.push(i); indicatorsOfOutcome.set(i.outcome_id, list);
+  }
+  // ناتج بلا مؤشرات مفعّلة لا يدخل كون الإتقان
+  const measurableOutcomes = scopedOutcomes.filter((o) => indicatorsOfOutcome.has(o.id));
 
-  const scopedIndicators = data.indicators.filter((i) => indicatorInScope(i.id));
+  const inClassScope = (s: TanafasStudent) => !filters.classId || s.class_id === filters.classId;
+  const scopedStudents = data.students.filter(inClassScope);
+  const outcomeAppliesTo = (o: TanafasOutcome, s: TanafasStudent) =>
+    !o.grade_id || s.grade_id === o.grade_id;
+
+  // سجلات صحيحة فقط: طالب نشط في النطاق، مؤشر مفعّل، صف الطالب يطابق صف الناتج
+  const seenPair = new Set<string>();
   const achievements = data.achievements.filter((a) => {
-    if (!indicatorInScope(a.indicator_id)) return false;
+    if (!scopedIndicatorIds.has(a.indicator_id)) return false;
+    const student = studentById.get(a.student_id);
+    if (!student || !inClassScope(student)) return false;
+    const indicator = indicatorById.get(a.indicator_id)!;
+    const outcome = outcomeById.get(indicator.outcome_id)!;
+    if (!outcomeAppliesTo(outcome, student)) return false;
     const day = a.achieved_at.slice(0, 10);
     if (filters.from && day < filters.from) return false;
     if (filters.to && day > filters.to) return false;
-    if (filters.classId && a.class_id !== filters.classId) return false;
+    const pair = `${a.student_id}|${a.indicator_id}`;
+    if (seenPair.has(pair)) return false;
+    seenPair.add(pair);
     return true;
   });
+  const recordOf = new Map(achievements.map((a) => [`${a.student_id}|${a.indicator_id}`, a]));
 
-  const subjectOf = (indicatorId: string) => {
-    const indicator = indicatorById.get(indicatorId);
-    const outcome = indicator ? outcomeById.get(indicator.outcome_id) : undefined;
-    return outcome?.subject_id ?? "";
+  // حالة ناتج لكل طالب
+  type OutcomeState = "mastered" | "support" | "unmeasured";
+  const stateOf = (s: TanafasStudent, o: TanafasOutcome): { state: OutcomeState; weakest: number; recorded: number } => {
+    const inds = indicatorsOfOutcome.get(o.id) ?? [];
+    let recorded = 0; let weakest = Infinity; let below = false;
+    for (const ind of inds) {
+      const rec = recordOf.get(`${s.id}|${ind.id}`);
+      if (!rec) continue;
+      recorded++;
+      weakest = Math.min(weakest, rec.points);
+      if (!isMasteredScore(rec.points)) below = true;
+    }
+    if (below) return { state: "support", weakest, recorded };
+    if (recorded === inds.length && inds.length > 0) return { state: "mastered", weakest, recorded };
+    return { state: "unmeasured", weakest: recorded ? weakest : 0, recorded };
   };
 
+  const supportList: SupportEntry[] = [];
+  let totalMastered = 0, totalSupport = 0, totalUnmeasured = 0;
   const studentMap = new Map<string, StudentStat>();
-  for (const s of data.students) {
-    if (filters.classId && s.class_id !== filters.classId) continue;
+  for (const s of scopedStudents) {
+    let mastered = 0, support = 0, unmeasured = 0, required = 0;
+    for (const o of measurableOutcomes) {
+      if (!outcomeAppliesTo(o, s)) continue;
+      required += indicatorsOfOutcome.get(o.id)?.length ?? 0;
+      const { state, weakest, recorded } = stateOf(s, o);
+      if (state === "mastered") mastered++;
+      else if (state === "support") {
+        support++;
+        supportList.push({
+          studentId: s.id, studentName: s.full_name,
+          className: s.class_name, gradeName: s.grade_name,
+          outcomeId: o.id, outcomeTitle: o.title,
+          subjectName: subjectById.get(o.subject_id)?.name ?? "",
+          weakestScore: weakest, recordedIndicators: recorded,
+          totalIndicators: indicatorsOfOutcome.get(o.id)?.length ?? 0,
+        });
+      } else unmeasured++;
+    }
+    totalMastered += mastered; totalSupport += support; totalUnmeasured += unmeasured;
     studentMap.set(s.id, {
-      id: s.id,
-      name: s.full_name,
-      number: s.student_number,
-      classId: s.class_id,
-      className: s.class_name,
-      gradeName: s.grade_name,
-      points: 0,
-      achieved: 0,
-      bySubject: {},
+      id: s.id, name: s.full_name, number: s.student_number, classId: s.class_id,
+      className: s.class_name, gradeName: s.grade_name, gradeId: s.grade_id,
+      points: 0, achieved: 0, bySubject: {}, rank: 0,
+      masteredOutcomes: mastered, supportOutcomes: support, unmeasuredOutcomes: unmeasured,
+      requiredIndicators: required, completionRate: null,
+      masteryRate: percent(mastered, mastered + support),
     });
   }
   for (const a of achievements) {
@@ -724,160 +821,168 @@ export function computeTanafas(data: TanafasData, filters: TanafasFilters = {}) 
     if (!stat) continue;
     stat.points += a.points;
     stat.achieved += 1;
-    const subject = subjectOf(a.indicator_id);
+    const subject = outcomeById.get(indicatorById.get(a.indicator_id)!.outcome_id)?.subject_id ?? "";
     stat.bySubject[subject] = (stat.bySubject[subject] ?? 0) + a.points;
   }
+  for (const stat of studentMap.values())
+    stat.completionRate = percent(stat.achieved, stat.requiredIndicators);
 
   const students = [...studentMap.values()].sort(
     (a, b) => b.points - a.points || b.achieved - a.achieved || a.name.localeCompare(b.name, "ar"),
   );
+  assignRanks(students, (s) => `${s.points}|${s.achieved}`, (s, r) => { s.rank = r; });
+  supportList.sort((a, b) => a.weakestScore - b.weakestScore || a.studentName.localeCompare(b.studentName, "ar"));
 
-  const classMap = new Map<string, ClassStat>();
+  const classMap = new Map<string, ClassStat & { requiredPairs: number }>();
   for (const s of students) {
     if (!s.classId) continue;
     const label = [s.gradeName, s.className].filter(Boolean).join(" / ") || s.className;
     const row = classMap.get(s.classId) ?? {
-      id: s.classId,
-      name: label,
-      points: 0,
-      achieved: 0,
-      members: 0,
-      participants: 0,
-      average: 0,
-      top: "",
+      id: s.classId, name: label, points: 0, achieved: 0, members: 0, participants: 0,
+      average: 0, top: "", rank: 0, mastered: 0, support: 0, unmeasured: 0,
+      masteryRate: null, coverageRate: null, completionRate: null,
+      isMasteredClass: false, requiredPairs: 0,
     };
-    row.points += s.points;
-    row.achieved += s.achieved;
-    row.members += 1;
+    row.points += s.points; row.achieved += s.achieved; row.members += 1;
+    row.mastered += s.masteredOutcomes; row.support += s.supportOutcomes;
+    row.unmeasured += s.unmeasuredOutcomes; row.requiredPairs += s.requiredIndicators;
     if (s.points > 0) row.participants += 1;
     if (!row.top && s.points > 0) row.top = s.name;
     classMap.set(s.classId, row);
   }
   const classes = [...classMap.values()]
-    .map((c) => ({ ...c, average: c.members ? Math.round((c.points / c.members) * 10) / 10 : 0 }))
-    .sort((a, b) => b.points - a.points || b.average - a.average);
-
-  const studentGrade = new Map(data.students.map((s) => [s.id, s.grade_id]));
-  const perIndicator = scopedIndicators
-    .map((indicator) => {
-      const outcome = outcomeById.get(indicator.outcome_id);
-      const rows = achievements.filter((a) => a.indicator_id === indicator.id);
-      const count = rows.length;
-      const recordedPoints = rows.reduce((sum, a) => sum + a.points, 0);
-      const coveredIds = new Set(rows.map((a) => a.student_id));
-      const grade = data.grades.find((g) => g.id === outcome?.grade_id);
-      const subject = data.subjects.find((s) => s.id === outcome?.subject_id);
-      // نطاق المؤشر: طلاب صف الناتج عند تحديده، وإلا كل الطلاب — حتى لا تُحسب نسبة الرصد على صفوف لا يخصها الناتج
-      const scopeStudents = students.filter(
-        (s) => !outcome?.grade_id || studentGrade.get(s.id) === outcome.grade_id,
-      );
-      const covered = scopeStudents.filter((s) => coveredIds.has(s.id)).length;
-      const total = scopeStudents.length;
-      const rate = total ? Math.round((covered / total) * 100) : 0;
-      // حالة المؤشر: منجز بالكامل (رُصد لجميع طلاب النطاق) / يحتاج متابعة / لم يُرصد
-      const status: "done" | "follow" | "none" =
-        count === 0 ? "none" : total > 0 && covered >= total ? "done" : "follow";
-      // تفصيل الفصول داخل النطاق لمعرفة أي فصل ما زال يحتاج متابعة
-      const byClass = new Map<string, { name: string; covered: number; total: number }>();
-      for (const s of scopeStudents) {
-        if (!s.classId) continue;
-        const label = [s.gradeName, s.className].filter(Boolean).join(" / ") || s.className || "—";
-        const row = byClass.get(s.classId) ?? { name: label, covered: 0, total: 0 };
-        row.total += 1;
-        if (coveredIds.has(s.id)) row.covered += 1;
-        byClass.set(s.classId, row);
-      }
-      const classBreakdown = [...byClass.values()].sort((a, b) =>
-        a.name.localeCompare(b.name, "ar"),
-      );
-      const pendingClasses = classBreakdown.filter((c) => c.covered < c.total);
+    .map((c) => {
+      const masteryRate = percent(c.mastered, c.mastered + c.support);
+      const coverageRate = percent(c.mastered + c.support, c.mastered + c.support + c.unmeasured);
       return {
-        id: indicator.id,
-        title: indicator.title,
-        points: indicator.points,
-        outcome: outcome?.title ?? "",
-        subject: subject?.name ?? "",
-        grade: grade?.name ?? "",
-        count,
-        covered,
-        total,
-        recordedPoints,
-        rate,
-        status,
-        classBreakdown,
-        pendingClasses,
+        ...c,
+        average: c.members ? Math.round((c.points / c.members) * 10) / 10 : 0,
+        masteryRate, coverageRate,
+        completionRate: percent(c.achieved, c.requiredPairs),
+        isMasteredClass:
+          (masteryRate ?? 0) >= CLASS_MASTERY_BADGE.mastery &&
+          (coverageRate ?? 0) >= CLASS_MASTERY_BADGE.coverage,
       };
     })
-    .sort((a, b) => b.count - a.count);
+    .sort((a, b) =>
+      (b.masteryRate ?? -1) - (a.masteryRate ?? -1) ||
+      (b.coverageRate ?? -1) - (a.coverageRate ?? -1) ||
+      b.average - a.average || a.name.localeCompare(b.name, "ar"));
+  assignRanks(classes, (c) => `${c.masteryRate}|${c.coverageRate}|${c.average}`, (c, r) => { c.rank = r; });
 
+  const perIndicator = scopedIndicators
+    .map((indicator) => {
+      const outcome = outcomeById.get(indicator.outcome_id)!;
+      const scopeStudents = scopedStudents.filter((s) => outcomeAppliesTo(outcome, s));
+      const rows = scopeStudents
+        .map((s) => recordOf.get(`${s.id}|${indicator.id}`))
+        .filter((a): a is TanafasAchievement => Boolean(a));
+      const covered = rows.length;
+      const total = scopeStudents.length;
+      const mastered = rows.filter((a) => isMasteredScore(a.points)).length;
+      const grade = data.grades.find((g) => g.id === outcome.grade_id);
+      const byClass = new Map<string, { name: string; covered: number; total: number }>();
+      for (const s of scopeStudents) {
+        if (!s.class_id) continue;
+        const label = [s.grade_name, s.class_name].filter(Boolean).join(" / ") || "—";
+        const row = byClass.get(s.class_id) ?? { name: label, covered: 0, total: 0 };
+        row.total += 1;
+        if (recordOf.has(`${s.id}|${indicator.id}`)) row.covered += 1;
+        byClass.set(s.class_id, row);
+      }
+      const classBreakdown = [...byClass.values()].sort((a, b) => a.name.localeCompare(b.name, "ar"));
+      return {
+        id: indicator.id, title: indicator.title, points: indicator.points,
+        outcome: outcome.title, outcomeId: outcome.id,
+        subject: subjectById.get(outcome.subject_id)?.name ?? "",
+        grade: grade?.name ?? "عام",
+        count: covered, covered, total,
+        recordedPoints: rows.reduce((sum, a) => sum + a.points, 0),
+        rate: percent(covered, total),
+        mastered, support: covered - mastered, unmeasured: total - covered,
+        masteryRate: percent(mastered, covered),
+        status: (covered === 0 ? "none" : total > 0 && covered >= total ? "done" : "follow") as "done" | "follow" | "none",
+        classBreakdown,
+        pendingClasses: classBreakdown.filter((c) => c.covered < c.total),
+      };
+    })
+    .sort((a, b) => (a.rate ?? 101) - (b.rate ?? 101) || b.covered - a.covered);
   const indicatorStatus = {
     done: perIndicator.filter((i) => i.status === "done"),
     follow: perIndicator.filter((i) => i.status === "follow"),
     none: perIndicator.filter((i) => i.status === "none"),
   };
 
+  const perOutcome = measurableOutcomes
+    .map((o) => {
+      const scope = scopedStudents.filter((s) => outcomeAppliesTo(o, s));
+      let mastered = 0, support = 0, unmeasured = 0;
+      for (const s of scope) {
+        const { state } = stateOf(s, o);
+        if (state === "mastered") mastered++; else if (state === "support") support++; else unmeasured++;
+      }
+      return {
+        id: o.id, title: o.title, subject: subjectById.get(o.subject_id)?.name ?? "",
+        grade: data.grades.find((g) => g.id === o.grade_id)?.name ?? "عام",
+        total: scope.length, mastered, support, unmeasured,
+        masteryRate: percent(mastered, mastered + support),
+        coverageRate: percent(mastered + support, scope.length),
+      };
+    })
+    .sort((a, b) => (a.masteryRate ?? 101) - (b.masteryRate ?? 101));
+
   const perSubject = data.subjects
+    .filter((s) => s.is_active)
     .map((subject) => {
-      const points = students.reduce((sum, s) => sum + (s.bySubject[subject.id] ?? 0), 0);
-      const count = achievements.filter((a) => subjectOf(a.indicator_id) === subject.id).length;
-      return { id: subject.id, name: subject.name, icon: subject.icon, points, count };
+      const rows = achievements.filter(
+        (a) => outcomeById.get(indicatorById.get(a.indicator_id)!.outcome_id)?.subject_id === subject.id,
+      );
+      return {
+        id: subject.id, name: subject.name, icon: subject.icon,
+        points: rows.reduce((sum, a) => sum + a.points, 0), count: rows.length,
+      };
     })
     .sort((a, b) => b.points - a.points);
 
-  // ترتيب المعلمين: نقطة واحدة لكل طالب مرصود في كل مؤشر (دون تكرار)
-  const teacherMap = new Map<
-    string,
-    { name: string; points: number; records: number; students: Set<string>; pairs: Set<string> }
-  >();
+  const teacherMap = new Map<string, { name: string; points: number; records: number; students: Set<string> }>();
   for (const a of achievements) {
     const key = a.teacher_id || a.teacher_name || "—";
-    const row = teacherMap.get(key) ?? {
-      name: a.teacher_name || "—",
-      points: 0,
-      records: 0,
-      students: new Set<string>(),
-      pairs: new Set<string>(),
-    };
-    row.pairs.add(`${a.student_id}:${a.indicator_id}`);
-    row.points = row.pairs.size;
+    const row = teacherMap.get(key) ?? { name: a.teacher_name || "—", points: 0, records: 0, students: new Set<string>() };
+    row.points += a.points;
     row.records += 1;
     row.students.add(a.student_id);
     if (!row.name || row.name === "—") row.name = a.teacher_name || row.name;
     teacherMap.set(key, row);
   }
-  const perTeacher = [...teacherMap.entries()]
-    .map(([id, t]) => ({
-      id,
-      name: t.name,
-      points: t.points,
-      records: t.records,
-      students: t.students.size,
-    }))
-    .sort(
-      (a, b) => b.points - a.points || b.records - a.records || a.name.localeCompare(b.name, "ar"),
-    );
+  const perTeacher: TeacherStat[] = [...teacherMap.entries()]
+    .map(([id, t]) => ({ id, name: t.name, points: t.points, records: t.records, students: t.students.size, rank: 0 }))
+    .sort((a, b) => b.points - a.points || b.records - a.records || a.name.localeCompare(b.name, "ar"));
+  assignRanks(perTeacher, (t) => `${t.points}|${t.records}`, (t, r) => { t.rank = r; });
 
-  const participants = students.filter((s) => s.points > 0).length;
-  const totalPoints = students.reduce((sum, s) => sum + s.points, 0);
-  const possible = students.length * scopedIndicators.length;
+  const participants = students.filter((s) => s.achieved > 0).length;
+  const requiredPairs = students.reduce((sum, s) => sum + s.requiredIndicators, 0);
+  const measuredOutcomes = totalMastered + totalSupport;
+  const totalOutcomePairs = measuredOutcomes + totalUnmeasured;
 
   return {
-    students,
-    classes,
-    perIndicator,
-    indicatorStatus,
-    perSubject,
-    perTeacher,
-    achievements,
-    scopedIndicators,
+    students, classes, perIndicator, indicatorStatus, perOutcome, perSubject, perTeacher,
+    achievements, scopedIndicators, supportList,
     totals: {
       students: students.length,
       participants,
       indicators: scopedIndicators.length,
-      points: totalPoints,
+      outcomes: measurableOutcomes.length,
+      points: students.reduce((sum, s) => sum + s.points, 0),
       achieved: achievements.length,
-      participationRate: students.length ? Math.round((participants / students.length) * 100) : 0,
-      completionRate: possible ? Math.round((achievements.length / possible) * 100) : 0,
+      requiredPairs,
+      participationRate: percent(participants, students.length),
+      completionRate: percent(achievements.length, requiredPairs),
+      mastered: totalMastered,
+      support: totalSupport,
+      unmeasured: totalUnmeasured,
+      supportStudents: new Set(supportList.map((e) => e.studentId)).size,
+      masteryRate: percent(totalMastered, measuredOutcomes),
+      coverageRate: percent(measuredOutcomes, totalOutcomePairs),
     },
   };
 }
