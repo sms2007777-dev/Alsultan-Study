@@ -11,6 +11,7 @@ import {
   Printer,
   Trash2,
   FileBarChart2,
+  Rocket,
 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
@@ -38,7 +39,7 @@ import {
   exportInitiativeReportPdf,
   printInitiativeReport,
 } from "@/lib/initiative-report";
-import { Module } from "@/components/shared-ui";
+import { Module, UnitHub } from "@/components/shared-ui";
 import { fetchAllRows } from "@/lib/fetch-all";
 import { logicalFullDayAbsences } from "@/lib/attendance-analytics";
 import {
@@ -1192,33 +1193,25 @@ export function InitiativesView({ userId, schoolId }: { userId?: string; schoolI
           </div>
         </div>
       )}
-      <div className="student-initiative-layout grid gap-5 lg:grid-cols-[280px_minmax(0,1fr)]">
-        <div className="student-initiative-list space-y-2">
-          {(list.data ?? []).length === 0 && (
-            <p className="rounded-xl border p-4 text-sm text-muted-foreground">
-              لا توجد مبادرات بعد.
-            </p>
-          )}
-          {(list.data ?? []).map((i) => (
-            <button
-              key={i.id}
-              onClick={() => {
-                setSelected(i.id);
-                setForm(null);
-                setEditId(null);
-              }}
-              className={`student-initiative-item w-full rounded-xl border p-3 text-right transition ${current?.id === i.id ? "border-primary bg-primary/5" : "bg-card hover:bg-muted"}`}
-            >
-              <div className="font-bold">{i.title}</div>
-              <div className="text-xs text-muted-foreground">
-                {DOMAINS[i.domain]} — {scopeName(i)}
-              </div>
-              <div className="text-xs text-muted-foreground">
-                {i.eval_start} ← {i.eval_end ?? "حتى اليوم"}
-              </div>
-            </button>
-          ))}
-        </div>
+      {(list.data ?? []).length === 0 ? (
+        <p className="rounded-xl border p-4 text-sm text-muted-foreground">
+          لا توجد مبادرات بعد.
+        </p>
+      ) : (
+        <UnitHub
+          items={(list.data ?? []).map((i) => ({
+            value: i.id,
+            label: i.title,
+            icon: Rocket,
+            count: `${DOMAINS[i.domain]} — ${scopeName(i)}`,
+          }))}
+          value={current?.id ?? ""}
+          onChange={(value) => {
+            setSelected(value);
+            setForm(null);
+            setEditId(null);
+          }}
+        >
         {current && (
           <div className="min-w-0 space-y-4">
             <div className="student-initiative-detail-head flex flex-wrap items-center justify-between gap-2 rounded-xl border bg-card p-4">
@@ -1606,7 +1599,8 @@ export function InitiativesView({ userId, schoolId }: { userId?: string; schoolI
               })()}
           </div>
         )}
-      </div>
+        </UnitHub>
+      )}
       <Dialog open={archiveOpen} onOpenChange={(v) => !archiveBusy && setArchiveOpen(v)}>
         <DialogContent dir="rtl">
           <DialogHeader>

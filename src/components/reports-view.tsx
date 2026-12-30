@@ -33,7 +33,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { DataTable, Loading, Module } from "@/components/shared-ui";
+import { DataTable, Loading, Module, UnitHub } from "@/components/shared-ui";
 import { getReportsData, readTeacherPoints, defaultTeacherPoints } from "@/lib/people-data";
 import { supabase } from "@/integrations/supabase/client";
 import { downloadOfficialReport, printOfficialReport } from "@/lib/official-pdf";
@@ -968,26 +968,15 @@ export function DetailedReportsView() {
       title="التقارير التفصيلية"
       subtitle="تقارير مستقلة للغياب والتأخر والسلوك والمخالفات، حسب الطالب أو الفصل"
     >
-      <div className="report-kind-grid mb-5" role="group" aria-label="نوع التقرير">
-        {(Object.entries(labels) as [ReportKind, string][]).map(([value, label]) => {
-          const { icon: Icon, tone } = reportKindMeta[value];
-          const selected = kind === value;
-          return (
-            <button
-              key={value}
-              type="button"
-              aria-pressed={selected}
-              onClick={() => setKind(value)}
-              className={`report-kind-card${selected ? " is-selected" : ""}`}
-            >
-              <span className={`app-icon-tile ${tone}`} style={{ width: "2.5rem", height: "2.5rem" }}>
-                <Icon className="size-5" />
-              </span>
-              <span className="min-w-0">{label}</span>
-            </button>
-          );
-        })}
-      </div>
+      <UnitHub
+        items={(Object.entries(labels) as [ReportKind, string][]).map(([value, label]) => ({
+          value,
+          label,
+          icon: reportKindMeta[value].icon,
+        }))}
+        value={kind}
+        onChange={(value) => setKind(value as ReportKind)}
+      >
       <div className="student-detailed-report-filters luxury-toolbar mb-5 grid gap-3 p-4 md:grid-cols-3">
         {kind === "teacher-custom" && (
           <div>
@@ -1129,6 +1118,7 @@ export function DetailedReportsView() {
         })}
         />
       </div>
+      </UnitHub>
     </Module>
   );
 }
