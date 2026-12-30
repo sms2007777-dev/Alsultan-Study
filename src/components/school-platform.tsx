@@ -363,7 +363,7 @@ const navGroups: { id: string; label: string; icon: typeof Activity; tone: strin
     tone: "tone-royal",
     label: "الملفات والسجلات",
     icon: FolderKanban,
-    items: ["archive", "rules", "cancelled", "audit"],
+    items: ["follow-up", "archive", "rules", "cancelled", "audit"],
   },
 ];
 const groupedIds = new Set<string>(navGroups.flatMap((g) => g.items));
@@ -406,7 +406,15 @@ const sectionTone: Record<string, string> = {
   "my-reports": "tone-navy-gold",
   settings: "tone-slate",
 };
-const topOrder: Section[] = ["dashboard", "alerts", "teacher", "vice-inbox"];
+const topOrder: Section[] = ["teacher", "vice-inbox"];
+/** أقسام لا تظهر في الأيقونات الرئيسية: الرئيسية افتراضية، والتنبيهات من الجرس، والبقية داخل أقسامها */
+const hiddenFromNav = new Set<string>([
+  "dashboard",
+  "alerts",
+  "student-file",
+  "teacher-activity",
+  "nafes-tests",
+]);
 const bottomOrder: Section[] = ["reports", "settings"];
 
 /** قراءة القسم المفتوح من رابط الصفحة حتى لا يعود المستخدم للرئيسية عند التحديث */
@@ -699,7 +707,12 @@ export function SchoolPlatform() {
             >
               {dark ? <Sun /> : <Moon />}
             </Button>
-            <NotificationsBell userId={profile?.id} />
+            <NotificationsBell
+              userId={profile?.id}
+              {...(roles.some((r) => ["main_admin", "principal"].includes(r))
+                ? { onOpenAlerts: () => openSection("alerts") }
+                : {})}
+            />
           </div>
         </header>
         {occasionVisible &&
@@ -889,8 +902,55 @@ export function SchoolPlatform() {
                 <NafesTestsView {...(profile?.id ? { userId: profile.id } : {})} roles={roles} />
               )}
               {section === "tanafas" &&
-                (canTanafas ? (
-                  <TanafasView userId={profile?.id} roles={roles} />
+                (canTanafas ||
+                roles.some((r) =>
+                  [
+                    "main_admin",
+                    "principal",
+                    "vice_principal",
+                    "counselor",
+                    "teacher",
+                    "administrative_staff",
+                    "activity_leader",
+                  ].includes(r),
+                ) ? (
+                  <UnitHub
+                    items={[
+                      ...(canTanafas
+                        ? [{ value: "tanafas", label: "وحدات تنافس", icon: Trophy }]
+                        : []),
+                      ...(roles.some((r) =>
+                        [
+                          "main_admin",
+                          "principal",
+                          "vice_principal",
+                          "counselor",
+                          "teacher",
+                          "administrative_staff",
+                          "activity_leader",
+                        ].includes(r),
+                      )
+                        ? [
+                            {
+                              value: "nafes-tests",
+                              label: "تحليل اختبارات نافس",
+                              icon: FileSpreadsheet,
+                            },
+                          ]
+                        : []),
+                    ]}
+                  >
+                    {(unit) =>
+                      unit === "nafes-tests" ? (
+                        <NafesTestsView
+                          {...(profile?.id ? { userId: profile.id } : {})}
+                          roles={roles}
+                        />
+                      ) : (
+                        <TanafasView userId={profile?.id} roles={roles} />
+                      )
+                    }
+                  </UnitHub>
                 ) : (
                   <Empty
                     title="تنافس غير متاح"
@@ -995,7 +1055,7 @@ function MotivationWithDiscipline({ roles }: { roles: string[] }) {
   );
 }
 
-/** التقارير الشخصية والعامة في مكان واحد */
+/** التقارير الشخصية والعامة وملف الطالب وفعالية المعلم كمربعات وحدات داخل التقارير */
 function ReportsHub({
   userId,
   roles,
@@ -1015,29 +1075,49 @@ function ReportsHub({
       "activity_leader",
     ].includes(r),
   );
-  if (!canSeeGeneral)
-    return <MyReportsView userId={userId} canSeeAll={false} teacherName={teacherName} />;
+  const canStudentFile = !roles.includes("student") || roles.length > 1;
+  const canTeacherActivity = roles.some((r) =>
+    [
+      "main_admin",
+      "principal",
+      "vice_principal",
+      "counselor",
+      "activity_leader",
+      "teacher",
+      "administrative_staff",
+    ].includes(r),
+  );
   return (
-    <Tabs defaultValue="mine" className="space-y-4">
-      <TabsList className="flex w-full flex-wrap gap-1">
-        <TabsTrigger value="mine" className="flex-1">
-          تقاريري
-        </TabsTrigger>
-        <TabsTrigger value="general" className="flex-1">
-          التقارير العامة
-        </TabsTrigger>
-      </TabsList>
-      <TabsContent value="mine">
-        <MyReportsView
-          userId={userId}
-          canSeeAll={roles.some((r) => ["main_admin", "principal"].includes(r))}
-          teacherName={teacherName}
-        />
-      </TabsContent>
-      <TabsContent value="general">
-        <DetailedReportsView />
-      </TabsContent>
-    </Tabs>
+    <UnitHub
+      items={[
+        { value: "mine", label: "تقاريري", icon: FileSpreadsheet },
+        ...(canSeeGeneral
+          ? [{ value: "general", label: "التقارير العامة", icon: FolderKanban }]
+          : []),
+        ...(canStudentFile
+          ? [{ value: "student-file", label: "ملف الطالب", icon: UserRoundCheck }]
+          : []),
+        ...(canTeacherActivity
+          ? [{ value: "teacher-activity", label: "فعالية المعلم", icon: Activity }]
+          : []),
+      ]}
+    >
+      {(unit) =>
+        unit === "general" ? (
+          <DetailedReportsView />
+        ) : unit === "student-file" ? (
+          <StudentProfileView />
+        ) : unit === "teacher-activity" ? (
+          <TeacherActivityView />
+        ) : (
+          <MyReportsView
+            userId={userId}
+            canSeeAll={roles.some((r) => ["main_admin", "principal"].includes(r))}
+            teacherName={teacherName}
+          />
+        )
+      }
+    </UnitHub>
   );
 }
 
@@ -1096,8 +1176,7 @@ function Sidebar({
     if (code === "student")
       return ["dashboard", "boards", "motivation", "leaderboard", "tanafas"].includes(item.id);
     if (item.id === "teacher") return code === "teacher";
-    if (item.id === "vice-inbox")
-      return ["vice_principal", "main_admin", "principal"].includes(code);
+    if (item.id === "vice-inbox") return code === "vice_principal";
     if (item.id === "rules" || item.id === "behavior-forms") return code !== "student";
     if (item.id === "teacher-activity")
       return [
@@ -1147,8 +1226,24 @@ function Sidebar({
       return code === "main_admin";
     return true;
   };
-  const visible = navigation.filter((item) =>
-    item.id === "tanafas" && !canTanafas ? false : codes.some((code) => allowed(code, item)),
+  const visible = navigation.filter(
+    (item) =>
+      !hiddenFromNav.has(item.id) &&
+      (item.id === "tanafas" &&
+      !canTanafas &&
+      !codes.some((code) =>
+        [
+          "main_admin",
+          "principal",
+          "vice_principal",
+          "counselor",
+          "teacher",
+          "administrative_staff",
+          "activity_leader",
+        ].includes(code),
+      )
+        ? false
+        : codes.some((code) => allowed(code, item))),
   );
   const byId = new Map(visible.map((item) => [item.id as string, item]));
   const [open, setOpen] = useState<string[]>(() =>
@@ -3501,7 +3596,13 @@ type Notice = {
   created_at: string;
   read_at: string | null;
 };
-function NotificationsBell({ userId }: { userId: string | undefined }) {
+function NotificationsBell({
+  userId,
+  onOpenAlerts,
+}: {
+  userId: string | undefined;
+  onOpenAlerts?: () => void;
+}) {
   const qc = useQueryClient();
   const [open, setOpen] = useState(false);
   const [autoMsg, setAutoMsg] = useState<Notice | null>(null);
@@ -3519,6 +3620,11 @@ function NotificationsBell({ userId }: { userId: string | undefined }) {
     qc.invalidateQueries({ queryKey: ["my-notifications", userId] });
   }
   async function openNotifications() {
+    // الجرس يفتح عرض التنبيهات الكامل لمن له صلاحيته، وغيرهم قائمة إشعاراتهم
+    if (onOpenAlerts) {
+      onOpenAlerts();
+      return;
+    }
     setOpen(true);
     if (userId && unread > 0) {
       try {
