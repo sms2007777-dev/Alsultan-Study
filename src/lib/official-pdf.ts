@@ -24,7 +24,14 @@ export type OfficialReportOptions = {
     title: string;
     percentLabel: string;
     segments: { label: string; value: number; color: [number, number, number] }[];
+    /** أشرطة مكدسة لكل فصل تحت الشريط العام */
+    bars?: {
+      label: string;
+      segments: { label: string; value: number; color: [number, number, number] }[];
+    }[];
   };
+  /** جدول معلومات مختصر في الصفحة الأولى (المعلم | المادة | الصف | الفصل) */
+  infoTable?: { headers: string[]; rows: string[][] };
 };
 
 const fontCache = new Map<string, Promise<string>>();
@@ -106,11 +113,17 @@ export async function buildOfficialReport(options: OfficialReportOptions) {
     : [];
   const introductionTop = headerBottom + (hasSubtitle ? 24 : 16);
   const pageTop = headerBottom + (hasSubtitle ? 14 : 8) + 4;
-  const chartHeight = options.kpiChart ? 20 : 0;
+  const infoHeight = options.infoTable
+    ? (options.infoTable.rows.length + 1) * 7 + 4
+    : 0;
+  const chartHeight = options.kpiChart
+    ? 34 + (options.kpiChart.bars?.length ?? 0) * 9
+    : 0;
   const tableTop =
     headerBottom +
     (hasSubtitle ? 14 : 8) +
     (introductionLines.length ? introductionLines.length * 5.5 + 12 : 0) +
+    infoHeight +
     chartHeight;
 
   const drawHeader = () => {
@@ -182,6 +195,30 @@ export async function buildOfficialReport(options: OfficialReportOptions) {
       doc.text(introductionLines, right, introductionTop, { align: "right" });
       doc.setLineHeightFactor(1.15);
     }
+    if (options.infoTable && doc.getCurrentPageInfo().pageNumber === 1) {
+      const infoTop =
+        headerBottom +
+        (hasSubtitle ? 14 : 8) +
+        (introductionLines.length ? introductionLines.length * 5.5 + 12 : 0);
+      const cols = options.infoTable.headers.length;
+      const colW = (width - 24) / cols;
+      const drawRow = (cells: string[], y: number, head: boolean) => {
+        cells.forEach((cell, i) => {
+          const x = right - (i + 1) * colW;
+          doc.setFillColor(...(head ? ([30, 64, 124] as const) : ([244, 247, 252] as const)));
+          doc.rect(x, y, colW, 7, "F");
+          doc.setDrawColor(210, 218, 228);
+          doc.rect(x, y, colW, 7, "S");
+          doc.setTextColor(...(head ? ([255, 255, 255] as const) : ([28, 36, 48] as const)));
+          doc.setFont("Tajawal", head ? "bold" : "normal");
+          doc.setFontSize(9.5);
+          doc.text(cell, x + colW / 2, y + 4.8, { align: "center" });
+        });
+      };
+      drawRow(options.infoTable.headers, infoTop, true);
+      options.infoTable.rows.forEach((row, i) => drawRow(row, infoTop + (i + 1) * 7, false));
+      doc.setTextColor(20, 20, 20);
+    }
     if (options.kpiChart && doc.getCurrentPageInfo().pageNumber === 1) {
       const chart = options.kpiChart;
       const total = chart.segments.reduce((sum, seg) => sum + seg.value, 0);
@@ -190,24 +227,71 @@ export async function buildOfficialReport(options: OfficialReportOptions) {
       doc.setFont("Tajawal", "bold");
       doc.text(`${chart.title} — ${chart.percentLabel}`, right, chartTop, { align: "right" });
       doc.setFont("Tajawal", "normal");
-      // شريط مكدس يبدأ من اليمين: مكتمل ثم ناقص ثم لم ينفذ
-      const barRight = right;
-      const barWidth = width - 24;
-      let x = barRight;
+      // دونات على اليسار تلخص الحالة كلها في صورة واحدة
+      const cx = left + 17;
+      const cy = chartTop + 19;
+      const radius = 13;
       if (total > 0) {
+        let angle = -Math.PI / 2;
         for (const seg of chart.segments) {
           if (!seg.value) continue;
-          const w = (seg.value / total) * barWidth;
+          const sweep = (seg.value / total) * Math.PI * 2;
           doc.setFillColor(seg.color[0], seg.color[1], seg.color[2]);
-          doc.rect(x - w, chartTop + 3, w, 6, "F");
+          const steps = Math.max(2, Math.ceil(sweep / 0.08));
+          for (let i = 0; i < steps; i += 1) {
+            const a1 = angle + (sweep * i) / steps;
+            const a2 = angle + (sweep * (i + 1)) / steps;
+            doc.triangle(
+              cx,
+              cy,
+              cx + radius * Math.cos(a1),
+              cy + radius * Math.sin(a1),
+              cx + radius * Math.cos(a2),
+              cy + radius * Math.sin(a2),
+              "F",
+            );
+          }
+          angle += sweep;
+        }
+        doc.setFillColor(255, 255, 255);
+        doc.circle(cx, cy, radius * 0.58, "F");
+        doc.setFont("Tajawal", "bold");
+        doc.setFontSize(9);
+        doc.text(chart.percentLabel.split("٪")[0] + "٪", cx, cy + 1.5, { align: "center" });
+        doc.setFont("Tajawal", "normal");
+      }
+      // الشريط العام وأشرطة الفصول على يمين الدونات
+      const barRight = right;
+      const barLeft = left + 40;
+      const barWidth = barRight - barLeft;
+      const drawBar = (
+        segments: { value: number; color: [number, number, number] }[],
+        y: number,
+        h: number,
+      ) => {
+        const sum = segments.reduce((a, seg) => a + seg.value, 0);
+        let x = barRight;
+        if (!sum) return;
+        for (const seg of segments) {
+          if (!seg.value) continue;
+          const w = (seg.value / sum) * barWidth;
+          doc.setFillColor(seg.color[0], seg.color[1], seg.color[2]);
+          doc.rect(x - w, y, w, h, "F");
           x -= w;
         }
-      }
+      };
+      drawBar(chart.segments, chartTop + 3, 6);
       doc.setFontSize(9);
       const legend = chart.segments
         .map((seg) => `${seg.label}: ${seg.value} من ${total}`)
         .join("   ·   ");
-      doc.text(legend, right, chartTop + 15, { align: "right" });
+      doc.text(legend, right, chartTop + 14, { align: "right" });
+      (chart.bars ?? []).forEach((bar, i) => {
+        const y = chartTop + 18 + i * 9;
+        doc.setFontSize(8.5);
+        doc.text(bar.label, right, y + 3.5, { align: "right" });
+        drawBar(bar.segments, y + 4.5, 3.5);
+      });
     }
   };
 

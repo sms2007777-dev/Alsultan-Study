@@ -175,6 +175,8 @@ export function buildTeacherNafesReport(
             key: `${cls.id}:${indicator.id}`,
             classId: cls.id,
             className: `${cls.gradeName} / ${cls.name}`,
+            gradeName: cls.gradeName,
+            classShort: cls.name,
             outcomeId: outcome.id,
             outcome: outcome.title,
             indicatorId: indicator.id,
@@ -232,6 +234,8 @@ export function buildTeacherNafesReport(
     return {
       key: first.outcomeId,
       className: classNames.join(" + "),
+      gradeName: [...new Set(group.map((r) => r.gradeName))].join(" + "),
+      classShort: [...new Set(group.map((r) => r.classShort))].join(" + "),
       outcome: first.outcome,
       indicators: new Set(group.map((r) => r.indicatorId)).size,
       totalStudents,
