@@ -1340,22 +1340,6 @@ function Dashboard({
       "tone-ruby",
     ],
     [
-      "غياب عن الحصص اليوم",
-      periodToday.length,
-      ClipboardCheck,
-      `${new Set(periodToday.map((a) => a.student_id)).size} طالب · من رصد المعلمين والوكيل والموجه`,
-      "attendance",
-      "tone-ruby",
-    ],
-    [
-      "حالات التأخر",
-      data?.lateness.filter((a) => a.late_date === today).length ?? 0,
-      Clock3,
-      "اليوم",
-      "attendance",
-      "tone-amber",
-    ],
-    [
       "طلاب السلوك الإيجابي",
       new Set(data?.positives.map((p) => p.student_id)).size,
       Sparkles,
@@ -1397,14 +1381,6 @@ function Dashboard({
       "إحالات إرشادية",
       "cases",
       "tone-aqua",
-    ],
-    [
-      "الحالات المغلقة",
-      data?.cases.filter((c) => c.status === "closed").length ?? 0,
-      CheckCircle2,
-      "مكتملة ومعتمدة",
-      "cases",
-      "tone-emerald",
     ],
   ] as const;
   const teacherActivity = useQuery({
