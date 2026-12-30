@@ -65,6 +65,7 @@ import { OutcomeTrackingTab } from "@/components/outcome-tracking-tab";
 import { TanafasAnalysisTab } from "@/components/tanafas-analysis-tab";
 import { NafesPlanTab } from "@/components/nafes-plan-tab";
 import { TeacherNafesReportTab } from "@/components/teacher-nafes-report-tab";
+import { Num, Paren, Ratio } from "@/components/bidi";
 import { downloadOfficialReport, printOfficialReport } from "@/lib/official-pdf";
 import {
   awardIndicator,
@@ -311,7 +312,7 @@ function MasteryPanel({ computed }: { computed: TanafasComputed }) {
             <div>
               <p className="text-2xl font-black tabular-nums">{formatPercent(t.outcomeMasteryRate)}</p>
               <p className="text-[11px] text-white/75">إتقان من إجمالي النواتج</p>
-              <p className="text-[11px] font-bold text-white/85 tabular-nums">{t.masteredOutcomes} من {t.totalOutcomes}</p>
+              <p className="text-[11px] font-bold text-white/85"><Ratio a={t.masteredOutcomes} b={t.totalOutcomes} /></p>
             </div>
           </div>
         </div>
@@ -319,10 +320,11 @@ function MasteryPanel({ computed }: { computed: TanafasComputed }) {
           <h3 className="text-lg font-black">مؤشر إتقان حقيقي</h3>
           <p className="mt-1 text-sm text-white/80">
             النطاق: {TANAFAS_SCOPE_LABEL} فقط ({t.students} طالبًا نشطًا). الناتج يُحسب واحدًا مهما كان عدد طلابه: المتقن اكتمل قياسه لجميع طلاب صفه
-            وأتقنه 90% فأكثر منهم (تقييم المؤشر 4/5 فأعلى). الإتقان من المكتمل قياسه{" "}
-            {formatPercent(t.outcomeMasteryOfCompleteRate)} ({t.masteredOutcomes} من{" "}
-            {t.completeOutcomes} مكتملًا)، واكتمال قياس النواتج{" "}
-            {formatPercent(t.outcomeCoverageRate)} ({t.completeOutcomes} من {t.totalOutcomes} ناتجًا).
+            وأتقنه <Num>90%</Num> فأكثر منهم <Paren>تقييم المؤشر <Num>4/5</Num> فأعلى</Paren>. الإتقان من المكتمل قياسه{" "}
+            <Num>{formatPercent(t.outcomeMasteryOfCompleteRate)}</Num>{" "}
+            <Paren><Ratio a={t.masteredOutcomes} b={t.completeOutcomes} unit="مكتملًا" /></Paren>، واكتمال قياس النواتج{" "}
+            <Num>{formatPercent(t.outcomeCoverageRate)}</Num>{" "}
+            <Paren><Ratio a={t.completeOutcomes} b={t.totalOutcomes} unit="ناتجًا" /></Paren>.
           </p>
           <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-5">
             <div className={card}>

@@ -14,6 +14,7 @@ import {
 } from "@/components/ui/select";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Empty, Loading, formatDate } from "@/components/shared-ui";
+import { Paren, Pct, Ratio } from "@/components/bidi";
 import { getSubjects, getTeacherList } from "@/lib/people-data";
 import { resolveTeacherScope, scopeClassIds } from "@/lib/teacher-assignment";
 import { getLetterhead } from "@/lib/letterhead";
@@ -21,32 +22,11 @@ import { downloadOfficialReport, printOfficialReport } from "@/lib/official-pdf"
 import { runAction } from "@/lib/action-feedback";
 import {
   buildTeacherNafesReport,
-  formatCountOf,
   teacherReportClassDiagnostics,
   teacherReportStatus,
 } from "@/lib/teacher-nafes-report";
 import type { TanafasData } from "@/lib/tanafas-data";
 
-/**
- * «11 من 33» بترتيب بصري ثابت من اليسار لليمين داخل النص العربي:
- * dir="ltr" مع عزل ثنائي الاتجاه، فلا تظهر «33 من 11» أبدًا.
- */
-function Num({ a, b, unit }: { a: number; b: number; unit?: string }) {
-  return (
-    <span dir="ltr" className="inline-block tabular-nums [unicode-bidi:isolate]">
-      {formatCountOf(a, b, unit)}
-    </span>
-  );
-}
-
-/** نسبة «33.3٪» بترتيب بصري ثابت */
-function Pct({ value }: { value: number | null }) {
-  return (
-    <span dir="ltr" className="inline-block tabular-nums [unicode-bidi:isolate]">
-      {value ?? "—"}٪
-    </span>
-  );
-}
 
 /** أسماء الناقصين: العدد أولًا ثم قائمة مرقمة مرتبة أبجديًا بلا تداخل */
 function MissingNames({ names }: { names: string[] }) {
@@ -171,7 +151,8 @@ export function TeacherNafesReportTab({
   // طباعة/PDF: الصفحة الأولى خطاب + ملخص مؤشرات + شريط حالة، ثم جدول
   // مجمع بالحالة. أسماء الناقصين للناقص جزئيًا فقط؛ لم ينفذ = «جميع طلاب
   // الفصل (N طالبًا)» بلا تكرار القائمة، والمكتمل = «رُصد جميع الطلاب».
-  const statusOrder = ["partial", "unrecorded", "complete"] as const;
+  // ترتيب الجدول: المكتمل أولًا، ثم الناقص، ثم لم ينفذ أخيرًا
+  const statusOrder = ["complete", "partial", "unrecorded"] as const;
   const groupedRows: (string | number)[][] = [];
   const highlightedRowIndices: number[] = [];
   for (const status of statusOrder) {
@@ -204,14 +185,7 @@ export function TeacherNafesReportTab({
   const options = {
     title: "تقرير إنجاز المعلم في نافس",
     subtitle: `المعلم: ${teacherName} — المادة: ${subject} — الفصول: ${selectedClassNames}`,
-    introduction: [
-      `تقرير رصد مؤشرات نافس — ${subject} — ${selectedClassNames} (${report.totalStudents} طالبًا).`,
-      ...(report.combinedExplanation
-        ? [
-            `عند جمع الفصول يُحتسب الناتج مكتملًا فقط إذا اكتمل في كل فصل وحده: مكتمل في الفصول كلها ${report.combinedExplanation.completeInAll} + مكتمل في فصل دون آخر ${report.combinedExplanation.completeInSomeOnly} (ناقص في الجمع) + ناقص دون اكتمال أي فصل ${report.combinedExplanation.partialWithoutComplete} + لم ينفذ في أي فصل ${report.combinedExplanation.unrecordedInAll} = ${report.combinedExplanation.total} ناتجًا.`,
-          ]
-        : []),
-    ].join("\n"),
+    introduction: "يوضح هذا التقرير مستوى إنجاز المعلم في رصد مؤشرات نافس للفصول المسندة إليه، وعدد النواتج المكتملة والناقصة وغير المنفذة.",
     infoTable: {
       headers: ["المعلم", "المادة", "الصف", "الفصل"],
       rows: selectedClasses.map((c) => [teacherName, subject, c.gradeName, `الفصل ${c.name}`]),
@@ -239,6 +213,11 @@ export function TeacherNafesReportTab({
     compact: true,
     columnWidths: [18, 16, 62, 15, 30, 45],
     summary: [
+      ...(report.combinedExplanation
+        ? [
+            `لماذا يقلّ المكتمل عند جمع الفصول؟ يُحتسب الناتج مكتملًا في الجمع فقط إذا اكتمل في كل فصل وحده: مكتمل في الفصول كلها ${report.combinedExplanation.completeInAll} + مكتمل في فصل دون آخر ${report.combinedExplanation.completeInSomeOnly} (ناقص في الجمع) + ناقص دون اكتمال أي فصل ${report.combinedExplanation.partialWithoutComplete} + لم ينفذ في أي فصل ${report.combinedExplanation.unrecordedInAll} = ${report.combinedExplanation.total} ناتجًا.`,
+          ]
+        : []),
       ...(notes.trim() ? [`ملاحظات المتابعة: ${notes.trim()}`] : []),
       "نأمل استكمال النواتج الناقصة ومعالجة ما لم ينفذ وتحديث الرصد في المنصة بما يعكس التنفيذ الفعلي. شاكرين لكم جهودكم.",
     ],
@@ -398,6 +377,7 @@ export function TeacherNafesReportTab({
         <Empty subtitle="" title="لا توجد مؤشرات نشطة لهذه المادة في الفصول المحددة" />
       ) : (
         <>
+          <p className="text-sm leading-relaxed text-muted-foreground">يوضح هذا التقرير مستوى إنجاز المعلم في رصد مؤشرات نافس للفصول المسندة إليه، وعدد النواتج المكتملة والناقصة وغير المنفذة.</p>
           <div className="overflow-x-auto rounded-[var(--radius)] border">
             <table className="w-full text-sm">
               <thead className="bg-[#1e407c] text-white">
@@ -419,17 +399,12 @@ export function TeacherNafesReportTab({
               </tbody>
             </table>
           </div>
-          <p className="text-sm text-muted-foreground">
-            النطاق: {report.scopeLabel} — الفصول المحددة: {selectedClassNames} (
-            {report.totalStudents} طالبًا) · نواتج المادة في هذا النطاق: {report.totalOutcomes}{" "}
-            ناتجًا · مؤشراتها: {report.totalIndicators} مؤشرًا
-          </p>
           <div className="rounded-[var(--radius)] border bg-card p-4">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <p className="font-bold">حالة النواتج</p>
               <p className="text-sm text-muted-foreground">
                 اكتمال رصد النواتج <Pct value={report.outcomeCompletionRate} />{" "}
-                (<Num a={report.completeOutcomes} b={report.totalOutcomes} unit="ناتجًا" />)
+                <Paren><Ratio a={report.completeOutcomes} b={report.totalOutcomes} unit="ناتجًا" /></Paren>
               </p>
             </div>
             <div
@@ -454,13 +429,15 @@ export function TeacherNafesReportTab({
               )}
             </div>
             <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-sm">
-              <span><i className="me-1 inline-block size-2.5 rounded-full bg-[#149b97]" />مكتمل <Num a={report.completeOutcomes} b={report.totalOutcomes} /></span>
-              <span><i className="me-1 inline-block size-2.5 rounded-full bg-[#c9a227]" />ناقص <Num a={report.partialOutcomes} b={report.totalOutcomes} /></span>
-              <span><i className="me-1 inline-block size-2.5 rounded-full bg-[#b0413e]" />لم ينفذ <Num a={report.unrecordedOutcomes} b={report.totalOutcomes} /></span>
+              <span><i className="me-1 inline-block size-2.5 rounded-full bg-[#149b97]" />مكتمل <Ratio a={report.completeOutcomes} b={report.totalOutcomes} /></span>
+              <span><i className="me-1 inline-block size-2.5 rounded-full bg-[#c9a227]" />ناقص <Ratio a={report.partialOutcomes} b={report.totalOutcomes} /></span>
+              <span><i className="me-1 inline-block size-2.5 rounded-full bg-[#b0413e]" />لم ينفذ <Ratio a={report.unrecordedOutcomes} b={report.totalOutcomes} /></span>
               <span className="text-muted-foreground">
                 اكتمال رصد المؤشرات <Pct value={report.coverage} /> من المطلوب لجميع الطلاب
-                (مؤشرات مكتملة{" "}
-                <Num a={report.indicatorSummary.complete} b={report.indicatorSummary.total} />)
+                <Paren>
+                  مؤشرات مكتملة{" "}
+                  <Ratio a={report.indicatorSummary.complete} b={report.indicatorSummary.total} />
+                </Paren>
               </span>
             </div>
           </div>
@@ -491,7 +468,7 @@ export function TeacherNafesReportTab({
               {report.classBreakdown.map((c) => (
                 <div key={c.classId} className="text-sm">
                   <p className="mb-1 font-semibold">
-                    {c.className}: مكتمل <Num a={c.completeOutcomes} b={c.outcomes} /> · ناقص{" "}
+                    {c.className}: مكتمل <Ratio a={c.completeOutcomes} b={c.outcomes} /> · ناقص{" "}
                     {c.partialOutcomes} · لم ينفذ {c.unrecordedOutcomes}
                   </p>
                   <div className="flex h-3 overflow-hidden rounded-full bg-muted">
@@ -519,7 +496,7 @@ export function TeacherNafesReportTab({
                 ناقصًا في الجمع) · ناقص دون اكتمال أي فصل:{" "}
                 {report.combinedExplanation.partialWithoutComplete} · لم ينفذ في أي فصل:{" "}
                 {report.combinedExplanation.unrecordedInAll} — المجموع{" "}
-                <Num a={report.combinedExplanation.total} b={report.totalOutcomes} unit="ناتجًا" />.
+                <Ratio a={report.combinedExplanation.total} b={report.totalOutcomes} unit="ناتجًا" />.
               </p>
             </div>
           )}
@@ -530,7 +507,7 @@ export function TeacherNafesReportTab({
                   <p className="font-bold">{c.className}</p>
                   <p className="mt-1 text-muted-foreground">
                     {c.students} طالبًا · نواتج مكتملة{" "}
-                    <Num a={c.completeOutcomes} b={c.outcomes} /> · ناقصة {c.partialOutcomes} ·
+                    <Ratio a={c.completeOutcomes} b={c.outcomes} /> · ناقصة {c.partialOutcomes} ·
                     لم تنفذ {c.unrecordedOutcomes}
                   </p>
                   <p className="text-muted-foreground">
@@ -545,7 +522,7 @@ export function TeacherNafesReportTab({
             <div className="text-sm leading-relaxed">
               <Badge variant="outline" className="h-auto whitespace-normal py-1 text-start leading-relaxed">
                 المؤشرات: مكتمل{" "}
-                <Num a={report.indicatorSummary.complete} b={report.indicatorSummary.total} /> · ناقص{" "}
+                <Ratio a={report.indicatorSummary.complete} b={report.indicatorSummary.total} /> · ناقص{" "}
                 {report.indicatorSummary.partial} · لم ينفذ {report.indicatorSummary.unrecorded} ·
                 اكتمال رصد المؤشرات <Pct value={report.coverage} /> من المطلوب لجميع الطلاب
               </Badge>
@@ -553,7 +530,7 @@ export function TeacherNafesReportTab({
                 <summary className="cursor-pointer">تفصيل حسابي (للمدقق)</summary>
                 <p className="mt-1">
                   أزواج طالب×مؤشر مرصودة{" "}
-                  <Num a={report.recorded} b={report.required} unit="زوجًا" /> — المقام:{" "}
+                  <Ratio a={report.recorded} b={report.required} unit="زوجًا" /> — المقام:{" "}
                   {denominatorText}
                 </p>
               </details>
@@ -644,7 +621,7 @@ export function TeacherNafesReportTab({
                   <p className="mt-1.5 font-semibold leading-relaxed">{r.indicator}</p>
                   <p className="mt-1 text-sm leading-relaxed text-muted-foreground">{r.outcome}</p>
                   <p className="mt-1 text-sm">
-                    المرصود <Num a={r.recorded} b={r.total} unit="طالبًا" /> · النقاط {r.points}
+                    المرصود <Ratio a={r.recorded} b={r.total} unit="طالبًا" /> · النقاط {r.points}
                   </p>
                   <Button variant="outline" size="sm" className="mt-2" onClick={() => setSelected(r.key)}>
                     المتبقي {r.remaining} طالبًا — عرضهم
@@ -677,7 +654,7 @@ export function TeacherNafesReportTab({
                         </Badge>
                       </td>
                       <td className="whitespace-nowrap p-2">
-                        <Num a={r.recorded} b={r.total} unit="طالبًا" />
+                        <Ratio a={r.recorded} b={r.total} unit="طالبًا" />
                       </td>
                       <td className="p-2">
                         <Button variant="ghost" size="sm" onClick={() => setSelected(r.key)}>
