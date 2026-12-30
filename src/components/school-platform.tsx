@@ -256,7 +256,7 @@ import {
   getViolationRecords,
 } from "@/lib/people-data";
 import { logicalFullDayAbsences, logicalPeriodAbsences } from "@/lib/attendance-analytics";
-import officialLogoAsset from "@/assets/sultan-smart-official-logo.png.asset.json";
+import { SultanCrownIcon, SultanLogo } from "@/components/brand-logo";
 import { downloadOfficialReport } from "@/lib/official-pdf";
 
 type Section =
@@ -676,13 +676,7 @@ export function SchoolPlatform() {
               <ArrowRight />
             </Button>
           )}
-          <div className="brand-header-mark hidden shrink-0 items-center justify-center rounded-xl border border-primary/15 bg-card/90 p-1 shadow-sm sm:flex">
-            <img
-              src={officialLogoAsset.url}
-              alt="شعار منصة السلطان المدرسية"
-              className="h-10 w-12 object-contain"
-            />
-          </div>
+          <SultanLogo iconOnly className="hidden h-11 sm:block" />
           <div className="min-w-0">
             <p className="truncate text-xs font-medium text-muted-foreground">
               منصة السلطان المدرسية
@@ -1201,21 +1195,10 @@ function Sidebar({
   return (
     <div className="brand-sidebar-content flex h-full flex-col p-4">
       <div className="brand-sidebar-header border-b border-sidebar-border px-2 pb-5 pt-2">
-        <div className="flex items-center gap-3">
-          <div className="brand-sidebar-logo shrink-0 rounded-xl border border-sidebar-border bg-card p-1.5 shadow-md">
-            <img
-              src={officialLogoAsset.url}
-              alt="شعار منصة السلطان المدرسية"
-              className="h-14 w-16 object-contain"
-            />
-          </div>
-          <div className="min-w-0">
-            <p className="truncate font-black text-sidebar-foreground">منصة السلطان المدرسية</p>
-            <p className="mt-0.5 truncate text-xs text-sidebar-foreground/55">
-              {schoolName ?? "منصة تعليمية ذكية"}
-            </p>
-          </div>
-        </div>
+        <SultanLogo variant="dark" className="h-16 text-sm" />
+        <p className="mt-2 truncate px-1 text-xs font-bold text-sidebar-foreground/60">
+          {schoolName ?? "منصة السلطان المدرسية"}
+        </p>
       </div>
       <nav className="mt-4 space-y-1.5 overflow-y-auto pb-4 [scrollbar-width:thin]">
         {topOrder.map((id) => {
@@ -1525,7 +1508,8 @@ function Dashboard({
     .slice(0, 10);
   return (
     <div className="app-enter space-y-6">
-      <section className="dashboard-brand-hero relative overflow-hidden rounded-lg bg-[image:var(--gradient-hero)] p-5 text-primary-foreground shadow-[var(--shadow-card-hover)] md:p-7">
+      <section className="dashboard-brand-hero relative overflow-hidden rounded-3xl border border-[#C9A227]/40 bg-[image:var(--gradient-hero)] p-5 text-white shadow-[var(--shadow-card-hover)] md:p-7">
+        <SultanCrownIcon className="pointer-events-none absolute -bottom-20 -left-10 h-72 w-auto opacity-[.09]" />
         <div className="absolute inset-0 opacity-[.07] school-pattern" />
         <div className="relative grid grid-cols-[minmax(0,1fr)_auto] items-center gap-5">
           <div className="min-w-0">
@@ -1538,13 +1522,7 @@ function Dashboard({
               مؤشرات المدرسة الأساسية في مساحة موحدة تساعدك على المتابعة واتخاذ القرار.
             </p>
           </div>
-          <div className="relative hidden shrink-0 rounded-lg border border-primary-foreground/15 bg-card/95 p-2 shadow-[var(--shadow-overlay)] sm:block">
-            <img
-              src={officialLogoAsset.url}
-              alt="شعار منصة السلطان المدرسية"
-              className="h-20 w-24 object-contain md:h-24 md:w-28"
-            />
-          </div>
+          <SultanLogo variant="dark" className="relative hidden h-24 shrink-0 text-base sm:inline-flex md:h-28" />
         </div>
       </section>
       <CalendarNowBadge />
@@ -1594,7 +1572,7 @@ function Dashboard({
           ))}
         </div>
       </section>
-      <section className="app-panel p-5">
+      <section className="dashboard-ranking-card app-panel p-5">
         <div className="mb-4 flex flex-wrap items-end justify-between gap-3">
           <div>
             <h3 className="font-black">أكثر المعلمين تفاعلاً</h3>
@@ -1733,7 +1711,7 @@ function Dashboard({
         ))}
       </div>
       <div className="grid gap-5 lg:grid-cols-3">
-        <section className="rounded-lg border bg-card p-5">
+        <section className="dashboard-ranking-card rounded-lg border bg-card p-5">
           <h3 className="font-bold">المتصدرون بالنقاط</h3>
           <p className="mt-1 text-xs text-muted-foreground">أول ٥ طلاب في نقاط السلوك الإيجابي</p>
           <div className="mt-4 space-y-2">
@@ -1759,7 +1737,7 @@ function Dashboard({
             )}
           </div>
         </section>
-        <section className="rounded-lg border bg-card p-5">
+        <section className="dashboard-ranking-card rounded-lg border bg-card p-5">
           <h3 className="font-bold">المتصدرون بالشارات</h3>
           <p className="mt-1 text-xs text-muted-foreground">أول ٥ طلاب في الشارات الممنوحة</p>
           <div className="mt-4 space-y-2">
@@ -1787,7 +1765,7 @@ function Dashboard({
             )}
           </div>
         </section>
-        <section className="rounded-lg border bg-card p-5">
+        <section className="dashboard-ranking-card rounded-lg border bg-card p-5">
           <h3 className="font-bold">ترتيب الفصول</h3>
           <p className="mt-1 text-xs text-muted-foreground">حسب مجموع نقاط السلوك الإيجابي</p>
           <div className="mt-4 space-y-2">
@@ -1814,7 +1792,7 @@ function Dashboard({
         </section>
       </div>
       {role !== "teacher" && (
-        <section className="rounded-lg border bg-card p-5">
+        <section className="dashboard-ranking-card rounded-lg border bg-card p-5">
           <h3 className="font-bold">الطلاب الأكثر تكرارًا للحالات</h3>
           <div className="mt-4 space-y-2">
             {repeatedStudents.map((s) => (

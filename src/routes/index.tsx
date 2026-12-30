@@ -9,7 +9,7 @@ import { getPublicSchoolBranding } from "@/lib/branding.functions";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import officialLogoAsset from "@/assets/sultan-smart-official-logo.png.asset.json";
+import { SultanCrownIcon, SultanLogo } from "@/components/brand-logo";
 
 export const Route = createFileRoute("/")({
   head: () => ({
@@ -154,17 +154,14 @@ function Index() {
   return (
     <main
       dir="rtl"
-      className="brand-login-layout grid min-h-screen bg-background lg:grid-cols-[1.08fr_.92fr]"
+      className="brand-login-layout relative grid min-h-screen overflow-hidden lg:grid-cols-[1.08fr_.92fr]"
     >
       <section className="brand-login-story relative hidden overflow-hidden bg-[image:var(--gradient-hero)] p-12 text-primary-foreground lg:flex lg:flex-col lg:justify-between xl:p-16">
         <div className="absolute inset-0 opacity-[.08] school-pattern" />
         <div className="absolute inset-x-0 top-0 h-52 bg-gradient-to-b from-card/10 to-transparent" />
-        <div className="relative flex items-center gap-5">
+        <div className="relative">
           <BrandMark dark />
-          <div>
-            <p className="text-xl font-black">{branding.name}</p>
-            <p className="mt-0.5 text-sm opacity-70">منصة السلطان المدرسية</p>
-          </div>
+          <p className="mt-3 text-sm font-bold opacity-80">{branding.name}</p>
         </div>
         <div className="relative max-w-xl">
           <div className="brand-login-kicker mb-5 inline-flex items-center gap-2 rounded-full border px-3 py-1.5 text-xs font-bold backdrop-blur">
@@ -191,15 +188,13 @@ function Index() {
           </span>
         </div>
       </section>
-      <section className="brand-login-form relative flex items-center justify-center overflow-hidden bg-background p-5 md:p-10">
-        <div className="absolute inset-x-0 top-0 h-48 bg-[image:var(--gradient-soft)] opacity-70 lg:hidden" />
-        <div className="brand-login-card relative w-full max-w-md rounded-2xl border border-border/70 bg-card/90 p-6 shadow-[var(--shadow-overlay)] backdrop-blur-xl sm:p-8 lg:border-0 lg:bg-transparent lg:p-0 lg:shadow-none">
-          <div className="mb-9 flex items-center gap-3 lg:hidden">
+      <section className="brand-login-form relative flex items-center justify-center overflow-hidden p-5 md:p-10">
+        <SultanCrownIcon className="pointer-events-none absolute -bottom-16 -left-16 h-80 w-auto opacity-[.07] lg:hidden" />
+        
+        <div className="brand-login-card relative w-full max-w-md rounded-3xl border border-[#C9A227]/45 bg-white/95 p-6 shadow-[var(--shadow-overlay)] backdrop-blur-xl sm:p-8">
+          <div className="mb-9 lg:hidden">
             <BrandMark />
-            <div>
-              <p className="text-lg font-black">{branding.name}</p>
-              <p className="text-xs text-muted-foreground">منصة السلطان المدرسية</p>
-            </div>
+            <p className="mt-2 text-xs font-bold text-muted-foreground">{branding.name}</p>
           </div>
           <div className="mb-2 inline-flex items-center gap-2 rounded-full bg-secondary px-3 py-1.5 text-xs font-bold text-secondary-foreground">
             <span className="size-1.5 rounded-full bg-primary" />
@@ -369,15 +364,5 @@ function Index() {
 }
 
 function BrandMark({ dark = false }: { dark?: boolean }) {
-  return (
-    <div
-      className={`brand-login-mark shrink-0 rounded-xl border p-2 shadow-md ${dark ? "border-primary-foreground/20 bg-card/95" : "border-border/60 bg-card"}`}
-    >
-      <img
-        src={officialLogoAsset.url}
-        alt="شعار منصة السلطان المدرسية"
-        className="h-20 w-24 object-contain sm:h-24 sm:w-28"
-      />
-    </div>
-  );
+  return <SultanLogo variant={dark ? "dark" : "light"} className="h-20 text-base sm:h-24" />;
 }
