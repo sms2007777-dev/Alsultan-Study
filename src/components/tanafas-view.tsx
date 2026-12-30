@@ -2373,6 +2373,8 @@ function ReportsTab({
                   ),
                 ),
                 report.headers,
+                summary,
+                report.title,
               )
             }
           >
