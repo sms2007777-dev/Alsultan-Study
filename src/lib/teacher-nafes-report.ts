@@ -274,12 +274,62 @@ export function buildTeacherNafesReport(
         : null,
     };
   });
+  // تفسير الجمع: الناتج مكتمل في الفصول مجتمعة فقط إذا اكتمل في كل فصل
+  // وحده (تقاطع)، فقد ينقص عدد المكتمل عند الجمع عمّا في كل فصل منفردًا.
+  // التصنيف التالي يقسّم النواتج كلها بلا فقد حتى يُقرأ الفرق صراحة.
+  const combinedExplanation = (() => {
+    if (classes.length < 2) return null;
+    let completeInAll = 0,
+      completeInSomeOnly = 0,
+      partialWithoutComplete = 0,
+      unrecordedInAll = 0;
+    for (const outcomeId of outcomeMap.keys()) {
+      const states = classes.map((cls) => {
+        const group = rows.filter((r) => r.classId === cls.id && r.outcomeId === outcomeId);
+        const rec = group.reduce((sum, r) => sum + r.recorded, 0);
+        const req = group.reduce((sum, r) => sum + r.total, 0);
+        return req === 0 || rec === 0 ? "unrecorded" : rec === req ? "complete" : "partial";
+      });
+      if (states.every((x) => x === "complete")) completeInAll += 1;
+      else if (states.every((x) => x === "unrecorded")) unrecordedInAll += 1;
+      else if (states.some((x) => x === "complete")) completeInSomeOnly += 1;
+      else partialWithoutComplete += 1;
+    }
+    return {
+      completeInAll,
+      completeInSomeOnly,
+      partialWithoutComplete,
+      unrecordedInAll,
+      total: outcomeRows.length,
+    };
+  })();
+  // المؤشرات مميزة لا مضاعفة بعدد الفصول: 114 مؤشرًا لا 228 عند جمع فصلين.
+  // حالة المؤشر مجمّعًا: مكتمل برصد جميع طلاب الفصول المختارة، ولم ينفذ
+  // إن لم يُرصد لأي طالب، وناقص فيما بينهما.
+  const indicatorSummary = (() => {
+    const byIndicator = new Map<string, typeof rows>();
+    for (const r of rows)
+      byIndicator.set(r.indicatorId, [...(byIndicator.get(r.indicatorId) ?? []), r]);
+    let complete = 0,
+      partial = 0,
+      unrecorded = 0;
+    for (const group of byIndicator.values()) {
+      const rec = group.reduce((sum, r) => sum + r.recorded, 0);
+      const req = group.reduce((sum, r) => sum + r.total, 0);
+      if (rec === 0) unrecorded += 1;
+      else if (rec === req) complete += 1;
+      else partial += 1;
+    }
+    return { total: byIndicator.size, complete, partial, unrecorded };
+  })();
   const targetGradeLevels = subjectTargetLevelsFor(data, subjectId);
   return {
     // نطاق المادة وحدها: «طلاب الصف السادس» للعلوم، لا الثالث والسادس
     scopeLabel: scopeLabelForLevels(targetGradeLevels),
     targetGradeLevels,
     classBreakdown,
+    combinedExplanation,
+    indicatorSummary,
     totalStudents: classBreakdown.reduce((sum, c) => sum + c.students, 0),
     totalIndicators: new Set(rows.map((r) => r.indicatorId)).size,
     rows,
@@ -302,6 +352,11 @@ export function buildTeacherNafesReport(
         ) / 10
       : null,
   };
+}
+
+/** نص «11 من 33» بترتيب قراءة ثابت؛ يُعرض داخل عنصر dir="ltr" معزول */
+export function formatCountOf(a: number, b: number, unit?: string) {
+  return `${a} من ${b}${unit ? ` ${unit}` : ""}`;
 }
 
 export const teacherReportStatus = { complete: "مكتمل", partial: "ناقص", unrecorded: "لم ينفذ" };

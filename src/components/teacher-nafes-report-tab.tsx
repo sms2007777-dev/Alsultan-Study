@@ -21,18 +21,30 @@ import { downloadOfficialReport, printOfficialReport } from "@/lib/official-pdf"
 import { runAction } from "@/lib/action-feedback";
 import {
   buildTeacherNafesReport,
+  formatCountOf,
   teacherReportClassDiagnostics,
   teacherReportStatus,
 } from "@/lib/teacher-nafes-report";
 import type { TanafasData } from "@/lib/tanafas-data";
 
-/** رقم «11 من 33» معزول الاتجاه حتى لا ينعكس ترتيبه في النص العربي */
+/**
+ * «11 من 33» بترتيب بصري ثابت من اليسار لليمين داخل النص العربي:
+ * dir="ltr" مع عزل ثنائي الاتجاه، فلا تظهر «33 من 11» أبدًا.
+ */
 function Num({ a, b, unit }: { a: number; b: number; unit?: string }) {
   return (
-    <bdi dir="rtl" className="tabular-nums [unicode-bidi:isolate]">
-      {a} من {b}
-      {unit ? ` ${unit}` : ""}
-    </bdi>
+    <span dir="ltr" className="inline-block tabular-nums [unicode-bidi:isolate]">
+      {formatCountOf(a, b, unit)}
+    </span>
+  );
+}
+
+/** نسبة «33.3٪» بترتيب بصري ثابت */
+function Pct({ value }: { value: number | null }) {
+  return (
+    <span dir="ltr" className="inline-block tabular-nums [unicode-bidi:isolate]">
+      {value ?? "—"}٪
+    </span>
   );
 }
 
@@ -200,8 +212,12 @@ export function TeacherNafesReportTab({
       `نرفق تقرير رصد مؤشرات نافس لمادة ${subject} في ${selectedClassNames || "—"} (${report.totalStudents} طالبًا من ${report.scopeLabel}، فصول المعلم المسندة فقط).`,
       `ملخص المؤشرات: إجمالي النواتج ${report.totalOutcomes} ناتجًا = مكتمل ${report.completeOutcomes} + ناقص ${report.partialOutcomes} + لم ينفذ ${report.unrecordedOutcomes}.`,
       `اكتمال رصد النواتج: ${report.outcomeCompletionRate ?? "—"}٪ (${report.completeOutcomes} من ${report.totalOutcomes} ناتجًا) — الناتج مكتمل فقط برصد كل مؤشراته لجميع الطلاب.`,
-      `المؤشرات: ${report.rows.length} مؤشرًا = مكتمل ${report.complete} + ناقص ${report.partial} + لم ينفذ ${report.unrecorded} — اكتمال رصدها ${report.coverage ?? "—"}٪ من المطلوب لجميع الطلاب.`,
-      `تفصيل ثانوي: أزواج طالب×مؤشر مرصودة ${report.recorded} من ${report.required} زوجًا — المقام: ${denominatorText}.`,
+      ...(report.combinedExplanation
+        ? [
+            `عند جمع الفصول يُحتسب الناتج مكتملًا فقط إذا اكتمل في كل فصل وحده: مكتمل في الفصول كلها ${report.combinedExplanation.completeInAll} + مكتمل في فصل دون آخر ${report.combinedExplanation.completeInSomeOnly} (يُحتسب ناقصًا في الجمع) + ناقص دون اكتمال أي فصل ${report.combinedExplanation.partialWithoutComplete} + لم ينفذ في أي فصل ${report.combinedExplanation.unrecordedInAll} = ${report.combinedExplanation.total} ناتجًا.`,
+          ]
+        : []),
+      `المؤشرات: ${report.indicatorSummary.total} مؤشرًا = مكتمل ${report.indicatorSummary.complete} + ناقص ${report.indicatorSummary.partial} + لم ينفذ ${report.indicatorSummary.unrecorded} — اكتمال رصدها ${report.coverage ?? "—"}٪ من المطلوب لجميع الطلاب.`,
       `التاريخ: ${new Intl.DateTimeFormat("ar-SA", { dateStyle: "long" }).format(new Date())}`,
     ].join("\n"),
     kpiChart: {
@@ -387,10 +403,7 @@ export function TeacherNafesReportTab({
             <div className="flex flex-wrap items-center justify-between gap-2">
               <p className="font-bold">حالة النواتج</p>
               <p className="text-sm text-muted-foreground">
-                اكتمال رصد النواتج{" "}
-                <bdi dir="rtl" className="tabular-nums [unicode-bidi:isolate]">
-                  {report.outcomeCompletionRate ?? "—"}٪
-                </bdi>{" "}
+                اكتمال رصد النواتج <Pct value={report.outcomeCompletionRate} />{" "}
                 (<Num a={report.completeOutcomes} b={report.totalOutcomes} unit="ناتجًا" />)
               </p>
             </div>
@@ -420,39 +433,26 @@ export function TeacherNafesReportTab({
               <span><i className="me-1 inline-block size-2.5 rounded-full bg-[#c9a227]" />ناقص <Num a={report.partialOutcomes} b={report.totalOutcomes} /></span>
               <span><i className="me-1 inline-block size-2.5 rounded-full bg-[#b0413e]" />لم ينفذ <Num a={report.unrecordedOutcomes} b={report.totalOutcomes} /></span>
               <span className="text-muted-foreground">
-                اكتمال رصد المؤشرات{" "}
-                <bdi dir="rtl" className="tabular-nums [unicode-bidi:isolate]">{report.coverage ?? "—"}٪</bdi>{" "}
-                من المطلوب لجميع الطلاب (مؤشرات مكتملة <Num a={report.complete} b={report.rows.length} />)
+                اكتمال رصد المؤشرات <Pct value={report.coverage} /> من المطلوب لجميع الطلاب
+                (مؤشرات مكتملة{" "}
+                <Num a={report.indicatorSummary.complete} b={report.indicatorSummary.total} />)
               </span>
             </div>
           </div>
-          <div className="grid grid-cols-2 gap-3 border-y py-4 sm:grid-cols-4">
-            <div>
-              <p className="text-sm text-muted-foreground">نواتج مكتملة</p>
-              <p className="text-2xl font-bold">
-                <Num a={report.completeOutcomes} b={report.totalOutcomes} />
+          {report.combinedExplanation && (
+            <div className="rounded-[var(--radius)] border border-teal-600/40 bg-teal-600/5 p-3 text-sm leading-relaxed">
+              <p className="font-bold">لماذا يقلّ المكتمل عند جمع الفصول؟</p>
+              <p className="mt-1">
+                الناتج يُحتسب مكتملًا في الجمع فقط إذا اكتمل في كل فصل وحده.{" "}
+                <strong>مكتمل في الفصول كلها: {report.combinedExplanation.completeInAll}</strong> ·{" "}
+                مكتمل في فصل دون آخر: {report.combinedExplanation.completeInSomeOnly} (يُحتسب
+                ناقصًا في الجمع) · ناقص دون اكتمال أي فصل:{" "}
+                {report.combinedExplanation.partialWithoutComplete} · لم ينفذ في أي فصل:{" "}
+                {report.combinedExplanation.unrecordedInAll} — المجموع{" "}
+                <Num a={report.combinedExplanation.total} b={report.totalOutcomes} unit="ناتجًا" />.
               </p>
             </div>
-            <div>
-              <p className="text-sm text-muted-foreground">نواتج ناقصة</p>
-              <p className="text-2xl font-bold tabular-nums">{report.partialOutcomes}</p>
-            </div>
-            <div>
-              <p className="text-sm text-muted-foreground">نواتج لم تنفذ</p>
-              <p className="text-2xl font-bold tabular-nums">{report.unrecordedOutcomes}</p>
-            </div>
-            <div>
-              <p className="text-sm text-muted-foreground">اكتمال رصد النواتج</p>
-              <p className="text-2xl font-bold">
-                <bdi dir="rtl" className="tabular-nums [unicode-bidi:isolate]">
-                  {report.outcomeCompletionRate ?? "—"}٪
-                </bdi>{" "}
-                <span className="text-base font-semibold text-muted-foreground">
-                  (<Num a={report.completeOutcomes} b={report.totalOutcomes} />)
-                </span>
-              </p>
-            </div>
-          </div>
+          )}
           {report.classBreakdown.length > 1 && (
             <div className="grid gap-2 sm:grid-cols-2">
               {report.classBreakdown.map((c) => (
@@ -464,7 +464,7 @@ export function TeacherNafesReportTab({
                     لم تنفذ {c.unrecordedOutcomes}
                   </p>
                   <p className="text-muted-foreground">
-                    اكتمال رصد مؤشرات الفصل {c.coverage ?? "—"}٪ من المطلوب لطلابه ({c.students}{" "}
+                    اكتمال رصد مؤشرات الفصل <Pct value={c.coverage} /> من المطلوب لطلابه ({c.students}{" "}
                     طالبًا × {c.indicators} مؤشرًا)
                   </p>
                 </div>
@@ -472,15 +472,22 @@ export function TeacherNafesReportTab({
             </div>
           )}
           <div className="flex flex-wrap items-center gap-3">
-            <Badge variant="outline" className="h-auto whitespace-normal py-1 text-start leading-relaxed">
-              المؤشرات: مكتمل <Num a={report.complete} b={report.rows.length} /> · ناقص{" "}
-              {report.partial} · لم ينفذ {report.unrecorded} · اكتمال رصد المؤشرات{" "}
-              {report.coverage ?? "—"}٪ من المطلوب لجميع الطلاب
-              <span className="block text-xs text-muted-foreground">
-                تفصيل ثانوي: أزواج طالب×مؤشر مرصودة{" "}
-                <Num a={report.recorded} b={report.required} unit="زوجًا" /> — المقام: {denominatorText}
-              </span>
-            </Badge>
+            <div className="text-sm leading-relaxed">
+              <Badge variant="outline" className="h-auto whitespace-normal py-1 text-start leading-relaxed">
+                المؤشرات: مكتمل{" "}
+                <Num a={report.indicatorSummary.complete} b={report.indicatorSummary.total} /> · ناقص{" "}
+                {report.indicatorSummary.partial} · لم ينفذ {report.indicatorSummary.unrecorded} ·
+                اكتمال رصد المؤشرات <Pct value={report.coverage} /> من المطلوب لجميع الطلاب
+              </Badge>
+              <details className="mt-1 text-xs text-muted-foreground">
+                <summary className="cursor-pointer">تفصيل حسابي (للمدقق)</summary>
+                <p className="mt-1">
+                  أزواج طالب×مؤشر مرصودة{" "}
+                  <Num a={report.recorded} b={report.required} unit="زوجًا" /> — المقام:{" "}
+                  {denominatorText}
+                </p>
+              </details>
+            </div>
             <Select value={status} onValueChange={setStatus}>
               <SelectTrigger className="w-40">
                 <SelectValue />

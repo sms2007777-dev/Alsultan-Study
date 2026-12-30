@@ -489,3 +489,94 @@ describe("حالة مذكر: علوم سادس أ وب — فردي وجمع، �
     expect(both.warnings).toEqual([]);
   });
 });
+
+describe("حالة مذكر بالأرقام الحقيقية: تقاطع الجمع لا مجموع الفصلين", () => {
+  // 33 ناتجًا: أ مكتمل 11/ناقص 4/لم ينفذ 18، ب مكتمل 11/ناقص 0/لم ينفذ 22
+  // الجمع مكتمل 8 فقط لأنه تقاطع المكتمل في الفصلين معًا
+  const students = (["a", "b"] as const).flatMap((c) =>
+    [1, 2].map((n) => ({
+      id: `${c}${n}`,
+      full_name: `طالب ${c}${n}`,
+      student_number: `${n}`,
+      class_id: `cls-${c}`,
+      grade_id: "g6",
+      class_name: c === "a" ? "أ" : "ب",
+      grade_name: "الصف السادس",
+    })),
+  );
+  const outcomes = Array.from({ length: 33 }, (_, i) => ({
+    id: `o${i + 1}`,
+    grade_id: "g6",
+    subject_id: "science",
+    subdomain_id: null,
+    title: `ناتج ${i + 1}`,
+    description: null,
+    order_index: i + 1,
+    is_active: true,
+  }));
+  const indicators = outcomes.map((o, i) => ({
+    id: `i${i + 1}`,
+    outcome_id: o.id,
+    title: `مؤشر ${i + 1}`,
+    description: null,
+    points: 5,
+    order_index: 1,
+    is_active: true,
+  }));
+  const rec = (student: string, ind: number) => ({
+    id: `${student}-${ind}`,
+    student_id: student,
+    indicator_id: `i${ind}`,
+    class_id: student.startsWith("a") ? "cls-a" : "cls-b",
+    teacher_id: "muthakkar",
+    teacher_name: "مذكر",
+    points: 5,
+    note: null,
+    achieved_at: "2026-12-01",
+  });
+  const achievements = [
+    // 1-8 مكتمل في الفصلين
+    ...Array.from({ length: 8 }, (_, i) => i + 1).flatMap((n) =>
+      ["a1", "a2", "b1", "b2"].map((st) => rec(st, n)),
+    ),
+    // 9-11 مكتمل في أ فقط
+    ...[9, 10, 11].flatMap((n) => ["a1", "a2"].map((st) => rec(st, n))),
+    // 12-14 مكتمل في ب فقط وناقص في أ
+    ...[12, 13, 14].flatMap((n) => ["b1", "b2", "a1"].map((st) => rec(st, n))),
+    // 15 ناقص في أ فقط
+    rec("a1", 15),
+  ];
+  const fixture: TanafasData = {
+    ...data,
+    subjects: [{ id: "science", name: "العلوم", is_active: true } as TanafasData["subjects"][number]],
+    students,
+    outcomes,
+    indicators,
+    achievements,
+  };
+
+  it("أ وحده 11/4/18 وب وحده 11/0/22 والجمع 8/7/18 بتفسير التقاطع", () => {
+    const a = buildTeacherNafesReport(fixture, "muthakkar", "science", ["cls-a"]);
+    expect([a.completeOutcomes, a.partialOutcomes, a.unrecordedOutcomes]).toEqual([11, 4, 18]);
+    const b = buildTeacherNafesReport(fixture, "muthakkar", "science", ["cls-b"]);
+    expect([b.completeOutcomes, b.partialOutcomes, b.unrecordedOutcomes]).toEqual([11, 0, 22]);
+    const both = buildTeacherNafesReport(fixture, "muthakkar", "science", ["cls-a", "cls-b"]);
+    expect([both.completeOutcomes, both.partialOutcomes, both.unrecordedOutcomes]).toEqual([8, 7, 18]);
+    expect(both.combinedExplanation).toEqual({
+      completeInAll: 8,
+      completeInSomeOnly: 6,
+      partialWithoutComplete: 1,
+      unrecordedInAll: 18,
+      total: 33,
+    });
+    // المؤشرات مميزة لا مضاعفة: 33 لا 66
+    expect(both.indicatorSummary.total).toBe(33);
+    expect(both.totalIndicators).toBe(33);
+  });
+
+  it("نص العدد بترتيب قراءة ثابت لا ينعكس", async () => {
+    const { formatCountOf } = await import("./teacher-nafes-report");
+    expect(formatCountOf(11, 33)).toBe("11 من 33");
+    expect(formatCountOf(8, 33, "ناتجًا")).toBe("8 من 33 ناتجًا");
+  });
+});
