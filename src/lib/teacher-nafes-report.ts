@@ -95,6 +95,37 @@ export function buildTeacherNafesReport(
         }),
     );
   });
+  // الناتج مكتمل للمعلم فقط إذا رصد كل مؤشراته لجميع طلابه؛ نقص طالب واحد = غير مكتمل
+  const outcomeMap = new Map<string, typeof rows>();
+  for (const r of rows) {
+    const key = `${r.classId}:${r.outcomeId}`;
+    outcomeMap.set(key, [...(outcomeMap.get(key) ?? []), r]);
+  }
+  const outcomeRows = [...outcomeMap.values()].map((group) => {
+    const first = group[0]!;
+    const missingByStudent = new Map<string, string>();
+    for (const r of group)
+      for (const st of r.missingStudents) missingByStudent.set(st.id, st.full_name);
+    const recordedPairs = group.reduce((sum, r) => sum + r.recorded, 0);
+    const requiredPairs = group.reduce((sum, r) => sum + r.total, 0);
+    const status =
+      recordedPairs === 0
+        ? ("unrecorded" as const)
+        : recordedPairs === requiredPairs
+          ? ("complete" as const)
+          : ("partial" as const);
+    return {
+      key: `${first.classId}:${first.outcomeId}`,
+      className: first.className,
+      outcome: first.outcome,
+      indicators: group.length,
+      totalStudents: first.total,
+      recordedPairs,
+      requiredPairs,
+      missingStudents: [...missingByStudent.values()].sort((a, b) => a.localeCompare(b, "ar")),
+      status,
+    };
+  });
   const required = rows.reduce((sum, r) => sum + r.total, 0);
   const recorded = rows.reduce((sum, r) => sum + r.recorded, 0);
   return {
@@ -107,6 +138,16 @@ export function buildTeacherNafesReport(
     partial: rows.filter((r) => r.status === "partial").length,
     unrecorded: rows.filter((r) => r.status === "unrecorded").length,
     points: rows.reduce((sum, r) => sum + r.points, 0),
+    outcomeRows,
+    totalOutcomes: outcomeRows.length,
+    completeOutcomes: outcomeRows.filter((r) => r.status === "complete").length,
+    partialOutcomes: outcomeRows.filter((r) => r.status === "partial").length,
+    unrecordedOutcomes: outcomeRows.filter((r) => r.status === "unrecorded").length,
+    outcomeCompletionRate: outcomeRows.length
+      ? Math.round(
+          (outcomeRows.filter((r) => r.status === "complete").length / outcomeRows.length) * 1000,
+        ) / 10
+      : null,
   };
 }
 

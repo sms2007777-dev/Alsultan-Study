@@ -119,3 +119,38 @@ describe("teacher Nafes achievement", () => {
     expect(r.rows.map((i) => i.indicatorId)).toEqual(["i3-1"]);
   });
 });
+
+describe("teacher report outcome completion truth", () => {
+  it("outcome is complete only when every indicator is recorded for every student", () => {
+    const partial = buildTeacherNafesReport(data, "teacher", "science", ["c3"]);
+    expect(partial.totalOutcomes).toBe(1);
+    expect(partial.completeOutcomes).toBe(0);
+    expect(partial.partialOutcomes).toBe(1);
+    expect(partial.outcomeCompletionRate).toBe(0);
+    expect(partial.outcomeRows[0]?.missingStudents).toEqual(["طالب 1", "طالب 2"]);
+    const full = buildTeacherNafesReport(
+      {
+        ...data,
+        achievements: ["s3-1", "s3-2"].flatMap((student_id) =>
+          ["i3-1", "i3-2"].map((indicator_id) => ({
+            id: `${student_id}-${indicator_id}`,
+            student_id,
+            indicator_id,
+            class_id: "c3",
+            teacher_id: "teacher",
+            teacher_name: "المعلم",
+            points: 5,
+            note: null,
+            achieved_at: "2026-11-01",
+          })),
+        ),
+      },
+      "teacher",
+      "science",
+      ["c3"],
+    );
+    expect(full.completeOutcomes).toBe(1);
+    expect(full.outcomeCompletionRate).toBe(100);
+    expect(full.outcomeRows[0]?.missingStudents).toEqual([]);
+  });
+});
