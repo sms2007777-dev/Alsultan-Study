@@ -119,3 +119,144 @@ describe("teacher Nafes achievement", () => {
     expect(r.rows.map((i) => i.indicatorId)).toEqual(["i3-1"]);
   });
 });
+
+describe("teacher report outcome completion truth", () => {
+  it("outcome is complete only when every indicator is recorded for every student", () => {
+    const partial = buildTeacherNafesReport(data, "teacher", "science", ["c3"]);
+    expect(partial.totalOutcomes).toBe(1);
+    expect(partial.completeOutcomes).toBe(0);
+    expect(partial.partialOutcomes).toBe(1);
+    expect(partial.outcomeCompletionRate).toBe(0);
+    expect(partial.outcomeRows[0]?.missingStudents).toEqual(["طالب 1", "طالب 2"]);
+    const full = buildTeacherNafesReport(
+      {
+        ...data,
+        achievements: ["s3-1", "s3-2"].flatMap((student_id) =>
+          ["i3-1", "i3-2"].map((indicator_id) => ({
+            id: `${student_id}-${indicator_id}`,
+            student_id,
+            indicator_id,
+            class_id: "c3",
+            teacher_id: "teacher",
+            teacher_name: "المعلم",
+            points: 5,
+            note: null,
+            achieved_at: "2026-11-01",
+          })),
+        ),
+      },
+      "teacher",
+      "science",
+      ["c3"],
+    );
+    expect(full.completeOutcomes).toBe(1);
+    expect(full.outcomeCompletionRate).toBe(100);
+    expect(full.outcomeRows[0]?.missingStudents).toEqual([]);
+  });
+});
+
+describe("تقرير المعلم: فصل واحد أو الفصلان معًا دون ازدواج", () => {
+  // سادس أ (طالبان) وسادس ب (طالبان)، مادة واحدة بناتج واحد ومؤشرين
+  const split: TanafasData = {
+    ...data,
+    grades: [{ id: "g6", name: "السادس", stage_id: "s", order_index: 6, is_active: true }],
+    students: ["a", "b"].flatMap((cls) =>
+      [1, 2].map((n) => ({
+        id: `st-${cls}${n}`,
+        full_name: `طالب ${cls}${n}`,
+        student_number: `${cls}${n}`,
+        class_id: `c6${cls}`,
+        grade_id: "g6",
+        class_name: cls === "a" ? "أ" : "ب",
+        grade_name: "السادس",
+      })),
+    ),
+    outcomes: [
+      {
+        id: "o6",
+        grade_id: "g6",
+        subject_id: "arabic",
+        subdomain_id: null,
+        title: "ناتج لغتي",
+        description: null,
+        order_index: 1,
+        is_active: true,
+      },
+    ],
+    indicators: [1, 2].map((i) => ({
+      id: `ind${i}`,
+      outcome_id: "o6",
+      title: `مؤشر ${i}`,
+      description: null,
+      points: 5,
+      order_index: i,
+      is_active: true,
+    })),
+    // المعلم رصد فصل ب كاملًا، وفصل أ طالبًا واحدًا فقط في المؤشرين
+    achievements: [
+      ...[1, 2].flatMap((n) =>
+        [1, 2].map((i) => ({
+          id: `ach-b${n}-${i}`,
+          student_id: `st-b${n}`,
+          indicator_id: `ind${i}`,
+          class_id: "c6b",
+          teacher_id: "teacher-b",
+          teacher_name: "معلم ب",
+          points: 5,
+          note: null,
+          achieved_at: "2026-11-01",
+        })),
+      ),
+      ...[1, 2].map((i) => ({
+        id: `ach-a1-${i}`,
+        student_id: "st-a1",
+        indicator_id: `ind${i}`,
+        class_id: "c6a",
+        teacher_id: "teacher-a",
+        teacher_name: "معلم أ",
+        points: 5,
+        note: null,
+        achieved_at: "2026-11-01",
+      })),
+    ],
+  };
+
+  it("تقرير فصل ب وحده: اكتمال حقيقي 100% بمقام طلاب ب فقط", () => {
+    const r = buildTeacherNafesReport(split, "teacher-b", "arabic", ["c6b"]);
+    expect(r.totalOutcomes).toBe(1);
+    expect(r.completeOutcomes).toBe(1);
+    expect(r.outcomeCompletionRate).toBe(100);
+    expect(r.required).toBe(4); // طالبان × مؤشران
+    expect(r.recorded).toBe(4);
+    expect(r.outcomeRows[0]?.totalStudents).toBe(2);
+  });
+
+  it("تقرير فصل أ وحده لمعلمه: ناقص لنقص طالب، ولا يدخل رصد معلم ب", () => {
+    const r = buildTeacherNafesReport(split, "teacher-a", "arabic", ["c6a"]);
+    expect(r.totalOutcomes).toBe(1);
+    expect(r.completeOutcomes).toBe(0);
+    expect(r.outcomeCompletionRate).toBe(0);
+    expect(r.recorded).toBe(2);
+    expect(r.required).toBe(4);
+    expect(r.outcomeRows[0]?.missingStudents).toEqual(["طالب a2"]);
+  });
+
+  it("الجمع أ + ب: الناتج مرة واحدة والطلاب مرة واحدة والمقام مجموع الفصلين", () => {
+    const both = {
+      ...split,
+      achievements: split.achievements.map((a) => ({ ...a, teacher_id: "teacher-both" })),
+    };
+    const r = buildTeacherNafesReport(both, "teacher-both", "arabic", ["c6a", "c6b", "c6b"]);
+    expect(r.totalOutcomes).toBe(1); // لا يُحتسب الناتج مرتين
+    expect(r.outcomeRows).toHaveLength(1);
+    expect(r.outcomeRows[0]?.indicators).toBe(2);
+    expect(r.outcomeRows[0]?.totalStudents).toBe(4);
+    expect(r.required).toBe(8); // 4 طلاب × مؤشران
+    expect(r.recorded).toBe(6);
+    expect(r.completeOutcomes).toBe(0); // نقص طالب في أ يمنع اكتمال الجمع
+    expect(r.outcomeRows[0]?.status).toBe("partial");
+    expect(r.outcomeRows[0]?.missingStudents).toEqual(["طالب a2"]);
+    expect(r.outcomeRows[0]?.className).toContain("أ");
+    expect(r.outcomeRows[0]?.className).toContain("ب");
+  });
+});

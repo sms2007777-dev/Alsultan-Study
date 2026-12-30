@@ -39,7 +39,11 @@ export type TrackingRow = {
   support: number;
   near: number;
   unmeasured: number;
+  /** الإتقان من إجمالي طلاب الفصل */
   masteryRate: number | null;
+  /** الإتقان من المكتمل قياسه فقط */
+  masteryOfMeasuredRate: number | null;
+  totalStudents: number;
   suggestedNeeds: boolean;
   needs: boolean;
   needsIsManual: boolean;
@@ -65,6 +69,7 @@ export function buildOutcomeTracking(input: TrackingInput): TrackingRow[] {
     .filter(
       (o) =>
         o.is_active &&
+        input.indicators.some((i) => i.outcome_id === o.id && i.is_active) &&
         (!input.subjectId || o.subject_id === input.subjectId) &&
         (!o.grade_id || !input.gradeId || o.grade_id === input.gradeId),
     )
@@ -110,10 +115,14 @@ export function buildOutcomeTracking(input: TrackingInput): TrackingRow[] {
         support,
         near,
         unmeasured,
-        masteryRate:
+        masteryRate: students.size
+          ? Math.round((mastered / students.size) * 1000) / 10
+          : null,
+        masteryOfMeasuredRate:
           mastered + support + near
             ? Math.round((mastered / (mastered + support + near)) * 1000) / 10
             : null,
+        totalStudents: students.size,
         suggestedNeeds,
         needs: manual ?? suggestedNeeds,
         needsIsManual: manual !== null,

@@ -14,7 +14,8 @@ import {
 } from "@/components/ui/select";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Empty, Loading, formatDate } from "@/components/shared-ui";
-import { getTeacherList } from "@/lib/people-data";
+import { getSubjects, getTeacherList } from "@/lib/people-data";
+import { resolveTeacherScope, scopeClassIds } from "@/lib/teacher-assignment";
 import { getLetterhead } from "@/lib/letterhead";
 import { downloadOfficialReport, printOfficialReport } from "@/lib/official-pdf";
 import { runAction } from "@/lib/action-feedback";
@@ -35,6 +36,7 @@ export function TeacherNafesReportTab({
   canManage: boolean;
 }) {
   const directory = useQuery({ queryKey: ["teacher-nafes-directory"], queryFn: getTeacherList });
+  const catalog = useQuery({ queryKey: ["subjects"], queryFn: getSubjects });
   const head = useQuery({ queryKey: ["report-letterhead"], queryFn: getLetterhead });
   const [teacherId, setTeacherId] = useState(canManage ? "" : (userId ?? ""));
   const [subjectId, setSubjectId] = useState("");
@@ -51,22 +53,35 @@ export function TeacherNafesReportTab({
     teachers.find((t) => t.id === actualTeacher)?.full_name ??
     data.achievements.find((a) => a.teacher_id === actualTeacher)?.teacher_name ??
     "";
+  // نطاق المعلم من إسناده الرسمي: مواده في تنافس وفصوله في كل مادة.
+  // لا تظهر في التقرير مادة لم تُسند له، ولا فصل أُسند له في مادة أخرى.
+  const scope = useMemo(
+    () =>
+      resolveTeacherScope(
+        directory.data?.assignments ?? [],
+        catalog.data ?? [],
+        data.subjects.filter((s) => s.is_active),
+        actualTeacher,
+      ),
+    [directory.data, catalog.data, data.subjects, actualTeacher],
+  );
+  const teacherSubjects = data.subjects.filter(
+    (s) => s.is_active && scope.groups.some((g) => g.tanafasSubjectId === s.id),
+  );
   const classes = useMemo(() => {
-    // فصول المعلم = الفصول المسندة له فيها مادة (لا تكليفات الوكالة/الإشراف)
-    const assigned = new Set(
-      (directory.data?.assignments ?? [])
-        .filter((a) => a.staff_id === actualTeacher && a.subject_id)
-        .map((a) => a.class_id),
-    );
+    if (!subjectId) return [];
+    const assigned = new Set(scopeClassIds(scope, subjectId));
     return nafesReportClasses(data).filter((c) => assigned.has(c.id));
-  }, [data, actualTeacher, directory.data]);
+  }, [data, scope, subjectId]);
+  const selectedClasses = classes.filter((c) => classId === "all" || c.id === classId);
+  const selectedClassNames = selectedClasses.map((c) => `${c.gradeName} / ${c.name}`).join(" + ");
   const report = useMemo(
     () =>
       buildTeacherNafesReport(
         data,
         actualTeacher,
         subjectId,
-        classes.filter((c) => classId === "all" || c.id === classId).map((c) => c.id),
+        selectedClasses.map((c) => c.id),
       ),
     [data, actualTeacher, subjectId, classes, classId],
   );
@@ -75,49 +90,76 @@ export function TeacherNafesReportTab({
   const subject = data.subjects.find((s) => s.id === subjectId)?.name ?? "";
   const options = {
     title: "تقرير إنجاز المعلم في نافس",
-    subtitle: `المعلم: ${teacherName} — المادة: ${subject}`,
+    subtitle: `المعلم: ${teacherName} — المادة: ${subject} — الفصول: ${selectedClassNames}`,
     introduction: [
       "الموضوع: تقرير متابعة إنجاز مبادرة (تنافس) – مؤشرات نافس",
       `المعلم/ ${teacherName || "...................................."} المحترم`,
       "السلام عليكم ورحمة الله وبركاته، وبعد:",
       "إشارةً إلى تنفيذ مبادرة (تنافس) المرتبطة بمؤشرات نافس، نرفق لكم تقرير الإنجاز المسجل في المنصة، والذي يوضح مستوى تنفيذ المبادرة من خلال رصد النقاط المخصصة لكل طالب وفق المؤشرات المعتمدة.",
       "نأمل الاطلاع على التقرير ومراجعة حالة الإنجاز لكل مؤشر وفق التصنيف الموضح:",
-      "مكتمل: تم رصد النقاط لجميع الطلاب المستهدفين.",
-      "ناقص: تم رصد النقاط لبعض الطلاب، مع وجود طلاب لم يستكمل رصدهم.",
-      "لم ينفذ: لم يتم رصد نقاط للمؤشر.",
+      `التاريخ: ${new Intl.DateTimeFormat("ar-SA", { dateStyle: "long" }).format(new Date())}`,
+      `نطاق التقرير: مادة ${subject} في ${selectedClassNames || "—"} (الفصول المسندة للمعلم في هذه المادة فقط).`,
+      "الناتج مكتمل فقط إذا رُصدت كل مؤشراته لجميع طلاب الفصول المحددة؛ نقص طالب واحد يجعله غير مكتمل، وعند جمع فصلين يُحتسب الناتج مرة واحدة بمقام طلابهما معًا.",
+      "مكتمل: رُصدت كل مؤشرات الناتج لجميع الطلاب. ناقص: رُصد لبعض الطلاب أو بعض المؤشرات. لم ينفذ: لم يُرصد أي طالب في الناتج.",
     ].join("\n"),
-    headers: ["الفصل", "ناتج التعلم", "المؤشر", "الحالة", "المرصود", "المتبقي", "النقاط"],
-    rows: visible.map((r, i) => {
-      const previous = visible[i - 1];
-      const newOutcome = previous?.outcomeId !== r.outcomeId || previous?.classId !== r.classId;
-      return [
-        newOutcome ? r.className : "",
-        newOutcome ? r.outcome : "",
-        r.indicator,
-        teacherReportStatus[r.status],
-        `${r.recorded} / ${r.total}`,
-        r.remaining,
-        r.points,
-      ];
-    }),
+    headers: ["الفصل", "ناتج التعلم", "الحالة", "رصد المؤشرات", "الطلاب الناقصون"],
+    rows: report.outcomeRows.map((r) => [
+      r.className,
+      r.outcome,
+      teacherReportStatus[r.status],
+      `${r.recordedPairs} من ${r.requiredPairs}`,
+      r.missingStudents.length
+        ? `${r.missingStudents.length} طالبًا: ${r.missingStudents.join("، ")}`
+        : "لا يوجد — رُصد جميع الطلاب",
+    ]),
     compact: true,
-    columnWidths: [22, 54, 58, 18, 14, 11, 11],
+    columnWidths: [26, 52, 18, 24, 68],
     summary: [
-      `المؤشرات: ${report.rows.length} — مكتمل: ${report.complete} — ناقص: ${report.partial} — لم ينفذ: ${report.unrecorded}`,
-      `رصد الطلاب × المؤشرات: ${report.recorded} من ${report.required} — المتبقي: ${report.remaining} — اكتمال القياس: ${report.coverage ?? "—"}٪`,
+      `نواتج المعلم: إجمالي ${report.totalOutcomes} = مكتمل ${report.completeOutcomes} + ناقص ${report.partialOutcomes} + لم ينفذ ${report.unrecordedOutcomes}`,
+      `اكتمال رصد النواتج الحقيقي: ${report.outcomeCompletionRate ?? "—"}٪ (${report.completeOutcomes} من ${report.totalOutcomes} ناتجًا) — الناتج لا يُحتسب مكتملًا إلا برصد كل مؤشراته لجميع الطلاب`,
+      `تفصيل المؤشرات: ${report.rows.length} مؤشرًا — مكتمل: ${report.complete} — ناقص: ${report.partial} — لم ينفذ: ${report.unrecorded}`,
+      `رصد الطلاب × المؤشرات: ${report.recorded} من ${report.required} — المتبقي: ${report.remaining} — اكتمال رصد المؤشرات: ${report.coverage ?? "—"}٪ (${report.recorded} من ${report.required})`,
       ...(notes.trim() ? [`ملاحظات المتابعة: ${notes.trim()}`] : []),
       "وعليه، نأمل العمل على استكمال المؤشرات الناقصة، ومعالجة المؤشرات التي لم تنفذ، وتحديث الرصد في المنصة بما يعكس التنفيذ الفعلي للمبادرة.",
       "ونؤكد أن الهدف من هذه المتابعة هو ضمان شمولية تنفيذ المبادرة لجميع الطلاب، وعدم اقتصار فرص التدريب والتنافس على فئة دون أخرى، بما يحقق الأثر التعليمي المستهدف ويسهم في تحسين نواتج التعلم والاستعداد لاختبارات نافس.",
       "شاكرين لكم جهودكم، ومقدّرين حرصكم على استكمال الأعمال وتحقيق مستهدفات المبادرة.",
     ],
-    signatures: [{ role: "مدير المدرسة", name: principal || head.data?.principalName || "" }],
+    signatures: [
+      { role: "توقيع المعلم", name: teacherName },
+      { role: "مدير المدرسة", name: principal || head.data?.principalName || "" },
+    ],
     orientation: "portrait" as const,
   };
   if (directory.isLoading) return <Loading />;
   if (directory.isError) return <Empty subtitle="" title="تعذر تحميل المعلمين" />;
   return (
     <section className="space-y-4">
-      <h2 className="text-lg font-bold">تقرير المعلم</h2>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h2 className="text-lg font-bold">تقرير المعلم</h2>
+        <div className="flex flex-wrap gap-2">
+          <Button
+            disabled={!head.data || !actualTeacher || !subjectId || !report.rows.length}
+            onClick={() =>
+              runAction({ key: "teacher-nafes-print", success: "تم تجهيز التقرير للطباعة" }, () =>
+                printOfficialReport(options),
+              )
+            }
+          >
+            <Printer /> طباعة التقرير والخطاب
+          </Button>
+          <Button
+            variant="outline"
+            disabled={!head.data || !actualTeacher || !subjectId || !report.rows.length}
+            onClick={() =>
+              runAction({ key: "teacher-nafes-pdf", success: "تم حفظ تقرير إنجاز المعلم" }, () =>
+                downloadOfficialReport(options),
+              )
+            }
+          >
+            <FileDown /> PDF
+          </Button>
+        </div>
+      </div>
       <div className="grid gap-3 sm:grid-cols-3">
         <div>
           <Label>المعلم</Label>
@@ -126,6 +168,7 @@ export function TeacherNafesReportTab({
             disabled={!canManage}
             onValueChange={(v) => {
               setTeacherId(v);
+              setSubjectId("");
               setClassId("all");
               setSelected(null);
             }}
@@ -144,14 +187,19 @@ export function TeacherNafesReportTab({
         </div>
         <div>
           <Label>المادة</Label>
-          <Select value={subjectId} onValueChange={setSubjectId}>
+          <Select
+            value={subjectId}
+            onValueChange={(v) => {
+              setSubjectId(v);
+              setClassId("all");
+              setSelected(null);
+            }}
+          >
             <SelectTrigger>
               <SelectValue placeholder="اختر المادة" />
             </SelectTrigger>
             <SelectContent>
-              {data.subjects
-                .filter((s) => s.is_active)
-                .map((s) => (
+              {teacherSubjects.map((s) => (
                   <SelectItem key={s.id} value={s.id}>
                     {s.name}
                   </SelectItem>
@@ -160,13 +208,13 @@ export function TeacherNafesReportTab({
           </Select>
         </div>
         <div>
-          <Label>فصول نافس</Label>
+          <Label>فصول المعلم في المادة</Label>
           <Select value={classId} onValueChange={setClassId}>
             <SelectTrigger>
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
-              <SelectItem value="all">جميع فصول المعلم — الثالث والسادس</SelectItem>
+              <SelectItem value="all">فصوله المسندة في المادة معًا{classes.length > 1 ? ` (${classes.map((c) => c.name).join(" + ")})` : ""}</SelectItem>
               {classes.map((c) => (
                 <SelectItem key={c.id} value={c.id}>
                   {c.gradeName} / {c.name}
@@ -176,20 +224,31 @@ export function TeacherNafesReportTab({
           </Select>
         </div>
       </div>
-      {!actualTeacher || !subjectId ? (
-        <Empty subtitle="" title="اختر المعلم والمادة" />
+      {!actualTeacher ? (
+        <Empty subtitle="" title="اختر المعلم" />
+      ) : !scope.groups.length ? (
+        <Empty
+          subtitle={
+            scope.unmatched.length
+              ? `مادة الإسناد «${scope.unmatched.map((u) => u.subjectName).join("، ")}» لا تطابق أي مادة في تنافس — صحّح اسم المادة من شاشة المعلمين أو مواد تنافس.`
+              : "أسند للمعلم مادته وفصوله من شاشة المعلمين (إسناد لكل مادة مجموعة فصول) ليظهر تقريره."
+          }
+          title="لا يوجد إسناد مادة وفصول لهذا المعلم في تنافس"
+        />
+      ) : !subjectId ? (
+        <Empty subtitle="تظهر هنا مواد المعلم المسندة فقط" title="اختر المادة" />
       ) : !classes.length ? (
-        <Empty subtitle="" title="لا توجد فصول نافس مرتبطة بهذا المعلم" />
+        <Empty subtitle="" title="لا توجد فصول مسندة لهذا المعلم في المادة المختارة" />
       ) : !report.rows.length ? (
         <Empty subtitle="" title="لا توجد مؤشرات نشطة لهذه المادة في الفصول المحددة" />
       ) : (
         <>
           <div className="grid grid-cols-2 gap-3 border-y py-4 sm:grid-cols-4">
             {[
-              ["مكتمل", report.complete],
-              ["ناقص", report.partial],
-              ["لم ينفذ", report.unrecorded],
-              ["اكتمال القياس", `${report.coverage ?? "—"}٪`],
+              ["نواتج مكتملة", `${report.completeOutcomes} من ${report.totalOutcomes}`],
+              ["نواتج ناقصة", report.partialOutcomes],
+              ["نواتج لم تنفذ", report.unrecordedOutcomes],
+              ["اكتمال رصد النواتج", `${report.outcomeCompletionRate ?? "—"}٪ (${report.completeOutcomes} من ${report.totalOutcomes})`],
             ].map(([label, count]) => (
               <div key={label}>
                 <p className="text-sm text-muted-foreground">{label}</p>
@@ -199,7 +258,7 @@ export function TeacherNafesReportTab({
           </div>
           <div className="flex flex-wrap items-center gap-3">
             <Badge variant="outline">
-              رصد {report.recorded} / {report.required} · متبقي {report.remaining}
+              رصد المؤشرات {report.recorded} من {report.required} ({report.coverage ?? "—"}٪) · متبقي {report.remaining}
             </Badge>
             <Select value={status} onValueChange={setStatus}>
               <SelectTrigger className="w-40">
@@ -216,6 +275,36 @@ export function TeacherNafesReportTab({
             </Select>
           </div>
           <div className="overflow-x-auto">
+            <h3 className="mb-2 font-bold">حالة نواتج المعلم — المكتمل فقط برصد جميع الطلاب</h3>
+            <table className="mb-5 w-full min-w-[760px] text-sm">
+              <thead className="bg-muted">
+                <tr>
+                  {["الفصل", "ناتج التعلم", "الحالة", "رصد المؤشرات", "الطلاب الناقصون"].map((h) => (
+                    <th className="p-2 text-start" key={h}>{h}</th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody>
+                {report.outcomeRows.map((r) => (
+                  <tr key={r.key} className="border-b align-top">
+                    <td className="p-2">{r.className}</td>
+                    <td className="max-w-60 p-2 font-semibold">{r.outcome}</td>
+                    <td className="p-2">
+                      <Badge variant={r.status === "complete" ? "default" : "outline"}>
+                        {teacherReportStatus[r.status]}
+                      </Badge>
+                    </td>
+                    <td className="p-2 tabular-nums">{r.recordedPairs} من {r.requiredPairs}</td>
+                    <td className="p-2">
+                      {r.missingStudents.length
+                        ? `${r.missingStudents.length} طالبًا: ${r.missingStudents.join("، ")}`
+                        : "لا يوجد"}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+            <h3 className="mb-2 font-bold">تفصيل المؤشرات</h3>
             <table className="w-full min-w-[760px] text-sm">
               <thead className="bg-muted">
                 <tr>
@@ -266,29 +355,6 @@ export function TeacherNafesReportTab({
                 onChange={(e) => setPrincipal(e.target.value)}
               />
             </div>
-          </div>
-          <div className="flex flex-wrap gap-2">
-            <Button
-              disabled={!head.data}
-              onClick={() =>
-                runAction({ key: "teacher-nafes-print", success: "تم تجهيز التقرير للطباعة" }, () =>
-                  printOfficialReport(options),
-                )
-              }
-            >
-              <Printer /> طباعة التقرير والخطاب
-            </Button>
-            <Button
-              variant="outline"
-              disabled={!head.data}
-              onClick={() =>
-                runAction({ key: "teacher-nafes-pdf", success: "تم حفظ تقرير إنجاز المعلم" }, () =>
-                  downloadOfficialReport(options),
-                )
-              }
-            >
-              <FileDown /> PDF
-            </Button>
           </div>
         </>
       )}

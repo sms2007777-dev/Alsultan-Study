@@ -116,7 +116,7 @@ export function TanafasAnalysisTab({ data }: { data: TanafasData }) {
         summary: [
           `صفوف هذا البيان بعد الفلاتر: ${rows.length} من طلاب النطاق ${scoped.length}`,
           `تم الرصد في النطاق: ${recorded} — لم يتم: ${scoped.length - recorded}`,
-          `اكتمال قياس المؤشر في النطاق: ${coverage ?? "—"}%`,
+          `اكتمال رصد المؤشر في النطاق: ${coverage ?? "—"}% (${recorded} من ${scoped.length} طالبًا)`,
         ],
       });
     } finally {
@@ -297,54 +297,7 @@ export function TanafasAnalysisTab({ data }: { data: TanafasData }) {
               <Badge variant="outline" className="shrink-0">
                 {indicator.points} نقطة للمؤشر
               </Badge>
-            </div>
-            <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-              {[
-                {
-                  label: "طلاب النطاق",
-                  value: scoped.length,
-                  icon: Users,
-                  tone: "text-primary bg-primary/10",
-                },
-                {
-                  label: "تم الرصد",
-                  value: recorded,
-                  icon: CheckCircle2,
-                  tone: "text-success bg-success/10",
-                },
-                {
-                  label: "لم يتم الرصد",
-                  value: scoped.length - recorded,
-                  icon: CircleDashed,
-                  tone: "text-warning bg-warning/10",
-                },
-                {
-                  label: "نسبة الرصد",
-                  value: `${coverage}%`,
-                  icon: ClipboardList,
-                  tone: "text-info bg-info/10",
-                },
-              ].map(({ label, value, icon: Icon, tone }) => (
-                <div key={label} className="flex items-center gap-3 rounded-lg border bg-card p-4">
-                  <span className={`grid size-9 shrink-0 place-items-center rounded-md ${tone}`}>
-                    <Icon className="size-5" />
-                  </span>
-                  <div className="min-w-0">
-                    <p className="text-xs text-muted-foreground">{label}</p>
-                    <p className="mt-1 text-2xl font-black tabular-nums">{value}</p>
-                  </div>
-                </div>
-              ))}
-            </div>
-            <Progress value={coverage ?? 0} aria-label="نسبة رصد المؤشر" className="h-2" />
-          </section>
-          <section className="space-y-4 border-t pt-5">
-            <div className="flex flex-wrap items-center justify-between gap-3">
-              <h3 className="flex items-center gap-2 font-bold">
-                <Users className="size-5 text-primary" />
-                بيان الطلاب <Badge variant="secondary">{rows.length}</Badge>
-              </h3>
-              <div className="flex gap-2">
+              <div className="flex shrink-0 flex-wrap gap-2">
                 <Button
                   variant="outline"
                   size="sm"
@@ -372,6 +325,53 @@ export function TanafasAnalysisTab({ data }: { data: TanafasData }) {
                   Excel
                 </Button>
               </div>
+            </div>
+            <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+              {[
+                {
+                  label: "طلاب النطاق",
+                  value: scoped.length,
+                  icon: Users,
+                  tone: "text-primary bg-primary/10",
+                },
+                {
+                  label: "تم الرصد",
+                  value: recorded,
+                  icon: CheckCircle2,
+                  tone: "text-success bg-success/10",
+                },
+                {
+                  label: "لم يتم الرصد",
+                  value: scoped.length - recorded,
+                  icon: CircleDashed,
+                  tone: "text-warning bg-warning/10",
+                },
+                {
+                  label: "اكتمال الرصد (مرصود من النطاق)",
+                  value: `${coverage ?? "—"}% (${recorded} من ${scoped.length})`,
+                  icon: ClipboardList,
+                  tone: "text-info bg-info/10",
+                },
+              ].map(({ label, value, icon: Icon, tone }) => (
+                <div key={label} className="flex items-center gap-3 rounded-lg border bg-card p-4">
+                  <span className={`grid size-9 shrink-0 place-items-center rounded-md ${tone}`}>
+                    <Icon className="size-5" />
+                  </span>
+                  <div className="min-w-0">
+                    <p className="text-xs text-muted-foreground">{label}</p>
+                    <p className="mt-1 text-2xl font-black tabular-nums">{value}</p>
+                  </div>
+                </div>
+              ))}
+            </div>
+            <Progress value={coverage ?? 0} aria-label="نسبة رصد المؤشر" className="h-2" />
+          </section>
+          <section className="space-y-4 border-t pt-5">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <h3 className="flex items-center gap-2 font-bold">
+                <Users className="size-5 text-primary" />
+                بيان الطلاب <Badge variant="secondary">{rows.length}</Badge>
+              </h3>
             </div>
             <div className="grid items-end gap-3 sm:grid-cols-2 lg:grid-cols-4">
               <div className="space-y-2">

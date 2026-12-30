@@ -632,9 +632,14 @@ export async function saveTanafasSettings(input: {
  * - عدّ النواتج بعددها الحقيقي: الناتج الواحد = 1 مهما كان عدد طلابه،
  *   ولا تُعرض أزواج (طالب×ناتج) باسم «نواتج» أبدًا؛ أعداد الطلاب تحمل
  *   اسم «طالب» صراحة. «ناتج مكتمل القياس» رُصدت كل مؤشراته لجميع طلاب
- *   صفه النشطين، و«ناتج متقن» اكتمل قياسه وأتقنه 90% فأكثر من طلابه،
- *   ونسبة النواتج المتقنة = نواتج متقنة ÷ نواتج مكتملة القياس، واكتمال
- *   قياس النواتج = مكتملة ÷ إجمالي النواتج.
+ *   صفه النشطين، و«ناتج متقن» اكتمل قياسه وأتقنه 90% فأكثر من طلابه.
+ *   تصنيف النواتج تقسيم كامل لا يضيع منه ناتج: متقن + مكتمل غير متقن
+ *   + لم يكتمل قياسه = إجمالي النواتج. المؤشر الرئيس «الإتقان من إجمالي
+ *   النواتج» = متقنة ÷ الإجمالي، و«الإتقان من المكتمل قياسه» = متقنة ÷
+ *   مكتملة ولا يُعرض أبدًا باسم عام. اكتمال قياس النواتج = مكتملة ÷ الإجمالي.
+ * - كل نسبة تُعرض مع بسطها ومقامها بجانبها («15 من 73»)، في الشاشة
+ *   والتقرير والطباعة وExcel. مشاركة الطلاب = طلاب رُصد لهم مؤشر واحد
+ *   فأكثر ÷ الطلاب النشطين في النطاق.
  * - إتقان الطالب للناتج: رُصدت كل مؤشراته وكلها ≥80% من مقياسها
  *   (4/5 أو 8/10 يدويًا). «يحتاج دعمًا» من رُصد له تقييم أقل من 3 على
  *   مقياس 1–5 (أقل من 60%؛ وما يعادلها يدويًا أقل من 6 على مقياس 1–10)،
@@ -694,12 +699,14 @@ export type StudentStat = {
   rank: number; masteredOutcomes: number; supportOutcomes: number; nearOutcomes: number;
   unmeasuredOutcomes: number; requiredIndicators: number;
   completionRate: number | null; masteryRate: number | null;
+  masteryOfMeasuredRate: number | null; measuredOutcomes: number; totalOutcomes: number;
 };
 export type ClassStat = {
   id: string; name: string; points: number; achieved: number; members: number;
   participants: number; average: number; top: string; rank: number;
   mastered: number; support: number; near: number; unmeasured: number;
-  masteryRate: number | null; coverageRate: number | null;
+  supportStudents: number; measuredPairs: number; totalPairs: number;
+  masteryRate: number | null; masteryOfMeasuredRate: number | null; coverageRate: number | null;
   completionRate: number | null; isMasteredClass: boolean;
 };
 export type TeacherStat = {
@@ -829,7 +836,10 @@ export function computeTanafas(data: TanafasData, filters: TanafasFilters = {}) 
       points: 0, achieved: 0, bySubject: {}, rank: 0,
       masteredOutcomes: mastered, supportOutcomes: support, nearOutcomes: near, unmeasuredOutcomes: unmeasured,
       requiredIndicators: required, completionRate: null,
-      masteryRate: percent(mastered, mastered + support + near),
+      masteryRate: percent(mastered, mastered + support + near + unmeasured),
+      masteryOfMeasuredRate: percent(mastered, mastered + support + near),
+      measuredOutcomes: mastered + support + near,
+      totalOutcomes: mastered + support + near + unmeasured,
     });
   }
   for (const a of achievements) {
@@ -856,30 +866,33 @@ export function computeTanafas(data: TanafasData, filters: TanafasFilters = {}) 
     const row = classMap.get(s.classId) ?? {
       id: s.classId, name: label, points: 0, achieved: 0, members: 0, participants: 0,
       average: 0, top: "", rank: 0, mastered: 0, support: 0, near: 0, unmeasured: 0,
-      masteryRate: null, coverageRate: null, completionRate: null,
+      supportStudents: 0, measuredPairs: 0, totalPairs: 0,
+      masteryRate: null, masteryOfMeasuredRate: null, coverageRate: null, completionRate: null,
       isMasteredClass: false, requiredPairs: 0,
     };
     row.points += s.points; row.achieved += s.achieved; row.members += 1;
     row.mastered += s.masteredOutcomes; row.support += s.supportOutcomes; row.near += s.nearOutcomes;
     row.unmeasured += s.unmeasuredOutcomes; row.requiredPairs += s.requiredIndicators;
-    if (s.points > 0) row.participants += 1;
+    if (s.supportOutcomes > 0) row.supportStudents += 1;
+    if (s.achieved > 0) row.participants += 1;
     if (!row.top && s.points > 0) row.top = s.name;
     classMap.set(s.classId, row);
   }
   const classes = [...classMap.values()]
     .map((c) => {
-      const masteryRate = percent(c.mastered, c.mastered + c.support + c.near);
-      const coverageRate = percent(
-        c.mastered + c.support + c.near,
-        c.mastered + c.support + c.near + c.unmeasured,
-      );
+      const measuredPairs = c.mastered + c.support + c.near;
+      const totalPairs = measuredPairs + c.unmeasured;
+      const masteryOfMeasuredRate = percent(c.mastered, measuredPairs);
+      const masteryRate = percent(c.mastered, totalPairs);
+      const coverageRate = percent(measuredPairs, totalPairs);
       return {
         ...c,
+        measuredPairs, totalPairs,
         average: c.members ? Math.round((c.points / c.members) * 10) / 10 : 0,
-        masteryRate, coverageRate,
+        masteryRate, masteryOfMeasuredRate, coverageRate,
         completionRate: percent(c.achieved, c.requiredPairs),
         isMasteredClass:
-          (masteryRate ?? 0) >= CLASS_MASTERY_BADGE.mastery &&
+          (masteryOfMeasuredRate ?? 0) >= CLASS_MASTERY_BADGE.mastery &&
           (coverageRate ?? 0) >= CLASS_MASTERY_BADGE.coverage,
       };
     })
@@ -920,7 +933,8 @@ export function computeTanafas(data: TanafasData, filters: TanafasFilters = {}) 
         recordedPoints: rows.reduce((sum, a) => sum + a.points, 0),
         rate: percent(covered, total),
         mastered, support, near: covered - mastered - support, unmeasured: total - covered,
-        masteryRate: percent(mastered, covered),
+        masteryRate: percent(mastered, total),
+        masteryOfMeasuredRate: percent(mastered, covered),
         status: (covered === 0 ? "none" : total > 0 && covered >= total ? "done" : "follow") as "done" | "follow" | "none",
         classBreakdown,
         pendingClasses: classBreakdown.filter((c) => c.covered < c.total),
@@ -972,7 +986,9 @@ export function computeTanafas(data: TanafasData, filters: TanafasFilters = {}) 
         masteredOutcome:
           complete && (studentMasteryRate ?? 0) >= OUTCOME_MASTERY_STUDENT_RATE,
         studentMasteryRate,
-        masteryRate: percent(mastered, mastered + support + near),
+        measuredStudents: mastered + support + near,
+        masteryRate: percent(mastered, scope.length),
+        masteryOfMeasuredRate: percent(mastered, mastered + support + near),
         coverageRate: percent(mastered + support + near, scope.length),
       };
     })
@@ -1034,7 +1050,9 @@ export function computeTanafas(data: TanafasData, filters: TanafasFilters = {}) 
       completeOutcomes,
       incompleteOutcomes: measurableOutcomes.length - completeOutcomes,
       masteredOutcomes,
-      outcomeMasteryRate: percent(masteredOutcomes, completeOutcomes),
+      completeNotMasteredOutcomes: completeOutcomes - masteredOutcomes,
+      outcomeMasteryRate: percent(masteredOutcomes, measurableOutcomes.length),
+      outcomeMasteryOfCompleteRate: percent(masteredOutcomes, completeOutcomes),
       outcomeCoverageRate: percent(completeOutcomes, measurableOutcomes.length),
       // أزواج طالب×ناتج بأسمائها الصريحة، لا تُعرض باسم نواتج
       masteredPairs: totalMastered,
@@ -1042,7 +1060,10 @@ export function computeTanafas(data: TanafasData, filters: TanafasFilters = {}) 
       nearPairs: totalNear,
       unmeasuredPairs: totalUnmeasured,
       supportStudents: new Set(supportList.map((e) => e.studentId)).size,
-      studentMasteryRate: percent(totalMastered, measuredPairs),
+      studentMasteryRate: percent(totalMastered, totalOutcomePairs),
+      studentMasteryOfMeasuredRate: percent(totalMastered, measuredPairs),
+      measuredPairs,
+      totalOutcomePairs,
       studentCoverageRate: percent(measuredPairs, totalOutcomePairs),
     },
   };

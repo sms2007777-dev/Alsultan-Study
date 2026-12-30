@@ -165,7 +165,7 @@ export function MotivationBoardView() {
           {(
             [
               ["إجمالي نقاط التحفيز", stats.totalPoints, Sparkles],
-              ["نسبة الطلاب المشاركين", `${stats.participationRate}%`, Users],
+              ["مشاركة الطلاب (لهم نقاط تحفيز)", `${stats.participationRate}% (${stats.participants} من ${stats.students.length})`, Users],
               ["التحديات المكتملة", stats.challenges, Target],
               ["مواقف موثّقة بمرفقات", stats.attachments, Award],
             ] as const
