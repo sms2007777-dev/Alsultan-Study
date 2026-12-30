@@ -1,3 +1,4 @@
+import { CalendarRange, LayoutGrid, FileBarChart, Calculator, Award, Gauge } from "lucide-react";
 import { GuardianWhatsAppButton, StudentWhatsAppName } from "@/components/guardian-whatsapp-button";
 import { notifyError, notifySuccess } from "@/lib/action-feedback";
 import { Suspense, lazy, useEffect, useMemo, useState } from "react";
@@ -30,7 +31,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Tabs, TabsContent } from "@/components/ui/tabs";
 import {
   Dialog,
   DialogContent,
@@ -38,7 +39,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import { DataTable, Loading, Module, SearchField } from "@/components/shared-ui";
+import { DataTable, Loading, Module, SearchField, UnitHub, StatCard } from "@/components/shared-ui";
 import {
   BulkDeleteBar,
   CancelledBadge,
@@ -355,79 +356,36 @@ export function AttendanceModule({
     <Module title="الغياب والتأخر" subtitle="تسجيل ومتابعة سجلات الغياب والتأخر وربطها بملف الطالب">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <CalendarNowBadge />
-        {isManagement && role !== "activity_leader" && (
-          <Button variant="outline" onClick={() => setTab("madrasati")}>
-            <FileSpreadsheet className="me-2 size-4" />
-            رفع غياب مدرستي
-          </Button>
-        )}
       </div>
       <div className="h-4" />
-      <Tabs value={tab} onValueChange={setTab}>
-        <div className="-mx-1 mb-5 overflow-x-auto px-1 pb-1">
-          <TabsList className="student-attendance-tabs w-max min-w-full justify-start gap-1">
-            <TabsTrigger className="shrink-0 whitespace-nowrap text-xs sm:text-sm" value="quick">
-              <Users className="me-1 size-4" /> رصد سريع
-            </TabsTrigger>
-            <TabsTrigger className="shrink-0 whitespace-nowrap text-xs sm:text-sm" value="absence">
-              <CalendarDays className="me-1 size-4" /> الغياب
-            </TabsTrigger>
-            {canSeeMonthlyRegister && (
-              <TabsTrigger
-                className="shrink-0 whitespace-nowrap text-xs sm:text-sm"
-                value="monthly-register"
-              >
-                سجل الغياب الشهري
-              </TabsTrigger>
-            )}
-            <TabsTrigger className="shrink-0 whitespace-nowrap text-xs sm:text-sm" value="periods">
-              غياب الحصص
-            </TabsTrigger>
-            <TabsTrigger className="shrink-0 whitespace-nowrap text-xs sm:text-sm" value="daily">
-              الغياب اليومي للفصول
-            </TabsTrigger>
-            <TabsTrigger
-              className="shrink-0 whitespace-nowrap text-xs sm:text-sm"
-              value="class-report"
-            >
-              تقرير غياب الفصل
-            </TabsTrigger>
-            <TabsTrigger
-              className="shrink-0 whitespace-nowrap text-xs sm:text-sm"
-              value="daily-count"
-            >
-              إحصائية الغياب اليومي
-            </TabsTrigger>
-            <TabsTrigger
-              className="shrink-0 whitespace-nowrap text-xs sm:text-sm"
-              value="no-absence"
-            >
-              <ShieldCheck className="me-1 size-4" /> طلاب بدون غياب
-            </TabsTrigger>
-            {canSeeRepeated && (
-              <TabsTrigger
-                className="shrink-0 whitespace-nowrap text-xs sm:text-sm"
-                value="repeated"
-              >
-                متكررو الغياب
-              </TabsTrigger>
-            )}
-            <TabsTrigger className="shrink-0 whitespace-nowrap text-xs sm:text-sm" value="late">
-              <Clock3 className="me-1 size-4" /> التأخر
-            </TabsTrigger>
-            <TabsTrigger className="shrink-0 whitespace-nowrap text-xs sm:text-sm" value="stats">
-              الإحصائيات
-            </TabsTrigger>
-            {isManagement && (
-              <TabsTrigger
-                className="shrink-0 whitespace-nowrap text-xs sm:text-sm"
-                value="recognition"
-              >
-                تكريم المنضبطين ١٠٠٪
-              </TabsTrigger>
-            )}
-          </TabsList>
-        </div>
+      <UnitHub
+        value={tab}
+        onChange={setTab}
+        items={[
+          { value: "quick", label: "رصد سريع", icon: Users },
+          { value: "absence", label: "الغياب", icon: CalendarDays },
+          ...(canSeeMonthlyRegister
+            ? [{ value: "monthly-register", label: "سجل الغياب الشهري", icon: CalendarRange }]
+            : []),
+          { value: "periods", label: "غياب الحصص", icon: LayoutGrid },
+          { value: "daily", label: "الغياب اليومي للفصول", icon: Users },
+          { value: "class-report", label: "تقرير غياب الفصل", icon: FileBarChart },
+          { value: "daily-count", label: "إحصائية الغياب اليومي", icon: Calculator },
+          { value: "no-absence", label: "طلاب بدون غياب", icon: ShieldCheck },
+          ...(canSeeRepeated
+            ? [{ value: "repeated", label: "متكررو الغياب", icon: Repeat2 }]
+            : []),
+          { value: "late", label: "التأخر", icon: Clock3 },
+          { value: "stats", label: "الإحصائيات", icon: Gauge },
+          ...(isManagement
+            ? [{ value: "recognition", label: "تكريم المنضبطين ١٠٠٪", icon: Award }]
+            : []),
+          ...(isManagement && role !== "activity_leader"
+            ? [{ value: "madrasati", label: "رفع غياب مدرستي", icon: FileSpreadsheet }]
+            : []),
+        ]}
+      >
+        <Tabs value={tab} onValueChange={setTab}>
 
         {isManagement && role !== "activity_leader" && tab === "madrasati" && (
           <TabsContent value="madrasati">
@@ -571,6 +529,7 @@ export function AttendanceModule({
           </TabsContent>
         )}
       </Tabs>
+      </UnitHub>
 
       <RecordDialog
         kind={dialogKind}
@@ -608,8 +567,9 @@ function Toolbar({
 }) {
   return (
     <div className="student-attendance-filters mb-4 grid gap-3 rounded-lg border bg-card p-4 md:grid-cols-[1fr_auto]">
-      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-5">
         <SearchField
+          className="col-span-2 lg:col-span-1"
           placeholder="بحث بالاسم أو الفصل أو التاريخ"
           value={search}
           onChange={setSearch}
@@ -905,7 +865,7 @@ function AbsenceTab({
           </>
         }
       />
-      <div className="student-attendance-stats mb-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
+      <div className="student-attendance-stats mb-4 grid grid-cols-2 gap-3 lg:grid-cols-5">
         <Stat label="أيام الغياب الفعلية" value={logicalDays.length} />
         <Stat label="حصص الغياب الفعلية" value={logicalPeriods.length} />
         <Stat label="عمليات التسجيل" value={active.length} />
@@ -1177,7 +1137,7 @@ function LatenessTab({
           </>
         }
       />
-      <div className="student-attendance-stats mb-4 grid gap-3 sm:grid-cols-3">
+      <div className="student-attendance-stats mb-4 grid grid-cols-2 gap-3 sm:grid-cols-3">
         <Stat label="عدد السجلات المعتمدة" value={active.length} />
         <Stat
           label="إجمالي مدة التأخر"
@@ -1340,12 +1300,7 @@ function LatenessTab({
 }
 
 function Stat({ label, value }: { label: string; value: string | number }) {
-  return (
-    <div className="rounded-lg border bg-card p-4">
-      <p className="text-sm text-muted-foreground">{label}</p>
-      <p className="mt-1 text-xl font-black">{value}</p>
-    </div>
-  );
+  return <StatCard label={label} value={value} icon={Gauge} tone="sapphire" />;
 }
 
 /** رصد سريع: اختيار عدة طلاب وتسجيل الغياب أو التأخر لهم دفعة واحدة */

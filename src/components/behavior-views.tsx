@@ -1,3 +1,4 @@
+import { Inbox, ClipboardList, TrendingDown, ListChecks } from "lucide-react";
 import { StudentWhatsAppName } from "@/components/guardian-whatsapp-button";
 import { BehaviorFollowupTab } from "@/components/behavior-followup-tab";
 import { notifyError, notifySuccess } from "@/lib/action-feedback";
@@ -30,15 +31,14 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Tabs, TabsContent } from "@/components/ui/tabs";
 import {
   DataTable,
   Empty,
   Loading,
   Module,
   behaviorTypeLabel,
-  formatDate,
-} from "@/components/shared-ui";
+  formatDate, UnitHub } from "@/components/shared-ui";
 import {
   BulkDeleteBar,
   CancelledBadge,
@@ -348,31 +348,24 @@ export function ViolationsView({
         </div>
       }
     >
-      <Tabs value={activeTab} onValueChange={setActiveTab} dir="rtl">
-        <TabsList className="student-behavior-tabs flex h-auto flex-wrap">
-          {canRespond && (
-            <TabsTrigger value="inbox">
-              الواردة للوكيل{pendingCount ? ` (${pendingCount})` : ""}
-            </TabsTrigger>
-          )}
-          <TabsTrigger value="records">السجلات</TabsTrigger>
-          <TabsTrigger value="watch-register" className="gap-1">
-            <FileText className="size-4" />
-            رصد السلوك المخالف
-          </TabsTrigger>
-          {canSeeSaved && (
-            <TabsTrigger value="saved" className="gap-1">
-              <FolderLock className="size-4" />
-              المحفوظة لدى المعلم ({savedWithTeacher.length})
-            </TabsTrigger>
-          )}
-          <TabsTrigger value="repeat-offenders" className="gap-1">
-            <ShieldAlert className="size-4" />
-            الأكثر مخالفات · بطاقة المتابعة
-          </TabsTrigger>
-          <TabsTrigger value="degrees">سجل الدرجات</TabsTrigger>
-          <TabsTrigger value="types">أنواع المخالفات</TabsTrigger>
-        </TabsList>
+      <UnitHub
+        value={activeTab}
+        onChange={setActiveTab}
+        items={[
+          ...(canRespond
+            ? [{ value: "inbox", label: "الواردة للوكيل", icon: Inbox, count: pendingCount || undefined }]
+            : []),
+          { value: "records", label: "السجلات", icon: ClipboardList },
+          { value: "watch-register", label: "رصد السلوك المخالف", icon: FileText },
+          ...(canSeeSaved
+            ? [{ value: "saved", label: "المحفوظة لدى المعلم", icon: FolderLock, count: savedWithTeacher.length }]
+            : []),
+          { value: "repeat-offenders", label: "الأكثر مخالفات · بطاقة المتابعة", icon: ShieldAlert },
+          { value: "degrees", label: "سجل الدرجات", icon: TrendingDown },
+          { value: "types", label: "أنواع المخالفات", icon: ListChecks },
+        ]}
+      >
+        <Tabs value={activeTab} onValueChange={setActiveTab} dir="rtl">
         <TabsContent value="watch-register">
           <Suspense fallback={<Loading />}>
             <TeacherWatchRegister
@@ -656,6 +649,7 @@ export function ViolationsView({
           />
         </TabsContent>
       </Tabs>
+      </UnitHub>
 
       <Dialog
         open={open}

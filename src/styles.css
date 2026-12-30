@@ -3693,3 +3693,63 @@ main :where(button.bg-primary, a.bg-primary) {
   background: linear-gradient(120deg, #0e2f74 0%, #0b6e6a 58%, #14a39b 100%);
   box-shadow: 0 14px 30px -14px rgb(14 47 116 / 65%);
 }
+
+/* ===== Inner-section display system: blue unit tiles, compact stats/filters, faint crown ===== */
+:root {
+  /* Smaller, far fainter crown geometry; no floating gold bars or diagonal grid. */
+  --crown-pattern-light: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120' viewBox='0 0 200 200'%3E%3Cg fill='none' stroke='%231540A9' stroke-opacity='.045' stroke-width='2' stroke-linejoin='round'%3E%3Cpath d='M40 122V70l35 26 25-42 25 42 35-26v52'/%3E%3C/g%3E%3Cg fill='%231540A9' fill-opacity='.03'%3E%3Crect x='68' y='96' width='12' height='26' rx='6'/%3E%3Crect x='94' y='84' width='12' height='38' rx='6'/%3E%3Crect x='120' y='72' width='12' height='50' rx='6'/%3E%3C/g%3E%3Ccircle cx='134' cy='40' r='4' fill='%232EC4C6' fill-opacity='.18'/%3E%3C/svg%3E");
+  --crown-pattern-dark: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120' viewBox='0 0 200 200'%3E%3Cg fill='none' stroke='%23759BFE' stroke-opacity='.07' stroke-width='2' stroke-linejoin='round'%3E%3Cpath d='M40 122V70l35 26 25-42 25 42 35-26v52'/%3E%3C/g%3E%3Cg fill='%23759BFE' fill-opacity='.045'%3E%3Crect x='68' y='96' width='12' height='26' rx='6'/%3E%3Crect x='94' y='84' width='12' height='38' rx='6'/%3E%3Crect x='120' y='72' width='12' height='50' rx='6'/%3E%3C/g%3E%3Ccircle cx='134' cy='40' r='4' fill='%232EC4C6' fill-opacity='.22'/%3E%3C/svg%3E");
+}
+body,
+.student-experience-shell {
+  background-size: 110px 110px, cover;
+}
+.brand-login-crown-pattern {
+  background-size: 120px 120px;
+  opacity: .55;
+}
+@media (min-width: 1024px) {
+  .brand-login-form {
+    background-size: 110px 110px, cover;
+  }
+}
+
+/* Remaining small tab strips (e.g. referral filters): segmented capsule, navy active. */
+main [role="tablist"]:not(.unit-quick-nav) {
+  border-radius: 999px;
+  border: 1px solid rgb(14 47 116 / 12%);
+  background: rgb(255 255 255 / 82%);
+  padding: 4px;
+  box-shadow: 0 8px 20px -16px rgb(14 47 116 / 45%);
+}
+main [role="tablist"]:not(.unit-quick-nav) [role="tab"] {
+  border-radius: 999px;
+  color: #33507e;
+}
+main [role="tablist"]:not(.unit-quick-nav) [role="tab"][data-state="active"] {
+  background: #0e2f74;
+  color: #fff;
+  box-shadow: 0 6px 14px -8px rgb(14 47 116 / 70%);
+}
+.dark main [role="tablist"]:not(.unit-quick-nav) {
+  background: rgb(255 255 255 / 6%);
+}
+.dark main [role="tablist"]:not(.unit-quick-nav) [role="tab"] {
+  color: #bcd6fb;
+}
+
+/* Grouped filter cards and compact stat cards. */
+.unit-filter-card {
+  border: 1px solid rgb(201 162 39 / 35%);
+  background: #fff;
+  box-shadow: 0 12px 28px -24px rgb(14 47 116 / 45%);
+}
+.dark .unit-filter-card {
+  background: var(--card);
+}
+.unit-quick-nav {
+  scrollbar-width: none;
+}
+.unit-quick-nav::-webkit-scrollbar {
+  display: none;
+}

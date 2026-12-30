@@ -1,3 +1,4 @@
+import { CalendarDays, FileBarChart, LayoutTemplate } from "lucide-react";
 import { useMemo, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Copy, MessageCircle, Smartphone, Globe, Users } from "lucide-react";
@@ -13,8 +14,8 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { DataTable, Loading, Module, SearchField, formatDate } from "@/components/shared-ui";
+import { Tabs, TabsContent } from "@/components/ui/tabs";
+import { DataTable, Loading, Module, SearchField, formatDate, UnitHub } from "@/components/shared-ui";
 import { getGuardianCommunications } from "@/lib/school-data";
 import { getStudentList, getTeacherList } from "@/lib/people-data";
 import { getTeacherMessages, logTeacherMessages } from "@/lib/teacher-messages";
@@ -794,29 +795,16 @@ export function CommunicationsView() {
       <div className="mb-4">
         <OwnWhatsAppHint />
       </div>
-      <Tabs defaultValue="guardians">
-        <TabsList className="mb-4 flex w-full flex-wrap gap-1 sm:w-auto">
-          <TabsTrigger className="flex-1 sm:flex-none" value="guardians">
-            ولي الأمر
-          </TabsTrigger>
-          <TabsTrigger className="flex-1 sm:flex-none" value="dated">
-            رسائل حسب التاريخ
-          </TabsTrigger>
-          <TabsTrigger className="flex-1 sm:flex-none" value="class">
-            رسالة لفصل
-          </TabsTrigger>
-          <TabsTrigger className="flex-1 sm:flex-none" value="teachers">
-            المعلمون
-          </TabsTrigger>
-          <TabsTrigger className="flex-1 sm:flex-none" value="report">
-            تقرير الرسائل
-          </TabsTrigger>
-          {canManage && (
-            <TabsTrigger className="flex-1 sm:flex-none" value="templates">
-              إدارة القوالب
-            </TabsTrigger>
-          )}
-        </TabsList>
+      <UnitHub defaultValue="guardians" items={[
+          { value: "guardians", label: "ولي الأمر", icon: Users },
+          { value: "dated", label: "رسائل حسب التاريخ", icon: CalendarDays },
+          { value: "class", label: "رسالة لفصل", icon: MessageCircle },
+          { value: "teachers", label: "المعلمون", icon: Smartphone },
+          { value: "report", label: "تقرير الرسائل", icon: FileBarChart },
+          ...(canManage ? [{ value: "templates", label: "إدارة القوالب", icon: LayoutTemplate }] : []),
+        ]}>
+        {(tab, setTab) => (
+          <Tabs value={tab} onValueChange={setTab} dir="rtl">
         <TabsContent value="guardians">
           <GuardiansTab />
         </TabsContent>
@@ -838,6 +826,8 @@ export function CommunicationsView() {
           </TabsContent>
         )}
       </Tabs>
+        )}
+      </UnitHub>
     </Module>
   );
 }

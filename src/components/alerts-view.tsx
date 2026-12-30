@@ -14,7 +14,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { SearchField } from "@/components/shared-ui";
+import { SearchField, StatCard } from "@/components/shared-ui";
 import { NotificationBody } from "@/components/notification-body";
 import { notifySuccess, notifyError } from "@/lib/action-feedback";
 import { getClassList, getStudentList, getTeacherList, sortByArabicName } from "@/lib/people-data";
@@ -294,14 +294,11 @@ export function AlertsView({ userId }: { userId: string | undefined }) {
           ["مشاركة صفية", counts.participation],
           ["إنجاز تنافس", counts.tanafas],
         ].map(([label, value]) => (
-          <div key={String(label)} className="student-alert-stat rounded-lg border p-4">
-            <p className="text-xs text-muted-foreground">{label}</p>
-            <p className="text-2xl font-black">{value}</p>
-          </div>
+          <StatCard key={String(label)} label={String(label)} value={value} icon={Bell} tone="sapphire" />
         ))}
       </div>
 
-      <div className="student-alert-filters grid gap-3 rounded-lg border p-4 md:grid-cols-3">
+      <div className="student-alert-filters unit-filter-card grid grid-cols-2 gap-3 rounded-2xl border p-3 md:grid-cols-3">
         <div>
           <Label>نوع التنبيه</Label>
           <Select value={kind} onValueChange={(v) => setKind(v as typeof kind)}>

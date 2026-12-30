@@ -1,3 +1,4 @@
+import { ClipboardList, Users, CheckCircle2, Clock3, Gauge } from "lucide-react";
 import { runAction } from "@/lib/action-feedback";
 import { useEffect, useMemo, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -24,8 +25,8 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { DataTable, Empty, Loading, Module, SearchField } from "@/components/shared-ui";
+import { Tabs, TabsContent } from "@/components/ui/tabs";
+import { DataTable, Empty, Loading, Module, SearchField, UnitHub, StatCard } from "@/components/shared-ui";
 import { getStudentsForClass } from "@/lib/school-data";
 import { sortByArabicName } from "@/lib/people-data";
 import {
@@ -64,11 +65,15 @@ export function ParticipationView({
           : "رصد سريع لمشاركة طلابك في الفصول المسندة إليك"
       }
     >
-      <Tabs defaultValue="record" dir="rtl">
-        <TabsList className="student-participation-tabs flex-wrap">
-          <TabsTrigger value="record">الرصد اليومي</TabsTrigger>
-          <TabsTrigger value="log">سجل المشاركة الصفية</TabsTrigger>
-        </TabsList>
+      <UnitHub
+        defaultValue="record"
+        items={[
+          { value: "record", label: "الرصد اليومي", icon: Hand },
+          { value: "log", label: "سجل المشاركة الصفية", icon: ClipboardList },
+        ]}
+      >
+        {(tab, setTab) => (
+          <Tabs value={tab} onValueChange={setTab} dir="rtl">
         <TabsContent value="record">
           <RecordTab userId={userId} canSeeAll={canSeeAll} teacherName={teacherName} />
         </TabsContent>
@@ -76,6 +81,8 @@ export function ParticipationView({
           <LogTab userId={userId} canSeeAll={canSeeAll} teacherName={teacherName} />
         </TabsContent>
       </Tabs>
+        )}
+      </UnitHub>
     </Module>
   );
 }
@@ -233,22 +240,13 @@ function RecordTab({
   return (
     <div className="mt-4 space-y-5">
       <div className="student-participation-stats grid grid-cols-2 gap-3 md:grid-cols-4">
-        {(
-          [
-            ["الفصول المسندة", assigned],
-            ["تم الرصد اليوم", done],
-            ["متبقٍ", Math.max(assigned - done, 0)],
-            ["نسبة الإنجاز", `${percent}%`],
-          ] as [string, string | number][]
-        ).map(([label, value]) => (
-          <div key={label} className="student-participation-stat rounded-lg border bg-card p-3 text-center shadow-sm">
-            <p className="text-xs text-muted-foreground">{label}</p>
-            <p className="mt-1 text-2xl font-black">{value}</p>
-          </div>
-        ))}
+        <StatCard label="الفصول المسندة" value={assigned} icon={Users} tone="sapphire" />
+        <StatCard label="تم الرصد اليوم" value={done} icon={CheckCircle2} tone="emerald" progress={percent} />
+        <StatCard label="متبقٍ" value={Math.max(assigned - done, 0)} icon={Clock3} tone="amber" />
+        <StatCard label="نسبة الإنجاز" value={`${percent}%`} icon={Gauge} tone="amethyst" progress={percent} />
       </div>
 
-      <div className="grid gap-3 md:grid-cols-4">
+      <div className="unit-filter-card grid grid-cols-2 gap-3 rounded-2xl border border-[#c9a227]/35 bg-white p-3 shadow-sm dark:bg-card md:grid-cols-4">
         <div>
           <Label>الصف</Label>
           <Select
@@ -299,7 +297,7 @@ function RecordTab({
             </p>
           )}
         </div>
-        <div>
+        <div className="col-span-2 md:col-span-1">
           <Label>بحث عن طالب</Label>
           <SearchField
             className="mt-2"

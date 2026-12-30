@@ -1,5 +1,5 @@
-import { useEffect, useState } from "react";
-import { BookOpenCheck, Search, X } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
+import { BookOpenCheck, LayoutGrid, Search, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import {
@@ -263,4 +263,165 @@ export async function readSheet(file: File) {
   const sheet = book.Sheets[first];
   if (!sheet) return [] as Record<string, unknown>[];
   return XLSX.utils.sheet_to_json<Record<string, unknown>>(sheet, { defval: "" });
+}
+
+/* ===== نظام عرض الأقسام الداخلية: مربعات زرقاء فاتحة تفتح الوحدات ===== */
+
+export type UnitItem = {
+  value: string;
+  label: string;
+  icon?: React.ComponentType<{ className?: string }>;
+  count?: React.ReactNode;
+};
+
+/**
+ * يعرض وحدات القسم أولًا كشبكة مربعات صغيرة منظمة زرقاء فاتحة (3 في الصف على الجوال)،
+ * والضغط على مربع يفتح وحدته نفسها مع شريط رجوع وتنقّل سريع بين الوحدات.
+ * يدعم التحكم الخارجي (value/onChange) أو الداخلي (defaultValue + دالة عرض).
+ */
+export function UnitHub({
+  items,
+  value: controlledValue,
+  onChange,
+  defaultValue,
+  children,
+}: {
+  items: UnitItem[];
+  value?: string;
+  onChange?: (value: string) => void;
+  defaultValue?: string;
+  children: React.ReactNode | ((value: string, setValue: (v: string) => void) => React.ReactNode);
+}) {
+  const [internalValue, setInternalValue] = useState(defaultValue ?? items[0]?.value ?? "");
+  const value = controlledValue ?? internalValue;
+  const setValue = (next: string) => {
+    if (controlledValue === undefined) setInternalValue(next);
+    onChange?.(next);
+  };
+  const [open, setOpen] = useState(false);
+  const prevValue = useRef(value);
+  // أي تغيير خارجي للقيمة (زر من خارج الوحدات) يفتح الوحدة المطلوبة مباشرة.
+  useEffect(() => {
+    if (prevValue.current !== value) {
+      prevValue.current = value;
+      setOpen(true);
+    }
+  }, [value]);
+
+  if (!open) {
+    return (
+      <div
+        className={`unit-tiles grid gap-2.5 sm:gap-3 ${
+          items.length <= 2
+            ? "max-w-md grid-cols-2"
+            : "grid-cols-3 sm:grid-cols-4 lg:grid-cols-6"
+        }`}
+        role="navigation"
+        aria-label="وحدات القسم"
+      >
+        {items.map(({ value: itemValue, label, icon: Icon, count }) => (
+          <button
+            key={itemValue}
+            type="button"
+            onClick={() => {
+              setValue(itemValue);
+              setOpen(true);
+            }}
+            className="unit-tile group flex min-h-28 flex-col items-center justify-center gap-1.5 rounded-2xl border border-[#c9a227]/45 bg-gradient-to-b from-[#eef5fd] to-[#d7e8fa] px-2 py-3 text-center shadow-[0_10px_24px_-18px_rgb(14_47_116/55%)] transition hover:-translate-y-0.5 hover:from-[#e3eefc] hover:to-[#c9def8] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0e8c86] dark:border-[#c9a227]/35 dark:from-[#12294f] dark:to-[#0d1f3e]"
+          >
+            {Icon && (
+              <span className="grid size-11 shrink-0 place-items-center rounded-full bg-white/85 text-[#0e2f74] shadow-sm dark:bg-white/10 dark:text-[#bcd6fb]">
+                <Icon className="size-5" />
+              </span>
+            )}
+            <span className="text-[13px] font-bold leading-5 text-[#0e2f74] dark:text-[#dbeafe]">
+              {label}
+            </span>
+            {count !== undefined && count !== null && count !== "" && (
+              <span className="rounded-full bg-white/75 px-2 py-0.5 text-[11px] font-semibold text-[#155e63] dark:bg-white/10 dark:text-[#9fd8d4]">
+                {count}
+              </span>
+            )}
+          </button>
+        ))}
+      </div>
+    );
+  }
+
+  return (
+    <div>
+      <div className="mb-4 flex items-center gap-2">
+        <button
+          type="button"
+          onClick={() => setOpen(false)}
+          className="flex shrink-0 items-center gap-1.5 rounded-full border border-[#c9a227]/50 bg-white px-3 py-1.5 text-xs font-bold text-[#0e2f74] shadow-sm transition hover:bg-[#eef5fd] dark:bg-white/10 dark:text-[#dbeafe]"
+        >
+          <LayoutGrid className="size-4" />
+          كل الوحدات
+        </button>
+        <div
+          className="unit-quick-nav flex gap-1 overflow-x-auto rounded-full border border-[#0e2f74]/10 bg-white/80 p-1 dark:bg-white/5"
+          role="tablist"
+          aria-label="تنقل سريع بين الوحدات"
+        >
+          {items.map(({ value: itemValue, label }) => (
+            <button
+              key={itemValue}
+              type="button"
+              role="tab"
+              aria-selected={value === itemValue}
+              onClick={() => setValue(itemValue)}
+              className={`shrink-0 whitespace-nowrap rounded-full px-3 py-1.5 text-xs font-bold transition ${
+                value === itemValue
+                  ? "bg-[#0e2f74] text-white shadow-sm"
+                  : "text-[#33507e] hover:bg-[#e3eefc] dark:text-[#bcd6fb] dark:hover:bg-white/10"
+              }`}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
+      </div>
+      {typeof children === "function" ? children(value, setValue) : children}
+    </div>
+  );
+}
+
+/** بطاقة مؤشر مدمجة: أيقونة جوهرية هادئة وعنوان ورقم كحلي عريض وشريط تقدم رفيع اختياري. */
+export function StatCard({
+  label,
+  value,
+  icon: Icon,
+  progress,
+  tone = "royal",
+}: {
+  label: string;
+  value: React.ReactNode;
+  icon?: React.ComponentType<{ className?: string }>;
+  progress?: number;
+  tone?: string;
+}) {
+  return (
+    <div className="unit-stat rounded-2xl border border-[#c9a227]/40 bg-white p-3 shadow-[0_10px_24px_-20px_rgb(14_47_116/50%)] dark:bg-card">
+      <div className="flex items-center gap-2">
+        {Icon && (
+          <span className={`app-icon-tile tone-${tone} size-8 shrink-0`}>
+            <Icon className="size-4" />
+          </span>
+        )}
+        <p className="min-w-0 text-xs font-semibold leading-4 text-muted-foreground">{label}</p>
+      </div>
+      <p className="mt-1.5 text-2xl font-black leading-7 text-[#0e2f74] dark:text-[#dbeafe]">
+        {value}
+      </p>
+      {progress !== undefined && (
+        <div className="mt-2 h-1 overflow-hidden rounded-full bg-[#dbe7f5] dark:bg-white/10">
+          <div
+            className="h-full rounded-full bg-gradient-to-l from-[#0e8c86] to-[#2ec4c6]"
+            style={{ width: `${Math.min(100, Math.max(0, progress))}%` }}
+          />
+        </div>
+      )}
+    </div>
+  );
 }

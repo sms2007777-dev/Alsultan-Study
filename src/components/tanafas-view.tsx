@@ -42,7 +42,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Tabs, TabsContent } from "@/components/ui/tabs";
 import {
   DataTable,
   Empty,
@@ -50,8 +50,7 @@ import {
   Module,
   SearchField,
   exportSheet,
-  formatDate,
-} from "@/components/shared-ui";
+  formatDate, UnitHub } from "@/components/shared-ui";
 import { confirmAction } from "@/components/ui/confirm-dialog";
 import { runAction } from "@/lib/action-feedback";
 import { OutcomeTrackingTab } from "@/components/outcome-tracking-tab";
@@ -135,80 +134,29 @@ export function TanafasView({ userId, roles }: { userId: string | undefined; rol
         </p>
       </div>
       <OverviewPanel data={data} computed={computed} canDelete={canRecord} />
-      <Tabs
-        defaultValue={isStudent ? "student" : canManage ? "saved" : canRecord ? "record" : "heroes"}
-        dir="rtl"
-        className="mt-5"
-      >
-        <TabsList className="student-tanafas-tabs flex h-auto w-full flex-wrap justify-start gap-2 whitespace-nowrap p-2 [&_button]:shrink-0 [&_button]:text-xs sm:[&_button]:text-sm">
-          {(canRecord || !isStudent) && (
-            <div className="flex items-center gap-1">
-              <span className="px-1 text-[11px] font-black text-muted-foreground">الرصد</span>
-              {canRecord && (
-                <TabsTrigger value="record" className="gap-1.5">
-                  <Zap className="size-4" /> الرصد السريع
-                </TabsTrigger>
-              )}
-              {!isStudent && (
-                <TabsTrigger value="saved" className="gap-1.5">
-                  <ClipboardList className="size-4" /> سجل الرصد
-                </TabsTrigger>
-              )}
-              {canRecord && (
-                <TabsTrigger value="tracking" className="gap-1.5">
-                  <Target className="size-4" /> تتبع نواتج التعلم
-                </TabsTrigger>
-              )}
-            </div>
-          )}
-          <div className="flex items-center gap-1">
-            <span className="px-1 text-[11px] font-black text-muted-foreground">التتويج</span>
-            <TabsTrigger value="heroes" className="gap-1.5">
-              <Trophy className="size-4" /> أبطال تنافس
-            </TabsTrigger>
-            <TabsTrigger value="classes" className="gap-1.5">
-              <Users className="size-4" /> تنافس الفصول
-            </TabsTrigger>
-            <TabsTrigger value="student" className="gap-1.5">
-              <GraduationCap className="size-4" /> لوحة الطالب
-            </TabsTrigger>
-          </div>
-          {(!isStudent || canRecord) && (
-            <div className="flex items-center gap-1">
-              <span className="px-1 text-[11px] font-black text-muted-foreground">
-                التحليل والتقارير
-              </span>
-              {!isStudent && (
-                <TabsTrigger value="analysis" className="gap-1.5">
-                  <BarChart3 className="size-4" /> تحليل تنافس
-                </TabsTrigger>
-              )}
-              {canRecord && (
-                <TabsTrigger value="teacher-report" className="gap-1.5">
-                  <UserRoundCheck className="size-4" /> تقرير المعلم
-                </TabsTrigger>
-              )}
-              {!isStudent && (
-                <TabsTrigger value="nafes-plan" className="gap-1.5">
-                  <TrendingUp className="size-4" /> خطة نافس
-                </TabsTrigger>
-              )}
-              {!isStudent && (
-                <TabsTrigger value="reports" className="gap-1.5">
-                  <Printer className="size-4" /> التقارير
-                </TabsTrigger>
-              )}
-            </div>
-          )}
-          {canManage && (
-            <div className="flex items-center gap-1">
-              <span className="px-1 text-[11px] font-black text-muted-foreground">الإدارة</span>
-              <TabsTrigger value="manage" className="gap-1.5">
-                <Settings2 className="size-4" /> إدارة المحتوى
-              </TabsTrigger>
-            </div>
-          )}
-        </TabsList>
+      <div className="mt-5">
+        <UnitHub
+          defaultValue={isStudent ? "student" : canManage ? "saved" : canRecord ? "record" : "heroes"}
+          items={[
+            ...(canRecord ? [{ value: "record", label: "الرصد السريع", icon: Zap }] : []),
+            ...(!isStudent ? [{ value: "saved", label: "سجل الرصد", icon: ClipboardList }] : []),
+            ...(canRecord
+              ? [{ value: "tracking", label: "تتبع نواتج التعلم", icon: Target }]
+              : []),
+            { value: "heroes", label: "أبطال تنافس", icon: Trophy },
+            { value: "classes", label: "تنافس الفصول", icon: Users },
+            { value: "student", label: "لوحة الطالب", icon: GraduationCap },
+            ...(!isStudent ? [{ value: "analysis", label: "تحليل تنافس", icon: BarChart3 }] : []),
+            ...(canRecord
+              ? [{ value: "teacher-report", label: "تقرير المعلم", icon: UserRoundCheck }]
+              : []),
+            ...(!isStudent ? [{ value: "nafes-plan", label: "خطة نافس", icon: TrendingUp }] : []),
+            ...(!isStudent ? [{ value: "reports", label: "التقارير", icon: Printer }] : []),
+            ...(canManage ? [{ value: "manage", label: "إدارة المحتوى", icon: Settings2 }] : []),
+          ]}
+        >
+          {(tab, setTab) => (
+            <Tabs value={tab} onValueChange={setTab} dir="rtl">
         {canRecord && (
           <TabsContent value="record">
             <RecordTab data={data} computed={computed} userId={userId} />
@@ -265,6 +213,9 @@ export function TanafasView({ userId, roles }: { userId: string | undefined; rol
           </TabsContent>
         )}
       </Tabs>
+          )}
+        </UnitHub>
+      </div>
     </Module>
   );
 }

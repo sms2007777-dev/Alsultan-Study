@@ -1,3 +1,4 @@
+import { Trophy, Medal, School, Users, FileBarChart, Gauge, Landmark, FileText } from "lucide-react";
 import { notifySuccess } from "@/lib/action-feedback";
 import { StudentWhatsAppName } from "@/components/guardian-whatsapp-button";
 import { useMemo, useState } from "react";
@@ -25,8 +26,8 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { DataTable, Loading, Module, formatDate } from "@/components/shared-ui";
+import { Tabs, TabsContent } from "@/components/ui/tabs";
+import { DataTable, Loading, Module, formatDate, UnitHub } from "@/components/shared-ui";
 import {
   getBadgeData,
   getSavedReports,
@@ -348,17 +349,22 @@ export function LeaderboardView({
         </div>
       }
     >
-      <Tabs defaultValue="students">
-        <TabsList className="student-leaderboard-tabs mb-5 flex-wrap">
-          <TabsTrigger value="students">المتصدرون بالنقاط</TabsTrigger>
-          <TabsTrigger value="badges">الأكثر شارات</TabsTrigger>
-          <TabsTrigger value="classes">ترتيب الفصول</TabsTrigger>
-          {ranking.data?.enabled && <TabsTrigger value="staff">ترتيب المعلمين</TabsTrigger>}
-          {isAdmin && <TabsTrigger value="effectiveness">تقرير المعلمين التفصيلي</TabsTrigger>}
-          {isAdmin && <TabsTrigger value="admin">إحصائيات المدير</TabsTrigger>}
-          {isAdmin && <TabsTrigger value="directorate">لوحة المديرية</TabsTrigger>}
-          {isAdmin && <TabsTrigger value="reports">التقارير الرسمية</TabsTrigger>}
-        </TabsList>
+      <UnitHub defaultValue="students" items={[
+          { value: "students", label: "المتصدرون بالنقاط", icon: Trophy },
+          { value: "badges", label: "الأكثر شارات", icon: Medal },
+          { value: "classes", label: "ترتيب الفصول", icon: School },
+          ...(ranking.data?.enabled
+            ? [{ value: "staff", label: "ترتيب المعلمين", icon: Users }]
+            : []),
+          ...(isAdmin
+            ? [{ value: "effectiveness", label: "تقرير المعلمين التفصيلي", icon: FileBarChart }]
+            : []),
+          ...(isAdmin ? [{ value: "admin", label: "إحصائيات المدير", icon: Gauge }] : []),
+          ...(isAdmin ? [{ value: "directorate", label: "لوحة المديرية", icon: Landmark }] : []),
+          ...(isAdmin ? [{ value: "reports", label: "التقارير الرسمية", icon: FileText }] : []),
+        ]}>
+        {(tab, setTab) => (
+          <Tabs value={tab} onValueChange={setTab} dir="rtl">
 
         <TabsContent value="students">
           <div className="mb-6 grid gap-3 sm:grid-cols-3">
@@ -589,6 +595,8 @@ export function LeaderboardView({
           </TabsContent>
         )}
       </Tabs>
+        )}
+      </UnitHub>
     </Module>
   );
 }
