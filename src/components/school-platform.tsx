@@ -1292,6 +1292,7 @@ function Dashboard({
 }) {
   const today = new Date().toISOString().slice(0, 10);
   const studentFile = useStudentFileDialog();
+  const [openPanel, setOpenPanel] = useState<string | null>(null);
   const absences = (data?.attendance ?? []).filter((a) => a.status !== "present");
   const fullDayToday = logicalFullDayAbsences(absences.filter((a) => a.attendance_date === today));
   const periodToday = logicalPeriodAbsences(absences.filter((a) => a.attendance_date === today));
@@ -1548,7 +1549,109 @@ function Dashboard({
           </button>
         ))}
       </div>
-      {role !== "teacher" && <AdminLiveTable onOpenStudent={studentFile.openStudent} />}
+      {(() => {
+        type PanelRow = { id: string; name: string; sub?: string; badge: string; onClick?: () => void };
+        type Panel = {
+          id: string; title: string; icon: typeof Trophy; tone: string; count: number;
+          empty: string; live?: boolean;
+          sections: { heading?: string; rows: PanelRow[] }[];
+        };
+        const panels: Panel[] = [
+          ...(role !== "teacher"
+            ? [{ id: "live", title: "جدول المخالفات والغيابات", icon: TableProperties, tone: "tone-ruby", count: fullDayToday.length + periodToday.length, empty: "لا توجد مخالفات أو غيابات اليوم.", live: true, sections: [] } as Panel]
+            : []),
+          { id: "teachers", title: "أكثر المعلمين تفاعلًا", icon: Activity, tone: "tone-emerald", count: activity.length, empty: "لا توجد تفاعلات مسجلة بعد.",
+            sections: [{ rows: activity.slice(0, 10).map((a) => ({ id: a.id, name: a.name + (a.id === userId ? " (أنت)" : ""), sub: `${a.count} عملية · ${monthOps(a.id)} هذا الشهر · ${a.points} نقطة إيجابية`, badge: `${Math.round((a.count / totalOps) * 1000) / 10}%`, onClick: () => navigate(role === "teacher" ? "leaderboard" : "teacher-activity") })) }] },
+          { id: "absent", title: "الطلاب الأكثر غيابًا", icon: UserX, tone: "tone-ruby", count: topAbsent.length + topPeriodAbsent.length, empty: "لا توجد حالات غياب مسجلة.",
+            sections: [
+              { heading: "غياب يوم كامل", rows: topAbsent.map((x) => ({ id: x.id, name: x.name, sub: x.cls, badge: `${x.count} يوم`, onClick: () => studentFile.openStudent(x.id) })) },
+              { heading: "غياب عن الحصص", rows: topPeriodAbsent.map((x) => ({ id: x.id, name: x.name, sub: x.cls, badge: `${x.count} حصة`, onClick: () => studentFile.openStudent(x.id) })) },
+            ] },
+          { id: "violators", title: "الطلاب الأكثر مخالفات", icon: AlertTriangle, tone: "tone-amber", count: topViolators.length, empty: "لا توجد مخالفات مسجلة.",
+            sections: [{ rows: topViolators.map((x) => ({ id: x.id, name: x.name, sub: x.cls, badge: `${x.count} مخالفة`, onClick: () => studentFile.openStudent(x.id) })) }] },
+          { id: "late", title: "الطلاب الأكثر تأخرًا", icon: Clock3, tone: "tone-amber", count: topLate.length, empty: "لا توجد حالات تأخر مسجلة.",
+            sections: [{ rows: topLate.map((x) => ({ id: x.id, name: x.name, sub: x.cls, badge: `${x.count} تأخر · ${x.minutes} دقيقة`, onClick: () => studentFile.openStudent(x.id) })) }] },
+          { id: "points", title: "المتصدرون بالنقاط", icon: Trophy, tone: "tone-gold", count: pointLeaders.length, empty: "لا توجد نقاط مسجلة بعد.",
+            sections: [{ rows: pointLeaders.map((x) => ({ id: x.id, name: x.name, sub: x.cls, badge: `+${x.points}`, onClick: () => navigate("leaderboard") })) }] },
+          { id: "badges", title: "المتصدرون بالشارات", icon: Medal, tone: "tone-amethyst", count: badgeLeaders.length, empty: "لا توجد شارات ممنوحة بعد.",
+            sections: [{ rows: badgeLeaders.map((x) => ({ id: x.id, name: x.name, sub: x.cls, badge: `${x.count} شارة · ${x.points} نقطة`, onClick: () => navigate("badges") })) }] },
+          { id: "classes", title: "ترتيب الفصول", icon: Users, tone: "tone-sapphire", count: classRanking.length, empty: "لا توجد فصول نشطة.",
+            sections: [{ rows: classRanking.map((x) => ({ id: x.id, name: x.name, sub: `${x.members} طالب`, badge: `${x.points} نقطة`, onClick: () => navigate("motivation") })) }] },
+          { id: "referrals", title: "الطلاب الأكثر إحالات", icon: FolderKanban, tone: "tone-royal", count: repeatedStudents.length, empty: "لا توجد حالات مسجلة.",
+            sections: [{ rows: repeatedStudents.map((x) => ({ id: x.id, name: x.name, badge: `${x.count} حالة`, onClick: () => studentFile.openStudent(x.id) })) }] },
+        ];
+        const active = panels.find((panel) => panel.id === openPanel);
+        return (
+          <section aria-label="قوائم لوحة التحكم" className="space-y-3">
+            <div className="flex items-end justify-between gap-3">
+              <div>
+                <h3 className="font-black">قوائم المتابعة والتتويج</h3>
+                <p className="mt-1 text-xs text-muted-foreground">اضغط أي أيقونة لعرض المعلومات كاملة</p>
+              </div>
+            </div>
+            <div className="grid grid-cols-3 gap-2.5 sm:gap-3 lg:grid-cols-5 xl:grid-cols-9">
+              {panels.map((panel) => (
+                <button
+                  key={panel.id}
+                  type="button"
+                  onClick={() => setOpenPanel(panel.id)}
+                  className="group flex min-h-32 flex-col items-center justify-center gap-2 rounded-2xl border border-[#C9A227]/35 bg-gradient-to-b from-white to-[#eef4fb] p-3 text-center shadow-[var(--shadow-card)] transition duration-200 hover:-translate-y-1 hover:border-[#C9A227]/70 hover:shadow-[var(--shadow-card-hover)] focus-visible:outline-2 focus-visible:outline-primary"
+                >
+                  <span className={`app-icon-tile size-14 ${panel.tone} transition-transform duration-200 group-hover:-translate-y-0.5`}>
+                    <panel.icon className="size-7" />
+                  </span>
+                  <span className="line-clamp-2 min-h-10 text-xs font-black leading-5 text-[#0b1f4d] sm:text-sm">{panel.title}</span>
+                  <span className="rounded-full border border-[#C9A227]/50 bg-[#fdf6df] px-2.5 py-0.5 text-[11px] font-black tabular-nums text-[#6d5210]">{panel.count}</span>
+                </button>
+              ))}
+            </div>
+            <Dialog open={Boolean(active)} onOpenChange={(open) => !open && setOpenPanel(null)}>
+              <DialogContent dir="rtl" className="max-h-[88vh] max-w-2xl overflow-y-auto p-0">
+                {active && (
+                  <>
+                    <DialogHeader className="bg-gradient-to-l from-[#0e2f74] via-[#1540a9] to-[#0e7c86] p-5 text-white shadow-[inset_0_-2px_0_rgb(201_162_39/85%)]">
+                      <DialogTitle className="flex items-center gap-3 text-lg font-black text-white">
+                        <span className={`app-icon-tile size-11 ${active.tone}`}><active.icon className="size-6" /></span>
+                        {active.title}
+                        <span className="rounded-full border border-[#C9A227]/60 bg-white/10 px-2.5 py-0.5 text-xs tabular-nums">{active.count}</span>
+                      </DialogTitle>
+                    </DialogHeader>
+                    <div className="space-y-5 p-5">
+                      {active.live ? (
+                        <AdminLiveTable onOpenStudent={(id) => { setOpenPanel(null); studentFile.openStudent(id); }} />
+                      ) : active.sections.every((section) => !section.rows.length) ? (
+                        <p className="rounded-xl bg-muted p-4 text-center text-sm text-muted-foreground">{active.empty}</p>
+                      ) : (
+                        active.sections.map((section, si) => (
+                          <div key={si} className="space-y-2">
+                            {section.heading && <h4 className="text-sm font-black text-[#0e2f74]">{section.heading}</h4>}
+                            {!section.rows.length && <p className="text-sm text-muted-foreground">{active.empty}</p>}
+                            {section.rows.map((row, i) => (
+                              <button
+                                key={row.id + i}
+                                type="button"
+                                onClick={() => { setOpenPanel(null); row.onClick?.(); }}
+                                className={`flex w-full items-center gap-3 rounded-xl border border-[#1540a9]/10 p-3 text-right transition hover:border-[#2ec4c6]/60 hover:shadow-[var(--shadow-card)] ${i % 2 ? "bg-[#eef4fb]" : "bg-white"}`}
+                              >
+                                <span className={`app-icon-tile size-9 shrink-0 text-sm font-black ${i === 0 ? "tone-gold" : active.tone}`}>{i + 1}</span>
+                                <span className="min-w-0 flex-1">
+                                  <span className="block truncate text-sm font-bold">{row.name}</span>
+                                  {row.sub && <span className="block truncate text-xs text-muted-foreground">{row.sub}</span>}
+                                </span>
+                                <Badge className="shrink-0 border border-[#C9A227]/50 bg-[#fdf6df] font-black tabular-nums text-[#6d5210] hover:bg-[#fdf6df]">{row.badge}</Badge>
+                              </button>
+                            ))}
+                          </div>
+                        ))
+                      )}
+                    </div>
+                  </>
+                )}
+              </DialogContent>
+            </Dialog>
+          </section>
+        );
+      })()}
       <section className="dashboard-content-panel app-panel p-5">
         <div className="mb-4">
           <h3 className="font-black">إجراءات سريعة</h3>
@@ -1572,246 +1675,6 @@ function Dashboard({
           ))}
         </div>
       </section>
-      <section className="dashboard-ranking-card app-panel p-5">
-        <div className="mb-4 flex flex-wrap items-end justify-between gap-3">
-          <div>
-            <h3 className="font-black">أكثر المعلمين تفاعلاً</h3>
-            <p className="mt-1 text-xs text-muted-foreground">
-              {role === "teacher"
-                ? "ترتيب تنافسي حسب العمليات المسجلة، ومكانك بينهم"
-                : "نسبة التفاعل من إجمالي العمليات المسجلة (غياب وتأخر واستئذان وسلوك إيجابي ومشاركة صفية)"}
-            </p>
-          </div>
-          {role !== "teacher" && (
-            <div className="flex flex-wrap gap-2">
-              <Button size="sm" variant="outline" onClick={() => navigate("teacher-activity")}>
-                تقرير فعالية المعلم
-              </Button>
-              <Button size="sm" variant="ghost" onClick={() => navigate("leaderboard")}>
-                لوحة المتصدرين
-              </Button>
-            </div>
-          )}
-        </div>
-        <div className="grid auto-rows-fr gap-3 sm:grid-cols-2 xl:grid-cols-3">
-          {activity.slice(0, 6).map((a, i) => {
-            const share = Math.round((a.count / totalOps) * 1000) / 10;
-            const month = monthOps(a.id);
-            const me = a.id === userId;
-            return (
-              <button
-                type="button"
-                key={a.id}
-                onClick={() => navigate(role === "teacher" ? "leaderboard" : "teacher-activity")}
-                className={`h-full rounded-lg border p-4 text-right transition hover:bg-muted ${me ? "border-primary/50 bg-primary/5" : "border-border/60 bg-muted/60 hover:border-primary/30"}`}
-              >
-                <div className="flex items-center justify-between gap-3">
-                  <div className="min-w-0">
-                    <p className="truncate text-sm font-bold">
-                      {i + 1}. {a.name}
-                      {me && " (أنت)"}
-                    </p>
-                    <p className="mt-0.5 text-xs text-muted-foreground">
-                      {a.count} عملية · {month} هذا الشهر · {a.points} نقطة إيجابية
-                    </p>
-                  </div>
-                  <Badge variant="outline">{share}%</Badge>
-                </div>
-                <div className="mt-3 h-2 overflow-hidden rounded-full bg-background">
-                  <div
-                    className="h-full rounded-full bg-primary"
-                    style={{ width: `${Math.min(share, 100)}%` }}
-                  />
-                </div>
-              </button>
-            );
-          })}
-          {!activity.length && (
-            <p className="text-sm text-muted-foreground">لا توجد تفاعلات مسجلة بعد.</p>
-          )}
-        </div>
-        {role === "teacher" &&
-          activity.length > 0 &&
-          activity.findIndex((a) => a.id === userId) > 5 &&
-          (() => {
-            const i = activity.findIndex((a) => a.id === userId);
-            const a = activity[i]!;
-            const share = Math.round((a.count / totalOps) * 1000) / 10;
-            return (
-              <div className="mt-3 rounded-lg border border-primary/50 bg-primary/5 p-4">
-                <div className="flex items-center justify-between gap-3">
-                  <div className="min-w-0">
-                    <p className="truncate text-sm font-bold">
-                      {i + 1}. {a.name} (أنت)
-                    </p>
-                    <p className="mt-0.5 text-xs text-muted-foreground">
-                      {a.count} عملية · {monthOps(a.id)} هذا الشهر · {a.points} نقطة إيجابية
-                    </p>
-                  </div>
-                  <Badge variant="outline">{share}%</Badge>
-                </div>
-              </div>
-            );
-          })()}
-      </section>
-      <div className="grid gap-5 lg:grid-cols-3">
-        {[
-          {
-            title: "الطلاب الأكثر غيابًا (يوم كامل)",
-            rows: topAbsent.map((s) => ({ ...s, badge: `${s.count} يوم` })),
-            target: "attendance" as Section,
-            empty: "لا توجد حالات غياب يوم كامل.",
-          },
-          {
-            title: "الطلاب الأكثر غيابًا عن الحصص",
-            rows: topPeriodAbsent.map((s) => ({ ...s, badge: `${s.count} حصة` })),
-            target: "attendance" as Section,
-            empty: "لا توجد حالات غياب عن الحصص.",
-          },
-          {
-            title: "الطلاب الأكثر تأخرًا",
-            rows: topLate.map((s) => ({ ...s, badge: `${s.count} تأخر · ${s.minutes} دقيقة` })),
-            target: "attendance" as Section,
-            empty: "لا توجد حالات تأخر مسجلة.",
-          },
-          {
-            title: "الطلاب الأكثر مخالفات",
-            rows: topViolators.map((s) => ({ ...s, badge: `${s.count} مخالفة` })),
-            target: "violations" as Section,
-            empty: "لا توجد مخالفات مسجلة.",
-          },
-        ].map((card) => (
-          <section
-            key={card.title}
-            className="dashboard-ranking-card rounded-lg border bg-card p-5"
-          >
-            <h3 className="font-bold">{card.title}</h3>
-            <p className="mt-1 text-xs text-muted-foreground">أعلى ١٠ طلاب</p>
-            <div className="mt-4 space-y-2">
-              {card.rows.map((s, i) => (
-                <button
-                  type="button"
-                  key={s.id}
-                  onClick={() => studentFile.openStudent(s.id)}
-                  className="flex w-full items-center gap-3 rounded-md bg-muted p-3 text-right transition hover:border-primary"
-                >
-                  <span className="grid size-7 shrink-0 place-items-center rounded-md bg-background text-xs font-bold">
-                    {i + 1}
-                  </span>
-                  <span className="min-w-0 flex-1">
-                    <span className="block text-[.78rem] leading-snug font-medium">{s.name}</span>
-                    <span className="block text-[.7rem] text-muted-foreground">{s.cls}</span>
-                  </span>
-                  <Badge variant="outline">{s.badge}</Badge>
-                </button>
-              ))}
-              {!card.rows.length && <p className="text-sm text-muted-foreground">{card.empty}</p>}
-            </div>
-          </section>
-        ))}
-      </div>
-      <div className="grid gap-5 lg:grid-cols-3">
-        <section className="dashboard-ranking-card rounded-lg border bg-card p-5">
-          <h3 className="font-bold">المتصدرون بالنقاط</h3>
-          <p className="mt-1 text-xs text-muted-foreground">أول ٥ طلاب في نقاط السلوك الإيجابي</p>
-          <div className="mt-4 space-y-2">
-            {pointLeaders.map((s, i) => (
-              <button
-                type="button"
-                key={s.id}
-                onClick={() => navigate("leaderboard")}
-                className="flex w-full items-center gap-3 rounded-md bg-muted p-3 text-right transition hover:border-primary"
-              >
-                <span className="grid size-7 shrink-0 place-items-center rounded-md bg-background text-xs font-bold">
-                  {i + 1}
-                </span>
-                <span className="min-w-0 flex-1">
-                  <span className="block text-[.78rem] leading-snug font-medium">{s.name}</span>
-                  <span className="block text-[.7rem] text-muted-foreground">{s.cls}</span>
-                </span>
-                <Badge>+{s.points}</Badge>
-              </button>
-            ))}
-            {!pointLeaders.length && (
-              <p className="text-sm text-muted-foreground">لا توجد نقاط مسجلة بعد.</p>
-            )}
-          </div>
-        </section>
-        <section className="dashboard-ranking-card rounded-lg border bg-card p-5">
-          <h3 className="font-bold">المتصدرون بالشارات</h3>
-          <p className="mt-1 text-xs text-muted-foreground">أول ٥ طلاب في الشارات الممنوحة</p>
-          <div className="mt-4 space-y-2">
-            {badgeLeaders.map((s, i) => (
-              <button
-                type="button"
-                key={s.id}
-                onClick={() => navigate("badges")}
-                className="flex w-full items-center gap-3 rounded-md bg-muted p-3 text-right transition hover:border-primary"
-              >
-                <span className="grid size-7 shrink-0 place-items-center rounded-md bg-background text-xs font-bold">
-                  {i + 1}
-                </span>
-                <span className="min-w-0 flex-1">
-                  <span className="block text-[.78rem] leading-snug font-medium">{s.name}</span>
-                  <span className="block text-[.7rem] text-muted-foreground">{s.cls}</span>
-                </span>
-                <Badge>
-                  {s.count} شارة · {s.points} نقطة
-                </Badge>
-              </button>
-            ))}
-            {!badgeLeaders.length && (
-              <p className="text-sm text-muted-foreground">لا توجد شارات ممنوحة بعد.</p>
-            )}
-          </div>
-        </section>
-        <section className="dashboard-ranking-card rounded-lg border bg-card p-5">
-          <h3 className="font-bold">ترتيب الفصول</h3>
-          <p className="mt-1 text-xs text-muted-foreground">حسب مجموع نقاط السلوك الإيجابي</p>
-          <div className="mt-4 space-y-2">
-            {classRanking.map((c, i) => (
-              <button
-                type="button"
-                key={c.id}
-                onClick={() => navigate("motivation")}
-                className="flex w-full items-center gap-3 rounded-md bg-muted p-3 text-right transition hover:border-primary"
-              >
-                <span className="grid size-7 shrink-0 place-items-center rounded-md bg-background text-xs font-bold">
-                  {i + 1}
-                </span>
-                <span className="min-w-0 flex-1 break-words text-[.78rem] leading-snug font-medium">
-                  {c.name}
-                </span>
-                <Badge variant="outline">{c.points} نقطة</Badge>
-              </button>
-            ))}
-            {!classRanking.length && (
-              <p className="text-sm text-muted-foreground">لا توجد فصول نشطة.</p>
-            )}
-          </div>
-        </section>
-      </div>
-      {role !== "teacher" && (
-        <section className="dashboard-ranking-card rounded-lg border bg-card p-5">
-          <h3 className="font-bold">الطلاب الأكثر تكرارًا للحالات</h3>
-          <div className="mt-4 space-y-2">
-            {repeatedStudents.map((s) => (
-              <button
-                type="button"
-                key={s.id}
-                onClick={() => studentFile.openStudent(s.id)}
-                className="flex w-full items-center justify-between rounded-md bg-muted p-3 text-right"
-              >
-                <span>{s.name}</span>
-                <Badge variant="outline">{s.count} حالة</Badge>
-              </button>
-            ))}
-            {!repeatedStudents.length && (
-              <p className="text-sm text-muted-foreground">لا توجد حالات مسجلة.</p>
-            )}
-          </div>
-        </section>
-      )}
       <StudentFileDialog studentId={studentFile.studentId} onClose={studentFile.closeStudent} />
     </div>
   );

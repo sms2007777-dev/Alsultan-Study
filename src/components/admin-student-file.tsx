@@ -230,7 +230,12 @@ export function AdminLiveTable({ onOpenStudent }: { onOpenStudent?: (id: string)
     refetchOnWindowFocus: true,
   });
   const items = feed.data ?? [];
-  if (!items.length) return null;
+  if (!items.length)
+    return (
+      <p className="rounded-xl bg-muted p-4 text-center text-sm text-muted-foreground">
+        لا توجد مخالفات أو غيابات مسجلة بعد.
+      </p>
+    );
   return (
     <section className="student-admin-live-table app-panel overflow-hidden p-0" aria-label="جدول المخالفات والغيابات">
       <div className="flex items-center gap-2 border-b bg-muted/50 px-4 py-2">
