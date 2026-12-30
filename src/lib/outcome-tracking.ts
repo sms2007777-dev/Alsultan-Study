@@ -1,4 +1,9 @@
 /** تتبع نواتج التعلم في تنافس — حسابات نقية تشترك فيها الشاشة والطباعة */
+import {
+  isTanafasTargetGrade,
+  isTanafasTargetOutcome,
+  type TanafasGrade,
+} from "./tanafas-data";
 
 export type TrackingOverride = {
   outcome_id: string;
@@ -23,6 +28,8 @@ export type TrackingInput = {
   overrides: TrackingOverride[];
   gradeId?: string | null;
   subjectId?: string | null;
+  /** صفوف المدرسة لحصر التتبع في الصفين الثالث والسادس؛ تُمرَّر دائمًا من الشاشة */
+  grades?: TanafasGrade[];
 };
 
 export type TrackingRow = {
@@ -57,6 +64,11 @@ export const SUPPORT_RATIO = 0.6;
 const ratioOf = (points: number) => (points > 5 ? points / 10 : points / 5);
 
 export function buildOutcomeTracking(input: TrackingInput): TrackingRow[] {
+  // فصل من صف غير الثالث والسادس لا تتبع له في تنافس، صفر صريح لا أرقام مضللة
+  if (input.grades && input.gradeId) {
+    const grade = input.grades.find((g) => g.id === input.gradeId);
+    if (!grade || !isTanafasTargetGrade(grade)) return [];
+  }
   const students = new Set(input.studentIds);
   const overrideMap = new Map(input.overrides.map((o) => [o.outcome_id, o]));
   const best = new Map<string, number>();
@@ -71,6 +83,7 @@ export function buildOutcomeTracking(input: TrackingInput): TrackingRow[] {
         o.is_active &&
         input.indicators.some((i) => i.outcome_id === o.id && i.is_active) &&
         (!input.subjectId || o.subject_id === input.subjectId) &&
+        (!input.grades || isTanafasTargetOutcome(o, input.grades)) &&
         (!o.grade_id || !input.gradeId || o.grade_id === input.gradeId),
     )
     .sort((a, b) => a.order_index - b.order_index)

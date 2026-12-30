@@ -1,5 +1,11 @@
 import { supabase } from "@/integrations/supabase/client";
-import type { TanafasData } from "./tanafas-data";
+import {
+  isTanafasTargetGrade,
+  isTanafasTargetOutcome,
+  isTanafasTargetStudent,
+  type TanafasData,
+  type TanafasGrade,
+} from "./tanafas-data";
 
 /** خطة نافس — خطة تنفيذية لكل مادة مبنية على تحليل نواتج التعلم ومؤشراتها الفعلية */
 
@@ -95,6 +101,7 @@ export function validatePlanScope(
   outcome: { subject_id: string; grade_id: string | null } | null,
   classGradeId?: string | null,
   indicatorOutcomeId?: string | null,
+  grades?: TanafasGrade[],
 ) {
   if (!outcome) throw new Error("ناتج التعلم غير موجود");
   if (outcome.subject_id !== input.subjectId)
@@ -103,6 +110,14 @@ export function validatePlanScope(
   if (!gradeId || (outcome.grade_id && outcome.grade_id !== gradeId))
     throw new Error("ناتج التعلم لا يتوافق مع صف الخطة");
   if (input.classId && classGradeId !== gradeId) throw new Error("الفصل لا يتوافق مع صف الخطة");
+  // خطة نافس داخل تنافس: الصفان الثالث والسادس فقط، لكل معلم وإدارة
+  if (grades) {
+    const grade = grades.find((g) => g.id === gradeId);
+    if (!grade || !isTanafasTargetGrade(grade))
+      throw new Error("خطة نافس مقصورة على الصفين الثالث والسادس فقط");
+    if (!isTanafasTargetOutcome(outcome, grades))
+      throw new Error("ناتج التعلم خارج الصفين الثالث والسادس — لا يدخل خطة نافس");
+  }
   if (input.indicatorId && indicatorOutcomeId !== input.outcomeId)
     throw new Error("المؤشر لا يتبع ناتج التعلم المختار");
   return { subjectId: outcome.subject_id, gradeId };
@@ -124,7 +139,7 @@ export function nafesPlanTitle(gradeName?: string | null, subjectName?: string |
 export async function savePlanItem(input: PlanItemInput) {
   if (!input.subjectId) throw new Error("اختر المادة");
   if (!input.outcomeId) throw new Error("اختر ناتج التعلم");
-  const [outcome, selectedClass, indicator] = await Promise.all([
+  const [outcome, selectedClass, indicator, gradeRows] = await Promise.all([
     supabase
       .from("tanafas_outcomes")
       .select("subject_id,grade_id")
@@ -140,14 +155,24 @@ export async function savePlanItem(input: PlanItemInput) {
           .eq("id", input.indicatorId)
           .maybeSingle()
       : Promise.resolve({ data: null, error: null }),
+    supabase.from("grades").select("id,name,level_number,stage_id"),
   ]);
-  const readError = [outcome, selectedClass, indicator].find((result) => result.error)?.error;
+  const readError = [outcome, selectedClass, indicator, gradeRows].find(
+    (result) => result.error,
+  )?.error;
   if (readError) throw readError;
   const scope = validatePlanScope(
     input,
     outcome.data,
     selectedClass.data?.grade_id,
     indicator.data?.outcome_id,
+    (gradeRows.data ?? []).map((g) => ({
+      id: g.id,
+      stage_id: g.stage_id,
+      name: g.name,
+      order_index: g.level_number,
+      is_active: true,
+    })),
   );
   const row = {
     subject_id: input.subjectId,
@@ -278,7 +303,7 @@ export type OutcomePerformance = {
  * التغطية = السجلات المرصودة ÷ (المؤشرات النشطة × طلاب النطاق)، ونسبة النقاط = المكتسب ÷ الممكن.
  */
 export function outcomePerformance(
-  data: Pick<TanafasData, "students" | "outcomes" | "indicators" | "achievements">,
+  data: Pick<TanafasData, "students" | "outcomes" | "indicators" | "achievements" | "grades">,
   outcomeId: string,
   indicatorId?: string | null,
   classId?: string | null,
@@ -293,12 +318,13 @@ export function outcomePerformance(
     pointsRatio: 0,
     level: performanceLevel(0, 0, false),
   };
-  if (!outcome) return empty;
+  if (!outcome || !isTanafasTargetOutcome(outcome, data.grades)) return empty;
   const indicators = data.indicators.filter(
     (i) => i.is_active && i.outcome_id === outcomeId && (!indicatorId || i.id === indicatorId),
   );
   const students = data.students.filter(
     (s) =>
+      isTanafasTargetStudent(s, data.grades) &&
       (!outcome.grade_id || s.grade_id === outcome.grade_id) &&
       (!classId || s.class_id === classId),
   );

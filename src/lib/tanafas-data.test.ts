@@ -1,10 +1,15 @@
 import { describe, expect, it } from "vitest";
-import { computeTanafas, type TanafasData } from "./tanafas-data";
+import {
+  computeTanafas,
+  isTanafasTargetGrade,
+  parseGradeLevelName,
+  type TanafasData,
+} from "./tanafas-data";
 
 const base: TanafasData = {
   stages: [],
   grades: [
-    { id: "g1", stage_id: "st", name: "الصف الأول", order_index: 1, is_active: true },
+    { id: "g1", stage_id: "st", name: "الصف الثالث", order_index: 3, is_active: true },
     { id: "g2", stage_id: "st", name: "الصف الثاني", order_index: 2, is_active: true },
   ],
   subjects: [
@@ -44,8 +49,8 @@ const base: TanafasData = {
       student_number: "1",
       class_id: "c1",
       grade_id: "g1",
-      class_name: "1/أ",
-      grade_name: "الصف الأول",
+      class_name: "3/أ",
+      grade_name: "الصف الثالث",
     },
     {
       id: "s2",
@@ -53,8 +58,8 @@ const base: TanafasData = {
       student_number: "2",
       class_id: "c2",
       grade_id: "g1",
-      class_name: "1/ب",
-      grade_name: "الصف الأول",
+      class_name: "3/ب",
+      grade_name: "الصف الثالث",
     },
     {
       id: "s3",
@@ -103,7 +108,7 @@ describe("computeTanafas — نطاق المؤشر والفصول المتبقي
     expect(indicator.covered).toBe(1);
     expect(indicator.rate).toBe(50);
     expect(indicator.status).toBe("follow");
-    expect(indicator.pendingClasses).toEqual([{ name: "الصف الأول / 1/ب", covered: 0, total: 1 }]);
+    expect(indicator.pendingClasses).toEqual([{ name: "الصف الثالث / 3/ب", covered: 0, total: 1 }]);
   });
 
   it("يعد المؤشر منجزًا بالكامل عند رصد جميع طلاب الصف ولا يبقى فصل متبقٍ", () => {
@@ -205,7 +210,7 @@ describe("computeTanafas — عدّ النواتج الحقيقي ودعم أق�
     ...base,
     students: Array.from({ length: 10 }, (_, i) => ({
       id: `st${i}`, full_name: `طالب ${i + 1}`, student_number: String(i + 1),
-      class_id: "c1", grade_id: "g1", class_name: "1/أ", grade_name: "الصف الأول",
+      class_id: "c1", grade_id: "g1", class_name: "3/أ", grade_name: "الصف الثالث",
     })),
   };
   it("ناتج واحد لعشرة طلاب يُحسب ناتجًا واحدًا لا عشرة", () => {
@@ -255,7 +260,7 @@ describe("computeTanafas — صدق المؤشرات (أرقام لقطة 73 ن�
   it("التقسيم كامل: 15 متقن + 3 مكتمل غير متقن + 55 لم يكتمل = 73، والإتقان الرئيس من الإجمالي", () => {
     const students = Array.from({ length: 10 }, (_, i) => ({
       id: `st${i}`, full_name: `طالب ${i + 1}`, student_number: String(i + 1),
-      class_id: "c1", grade_id: "g1", class_name: "1/أ", grade_name: "الصف الأول",
+      class_id: "c1", grade_id: "g1", class_name: "3/أ", grade_name: "الصف الثالث",
     }));
     const outcomes = Array.from({ length: 73 }, (_, i) => ({
       id: `out${i}`, grade_id: "g1", subdomain_id: null, subject_id: "sub",
@@ -295,7 +300,7 @@ describe("computeTanafas — صدق المؤشرات (أرقام لقطة 73 ن�
   it("المشاركة = رُصد لهم مؤشر فأكثر من النشطين: 131 من 505 = 25.9%", () => {
     const students = Array.from({ length: 505 }, (_, i) => ({
       id: `st${i}`, full_name: `طالب ${i + 1}`, student_number: String(i + 1),
-      class_id: "c1", grade_id: "g1", class_name: "1/أ", grade_name: "الصف الأول",
+      class_id: "c1", grade_id: "g1", class_name: "3/أ", grade_name: "الصف الثالث",
     }));
     const achievements = students.slice(0, 131).map((s, i) => ({
       id: `a${i}`, student_id: s.id, indicator_id: "ind", class_id: "c1", points: 5,
@@ -305,5 +310,97 @@ describe("computeTanafas — صدق المؤشرات (أرقام لقطة 73 ن�
     expect(c.totals.participants).toBe(131);
     expect(c.totals.students).toBe(505);
     expect(c.totals.participationRate).toBe(25.9);
+  });
+});
+
+describe("computeTanafas — النطاق المستهدف: الثالث والسادس فقط", () => {
+  const gradeNames = ["الأول", "الثاني", "الثالث", "الرابع", "الخامس", "السادس"];
+  const scoped: TanafasData = {
+    ...base,
+    grades: gradeNames.map((name, i) => ({
+      id: `g${i + 1}`,
+      stage_id: "st",
+      name: `الصف ${name}`,
+      order_index: i + 1,
+      is_active: true,
+    })),
+    // طالبان في كل صف من الأول إلى السادس = 12، المستهدف 4 فقط
+    students: gradeNames.flatMap((name, gi) =>
+      [0, 1].map((k) => ({
+        id: `s${gi + 1}-${k}`,
+        full_name: `طالب ${name} ${k + 1}`,
+        student_number: `${gi + 1}${k}`,
+        class_id: `c${gi + 1}`,
+        grade_id: `g${gi + 1}`,
+        class_name: `${gi + 1}/أ`,
+        grade_name: `الصف ${name}`,
+      })),
+    ),
+    outcomes: [
+      { ...base.outcomes[0]!, id: "out3", grade_id: "g3" },
+      { ...base.outcomes[0]!, id: "out6", grade_id: "g6" },
+      { ...base.outcomes[0]!, id: "out4", grade_id: "g4" },
+      { ...base.outcomes[0]!, id: "outGeneral", grade_id: null },
+    ],
+    indicators: ["out3", "out6", "out4", "outGeneral"].map((outcome_id, i) => ({
+      ...base.indicators[0]!,
+      id: `ind-${outcome_id}`,
+      outcome_id,
+      order_index: i + 1,
+    })),
+    achievements: [
+      // ثالث: إتقان، سادس: يحتاج دعمًا، رابع وخامس: رصد يجب أن يُستبعد كليًا
+      { id: "a1", student_id: "s3-0", indicator_id: "ind-out3", class_id: "c3", points: 5, note: null, teacher_id: "t", teacher_name: "معلم", achieved_at: "2026-01-01" },
+      { id: "a2", student_id: "s3-1", indicator_id: "ind-out3", class_id: "c3", points: 5, note: null, teacher_id: "t", teacher_name: "معلم", achieved_at: "2026-01-01" },
+      { id: "a3", student_id: "s6-0", indicator_id: "ind-out6", class_id: "c6", points: 2, note: null, teacher_id: "t", teacher_name: "معلم", achieved_at: "2026-01-01" },
+      { id: "a4", student_id: "s4-0", indicator_id: "ind-out4", class_id: "c4", points: 5, note: null, teacher_id: "t", teacher_name: "معلم", achieved_at: "2026-01-01" },
+      { id: "a5", student_id: "s5-0", indicator_id: "ind-outGeneral", class_id: "c5", points: 1, note: null, teacher_id: "t", teacher_name: "معلم", achieved_at: "2026-01-01" },
+      { id: "a6", student_id: "s1-0", indicator_id: "ind-outGeneral", class_id: "c1", points: 5, note: null, teacher_id: "t", teacher_name: "معلم", achieved_at: "2026-01-01" },
+    ],
+  };
+
+  it("المقامات من الثالث والسادس فقط: مشاركة ودعم وإتقان وترتيب", () => {
+    const c = computeTanafas(scoped);
+    expect(c.totals.scopeLabel).toBe("طلاب الصفين الثالث والسادس");
+    expect(c.totals.students).toBe(4);
+    expect(c.students.map((s) => s.id).sort()).toEqual(["s3-0", "s3-1", "s6-0", "s6-1"]);
+    expect(c.classes.map((x) => x.id).sort()).toEqual(["c3", "c6"]);
+    // مشاركون: طالبا الثالث + طالب سادس = 3 من 4 (لا 6 من 12)
+    expect(c.totals.participants).toBe(3);
+    expect(c.totals.participationRate).toBe(75);
+    // دعم: طالب السادس وحده؛ تقييم الخامس 1 لا يدخل
+    expect(c.totals.supportStudents).toBe(1);
+    expect(c.supportList.map((e) => e.studentId)).toEqual(["s6-0"]);
+    // نواتج الكون: ثالث + سادس + عام = 3؛ ناتج الرابع خارج
+    expect(c.totals.totalOutcomes).toBe(3);
+    expect(c.perOutcome.map((o) => o.id).sort()).toEqual(["out3", "out6", "outGeneral"]);
+    // ناتج الثالث مكتمل ومتقن، والعام مقامه طلاب الثالث والسادس الأربعة
+    expect(c.totals.completeOutcomes).toBe(1);
+    expect(c.totals.masteredOutcomes).toBe(1);
+    expect(c.perOutcome.find((o) => o.id === "outGeneral")!.total).toBe(4);
+    expect(c.perIndicator.find((i) => i.id === "ind-outGeneral")!.total).toBe(4);
+    // نقاط المعلم من رصد المستهدفين فقط: 5+5+2
+    expect(c.totals.points).toBe(12);
+    expect(c.perTeacher[0]!.students).toBe(3);
+  });
+
+  it("فلتر صف غير مستهدف يعطي صفرًا، وفلتر الثالث يضيّق داخل النطاق", () => {
+    const fourth = computeTanafas(scoped, { gradeId: "g4" });
+    expect(fourth.totals.students).toBe(0);
+    expect(fourth.totals.participationRate).toBeNull();
+    const third = computeTanafas(scoped, { gradeId: "g3" });
+    expect(third.totals.students).toBe(2);
+    expect(third.totals.participants).toBe(2);
+  });
+
+  it("تطبيع الصف: مستوى أو اسم عربي أو رقم، والمتوسط خارج", () => {
+    expect(parseGradeLevelName("الصف الثالث الابتدائي")).toBe(3);
+    expect(parseGradeLevelName("سادس")).toBe(6);
+    expect(parseGradeLevelName("الصف 3")).toBe(3);
+    expect(parseGradeLevelName("٦")).toBe(6);
+    expect(parseGradeLevelName("الثالث المتوسط")).toBeNull();
+    expect(isTanafasTargetGrade({ order_index: 6, name: "الصف السادس" })).toBe(true);
+    expect(isTanafasTargetGrade({ order_index: 4, name: "الصف الرابع" })).toBe(false);
+    expect(isTanafasTargetGrade({ order_index: 0, name: "الصف الثالث" })).toBe(true);
   });
 });

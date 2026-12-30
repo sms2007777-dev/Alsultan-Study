@@ -76,7 +76,11 @@ import {
   earnedBadges,
   getTanafasData,
   isMasteredScore,
+  isTanafasTargetOutcome,
+  isTanafasTargetStudent,
   levelFor,
+  tanafasTargetGrades,
+  TANAFAS_SCOPE_LABEL,
   removeAchievement,
   removeAchievements,
   saveCatalogRow,
@@ -237,7 +241,7 @@ export function TanafasView({ userId, roles }: { userId: string | undefined; rol
   );
 
   return (
-    <Module title="تنافس" subtitle="نتعلم، نتقن، نتنافس، نتميز">
+    <Module title="تنافس" subtitle={`نتعلم، نتقن، نتنافس، نتميز — ${TANAFAS_SCOPE_LABEL} فقط`}>
       <MasteryPanel computed={computed} />
       <OverviewPanel data={data} computed={computed} />
       <div className="mt-5">
@@ -314,7 +318,7 @@ function MasteryPanel({ computed }: { computed: TanafasComputed }) {
         <div className="min-w-56 flex-1">
           <h3 className="text-lg font-black">مؤشر إتقان حقيقي</h3>
           <p className="mt-1 text-sm text-white/80">
-            الناتج يُحسب واحدًا مهما كان عدد طلابه: المتقن اكتمل قياسه لجميع طلاب صفه
+            النطاق: {TANAFAS_SCOPE_LABEL} فقط ({t.students} طالبًا نشطًا). الناتج يُحسب واحدًا مهما كان عدد طلابه: المتقن اكتمل قياسه لجميع طلاب صفه
             وأتقنه 90% فأكثر منهم (تقييم المؤشر 4/5 فأعلى). الإتقان من المكتمل قياسه{" "}
             {formatPercent(t.outcomeMasteryOfCompleteRate)} ({t.masteredOutcomes} من{" "}
             {t.completeOutcomes} مكتملًا)، واكتمال قياس النواتج{" "}
@@ -451,7 +455,7 @@ function SupportToPlan({ computed }: { computed: TanafasComputed }) {
         <h3 className="font-bold text-[#0e2f74] dark:text-[#dbeafe]">خطة التحسين</h3>
         <p className="mt-1 text-sm text-muted-foreground">
           لا طالب رُصد له تقييم أقل من 3 حاليًا ({computed.totals.supportStudents} من{" "}
-          {computed.totals.students} طالبًا).
+          {computed.totals.students} طالبًا من {TANAFAS_SCOPE_LABEL}).
         </p>
       </section>
     );
@@ -462,7 +466,7 @@ function SupportToPlan({ computed }: { computed: TanafasComputed }) {
       </h3>
       <p className="mt-1 text-sm text-muted-foreground">
         {computed.totals.supportStudents} طالبًا يحتاج دعمًا (تقييم أقل من 3) من{" "}
-        {computed.totals.students} طالبًا، في {groups.length} ناتجًا. افتح أي ناتج لعرض طلابه،
+        {computed.totals.students} طالبًا من {TANAFAS_SCOPE_LABEL}، في {groups.length} ناتجًا. افتح أي ناتج لعرض طلابه،
         وأضف نواتجهم بنودًا في «خطة نافس التنفيذية».
       </p>
       <div className="mt-3 grid gap-2">
@@ -560,7 +564,7 @@ function StudentLeaderboard({
             <SelectValue placeholder="كل الفصول" />
           </SelectTrigger>
           <SelectContent>
-            <SelectItem value="all">كل الفصول</SelectItem>
+            <SelectItem value="all">كل فصول الثالث والسادس</SelectItem>
             {classOptions.map(([id, name]) => (
               <SelectItem key={id} value={id}>
                 {name}
@@ -570,7 +574,7 @@ function StudentLeaderboard({
         </Select>
       </div>
       <p className="text-sm text-muted-foreground">
-        جميع الطلاب: {filtered.length} طالبًا مرتبين بالنقاط
+        {TANAFAS_SCOPE_LABEL}: {filtered.length} طالبًا مرتبين بالنقاط
         {pages > 1 && ` — صفحة ${current + 1} من ${pages}`}
       </p>
       {rows.length ? (
@@ -717,13 +721,13 @@ function OverviewPanel({
     {
       value: "students" as const,
       label: "المتصدرون في النقاط",
-      count: `${computed.students.length} طالبًا`,
+      count: `${computed.students.length} طالبًا من الثالث والسادس`,
       icon: Trophy,
     },
     {
       value: "classes" as const,
       label: "الفصول الأعلى إتقانًا",
-      count: `${computed.classes.length} فصلًا`,
+      count: `${computed.classes.length} فصلًا من الثالث والسادس`,
       icon: Users,
     },
     {
@@ -739,8 +743,8 @@ function OverviewPanel({
         items={[
           ["الإتقان من إجمالي النواتج", formatPercent(computed.totals.outcomeMasteryRate), `${computed.totals.masteredOutcomes} من ${computed.totals.totalOutcomes} ناتجًا`],
           ["اكتمال قياس النواتج", formatPercent(computed.totals.outcomeCoverageRate), `${computed.totals.completeOutcomes} من ${computed.totals.totalOutcomes} ناتجًا`],
-          ["طلاب يحتاجون دعمًا (أقل من 3)", computed.totals.supportStudents, `من ${computed.totals.students} طالبًا نشطًا`],
-          ["مشاركة الطلاب (رُصد لهم مؤشر فأكثر)", formatPercent(computed.totals.participationRate), `${computed.totals.participants} من ${computed.totals.students} طالبًا`],
+          ["طلاب يحتاجون دعمًا (أقل من 3)", computed.totals.supportStudents, `من ${computed.totals.students} طالبًا من ${TANAFAS_SCOPE_LABEL}`],
+          ["مشاركة الطلاب (رُصد لهم مؤشر فأكثر)", formatPercent(computed.totals.participationRate), `${computed.totals.participants} من ${computed.totals.students} طالبًا من ${TANAFAS_SCOPE_LABEL}`],
         ]}
       />
       <div className="grid grid-cols-3 gap-2 sm:gap-3" role="tablist" aria-label="لوحات المتصدرين">
@@ -893,6 +897,7 @@ function RecordedIndicatorsTab({ data }: { data: TanafasData }) {
   const rows = data.achievements.filter((a) => {
     if (teacherId !== "all" && a.teacher_id !== teacherId) return false;
     const student = students.get(a.student_id);
+    if (!student || !isTanafasTargetStudent(student, data.grades)) return false;
     const indicator = indicators.get(a.indicator_id);
     const outcome = indicator ? outcomes.get(indicator.outcome_id) : undefined;
     return [
@@ -934,7 +939,7 @@ function RecordedIndicatorsTab({ data }: { data: TanafasData }) {
             </SelectContent>
           </Select>
         </div>
-        <Badge variant="secondary">{rows.length} سجل رصد</Badge>
+        <Badge variant="secondary">{rows.length} سجل رصد — {TANAFAS_SCOPE_LABEL} فقط</Badge>
       </div>
       <DataTable
         headers={[
@@ -1009,7 +1014,10 @@ function RecordTab({
 
   const term = contentSearch.trim().toLowerCase();
   const eligibleOutcomes = data.outcomes.filter(
-    (o) => o.is_active && (!gradeId || !o.grade_id || o.grade_id === gradeId),
+    (o) =>
+      o.is_active &&
+      isTanafasTargetOutcome(o, data.grades) &&
+      (!gradeId || !o.grade_id || o.grade_id === gradeId),
   );
   const eligibleSubdomainIds = new Set(eligibleOutcomes.map((o) => o.subdomain_id).filter(Boolean));
   const eligibleSubjectIds = new Set(eligibleOutcomes.map((o) => o.subject_id));
@@ -1031,6 +1039,7 @@ function RecordTab({
     .filter(
       (o) =>
         o.is_active &&
+        isTanafasTargetOutcome(o, data.grades) &&
         (!gradeId || !o.grade_id || o.grade_id === gradeId) &&
         (!restricted || (allowedSubjectIds?.has(o.subject_id) ?? false)) &&
         (!subjectId || o.subject_id === subjectId) &&
@@ -1053,7 +1062,9 @@ function RecordTab({
   // صف بلا طلاب = قائمة فارغة صراحة، لا انفتاح صامت على المدرسة كلها
   // والمعلم مقصور على فصوله المسندة في المادة المختارة (أو كل فصوله قبل اختيارها)
   const scopedStudents = (gradeId ? inGrade : data.students.filter((s) => s.class_id)).filter(
-    (s) => !restricted || (s.class_id !== null && (allowedClassIds?.has(s.class_id) ?? false)),
+    (s) =>
+      isTanafasTargetStudent(s, data.grades) &&
+      (!restricted || (s.class_id !== null && (allowedClassIds?.has(s.class_id) ?? false))),
   );
   const classes = [
     ...new Map(
@@ -1121,9 +1132,18 @@ function RecordTab({
       toast.error("هذا المحتوى موقوف — لا يمكن الرصد عليه");
       return;
     }
+    if (!isTanafasTargetOutcome(outcome, data.grades)) {
+      toast.error("هذا الناتج خارج الصفين الثالث والسادس — تنافس مقصور عليهما");
+      return;
+    }
     const mismatched = ids
       .map((id) => data.students.find((st) => st.id === id))
-      .filter((st) => !st || (outcome.grade_id && st.grade_id !== outcome.grade_id));
+      .filter(
+        (st) =>
+          !st ||
+          !isTanafasTargetStudent(st, data.grades) ||
+          (outcome.grade_id && st.grade_id !== outcome.grade_id),
+      );
     if (mismatched.length) {
       toast.error("يوجد طلاب لا يطابق صفهم صف ناتج التعلم — أُلغي الرصد");
       return;
@@ -1283,7 +1303,15 @@ function RecordTab({
     );
     const byStudent = new Map(data.students.map((s) => [s.id, s]));
     return data.achievements
-      .filter((a) => ids.has(a.indicator_id) && (!classId || a.class_id === classId))
+      .filter((a) => {
+        if (!ids.has(a.indicator_id)) return false;
+        const st = byStudent.get(a.student_id);
+        return (
+          !!st &&
+          isTanafasTargetStudent(st, data.grades) &&
+          (!classId || st.class_id === classId)
+        );
+      })
       .map((a) => {
         const student = byStudent.get(a.student_id);
         return {
@@ -1393,7 +1421,7 @@ function RecordTab({
                 <SelectValue placeholder="اختر الصف" />
               </SelectTrigger>
               <SelectContent>
-                {data.grades
+                {tanafasTargetGrades(data.grades)
                   .filter(
                     (g) =>
                       g.is_active &&
@@ -1545,7 +1573,15 @@ function RecordTab({
             {indicators.length ? (
               <div className="grid gap-2 sm:grid-cols-2">
                 {indicators.map((i, idx) => {
-                  const done = data.achievements.filter((a) => a.indicator_id === i.id).length;
+                  const done = data.achievements.filter(
+                        (a) =>
+                          a.indicator_id === i.id &&
+                          data.students.some(
+                            (st) =>
+                              st.id === a.student_id &&
+                              isTanafasTargetStudent(st, data.grades),
+                          ),
+                      ).length;
                   const active = indicatorId === i.id;
                   return (
                     <button
@@ -1837,7 +1873,8 @@ function HeroesTab({ data, computed }: { data: TanafasData; computed: TanafasCom
       headers,
       rows,
       summary: [
-        `عدد المشاركين: ${computed.totals.participants}`,
+        `النطاق: ${TANAFAS_SCOPE_LABEL} فقط — ${computed.totals.students} طالبًا نشطًا`,
+        `المشاركون: ${computed.totals.participants} من ${computed.totals.students} طالبًا من ${TANAFAS_SCOPE_LABEL} (${formatPercent(computed.totals.participationRate)})`,
         `المؤشرات المنجزة: ${computed.totals.achieved}`,
         `إجمالي النقاط: ${computed.totals.points}`,
         `النواتج: إجمالي ${computed.totals.totalOutcomes} = متقن ${computed.totals.masteredOutcomes} + مكتمل غير متقن ${computed.totals.completeNotMasteredOutcomes} + لم يكتمل قياسه ${computed.totals.incompleteOutcomes} — الإتقان من الإجمالي: ${formatPercent(computed.totals.outcomeMasteryRate)} (${computed.totals.masteredOutcomes} من ${computed.totals.totalOutcomes}) — الإتقان من المكتمل قياسه: ${formatPercent(computed.totals.outcomeMasteryOfCompleteRate)} (${computed.totals.masteredOutcomes} من ${computed.totals.completeOutcomes}) — اكتمال القياس: ${formatPercent(computed.totals.outcomeCoverageRate)} (${computed.totals.completeOutcomes} من ${computed.totals.totalOutcomes})`,
@@ -1857,7 +1894,7 @@ function HeroesTab({ data, computed }: { data: TanafasData; computed: TanafasCom
       </div>
       <Stats
         items={[
-          ["الطلاب المشاركون", computed.totals.participants],
+          ["الطلاب المشاركون", computed.totals.participants, `من ${computed.totals.students} طالبًا من ${TANAFAS_SCOPE_LABEL}`],
           ["إجمالي النقاط", computed.totals.points],
           ["المؤشرات المنجزة", computed.totals.achieved],
           ["اكتمال رصد المؤشرات", formatPercent(computed.totals.completionRate), `${computed.totals.achieved} من ${computed.totals.requiredPairs} زوج طالب×مؤشر`],
@@ -1963,7 +2000,7 @@ function ClassBoard({ data, computed }: { data: TanafasData; computed: TanafasCo
     ),
     summary: [
       `مجموع نقاط الفصل: ${current?.points ?? 0}`,
-      `عدد الطلاب: ${current?.members ?? 0}`,
+      `عدد طلاب الفصل: ${current?.members ?? 0} طالبًا من ${TANAFAS_SCOPE_LABEL}`,
       `المشاركون: ${current?.participants ?? 0}`,
       `متوسط النقاط: ${current?.average ?? 0}`,
       `إتقان الفصل من إجمالي أزواجه: ${formatPercent(current?.masteryRate)} (${current?.mastered ?? 0} من ${current?.totalPairs ?? 0} زوج طالب×ناتج) — الإتقان من المكتمل قياسه: ${formatPercent(current?.masteryOfMeasuredRate)} (${current?.mastered ?? 0} من ${current?.measuredPairs ?? 0}) — اكتمال القياس: ${formatPercent(current?.coverageRate)} (${current?.measuredPairs ?? 0} من ${current?.totalPairs ?? 0})${current?.isMasteredClass ? " — فصل متقن" : ""}`,
@@ -1998,7 +2035,7 @@ function ClassBoard({ data, computed }: { data: TanafasData; computed: TanafasCo
       <Stats
         items={[
           ["مجموع نقاط الفصل", current?.points ?? 0],
-          ["عدد الطلاب", current?.members ?? 0],
+          ["عدد طلاب الفصل", current?.members ?? 0, TANAFAS_SCOPE_LABEL],
           ["المشاركون", current?.participants ?? 0],
           ["متوسط النقاط", current?.average ?? 0],
         ]}
@@ -2073,7 +2110,7 @@ function StudentTab({ data, computed }: { data: TanafasData; computed: TanafasCo
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
-              <SelectItem value="all">كل الصفوف</SelectItem>
+              <SelectItem value="all">الصفان الثالث والسادس</SelectItem>
               {gradeNames.map((g) => (
                 <SelectItem key={g} value={g}>
                   {g}
@@ -2149,7 +2186,7 @@ function StudentTab({ data, computed }: { data: TanafasData; computed: TanafasCo
               ["نواتج تحتاج دعمًا (أقل من 3)", stat.supportOutcomes],
               ["نواتج قريبة من الإتقان", stat.nearOutcomes],
               ["نواتج لم يكتمل قياسها", stat.unmeasuredOutcomes],
-              ["الترتيب في المدرسة", `${rank} من ${computed.students.length}`],
+              ["الترتيب في تنافس (الثالث والسادس)", `${rank} من ${computed.students.length}`],
               [
                 "الترتيب في الصف",
                 `${gradePeers.findIndex((s) => s.id === stat.id) + 1} من ${gradePeers.length}`,
@@ -2230,8 +2267,8 @@ function AnalysisTab({ computed }: { computed: TanafasComputed }) {
           ["اكتمال قياس النواتج", formatPercent(computed.totals.outcomeCoverageRate), `${computed.totals.completeOutcomes} من ${computed.totals.totalOutcomes} ناتجًا`],
           ["مكتمل غير متقن", computed.totals.completeNotMasteredOutcomes, `من ${computed.totals.totalOutcomes} ناتجًا`],
           ["لم يكتمل قياسه", computed.totals.incompleteOutcomes, `من ${computed.totals.totalOutcomes} ناتجًا`],
-          ["طلاب يحتاجون دعمًا (أقل من 3)", computed.totals.supportStudents, `من ${computed.totals.students} طالبًا`],
-          ["مشاركة الطلاب (رُصد لهم مؤشر فأكثر)", formatPercent(computed.totals.participationRate), `${computed.totals.participants} من ${computed.totals.students} طالبًا`],
+          ["طلاب يحتاجون دعمًا (أقل من 3)", computed.totals.supportStudents, `من ${computed.totals.students} طالبًا من ${TANAFAS_SCOPE_LABEL}`],
+          ["مشاركة الطلاب (رُصد لهم مؤشر فأكثر)", formatPercent(computed.totals.participationRate), `${computed.totals.participants} من ${computed.totals.students} طالبًا من ${TANAFAS_SCOPE_LABEL}`],
         ]}
       />
       <Stats
@@ -2436,15 +2473,19 @@ function ReportsTab({
       pending: {
         title: "تقرير النواتج التي لم يكتمل قياسها والطلاب المتبقين",
         headers: ["الناتج", "المادة", "الصف", "الطالب", "الصف / الفصل", "مؤشرات مرصودة"],
+        // ضد التكرار: ناتج لم يُرصد لأي طالب = سطر واحد «جميع طلاب الصف»
+        // بلا إعادة قائمة الأسماء كاملة في كل ناتج؛ الأسماء للناقص جزئيًا فقط
         rows: computed.pendingOutcomes.flatMap((o) =>
-          o.pendingStudents.map((s) => [
-            o.title,
-            o.subject,
-            o.grade,
-            s.studentName,
-            [s.gradeName, s.className].filter(Boolean).join(" / "),
-            `${s.recordedIndicators} من ${s.totalIndicators}`,
-          ]),
+          o.pendingCount >= o.total
+            ? [[o.title, o.subject, o.grade, `جميع طلاب الصف (${o.total} طالبًا)`, o.grade, "لم يُرصد بعد"]]
+            : o.pendingStudents.map((s) => [
+                o.title,
+                o.subject,
+                o.grade,
+                s.studentName,
+                [s.gradeName, s.className].filter(Boolean).join(" / "),
+                `${s.recordedIndicators} من ${s.totalIndicators}`,
+              ]),
         ),
       },
       log: {
@@ -2465,11 +2506,11 @@ function ReportsTab({
   const [kind, setKind] = useState<keyof typeof reports>("students");
   const report = reports[kind];
   const summary = [
-    `عدد الطلاب النشطين: ${computed.totals.students}`,
+    `النطاق: ${TANAFAS_SCOPE_LABEL} فقط — عدد الطلاب النشطين في النطاق: ${computed.totals.students} طالبًا`,
     `النواتج: إجمالي ${computed.totals.totalOutcomes} = متقن ${computed.totals.masteredOutcomes} + مكتمل غير متقن ${computed.totals.completeNotMasteredOutcomes} + لم يكتمل قياسه ${computed.totals.incompleteOutcomes} (مكتمل القياس ${computed.totals.completeOutcomes})`,
     `الإتقان من إجمالي النواتج: ${formatPercent(computed.totals.outcomeMasteryRate)} (${computed.totals.masteredOutcomes} من ${computed.totals.totalOutcomes}) — الإتقان من المكتمل قياسه: ${formatPercent(computed.totals.outcomeMasteryOfCompleteRate)} (${computed.totals.masteredOutcomes} من ${computed.totals.completeOutcomes}) — اكتمال قياس النواتج: ${formatPercent(computed.totals.outcomeCoverageRate)} (${computed.totals.completeOutcomes} من ${computed.totals.totalOutcomes})`,
-    `مشاركة الطلاب (رُصد لهم مؤشر واحد فأكثر): ${formatPercent(computed.totals.participationRate)} (${computed.totals.participants} من ${computed.totals.students} طالبًا نشطًا)`,
-    `طلاب يحتاجون دعمًا (تقييم أقل من 3): ${computed.totals.supportStudents} طالبًا`,
+    `مشاركة الطلاب (رُصد لهم مؤشر واحد فأكثر): ${formatPercent(computed.totals.participationRate)} (${computed.totals.participants} من ${computed.totals.students} طالبًا من ${TANAFAS_SCOPE_LABEL})`,
+    `طلاب يحتاجون دعمًا (تقييم أقل من 3): ${computed.totals.supportStudents} طالبًا من ${computed.totals.students} طالبًا من ${TANAFAS_SCOPE_LABEL}`,
     `اكتمال رصد المؤشرات: ${formatPercent(computed.totals.completionRate)} (${computed.totals.achieved} من ${computed.totals.requiredPairs} زوج طالب×مؤشر)`,
     `إجمالي النقاط التحفيزية: ${computed.totals.points}`,
     "الناتج يُحسب واحدًا مهما كان عدد طلابه، والمتقن اكتمل قياسه وأتقنه 90% فأكثر من طلابه (تقييم المؤشر 4/5 فأعلى). الأرقام من مصدر حساب واحد للشاشة والطباعة والتصدير.",
@@ -2662,7 +2703,13 @@ function ContentManager({
         return {
           id: outcome.id,
           gradeId: outcome.grade_id ?? "",
-          gradeName: data.grades.find((row) => row.id === outcome.grade_id)?.name ?? "—",
+          gradeName: !outcome.grade_id
+            ? "عام — الثالث والسادس"
+            : `${data.grades.find((row) => row.id === outcome.grade_id)?.name ?? "—"}${
+                isTanafasTargetOutcome(outcome, data.grades)
+                  ? ""
+                  : " — خارج نطاق الثالث والسادس (لا يُحسب)"
+              }`,
           subjectId: outcome.subject_id,
           subjectName: subject ? subject.name : "—",
           subdomainName: subdomain?.name ?? "",
@@ -2847,8 +2894,8 @@ function QuickContentBuilder({
   }
 
   async function save() {
-    if (!gradeId) {
-      toast.error("اختر الصف");
+    if (!gradeId || !tanafasTargetGrades(data.grades).some((g) => g.id === gradeId)) {
+      toast.error("تنافس للصفين الثالث والسادس فقط — اختر أحدهما");
       return;
     }
     if (!subjectId) {
@@ -2943,7 +2990,7 @@ function QuickContentBuilder({
               <SelectValue placeholder="اختر الصف" />
             </SelectTrigger>
             <SelectContent>
-              {data.grades
+              {tanafasTargetGrades(data.grades)
                 .filter((row) => row.is_active)
                 .map((row) => (
                   <SelectItem key={row.id} value={row.id}>
@@ -3222,7 +3269,7 @@ function EditDialog({
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
-                  {data.grades.map((g) => (
+                  {tanafasTargetGrades(data.grades).map((g) => (
                     <SelectItem key={g.id} value={g.id}>
                       {g.name}
                     </SelectItem>

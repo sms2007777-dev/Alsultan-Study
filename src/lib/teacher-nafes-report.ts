@@ -1,8 +1,12 @@
-import type { TanafasData } from "./tanafas-data";
+import {
+  isTanafasTargetGrade,
+  TANAFAS_SCOPE_LABEL,
+  type TanafasData,
+} from "./tanafas-data";
 
 export function nafesReportClasses(data: TanafasData) {
   const grades = new Map(
-    data.grades.filter((g) => [3, 6].includes(g.order_index)).map((g) => [g.id, g]),
+    data.grades.filter(isTanafasTargetGrade).map((g) => [g.id, g]),
   );
   const classes = new Map<
     string,
@@ -49,10 +53,12 @@ export function buildTeacherNafesReport(
         .map((indicator) => {
           const records = new Map<string, TanafasData["achievements"][number]>();
           for (const a of data.achievements) {
+            // عضوية الطالب الحالية في الفصل المختار هي المرجع، لا لقطة
+            // class_id وقت الرصد (قد تكون فارغة أو لفصل سابق)؛ وبذلك لا
+            // يتسرب رصد فصل لآخر ولا يضيع رصد صحيح، لكل معلم ومادة.
             if (
               a.teacher_id !== teacherId ||
               a.indicator_id !== indicator.id ||
-              a.class_id !== cls.id ||
               !studentIds.has(a.student_id)
             )
               continue;
@@ -137,7 +143,42 @@ export function buildTeacherNafesReport(
   });
   const required = rows.reduce((sum, r) => sum + r.total, 0);
   const recorded = rows.reduce((sum, r) => sum + r.recorded, 0);
+  // تفصيل كل فصل مختار وحده حتى يظهر أن اختيار فصل واحد لا يخلط غيره،
+  // وأن الجمع (أ + ب أو ثالث + سادس) مجموع مقاماته بلا ازدواج.
+  const classBreakdown = classes.map((cls) => {
+    const classRows = rows.filter((r) => r.classId === cls.id);
+    const byOutcome = new Map<string, typeof classRows>();
+    for (const r of classRows)
+      byOutcome.set(r.outcomeId, [...(byOutcome.get(r.outcomeId) ?? []), r]);
+    const outcomeStates = [...byOutcome.values()].map((group) => {
+      const rec = group.reduce((sum, r) => sum + r.recorded, 0);
+      const req = group.reduce((sum, r) => sum + r.total, 0);
+      return rec === 0 ? "unrecorded" : rec === req ? "complete" : "partial";
+    });
+    const classRequired = classRows.reduce((sum, r) => sum + r.total, 0);
+    const classRecorded = classRows.reduce((sum, r) => sum + r.recorded, 0);
+    return {
+      classId: cls.id,
+      className: `${cls.gradeName} / ${cls.name}`,
+      gradeName: cls.gradeName,
+      students: classRows[0]?.total ?? 0,
+      indicators: classRows.length,
+      outcomes: byOutcome.size,
+      completeOutcomes: outcomeStates.filter((x) => x === "complete").length,
+      partialOutcomes: outcomeStates.filter((x) => x === "partial").length,
+      unrecordedOutcomes: outcomeStates.filter((x) => x === "unrecorded").length,
+      recorded: classRecorded,
+      required: classRequired,
+      coverage: classRequired
+        ? Math.round((classRecorded / classRequired) * 1000) / 10
+        : null,
+    };
+  });
   return {
+    scopeLabel: TANAFAS_SCOPE_LABEL,
+    classBreakdown,
+    totalStudents: classBreakdown.reduce((sum, c) => sum + c.students, 0),
+    totalIndicators: new Set(rows.map((r) => r.indicatorId)).size,
     rows,
     required,
     recorded,

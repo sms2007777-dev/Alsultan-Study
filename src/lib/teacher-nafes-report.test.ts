@@ -260,3 +260,91 @@ describe("تقرير المعلم: فصل واحد أو الفصلان معًا 
     expect(r.outcomeRows[0]?.className).toContain("ب");
   });
 });
+
+describe("تقرير المعلم منهجيًا لكل معلم ومادة وفصل مقسوم", () => {
+  // معلم علوم سادس أ+ب: ب مكتمل، أ ناقص — اختيار فصل لا يخلط الآخر
+  // ومعلم رياضيات ثالث، ومعلم رابع لا يظهر له فصل أصلًا
+  const multi: TanafasData = {
+    ...data,
+    grades: [3, 4, 6].map((n) => ({
+      id: `g${n}`, name: `الصف ${n}`, stage_id: "s", order_index: n, is_active: true,
+    })),
+    students: [
+      ...["a", "b"].flatMap((cls) =>
+        [1, 2, 3].map((n) => ({
+          id: `s6${cls}-${n}`, full_name: `طالب سادس ${cls}${n}`, student_number: `${n}`,
+          class_id: `c6${cls}`, grade_id: "g6", class_name: cls === "a" ? "أ" : "ب",
+          grade_name: "الصف 6",
+        })),
+      ),
+      ...[1, 2].map((n) => ({
+        id: `s3-${n}`, full_name: `طالب ثالث ${n}`, student_number: `${n}`,
+        class_id: "c3", grade_id: "g3", class_name: "أ", grade_name: "الصف 3",
+      })),
+      { id: "s4-1", full_name: "طالب رابع", student_number: "1", class_id: "c4", grade_id: "g4", class_name: "أ", grade_name: "الصف 4" },
+    ],
+    outcomes: [
+      { id: "o6sci", grade_id: "g6", subject_id: "science", subdomain_id: null, title: "علوم سادس", description: null, order_index: 1, is_active: true },
+      { id: "o3math", grade_id: "g3", subject_id: "math", subdomain_id: null, title: "رياضيات ثالث", description: null, order_index: 1, is_active: true },
+    ],
+    indicators: [
+      { id: "i6sci", outcome_id: "o6sci", title: "مؤشر علوم", description: null, points: 5, order_index: 1, is_active: true },
+      { id: "i3math", outcome_id: "o3math", title: "مؤشر رياضيات", description: null, points: 5, order_index: 1, is_active: true },
+    ],
+    achievements: [
+      // علوم ب: الثلاثة كلهم (أحدهم class_id فارغ — عضوية الطالب هي المرجع)
+      ...[1, 2, 3].map((n) => ({
+        id: `sci-b${n}`, student_id: `s6b-${n}`, indicator_id: "i6sci",
+        class_id: n === 3 ? null : "c6b", teacher_id: "sci-teacher", teacher_name: "علوم",
+        points: 5, note: null, achieved_at: "2026-11-01",
+      })),
+      // علوم أ: طالب واحد فقط
+      { id: "sci-a1", student_id: "s6a-1", indicator_id: "i6sci", class_id: "c6a", teacher_id: "sci-teacher", teacher_name: "علوم", points: 5, note: null, achieved_at: "2026-11-01" },
+      // رياضيات ثالث: الاثنان
+      ...[1, 2].map((n) => ({
+        id: `math-${n}`, student_id: `s3-${n}`, indicator_id: "i3math", class_id: "c3",
+        teacher_id: "math-teacher", teacher_name: "رياضيات", points: 4, note: null,
+        achieved_at: "2026-11-01",
+      })),
+    ],
+  };
+
+  it("اختيار سادس ب وحده مكتمل، وسادس أ وحده ناقص، بمقامين مفسرين", () => {
+    const b = buildTeacherNafesReport(multi, "sci-teacher", "science", ["c6b"]);
+    expect(b.completeOutcomes).toBe(1);
+    expect(b.outcomeCompletionRate).toBe(100);
+    expect(b.totalStudents).toBe(3);
+    expect(b.totalIndicators).toBe(1);
+    expect(b.required).toBe(3); // 3 طلاب × مؤشر واحد
+    expect(b.classBreakdown).toHaveLength(1);
+    expect(b.classBreakdown[0]?.students).toBe(3);
+    const a = buildTeacherNafesReport(multi, "sci-teacher", "science", ["c6a"]);
+    expect(a.completeOutcomes).toBe(0);
+    expect(a.partialOutcomes).toBe(1);
+    expect(a.recorded).toBe(1);
+    expect(a.required).toBe(3);
+    expect(a.outcomeRows[0]?.missingStudents).toHaveLength(2);
+  });
+
+  it("الجمع أ + ب: ناتج واحد بمقام 6 طلاب، والتفصيل يبين كل فصل", () => {
+    const both = buildTeacherNafesReport(multi, "sci-teacher", "science", ["c6a", "c6b"]);
+    expect(both.totalOutcomes).toBe(1);
+    expect(both.totalStudents).toBe(6);
+    expect(both.required).toBe(6);
+    expect(both.recorded).toBe(4);
+    expect(both.completeOutcomes).toBe(0);
+    expect(both.classBreakdown.map((c) => [c.students, c.recorded, c.required])).toEqual([
+      [3, 1, 3],
+      [3, 3, 3],
+    ]);
+  });
+
+  it("معلم مادة وصف آخرين مستقل، وفصل الرابع لا يظهر لأي معلم", () => {
+    const math = buildTeacherNafesReport(multi, "math-teacher", "math", ["c3"]);
+    expect(math.completeOutcomes).toBe(1);
+    expect(math.required).toBe(2);
+    expect(nafesReportClasses(multi).map((c) => c.id)).toEqual(["c3", "c6a", "c6b"]);
+    expect(buildTeacherNafesReport(multi, "sci-teacher", "science", ["c4"]).rows).toEqual([]);
+    expect(buildTeacherNafesReport(multi, "math-teacher", "science", ["c3"]).rows).toEqual([]);
+  });
+});

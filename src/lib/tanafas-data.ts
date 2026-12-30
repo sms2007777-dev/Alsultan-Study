@@ -84,6 +84,91 @@ export type TanafasStudent = {
   grade_name: string;
 };
 
+/**
+ * نطاق «تنافس» المستهدف: الصفان الثالث والسادس الابتدائي فقط.
+ * كل مقام طالب في البرنامج (مشاركة، دعم، إتقان، ترتيب، تقارير، طباعة،
+ * Excel، خطط) يُحسب من طلاب هذين الصفين النشطين وحدهم، وكل ناتج مربوط
+ * بصف آخر يخرج من كون النواتج؛ الناتج بلا صف «عام» يُحسب لطلاب الصفين
+ * المستهدفين فقط. مصدر الصف هو grades.level_number (يصل هنا order_index)
+ * عبر classes.grade_id للطالب وtanafas_outcomes.grade_id للناتج، وعند غياب
+ * المستوى يُقرأ من اسم الصف («الثالث»/«السادس»/«الصف 3»/«٦») مع استبعاد
+ * المتوسط والثانوي صراحة حتى لا يدخل «الثالث المتوسط» في النطاق.
+ */
+export const TANAFAS_TARGET_GRADE_LEVELS = [3, 6] as const;
+export const TANAFAS_SCOPE_LABEL = "طلاب الصفين الثالث والسادس";
+
+const gradeLevelWords = ["الأول", "الثاني", "الثالث", "الرابع", "الخامس", "السادس"];
+
+/** مستوى الصف من اسمه وحده: 1–6 ابتدائي، وnull لغير الابتدائي أو غير المفهوم */
+export function parseGradeLevelName(name?: string | null): number | null {
+  if (!name) return null;
+  const text = name
+    .replace(/[ً-ٰٟ]/g, "")
+    .replace(/ـ/g, "")
+    .replace(/[٠-٩]/g, (d) => String("٠١٢٣٤٥٦٧٨٩".indexOf(d)))
+    .replace(/[۰-۹]/g, (d) => String("۰۱۲۳۴۵۶۷۸۹".indexOf(d)))
+    .trim();
+  if (/متوسط|ثانوي|ثانوية/.test(text)) return null;
+  const wordIndex = gradeLevelWords.findIndex(
+    (w) => text.includes(w) || text.includes(w.replace(/^ال/, "")),
+  );
+  if (wordIndex >= 0) return wordIndex + 1;
+  const digit = text.match(/(?:^|\D)([1-6])(?!\d)/);
+  return digit ? Number(digit[1]) : null;
+}
+
+/** مستوى صف: level_number أولًا، واسم الصف عند غيابه أو عدم صلاحيته */
+export function gradeLevelOf(
+  grade: { order_index?: number | null; name?: string | null } | null | undefined,
+): number | null {
+  if (!grade) return null;
+  const level = grade.order_index;
+  if (typeof level === "number" && Number.isInteger(level) && level >= 1) return level;
+  return parseGradeLevelName(grade.name);
+}
+
+export function isTanafasTargetGrade(
+  grade: { order_index?: number | null; name?: string | null } | null | undefined,
+): boolean {
+  const level = gradeLevelOf(grade);
+  return level !== null && (TANAFAS_TARGET_GRADE_LEVELS as readonly number[]).includes(level);
+}
+
+/** صفوف النطاق المستهدف من قائمة الصفوف، مرتبة بالمستوى */
+export function tanafasTargetGrades(grades: TanafasGrade[]): TanafasGrade[] {
+  return grades
+    .filter(isTanafasTargetGrade)
+    .sort((a, b) => (gradeLevelOf(a) ?? 99) - (gradeLevelOf(b) ?? 99));
+}
+
+export function tanafasTargetGradeIds(grades: TanafasGrade[]): Set<string> {
+  return new Set(tanafasTargetGrades(grades).map((g) => g.id));
+}
+
+/**
+ * طالب داخل النطاق؟ بصفّه المسجل في grades، وإن غاب سجل الصف فباسم صفه.
+ * طالب بلا صف أو بصف غير مفهوم خارج النطاق، لا يدخل أي مقام.
+ */
+export function isTanafasTargetStudent(
+  student: Pick<TanafasStudent, "grade_id" | "grade_name">,
+  grades: TanafasGrade[],
+): boolean {
+  const grade = student.grade_id ? grades.find((g) => g.id === student.grade_id) : undefined;
+  if (grade) return isTanafasTargetGrade(grade);
+  const level = parseGradeLevelName(student.grade_name);
+  return level !== null && (TANAFAS_TARGET_GRADE_LEVELS as readonly number[]).includes(level);
+}
+
+/** ناتج داخل النطاق؟ بلا صف «عام» للصفين المستهدفين، أو مربوط بأحدهما */
+export function isTanafasTargetOutcome(
+  outcome: Pick<TanafasOutcome, "grade_id">,
+  grades: TanafasGrade[],
+): boolean {
+  if (!outcome.grade_id) return true;
+  const grade = grades.find((g) => g.id === outcome.grade_id);
+  return grade ? isTanafasTargetGrade(grade) : false;
+}
+
 export const conditionLabels: Record<string, string> = {
   first: "أول مؤشر مُنجز",
   indicators: "عدد المؤشرات المنجزة",
@@ -625,8 +710,10 @@ export async function saveTanafasSettings(input: {
 // ================= الحسابات =================
 /**
  * قاموس تعريفات تنافس (مصدر حساب واحد للشاشة والتقرير والطباعة وExcel):
- * - الكون: طلاب نشطون فقط، ومحتوى مفعّل فقط (مادة/مجال فرعي/ناتج/مؤشر)،
- *   وناتج بصف محدد لا يُحسب إلا لطلاب صفه؛ الناتج بلا صف «عام» لكل الصفوف.
+ * - الكون: طلاب الصفين الثالث والسادس النشطون فقط (النطاق المستهدف)،
+ *   ومحتوى مفعّل فقط (مادة/مجال فرعي/ناتج/مؤشر) مربوط بالصفين المستهدفين
+ *   أو بلا صف «عام» لهما وحدهما؛ ناتج بصف محدد لا يُحسب إلا لطلاب صفه،
+ *   وطالب أي صف آخر لا يدخل مقامًا ولا بسطًا ولا ترتيبًا.
  * - اكتمال القياس = أزواج (طالب×مؤشر) مرصودة صحيحة ÷ الأزواج المطلوبة
  *   (مجموع طلاب صف كل مؤشر)، فلا تتجاوز 100 ولا تستحيل.
  * - عدّ النواتج بعددها الحقيقي: الناتج الواحد = 1 مهما كان عدد طلابه،
@@ -741,6 +828,8 @@ export function computeTanafas(data: TanafasData, filters: TanafasFilters = {}) 
     (!o.subdomain_id || (subdomainById.get(o.subdomain_id)?.is_active ?? false));
   const outcomeInScope = (o: TanafasOutcome) => {
     if (!outcomeActive(o)) return false;
+    // ناتج مربوط بصف غير الثالث والسادس خارج كون تنافس كليًا
+    if (!isTanafasTargetOutcome(o, data.grades)) return false;
     if (filters.subjectId && o.subject_id !== filters.subjectId) return false;
     if (filters.gradeId && o.grade_id && o.grade_id !== filters.gradeId) return false;
     if (filters.stageId && o.grade_id) {
@@ -764,7 +853,17 @@ export function computeTanafas(data: TanafasData, filters: TanafasFilters = {}) 
   const measurableOutcomes = scopedOutcomes.filter((o) => indicatorsOfOutcome.has(o.id));
 
   const inClassScope = (s: TanafasStudent) => !filters.classId || s.class_id === filters.classId;
-  const scopedStudents = data.students.filter(inClassScope);
+  // المقام دائمًا طلاب الصفين الثالث والسادس النشطون؛ فلتر صف/مرحلة يضيّق
+  // داخل النطاق فقط، وفلتر بصف غير مستهدف يعطي صفرًا صريحًا لا المدرسة كلها.
+  const scopedStudents = data.students.filter(
+    (s) =>
+      isTanafasTargetStudent(s, data.grades) &&
+      inClassScope(s) &&
+      (!filters.gradeId || s.grade_id === filters.gradeId) &&
+      (!filters.stageId ||
+        data.grades.find((g) => g.id === s.grade_id)?.stage_id === filters.stageId),
+  );
+  const scopedStudentIds = new Set(scopedStudents.map((s) => s.id));
   const outcomeAppliesTo = (o: TanafasOutcome, s: TanafasStudent) =>
     !o.grade_id || s.grade_id === o.grade_id;
 
@@ -773,7 +872,7 @@ export function computeTanafas(data: TanafasData, filters: TanafasFilters = {}) 
   const achievements = data.achievements.filter((a) => {
     if (!scopedIndicatorIds.has(a.indicator_id)) return false;
     const student = studentById.get(a.student_id);
-    if (!student || !inClassScope(student)) return false;
+    if (!student || !scopedStudentIds.has(student.id)) return false;
     const indicator = indicatorById.get(a.indicator_id)!;
     const outcome = outcomeById.get(indicator.outcome_id)!;
     if (!outcomeAppliesTo(outcome, student)) return false;
@@ -1036,6 +1135,8 @@ export function computeTanafas(data: TanafasData, filters: TanafasFilters = {}) 
     students, classes, perIndicator, indicatorStatus, perOutcome, pendingOutcomes, perSubject, perTeacher,
     achievements, scopedIndicators, supportList,
     totals: {
+      // كل أعداد الطلاب هنا من الصفين الثالث والسادس فقط
+      scopeLabel: TANAFAS_SCOPE_LABEL,
       students: students.length,
       participants,
       indicators: scopedIndicators.length,

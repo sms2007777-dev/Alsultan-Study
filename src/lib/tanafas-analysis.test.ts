@@ -43,7 +43,11 @@ const achievement = {
 };
 const data: TanafasData = {
   stages: [],
-  grades: [],
+  grades: [
+    { id: "g3", stage_id: "st", name: "الصف الثالث", order_index: 3, is_active: true },
+    { id: "g4", stage_id: "st", name: "الصف الرابع", order_index: 4, is_active: true },
+    { id: "g6", stage_id: "st", name: "الصف السادس", order_index: 6, is_active: true },
+  ],
   subjects: [],
   subdomains: [
     {
@@ -64,7 +68,8 @@ const data: TanafasData = {
   students: [
     student,
     { ...student, id: "b", full_name: "بدر" },
-    { ...student, id: "c", grade_id: "g6" },
+    { ...student, id: "c", grade_id: "g6", grade_name: "الصف السادس" },
+    { ...student, id: "d", grade_id: "g4", grade_name: "الصف الرابع" },
   ],
   achievements: [
     achievement,
@@ -97,5 +102,18 @@ describe("Tanafas indicator analysis", () => {
     expect(rows.find((r) => r.student.id === "a")?.recorded).toBe(true);
     expect(rows.find((r) => r.student.id === "a")?.latest?.points).toBe(0);
     expect(rows.find((r) => r.student.id === "b")?.recorded).toBe(false);
+  });
+});
+
+describe("Tanafas analysis — target grades only", () => {
+  it("excludes grade 4 students and outcomes from statement and catalog", () => {
+    const general = {
+      ...data,
+      outcomes: [{ ...outcome, id: "og", grade_id: null }, { ...outcome, id: "o4", grade_id: "g4" }],
+      indicators: [{ ...indicator, id: "ig", outcome_id: "og" }],
+    };
+    // بيان الناتج العام: ثالث + سادس فقط، لا رابع
+    expect(buildIndicatorStatement(general, "ig").map((r) => r.student.id)).toEqual(["a", "b", "c"]);
+    expect(analysisCatalog(general, "s1", "d1", "og").outcomes.map((o) => o.id)).toEqual(["og"]);
   });
 });

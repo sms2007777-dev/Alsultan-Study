@@ -52,7 +52,13 @@ import {
   type NafesPlanItem,
   type PerformanceLevel,
 } from "@/lib/nafes-plan";
-import type { TanafasData } from "@/lib/tanafas-data";
+import {
+  isTanafasTargetOutcome,
+  isTanafasTargetStudent,
+  tanafasTargetGrades,
+  TANAFAS_SCOPE_LABEL,
+  type TanafasData,
+} from "@/lib/tanafas-data";
 
 const wrap =
   "h-auto min-h-11 whitespace-normal py-2 text-start [&>span]:whitespace-normal [&>span]:break-words";
@@ -135,7 +141,7 @@ export function NafesPlanTab({
   const classOptions = useMemo(() => {
     const map = new Map<string, { id: string; gradeId: string | null; name: string }>();
     for (const s of data.students) {
-      if (s.class_id && !map.has(s.class_id))
+      if (s.class_id && isTanafasTargetStudent(s, data.grades) && !map.has(s.class_id))
         map.set(s.class_id, {
           id: s.class_id,
           gradeId: s.grade_id,
@@ -143,7 +149,7 @@ export function NafesPlanTab({
         });
     }
     return [...map.values()].sort((a, b) => a.name.localeCompare(b.name, "ar"));
-  }, [data.students]);
+  }, [data.students, data.grades]);
   const className = (id: string | null) => classOptions.find((c) => c.id === id)?.name ?? "—";
 
   const visibleItems = useMemo(() => {
@@ -151,6 +157,11 @@ export function NafesPlanTab({
     const owned = canManage ? items : items.filter((i) => i.teacher_id === userId);
     return owned.filter(
       (i) =>
+        tanafasTargetGrades(data.grades).some(
+          (g) =>
+            g.id ===
+            (i.grade_id ?? data.outcomes.find((o) => o.id === i.outcome_id)?.grade_id),
+        ) &&
         (!filters.subjectId || i.subject_id === filters.subjectId) &&
         (!filters.gradeId ||
           (i.grade_id ?? data.outcomes.find((o) => o.id === i.outcome_id)?.grade_id) ===
@@ -158,7 +169,7 @@ export function NafesPlanTab({
         (!filters.classId || i.class_id === filters.classId) &&
         (!filters.teacherId || i.teacher_id === filters.teacherId),
     );
-  }, [plan?.items, canManage, userId, filters, data.outcomes]);
+  }, [plan?.items, canManage, userId, filters, data.outcomes, data.grades]);
 
   const today = new Date().toISOString().slice(0, 10);
   const dashboard = useMemo(
@@ -171,6 +182,7 @@ export function NafesPlanTab({
     const outcomes = data.outcomes.filter(
       (o) =>
         o.is_active &&
+        isTanafasTargetOutcome(o, data.grades) &&
         (!filters.subjectId || o.subject_id === filters.subjectId) &&
         (!filters.gradeId || o.grade_id === filters.gradeId),
     );
@@ -338,7 +350,7 @@ export function NafesPlanTab({
         rows: printRows,
         orientation: "landscape",
         summary: [
-          `بنود الخطة: ${dashboard.total}`,
+          `النطاق: ${TANAFAS_SCOPE_LABEL} فقط — بنود الخطة: ${dashboard.total} بندًا`,
           `نسبة تنفيذ بنود الخطة: ${dashboard.completionRate}% (${dashboard.done} من ${dashboard.total} بندًا مكتملًا)`,
           `متوسط إنجاز البنود: ${dashboard.averageCompletion}% (متوسط نسب إنجاز ${dashboard.total} بندًا)`,
           `إجراءات متأخرة: ${dashboard.late.length}`,
@@ -540,8 +552,8 @@ export function NafesPlanTab({
               <SelectValue />
             </SelectTrigger>
             <SelectContent dir="rtl">
-              <SelectItem value="all">كل الصفوف</SelectItem>
-              {data.grades.map((g) => (
+              <SelectItem value="all">الصفان الثالث والسادس</SelectItem>
+              {tanafasTargetGrades(data.grades).map((g) => (
                 <SelectItem key={g.id} value={g.id}>
                   {g.name}
                 </SelectItem>
@@ -861,6 +873,7 @@ function PlanFormFields({
   const outcomes = data.outcomes.filter(
     (o) =>
       o.is_active &&
+      isTanafasTargetOutcome(o, data.grades) &&
       o.subject_id === form.subjectId &&
       (!form.gradeId || !o.grade_id || o.grade_id === form.gradeId),
   );
@@ -994,7 +1007,7 @@ function PlanFormFields({
               <SelectValue placeholder="اختر الصف" />
             </SelectTrigger>
             <SelectContent dir="rtl">
-              {data.grades.map((g) => (
+              {tanafasTargetGrades(data.grades).map((g) => (
                 <SelectItem key={g.id} value={g.id}>
                   {g.name}
                 </SelectItem>
