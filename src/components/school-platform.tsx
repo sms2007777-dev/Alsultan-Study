@@ -1323,7 +1323,7 @@ function Dashboard({
       ClipboardCheck,
       `${new Set(periodToday.map((a) => a.student_id)).size} طالب · من رصد المعلمين والوكيل والموجه`,
       "attendance",
-      "tone-amber",
+      "tone-ruby",
     ],
     [
       "حالات التأخر",
@@ -1534,7 +1534,7 @@ function Dashboard({
             type="button"
             onClick={() => navigate(target)}
             key={label}
-            className="dashboard-metric-card group flex min-h-36 flex-col rounded-lg border border-border/70 bg-card p-5 text-right shadow-[var(--shadow-card)] transition-all duration-200 hover:-translate-y-0.5 hover:border-primary/25 hover:shadow-[var(--shadow-card-hover)]"
+            className="dashboard-metric-card group flex min-h-28 flex-col rounded-2xl border bg-card p-4 text-right transition-all duration-200 hover:-translate-y-0.5"
           >
             <div className="flex w-full items-start justify-between gap-4">
               <div className="min-w-0">
@@ -1567,7 +1567,7 @@ function Dashboard({
               { heading: "غياب يوم كامل", rows: topAbsent.map((x) => ({ id: x.id, name: x.name, sub: x.cls, badge: `${x.count} يوم`, onClick: () => studentFile.openStudent(x.id) })) },
               { heading: "غياب عن الحصص", rows: topPeriodAbsent.map((x) => ({ id: x.id, name: x.name, sub: x.cls, badge: `${x.count} حصة`, onClick: () => studentFile.openStudent(x.id) })) },
             ] },
-          { id: "violators", title: "الطلاب الأكثر مخالفات", icon: AlertTriangle, tone: "tone-amber", count: topViolators.length, empty: "لا توجد مخالفات مسجلة.",
+          { id: "violators", title: "الطلاب الأكثر مخالفات", icon: AlertTriangle, tone: "tone-ruby", count: topViolators.length, empty: "لا توجد مخالفات مسجلة.",
             sections: [{ rows: topViolators.map((x) => ({ id: x.id, name: x.name, sub: x.cls, badge: `${x.count} مخالفة`, onClick: () => studentFile.openStudent(x.id) })) }] },
           { id: "late", title: "الطلاب الأكثر تأخرًا", icon: Clock3, tone: "tone-amber", count: topLate.length, empty: "لا توجد حالات تأخر مسجلة.",
             sections: [{ rows: topLate.map((x) => ({ id: x.id, name: x.name, sub: x.cls, badge: `${x.count} تأخر · ${x.minutes} دقيقة`, onClick: () => studentFile.openStudent(x.id) })) }] },
@@ -1595,13 +1595,13 @@ function Dashboard({
                   key={panel.id}
                   type="button"
                   onClick={() => setOpenPanel(panel.id)}
-                  className="group flex min-h-32 flex-col items-center justify-center gap-2 rounded-2xl border border-[#C9A227]/35 bg-gradient-to-b from-white to-[#eef4fb] p-3 text-center shadow-[var(--shadow-card)] transition duration-200 hover:-translate-y-1 hover:border-[#C9A227]/70 hover:shadow-[var(--shadow-card-hover)] focus-visible:outline-2 focus-visible:outline-primary"
+                  className="group flex min-h-28 flex-col items-center justify-center gap-1.5 rounded-2xl border border-[#C9A227]/40 bg-white p-3 text-center shadow-[0_10px_28px_-18px_rgb(14_47_116/45%)] transition duration-200 hover:-translate-y-0.5 hover:border-[#C9A227]/75 focus-visible:outline-2 focus-visible:outline-primary"
                 >
                   <span className={`app-icon-tile size-14 ${panel.tone} transition-transform duration-200 group-hover:-translate-y-0.5`}>
                     <panel.icon className="size-7" />
                   </span>
                   <span className="line-clamp-2 min-h-10 text-xs font-black leading-5 text-[#0b1f4d] sm:text-sm">{panel.title}</span>
-                  <span className="rounded-full border border-[#C9A227]/50 bg-[#fdf6df] px-2.5 py-0.5 text-[11px] font-black tabular-nums text-[#6d5210]">{panel.count}</span>
+                  <span className="rounded-full border border-[#1540a9]/15 bg-[#e8eff9] px-2.5 py-0.5 text-[11px] font-black tabular-nums text-[#0e2f74]">{panel.count}</span>
                 </button>
               ))}
             </div>

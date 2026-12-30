@@ -191,9 +191,9 @@ function Index() {
       <section className="brand-login-form relative flex items-center justify-center overflow-hidden p-5 md:p-10">
         <SultanCrownIcon className="pointer-events-none absolute -bottom-16 -left-16 h-80 w-auto opacity-[.07] lg:hidden" />
         
-        <div className="brand-login-card relative w-full max-w-md rounded-3xl border border-[#C9A227]/45 bg-white/95 p-6 shadow-[var(--shadow-overlay)] backdrop-blur-xl sm:p-8">
-          <div className="mb-9 lg:hidden">
-            <BrandMark />
+        <div className="brand-login-card relative w-full max-w-[26rem] rounded-3xl border border-[#C9A227]/55 bg-white p-6 shadow-[var(--shadow-overlay)] sm:p-7">
+          <div className="mb-5 text-center lg:hidden">
+            <div className="flex justify-center"><BrandMark /></div>
             <p className="mt-2 text-xs font-bold text-muted-foreground">{branding.name}</p>
           </div>
           <div className="mb-2 inline-flex items-center gap-2 rounded-full bg-secondary px-3 py-1.5 text-xs font-bold text-secondary-foreground">
@@ -218,11 +218,11 @@ function Index() {
                       value={email}
                       onChange={(e) => setEmail(e.target.value)}
                       placeholder="name@school.edu.sa"
-                      className="mt-2 h-11"
+                      className="brand-login-input mt-2 h-12 bg-white"
                       required
                     />
                   </div>
-                  <Button className="mt-6 h-11 w-full" disabled={busy}>
+                  <Button className="brand-login-submit mt-6 h-12 w-full" disabled={busy}>
                     {busy ? "جارٍ الإرسال..." : "إرسال رمز الدخول"}
                   </Button>
                 </form>
@@ -238,11 +238,11 @@ function Index() {
                       value={code}
                       onChange={(e) => setCode(e.target.value)}
                       placeholder="------"
-                      className="mt-2 h-11 text-center text-lg tracking-[0.6em]"
+                      className="brand-login-input mt-2 h-12 bg-white text-center text-lg tracking-[0.6em]"
                       required
                     />
                   </div>
-                  <Button className="mt-6 h-11 w-full" disabled={busy}>
+                  <Button className="brand-login-submit mt-6 h-12 w-full" disabled={busy}>
                     {busy ? "جارٍ التحقق..." : "تأكيد الدخول"}
                   </Button>
                   <div className="mt-3 flex items-center justify-between text-sm">
@@ -290,7 +290,7 @@ function Index() {
                     autoComplete="email"
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
-                    className="mt-2 h-11"
+                    className="brand-login-input mt-2 h-12 bg-white"
                     required
                   />
                 </div>
@@ -302,12 +302,12 @@ function Index() {
                     autoComplete="current-password"
                     value={password}
                     onChange={(e) => setPassword(e.target.value)}
-                    className="mt-2 h-11"
+                    className="brand-login-input mt-2 h-12 bg-white"
                     required
                   />
                 </div>
               </div>
-              <Button className="mt-6 h-11 w-full" disabled={busy}>
+              <Button className="brand-login-submit mt-6 h-12 w-full" disabled={busy}>
                 {busy ? "جارٍ التحقق..." : "دخول آمن"}
               </Button>
             </form>
@@ -327,7 +327,7 @@ function Index() {
           <Button
             type="button"
             variant="outline"
-            className="h-11 w-full"
+            className="h-12 w-full border-[#0E2F74]/35 bg-white font-bold text-[#0E2F74] hover:bg-[#EEF4FB]"
             disabled={busy}
             onClick={() => {
               window.location.href = "/api/public/sso/sultan/start";
@@ -364,5 +364,5 @@ function Index() {
 }
 
 function BrandMark({ dark = false }: { dark?: boolean }) {
-  return <SultanLogo variant={dark ? "dark" : "light"} className="h-20 text-base sm:h-24" />;
+  return <SultanLogo variant={dark ? "dark" : "light"} className="h-24 text-lg sm:h-28" />;
 }
