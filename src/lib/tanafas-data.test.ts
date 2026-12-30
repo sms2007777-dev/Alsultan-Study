@@ -150,18 +150,22 @@ describe("computeTanafas — قاموس التعريفات والإتقان", ()
     const c = computeTanafas({ ...base, achievements: [ach("a1", "s1", 5), ach("a2", "s2", 4)] });
     expect(c.totals.requiredPairs).toBe(2);
     expect(c.totals.completionRate).toBe(100);
-    expect(c.totals.masteryRate).toBe(100);
-    expect(c.totals.mastered).toBe(2);
+    expect(c.totals.studentMasteryRate).toBe(100);
+    expect(c.totals.masteredPairs).toBe(2);
+    expect(c.totals.totalOutcomes).toBe(1);
+    expect(c.totals.masteredOutcomes).toBe(1);
+    expect(c.totals.outcomeMasteryRate).toBe(100);
   });
   it("يفصل متقنًا ويحتاج دعمًا ولم يكتمل قياسه، والغائب لا يذوب في الضعيف", () => {
     const c = computeTanafas({ ...base, achievements: [ach("a1", "s1", 5), ach("a2", "s2", 2)] });
-    expect(c.totals.mastered).toBe(1);
-    expect(c.totals.support).toBe(1);
-    expect(c.totals.masteryRate).toBe(50);
+    expect(c.totals.masteredPairs).toBe(1);
+    expect(c.totals.supportPairs).toBe(1);
+    expect(c.totals.studentMasteryRate).toBe(50);
     expect(c.supportList.map((e) => e.studentId)).toEqual(["s2"]);
     const none = computeTanafas({ ...base, achievements: [] });
-    expect(none.totals.masteryRate).toBeNull();
-    expect(none.totals.unmeasured).toBe(2);
+    expect(none.totals.studentMasteryRate).toBeNull();
+    expect(none.totals.unmeasuredPairs).toBe(2);
+    expect(none.totals.incompleteOutcomes).toBe(1);
   });
   it("نقاط المعلم مجموع فعلي لا عدد سجلات، ومراكز مشتركة عند التعادل", () => {
     const c = computeTanafas({
@@ -188,5 +192,60 @@ describe("computeTanafas — قاموس التعريفات والإتقان", ()
     const c = computeTanafas({ ...base, achievements: [ach("a1", "s1", 5), ach("a2", "s2", 1)] });
     expect(c.classes[0]!.id).toBe("c1");
     expect(c.classes[0]!.masteryRate).toBe(100);
+  });
+});
+
+describe("computeTanafas — عدّ النواتج الحقيقي ودعم أقل من 3", () => {
+  const ach = (id: string, student_id: string, points: number) => ({
+    id, student_id, indicator_id: "ind", class_id: null, points, note: null,
+    teacher_id: "t", teacher_name: "معلم", achieved_at: "2026-01-01",
+  });
+  const tenStudents: TanafasData = {
+    ...base,
+    students: Array.from({ length: 10 }, (_, i) => ({
+      id: `st${i}`, full_name: `طالب ${i + 1}`, student_number: String(i + 1),
+      class_id: "c1", grade_id: "g1", class_name: "1/أ", grade_name: "الصف الأول",
+    })),
+  };
+  it("ناتج واحد لعشرة طلاب يُحسب ناتجًا واحدًا لا عشرة", () => {
+    const c = computeTanafas({
+      ...tenStudents,
+      achievements: tenStudents.students.map((s, i) => ach(`a${i}`, s.id, 5)),
+    });
+    expect(c.totals.totalOutcomes).toBe(1);
+    expect(c.totals.completeOutcomes).toBe(1);
+    expect(c.totals.incompleteOutcomes).toBe(0);
+    expect(c.totals.masteredOutcomes).toBe(1);
+    expect(c.totals.masteredPairs).toBe(10);
+    expect(c.pendingOutcomes).toEqual([]);
+  });
+  it("ناتج ناقص بطالبين يظهر عددهما وأسماءهما", () => {
+    const c = computeTanafas({
+      ...tenStudents,
+      achievements: tenStudents.students.slice(0, 8).map((s, i) => ach(`a${i}`, s.id, 5)),
+    });
+    expect(c.totals.incompleteOutcomes).toBe(1);
+    expect(c.totals.masteredOutcomes).toBe(0);
+    expect(c.pendingOutcomes).toHaveLength(1);
+    expect(c.pendingOutcomes[0]!.pendingCount).toBe(2);
+    expect(c.pendingOutcomes[0]!.pendingStudents.map((s) => s.studentName)).toEqual([
+      "طالب 10",
+      "طالب 9",
+    ]);
+  });
+  it("الدعم أقل من 3 فقط: تقييم 3 ويدوي 6 لا يدخلان الدعم", () => {
+    const c = computeTanafas({
+      ...base,
+      achievements: [ach("a1", "s1", 3), ach("a2", "s2", 2)],
+    });
+    expect(c.supportList.map((e) => e.studentId)).toEqual(["s2"]);
+    expect(c.totals.supportPairs).toBe(1);
+    expect(c.totals.nearPairs).toBe(1);
+    const manual = computeTanafas({
+      ...base,
+      achievements: [ach("a1", "s1", 6), ach("a2", "s2", 5)],
+    });
+    expect(manual.supportList).toEqual([]);
+    expect(manual.totals.nearPairs).toBe(1);
   });
 });

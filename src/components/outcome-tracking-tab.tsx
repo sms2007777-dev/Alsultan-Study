@@ -214,7 +214,7 @@ export function OutcomeTrackingTab({
                     <td className="p-2">
                       <p className="font-semibold">{r.title}</p>
                       <p className="text-xs text-muted-foreground">
-                        اكتمال القياس {r.recorded} من {r.required} ({r.coverage ?? "—"}%) · متقن {r.mastered} · يحتاج دعمًا {r.support} · لم يكتمل قياسه {r.unmeasured}
+                        اكتمال القياس {r.recorded} من {r.required} ({r.coverage ?? "—"}%) · متقن {r.mastered} طالبًا · يحتاج دعمًا (أقل من 3) {r.support} طالبًا · قريب من الإتقان {r.near} طالبًا · لم يكتمل قياسه {r.unmeasured} طالبًا
                       </p>
                     </td>
                     <td className="p-2">

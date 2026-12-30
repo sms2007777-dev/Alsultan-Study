@@ -34,9 +34,10 @@ export type TrackingRow = {
   /** اكتمال القياس % — null عند مقام صفر */
   coverage: number | null;
   executed: boolean;
-  /** طلاب أتقنوا الناتج (كل مؤشراته ≥80%) / يحتاجون دعمًا / لم يكتمل قياسهم */
+  /** طلاب أتقنوا الناتج (كل مؤشراته ≥80%) / يحتاجون دعمًا (تقييم أقل من 3) / قريبون / لم يكتمل قياسهم */
   mastered: number;
   support: number;
+  near: number;
   unmeasured: number;
   masteryRate: number | null;
   suggestedNeeds: boolean;
@@ -47,6 +48,8 @@ export type TrackingRow = {
 
 /** حد إتقان المؤشر: 80% من مقياسه (4/5 أو 8/10) — موحد مع computeTanafas */
 export const MASTERY_RATIO = 0.8;
+/** حد الدعم: أقل من 3/5 (أقل من 60%؛ يدويًا أقل من 6/10) — موحد مع computeTanafas */
+export const SUPPORT_RATIO = 0.6;
 const ratioOf = (points: number) => (points > 5 ? points / 10 : points / 5);
 
 export function buildOutcomeTracking(input: TrackingInput): TrackingRow[] {
@@ -72,8 +75,10 @@ export function buildOutcomeTracking(input: TrackingInput): TrackingRow[] {
       let recorded = 0;
       let mastered = 0;
       let support = 0;
+      let near = 0;
       for (const s of students) {
         let below = false;
+        let supportScore = false;
         let done = 0;
         for (const ind of inds) {
           const p = best.get(`${s}|${ind.id}`);
@@ -81,11 +86,13 @@ export function buildOutcomeTracking(input: TrackingInput): TrackingRow[] {
           recorded++;
           done++;
           if (ratioOf(p) < MASTERY_RATIO) below = true;
+          if (ratioOf(p) < SUPPORT_RATIO) supportScore = true;
         }
-        if (below) support++;
+        if (supportScore) support++;
+        else if (inds.length > 0 && done === inds.length && below) near++;
         else if (inds.length > 0 && done === inds.length) mastered++;
       }
-      const unmeasured = students.size - mastered - support;
+      const unmeasured = students.size - mastered - support - near;
       const executed = required > 0 && recorded === required;
       // التعزيز يُقترح لوجود طلاب دون حد الإتقان، لا لمجرد نقص القياس
       const suggestedNeeds = support > 0;
@@ -101,10 +108,11 @@ export function buildOutcomeTracking(input: TrackingInput): TrackingRow[] {
         executed,
         mastered,
         support,
+        near,
         unmeasured,
         masteryRate:
-          mastered + support
-            ? Math.round((mastered / (mastered + support)) * 1000) / 10
+          mastered + support + near
+            ? Math.round((mastered / (mastered + support + near)) * 1000) / 10
             : null,
         suggestedNeeds,
         needs: manual ?? suggestedNeeds,

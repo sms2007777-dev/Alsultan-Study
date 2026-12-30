@@ -225,7 +225,7 @@ export function TanafasView({ userId, roles }: { userId: string | undefined; rol
   return (
     <Module title="تنافس" subtitle="نتعلم، نتقن، نتنافس، نتميز">
       <MasteryPanel computed={computed} />
-      <OverviewPanel data={data} computed={computed} canDelete={canManage} />
+      <OverviewPanel data={data} computed={computed} />
       <div className="mt-5">
         <UnitHub
           defaultValue={isStudent ? "boards" : "record-group"}
@@ -251,10 +251,35 @@ export function TanafasView({ userId, roles }: { userId: string | undefined; rol
   );
 }
 
-/** لوحة الإتقان العلوية: نسبة إتقان حقيقية بحد معلن، وفصل المتقنين عمن يحتاج دعمًا وعمن لم يكتمل قياسه */
+/** تجميع قائمة الدعم حسب الناتج لتفيد حصص الدعم، بلا قطع */
+function groupSupportByOutcome(computed: TanafasComputed) {
+  const groups = new Map<string, { outcomeId: string; outcomeTitle: string; subjectName: string; entries: TanafasComputed["supportList"] }>();
+  for (const e of computed.supportList) {
+    const g = groups.get(e.outcomeId) ?? {
+      outcomeId: e.outcomeId, outcomeTitle: e.outcomeTitle, subjectName: e.subjectName, entries: [],
+    };
+    g.entries.push(e);
+    groups.set(e.outcomeId, g);
+  }
+  return [...groups.values()].sort(
+    (a, b) => b.entries.length - a.entries.length || a.outcomeTitle.localeCompare(b.outcomeTitle, "ar"),
+  );
+}
+
+/**
+ * لوحة الإتقان العلوية: عدّ النواتج بعددها الحقيقي (الناتج الواحد = 1)،
+ * وأعداد الطلاب بأسمائها الصريحة. الضغط على النواتج الناقصة يعرضها ثم
+ * أسماء طلابها، والضغط على يحتاجون دعمًا (أقل من 3) يعرضهم جميعهم
+ * مجمعين حسب الناتج لحصص الدعم.
+ */
 function MasteryPanel({ computed }: { computed: TanafasComputed }) {
   const t = computed.totals;
-  const ring = Math.min(100, Math.max(0, t.masteryRate ?? 0));
+  const [open, setOpen] = useState<"pending" | "support" | null>(null);
+  const [openOutcome, setOpenOutcome] = useState<string | null>(null);
+  const ring = Math.min(100, Math.max(0, t.outcomeMasteryRate ?? 0));
+  const supportGroups = groupSupportByOutcome(computed);
+  const card =
+    "rounded-xl bg-white/10 px-2 py-2 text-center transition hover:bg-white/15 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/60";
   return (
     <section className="mb-5 overflow-hidden rounded-[var(--radius)] border border-[#c9a227]/50 bg-gradient-to-l from-[#0e2f74] to-[#1540a9] p-5 text-white shadow-[0_18px_36px_-24px_rgb(14_47_116/70%)]">
       <div className="flex flex-wrap items-center gap-5">
@@ -262,249 +287,471 @@ function MasteryPanel({ computed }: { computed: TanafasComputed }) {
           className="grid size-28 shrink-0 place-items-center rounded-full"
           style={{ background: `conic-gradient(#2ec4c6 ${ring * 3.6}deg, rgb(255 255 255 / 18%) 0deg)` }}
           role="img"
-          aria-label={`نسبة إتقان النواتج ${formatPercent(t.masteryRate)}`}
+          aria-label={`نسبة النواتج المتقنة من مكتملة القياس ${formatPercent(t.outcomeMasteryRate)}`}
         >
           <div className="grid size-24 place-items-center rounded-full bg-[#0e2f74] text-center">
             <div>
-              <p className="text-2xl font-black tabular-nums">{formatPercent(t.masteryRate)}</p>
-              <p className="text-[11px] text-white/75">إتقان النواتج</p>
+              <p className="text-2xl font-black tabular-nums">{formatPercent(t.outcomeMasteryRate)}</p>
+              <p className="text-[11px] text-white/75">نواتج متقنة</p>
             </div>
           </div>
         </div>
         <div className="min-w-56 flex-1">
           <h3 className="text-lg font-black">مؤشر إتقان حقيقي</h3>
           <p className="mt-1 text-sm text-white/80">
-            حد الإتقان معلن: تقييم المؤشر 4/5 فأعلى (80%). النسبة من النواتج المقاسة فقط،
-            واكتمال القياس {formatPercent(t.coverageRate)} حتى لا يذوب غير المقاس في الضعيف.
+            الناتج يُحسب واحدًا مهما كان عدد طلابه: المتقن اكتمل قياسه لجميع طلاب صفه
+            وأتقنه 90% فأكثر منهم (تقييم المؤشر 4/5 فأعلى). اكتمال قياس النواتج{" "}
+            {formatPercent(t.outcomeCoverageRate)} ({t.completeOutcomes} من {t.totalOutcomes} ناتجًا).
           </p>
-          <div className="mt-3 grid grid-cols-3 gap-2 text-center">
-            <div className="rounded-xl bg-white/10 px-2 py-2">
-              <p className="text-xl font-black tabular-nums">{t.mastered}</p>
+          <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-4">
+            <div className={card}>
+              <p className="text-xl font-black tabular-nums">{t.totalOutcomes}</p>
+              <p className="text-[11px] text-white/75">إجمالي النواتج</p>
+            </div>
+            <div className={card}>
+              <p className="text-xl font-black tabular-nums">{t.masteredOutcomes}</p>
               <p className="text-[11px] text-white/75">ناتج متقن</p>
             </div>
-            <div className="rounded-xl bg-white/10 px-2 py-2">
+            <button
+              type="button"
+              className={card}
+              aria-expanded={open === "pending"}
+              onClick={() => setOpen(open === "pending" ? null : "pending")}
+            >
+              <p className="text-xl font-black tabular-nums">{t.incompleteOutcomes}</p>
+              <p className="text-[11px] text-white/75">ناتج لم يكتمل قياسه — اضغط لعرضها</p>
+            </button>
+            <button
+              type="button"
+              className={card}
+              aria-expanded={open === "support"}
+              onClick={() => setOpen(open === "support" ? null : "support")}
+            >
               <p className="text-xl font-black tabular-nums">{t.supportStudents}</p>
-              <p className="text-[11px] text-white/75">طالب يحتاج دعمًا</p>
-            </div>
-            <div className="rounded-xl bg-white/10 px-2 py-2">
-              <p className="text-xl font-black tabular-nums">{t.unmeasured}</p>
-              <p className="text-[11px] text-white/75">ناتج لم يكتمل قياسه</p>
-            </div>
+              <p className="text-[11px] text-white/75">طالب يحتاج دعمًا (أقل من 3) — اضغط لعرضهم</p>
+            </button>
           </div>
         </div>
       </div>
-      {computed.supportList.length > 0 && (
+
+      {open === "pending" && (
         <div className="mt-4 border-t border-white/15 pt-3">
-          <p className="mb-2 text-sm font-bold">يحتاجون دعمًا أولًا ({computed.supportList.length} ناتجًا)</p>
-          <ul className="grid gap-2 sm:grid-cols-2">
-            {computed.supportList.slice(0, 6).map((e) => (
-              <li key={`${e.studentId}-${e.outcomeId}`} className="rounded-xl bg-white/10 px-3 py-2 text-sm">
-                <b>{e.studentName}</b>
-                <span className="block text-xs text-white/75">
-                  {[e.gradeName, e.className].filter(Boolean).join(" / ")} · {e.subjectName}: {e.outcomeTitle} · أضعف تقييم {e.weakestScore}
-                </span>
-              </li>
-            ))}
-          </ul>
+          <p className="mb-2 text-sm font-bold">
+            نواتج لم يكتمل قياسها ({computed.pendingOutcomes.length} ناتجًا) — اضغط الناتج لعرض
+            الطلاب الذين لم يكتمل الرصد لهم
+          </p>
+          {computed.pendingOutcomes.length ? (
+            <ul className="grid gap-2">
+              {computed.pendingOutcomes.map((o) => (
+                <li key={o.id} className="rounded-xl bg-white/10 px-3 py-2">
+                  <button
+                    type="button"
+                    className="flex w-full flex-wrap items-center justify-between gap-2 text-start"
+                    aria-expanded={openOutcome === o.id}
+                    onClick={() => setOpenOutcome(openOutcome === o.id ? null : o.id)}
+                  >
+                    <span className="min-w-0">
+                      <b className="block truncate" title={o.title}>{o.title}</b>
+                      <span className="block text-xs text-white/75">{o.subject} · {o.grade}</span>
+                    </span>
+                    <span className="shrink-0 rounded-full bg-white/15 px-2.5 py-1 text-xs font-bold tabular-nums">
+                      {o.pendingCount} طالبًا لم يكتمل الرصد لهم
+                    </span>
+                  </button>
+                  {openOutcome === o.id && (
+                    <ul className="mt-2 grid gap-1.5 border-t border-white/10 pt-2 sm:grid-cols-2">
+                      {o.pendingStudents.map((s) => (
+                        <li key={s.studentId} className="rounded-lg bg-white/10 px-2.5 py-1.5 text-sm">
+                          <b className="block truncate" title={s.studentName}>{s.studentName}</b>
+                          <span className="block text-xs text-white/75">
+                            {[s.gradeName, s.className].filter(Boolean).join(" / ")} · رُصد{" "}
+                            {s.recordedIndicators} من {s.totalIndicators} مؤشرًا
+                          </span>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <p className="text-sm text-white/80">كل النواتج مكتملة القياس.</p>
+          )}
+        </div>
+      )}
+
+      {open === "support" && (
+        <div className="mt-4 border-t border-white/15 pt-3">
+          <p className="mb-2 text-sm font-bold">
+            يحتاجون دعمًا — تقييم أقل من 3 ({t.supportStudents} طالبًا في{" "}
+            {supportGroups.length} ناتجًا)، مجمعين حسب الناتج لحصص الدعم
+          </p>
+          {supportGroups.length ? (
+            <div className="grid gap-3">
+              {supportGroups.map((g) => (
+                <div key={g.outcomeId} className="rounded-xl bg-white/10 px-3 py-2">
+                  <p className="flex flex-wrap items-center justify-between gap-2">
+                    <b className="min-w-0 truncate" title={g.outcomeTitle}>
+                      {g.subjectName}: {g.outcomeTitle}
+                    </b>
+                    <span className="shrink-0 rounded-full bg-white/15 px-2.5 py-1 text-xs font-bold tabular-nums">
+                      {g.entries.length} طالبًا
+                    </span>
+                  </p>
+                  <ul className="mt-2 grid gap-1.5 sm:grid-cols-2">
+                    {g.entries.map((e) => (
+                      <li key={`${e.studentId}-${e.outcomeId}`} className="rounded-lg bg-white/10 px-2.5 py-1.5 text-sm">
+                        <b className="block truncate" title={e.studentName}>{e.studentName}</b>
+                        <span className="block text-xs text-white/75">
+                          {[e.gradeName, e.className].filter(Boolean).join(" / ")} · أضعف تقييم{" "}
+                          {e.weakestScore}
+                        </span>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              ))}
+            </div>
+          ) : (
+            <p className="text-sm text-white/80">لا طالب رُصد له تقييم أقل من 3.</p>
+          )}
         </div>
       )}
     </section>
   );
 }
 
-/** قائمة الدعم فوق خطة التحسين لتنتقل الأسماء إلى بنود الخطة */
+/** قائمة الدعم فوق خطة التحسين: جميعهم مجمعين حسب الناتج لتنتقل الأسماء إلى بنود الخطة */
 function SupportToPlan({ computed }: { computed: TanafasComputed }) {
   if (!computed.supportList.length) return null;
+  const groups = groupSupportByOutcome(computed);
   return (
     <section className="mb-4 rounded-[var(--radius)] border border-[#c9a227]/45 bg-[#eef5fd] p-4 dark:bg-white/5">
       <h3 className="font-bold text-[#0e2f74] dark:text-[#dbeafe]">
-        طلاب يحتاجون دعمًا — أضف نواتجهم إلى بنود خطة التحسين بالأسفل
+        طلاب يحتاجون دعمًا (تقييم أقل من 3) — {computed.totals.supportStudents} طالبًا مجمعين
+        حسب الناتج لحصص الدعم، أضف نواتجهم إلى بنود خطة التحسين بالأسفل
       </h3>
-      <DataTable
-        headers={["الطالب", "الصف / الفصل", "المادة", "الناتج", "أضعف تقييم"]}
-        rows={computed.supportList.slice(0, 50).map((e) => [
-          e.studentName,
-          [e.gradeName, e.className].filter(Boolean).join(" / "),
-          e.subjectName,
-          e.outcomeTitle,
-          e.weakestScore,
-        ])}
-      />
-      {computed.supportList.length > 50 && (
-        <p className="mt-2 text-xs text-muted-foreground">
-          يعرض أول 50 — القائمة كاملة في تقرير «يحتاجون دعمًا».
-        </p>
-      )}
+      <div className="mt-3 grid gap-4">
+        {groups.map((g) => (
+          <div key={g.outcomeId}>
+            <p className="mb-1.5 text-sm font-bold">
+              {g.subjectName}: {g.outcomeTitle}{" "}
+              <span className="font-normal text-muted-foreground">({g.entries.length} طالبًا)</span>
+            </p>
+            <DataTable
+              headers={["الطالب", "الصف / الفصل", "أضعف تقييم"]}
+              rows={g.entries.map((e) => [
+                e.studentName,
+                [e.gradeName, e.className].filter(Boolean).join(" / "),
+                e.weakestScore,
+              ])}
+            />
+          </div>
+        ))}
+      </div>
     </section>
   );
 }
 
-/** لوحة إحصائيات تنافس مع المتصدرين طلابًا وفصولًا */
-function OverviewPanel({
+/** شارة مركز مدمجة: تاج/ميدالية للأوائل ورقم داخل دائرة لما بعدهم */
+function RankBadge({ rank }: { rank: number }) {
+  if (rank <= 3)
+    return (
+      <span className="grid size-9 shrink-0 place-items-center rounded-full bg-[#eef5fd] dark:bg-white/10">
+        <RankMark rank={rank - 1} />
+      </span>
+    );
+  return (
+    <span className="grid size-9 shrink-0 place-items-center rounded-full bg-[#eef5fd] text-sm font-black tabular-nums text-[#0e2f74] dark:bg-white/10 dark:text-[#dbeafe]">
+      {rank}
+    </span>
+  );
+}
+
+const PAGE_SIZE = 25;
+
+/** قائمة المتصدرين بالنقاط: جميع الطلاب بلا قطع، بحث وفلتر فصل وترقيم صفحات */
+function StudentLeaderboard({
   data,
   computed,
-  canDelete,
 }: {
   data: TanafasData;
   computed: TanafasComputed;
-  canDelete: boolean;
 }) {
-  const qc = useQueryClient();
-  const topStudents = computed.students.filter((s) => s.points > 0).slice(0, 5);
-  const topClasses = computed.classes.filter((c) => c.points > 0).slice(0, 5);
-  const topTeachers = computed.perTeacher.slice(0, 6);
+  const [search, setSearch] = useState("");
+  const [classId, setClassId] = useState("all");
+  const [page, setPage] = useState(0);
+  const classOptions = useMemo(() => {
+    const map = new Map<string, string>();
+    for (const s of computed.students)
+      if (s.classId) map.set(s.classId, [s.gradeName, s.className].filter(Boolean).join(" / "));
+    return [...map.entries()].sort((a, b) => a[1].localeCompare(b[1], "ar"));
+  }, [computed.students]);
+  const filtered = computed.students.filter(
+    (s) =>
+      (classId === "all" || s.classId === classId) &&
+      (!search.trim() || s.name.includes(search.trim())),
+  );
+  const pages = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
+  const current = Math.min(page, pages - 1);
+  const rows = filtered.slice(current * PAGE_SIZE, current * PAGE_SIZE + PAGE_SIZE);
+  const podium = computed.students.filter((s) => s.points > 0).slice(0, 3);
+  return (
+    <div className="space-y-4">
+      <Podium
+        rows={podium.map((s) => ({
+          name: s.name,
+          note: [s.gradeName, s.className].filter(Boolean).join(" / "),
+          value: String(s.points),
+          unit: "نقطة",
+        }))}
+      />
+      <div className="grid gap-3 sm:grid-cols-2">
+        <SearchField
+          value={search}
+          onChange={(v) => {
+            setSearch(v);
+            setPage(0);
+          }}
+          placeholder="ابحث باسم الطالب…"
+        />
+        <Select
+          value={classId}
+          onValueChange={(v) => {
+            setClassId(v);
+            setPage(0);
+          }}
+        >
+          <SelectTrigger aria-label="فلتر الفصل">
+            <SelectValue placeholder="كل الفصول" />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="all">كل الفصول</SelectItem>
+            {classOptions.map(([id, name]) => (
+              <SelectItem key={id} value={id}>
+                {name}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+      </div>
+      <p className="text-sm text-muted-foreground">
+        جميع الطلاب: {filtered.length} طالبًا مرتبين بالنقاط
+        {pages > 1 && ` — صفحة ${current + 1} من ${pages}`}
+      </p>
+      {rows.length ? (
+        <ol className="divide-y rounded-[var(--radius)] border bg-card">
+          {rows.map((s) => (
+            <li key={s.id} className="flex items-center gap-3 px-3 py-2.5">
+              <RankBadge rank={s.rank} />
+              <div className="min-w-0 flex-1">
+                <p className="truncate font-bold" title={s.name}>
+                  {s.name}
+                </p>
+                <p className="truncate text-xs text-muted-foreground">
+                  {[s.gradeName, s.className].filter(Boolean).join(" / ")} ·{" "}
+                  <LevelMark levels={data.settings.levels} points={s.points} />
+                </p>
+              </div>
+              <p className="shrink-0 text-end">
+                <span className="block text-lg font-black tabular-nums text-primary">{s.points}</span>
+                <span className="block text-[11px] text-muted-foreground">نقطة</span>
+              </p>
+            </li>
+          ))}
+        </ol>
+      ) : (
+        <p className="text-sm text-muted-foreground">لا طالب يطابق البحث أو الفلتر.</p>
+      )}
+      {pages > 1 && (
+        <div className="flex items-center justify-center gap-3">
+          <Button
+            variant="outline"
+            size="sm"
+            disabled={current === 0}
+            onClick={() => setPage(current - 1)}
+          >
+            السابق
+          </Button>
+          <span className="text-sm tabular-nums">
+            {current + 1} / {pages}
+          </span>
+          <Button
+            variant="outline"
+            size="sm"
+            disabled={current >= pages - 1}
+            onClick={() => setPage(current + 1)}
+          >
+            التالي
+          </Button>
+        </div>
+      )}
+    </div>
+  );
+}
 
-  /** حذف كل نقاط طالب أو فصل */
-  async function clearPoints(kind: "student" | "class", id: string, name: string) {
-    const classStudents = new Set(data.students.filter((s) => s.class_id === id).map((s) => s.id));
-    const ids = data.achievements
-      .filter((a) =>
-        kind === "student"
-          ? a.student_id === id
-          : a.class_id === id || classStudents.has(a.student_id),
-      )
-      .map((a) => a.id);
-    if (!ids.length) {
-      toast.info("لا توجد نقاط للحذف");
-      return;
-    }
-    const ok = await confirmAction({
-      title: kind === "student" ? "حذف نقاط الطالب" : "حذف نقاط الفصل",
-      description: `سيتم حذف ${ids.length} سجل رصد لـ «${name}» نهائيًا.`,
-      confirmLabel: "حذف النقاط",
-      cancelLabel: "إلغاء",
-      destructive: true,
-    });
-    if (!ok) return;
-    const result = await runAction(
-      { key: `tanafas-clear-points:${kind}:${id}`, success: "تم حذف النقاط" },
-      () => removeAchievements(ids),
-    );
-    if (result.ok) qc.invalidateQueries({ queryKey: ["tanafas"] });
-  }
+/** قائمة الفصول بالإتقان: منصة تتويج ثم جميع الفصول مرتبة بلا تكرار الرقم */
+function ClassLeaderboard({ computed }: { computed: TanafasComputed }) {
+  const podium = computed.classes.filter((c) => c.points > 0).slice(0, 3);
+  return (
+    <div className="space-y-4">
+      <Podium
+        rows={podium.map((c) => ({
+          name: c.name,
+          note: `${c.members} طالبًا${c.isMasteredClass ? " · فصل متقن" : ""}`,
+          value: formatPercent(c.masteryRate),
+          unit: "إتقان طلاب الفصل",
+        }))}
+      />
+      {computed.classes.length ? (
+        <ol className="divide-y rounded-[var(--radius)] border bg-card">
+          {computed.classes.map((c) => (
+            <li key={c.id} className="flex items-center gap-3 px-3 py-2.5">
+              <RankBadge rank={c.rank} />
+              <div className="min-w-0 flex-1">
+                <p className="truncate font-bold" title={c.name}>
+                  {c.name}
+                  {c.isMasteredClass && (
+                    <span className="ms-2 rounded-full bg-[#CE9A43]/20 px-2 py-0.5 text-xs font-bold text-[#8a6420]">
+                      فصل متقن
+                    </span>
+                  )}
+                </p>
+                <p className="truncate text-xs text-muted-foreground">
+                  {c.members} طالبًا · اكتمال قياس {formatPercent(c.coverageRate)} · متوسط{" "}
+                  {c.average} نقطة · يحتاج دعمًا {c.support} طالبًا
+                </p>
+              </div>
+              <p className="shrink-0 text-end">
+                <span className="block text-lg font-black tabular-nums text-primary">
+                  {formatPercent(c.masteryRate)}
+                </span>
+                <span className="block text-[11px] text-muted-foreground">إتقان طلاب الفصل</span>
+              </p>
+            </li>
+          ))}
+        </ol>
+      ) : (
+        <p className="text-sm text-muted-foreground">لا توجد فصول بعد.</p>
+      )}
+    </div>
+  );
+}
+
+/** قائمة المعلمين الأعلى رصدًا للنقاط، جميعهم مرتبين */
+function TeacherLeaderboard({ computed }: { computed: TanafasComputed }) {
+  if (!computed.perTeacher.length)
+    return <p className="text-sm text-muted-foreground">لا توجد عمليات رصد بعد.</p>;
+  return (
+    <ol className="divide-y rounded-[var(--radius)] border bg-card">
+      {computed.perTeacher.map((t) => (
+        <li key={t.id} className="flex items-center gap-3 px-3 py-2.5">
+          <RankBadge rank={t.rank} />
+          <div className="min-w-0 flex-1">
+            <p className="truncate font-bold" title={t.name}>
+              {t.name}
+            </p>
+            <p className="truncate text-xs text-muted-foreground">
+              {t.records} سجل رصد · {t.students} طالبًا
+            </p>
+          </div>
+          <p className="shrink-0 text-end">
+            <span className="block text-lg font-black tabular-nums text-primary">{t.points}</span>
+            <span className="block text-[11px] text-muted-foreground">نقطة مرصودة</span>
+          </p>
+        </li>
+      ))}
+    </ol>
+  );
+}
+
+/**
+ * لوحات المتصدرين أيقونات مربعة صغيرة أزرق فاتح منظمة، والضغط عليها
+ * يفتح الإحصائيات مرتبة مهيبة تحتها — لا تكديس في الصفحة ولا حذف في العرض
+ * (الحذف للإدارة من سجل الرصد).
+ */
+function OverviewPanel({
+  data,
+  computed,
+}: {
+  data: TanafasData;
+  computed: TanafasComputed;
+}) {
+  const [open, setOpen] = useState<"students" | "classes" | "teachers" | null>(null);
+  const tiles = [
+    {
+      value: "students" as const,
+      label: "المتصدرون في النقاط",
+      count: `${computed.students.length} طالبًا`,
+      icon: Trophy,
+    },
+    {
+      value: "classes" as const,
+      label: "الفصول الأعلى إتقانًا",
+      count: `${computed.classes.length} فصلًا`,
+      icon: Users,
+    },
+    {
+      value: "teachers" as const,
+      label: "المعلمون الأعلى رصدًا",
+      count: `${computed.perTeacher.length} معلمًا`,
+      icon: UserRoundCheck,
+    },
+  ];
   return (
     <div className="space-y-4">
       <Stats
         items={[
-          ["نسبة إتقان النواتج", formatPercent(computed.totals.masteryRate)],
-          ["اكتمال القياس", formatPercent(computed.totals.coverageRate)],
-          ["طلاب يحتاجون دعمًا", computed.totals.supportStudents],
+          ["نسبة النواتج المتقنة", formatPercent(computed.totals.outcomeMasteryRate)],
+          ["اكتمال قياس النواتج", formatPercent(computed.totals.outcomeCoverageRate)],
+          ["طلاب يحتاجون دعمًا (أقل من 3)", computed.totals.supportStudents],
           ["نسبة المشاركة", formatPercent(computed.totals.participationRate)],
         ]}
       />
-      <div className="grid gap-4 lg:grid-cols-2">
-        <section className="rounded-[var(--radius)] border bg-card p-4">
-          <h3 className="mb-3 flex items-center gap-2 font-bold">
-            <Trophy className="size-5 text-primary" /> المتصدرون في النقاط — الطلاب
-          </h3>
-          {topStudents.length ? (
-            <ol className="space-y-2">
-              {topStudents.map((s) => (
-                <li
-                  key={s.id}
-                  className="flex items-center justify-between gap-2 rounded-[var(--radius)] border p-3"
-                >
-                  <div className="min-w-0">
-                    <p className="break-words font-bold leading-relaxed">
-                      <RankMark rank={s.rank - 1} /> {s.name}
-                    </p>
-                    <p className="break-words text-xs text-muted-foreground">
-                      {[s.gradeName, s.className].filter(Boolean).join(" / ")} ·{" "}
-                      <LevelMark levels={data.settings.levels} points={s.points} />
-                    </p>
-                  </div>
-                  <div className="flex shrink-0 items-center gap-1">
-                    <span className="text-lg font-black text-primary">{s.points}</span>
-                    {canDelete && (
-                      <Button
-                        size="sm"
-                        variant="ghost"
-                        className="text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
-                        aria-label="حذف نقاط الطالب"
-                        title="حذف نقاط الطالب"
-                        onClick={() => clearPoints("student", s.id, s.name)}
-                      >
-                        <Trash2 className="size-4" />
-                      </Button>
-                    )}
-                  </div>
-                </li>
-              ))}
-            </ol>
-          ) : (
-            <p className="text-sm text-muted-foreground">لا توجد نقاط مرصودة بعد.</p>
-          )}
-        </section>
-        <section className="rounded-[var(--radius)] border bg-card p-4">
-          <h3 className="mb-3 flex items-center gap-2 font-bold">
-            <Users className="size-5 text-primary" /> الفصول الأعلى إتقانًا
-          </h3>
-          {topClasses.length ? (
-            <ol className="space-y-2">
-              {topClasses.map((c) => (
-                <li
-                  key={c.id}
-                  className="flex items-center justify-between gap-2 rounded-[var(--radius)] border p-3"
-                >
-                  <div className="min-w-0">
-                    <p className="break-words font-bold leading-relaxed">
-                      <RankMark rank={c.rank - 1} /> {c.name}
-                    </p>
-                    <p className="text-xs text-muted-foreground">
-                      إتقان {formatPercent(c.masteryRate)} · اكتمال قياس {formatPercent(c.coverageRate)} · متوسط {c.average} نقطة
-                      {c.isMasteredClass && <span className="ms-1 rounded-full bg-[#CE9A43]/20 px-2 py-0.5 font-bold text-[#8a6420]">فصل متقن</span>}
-                    </p>
-                  </div>
-                  <div className="flex shrink-0 items-center gap-1">
-                    <span className="text-lg font-black text-primary">{formatPercent(c.masteryRate)}</span>
-                    {canDelete && (
-                      <Button
-                        size="sm"
-                        variant="ghost"
-                        className="text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
-                        aria-label="حذف نقاط الفصل"
-                        title="حذف نقاط الفصل"
-                        onClick={() => clearPoints("class", c.id, c.name)}
-                      >
-                        <Trash2 className="size-4" />
-                      </Button>
-                    )}
-                  </div>
-                </li>
-              ))}
-            </ol>
-          ) : (
-            <p className="text-sm text-muted-foreground">لا توجد فصول لها نقاط بعد.</p>
-          )}
-        </section>
+      <div className="grid grid-cols-3 gap-2 sm:gap-3" role="tablist" aria-label="لوحات المتصدرين">
+        {tiles.map((tile) => {
+          const Icon = tile.icon;
+          const active = open === tile.value;
+          return (
+            <button
+              key={tile.value}
+              type="button"
+              role="tab"
+              aria-selected={active}
+              aria-expanded={active}
+              onClick={() => setOpen(active ? null : tile.value)}
+              className={`flex flex-col items-center gap-1.5 rounded-[var(--radius)] border px-2 py-4 text-center transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50 ${
+                active
+                  ? "border-[#c9a227]/70 bg-gradient-to-b from-[#dbeafe] to-[#eef5fd] shadow-[0_10px_24px_-16px_rgb(14_47_116/60%)] dark:from-white/15 dark:to-white/5"
+                  : "border-[#bcd6f5]/70 bg-gradient-to-b from-[#eef5fd] to-[#f7fbff] hover:border-[#c9a227]/50 dark:border-white/10 dark:from-white/10 dark:to-white/5"
+              }`}
+            >
+              <span className="grid size-11 place-items-center rounded-full bg-white text-[#0e2f74] shadow-sm dark:bg-white/15 dark:text-[#dbeafe]">
+                <Icon className="size-5" aria-hidden />
+              </span>
+              <span className="text-sm font-black leading-snug text-[#0e2f74] dark:text-[#dbeafe]">
+                {tile.label}
+              </span>
+              <span className="text-xs tabular-nums text-muted-foreground">{tile.count}</span>
+            </button>
+          );
+        })}
       </div>
-      <section className="mt-4 rounded-[var(--radius)] border bg-card p-4">
-        <h3 className="mb-3 flex items-center gap-2 font-bold">
-          <UserRoundCheck className="size-5 text-primary" /> المعلمون الأعلى رصدًا للنقاط
-        </h3>
-        {topTeachers.length ? (
-          <ol className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
-            {topTeachers.map((t) => (
-              <li
-                key={t.id}
-                className="flex items-center justify-between gap-2 rounded-[var(--radius)] border p-3"
-              >
-                <div className="min-w-0">
-                  <p className="break-words font-bold leading-relaxed">
-                    <RankMark rank={t.rank - 1} /> {t.name}
-                  </p>
-                  <p className="text-xs text-muted-foreground">
-                    {t.records} سجل رصد · {t.students} طالبًا
-                  </p>
-                </div>
-                <span className="shrink-0 text-lg font-black text-primary">{t.points}</span>
-              </li>
-            ))}
-          </ol>
-        ) : (
-          <p className="text-sm text-muted-foreground">لا توجد عمليات رصد بعد.</p>
-        )}
-      </section>
+      {open === "students" && (
+        <section aria-label="المتصدرون في النقاط — جميع الطلاب">
+          <StudentLeaderboard data={data} computed={computed} />
+        </section>
+      )}
+      {open === "classes" && (
+        <section aria-label="الفصول الأعلى إتقانًا — جميع الفصول">
+          <ClassLeaderboard computed={computed} />
+        </section>
+      )}
+      {open === "teachers" && (
+        <section aria-label="المعلمون الأعلى رصدًا للنقاط">
+          <TeacherLeaderboard computed={computed} />
+        </section>
+      )}
     </div>
   );
 }
@@ -534,7 +781,7 @@ function Stats({ items }: { items: [string, string | number][] }) {
   );
 }
 
-function Podium({ rows }: { rows: { name: string; note: string; points: number }[] }) {
+function Podium({ rows }: { rows: { name: string; note: string; value: string; unit: string }[] }) {
   if (!rows.length) return null;
   const top = rows.slice(0, 3);
   // الثاني، الأول، الثالث: الأول في المنتصف وأعلى وأكبر بإطار ذهبي وتاج
@@ -561,14 +808,14 @@ function Podium({ rows }: { rows: { name: string; note: string; points: number }
                 />
               )}
             </p>
-            <p className={`mt-2 truncate font-black ${first ? "text-lg" : ""}`}>{row.name}</p>
+            <p className={`mt-2 break-words font-black leading-snug ${first ? "text-lg" : ""}`} title={row.name}>{row.name}</p>
             <p className="text-xs text-muted-foreground">{row.note}</p>
             <p
               className={`mt-2 font-black tabular-nums text-primary ${first ? "text-3xl" : "text-2xl"}`}
             >
-              {row.points}
+              {row.value}
             </p>
-            <p className="text-xs text-muted-foreground">نقطة</p>
+            <p className="text-xs text-muted-foreground">{row.unit}</p>
           </div>
         );
       })}
@@ -1405,7 +1652,7 @@ function RecordTab({
 
 // ================= أبطال تنافس =================
 function HeroesTab({ data, computed }: { data: TanafasData; computed: TanafasComputed }) {
-  const top = computed.students.filter((s) => s.points > 0);
+  const top = computed.students;
 
   const heroesReport = () => {
     const headers = ["المركز", "الاسم", "الصف / الفصل", "المؤشرات", "النقاط", "المستوى والشارات"];
@@ -1445,7 +1692,7 @@ function HeroesTab({ data, computed }: { data: TanafasData; computed: TanafasCom
         `عدد المشاركين: ${computed.totals.participants}`,
         `المؤشرات المنجزة: ${computed.totals.achieved}`,
         `إجمالي النقاط: ${computed.totals.points}`,
-        `اكتمال القياس: ${formatPercent(computed.totals.completionRate)} — إتقان النواتج: ${formatPercent(computed.totals.masteryRate)}`,
+        `اكتمال قياس النواتج: ${formatPercent(computed.totals.outcomeCoverageRate)} (${computed.totals.completeOutcomes} من ${computed.totals.totalOutcomes} ناتجًا) — النواتج المتقنة: ${formatPercent(computed.totals.outcomeMasteryRate)} (${computed.totals.masteredOutcomes} ناتجًا)`,
       ],
     };
   };
@@ -1468,27 +1715,7 @@ function HeroesTab({ data, computed }: { data: TanafasData; computed: TanafasCom
           ["اكتمال القياس", formatPercent(computed.totals.completionRate)],
         ]}
       />
-      <Podium
-        rows={top.map((s) => ({
-          name: s.name,
-          note: [s.gradeName, s.className].filter(Boolean).join(" / "),
-          points: s.points,
-        }))}
-      />
-      <DataTable
-        headers={["المركز", "الطالب", "الصف / الفصل", "المؤشرات", "النقاط", "المستوى"]}
-        rows={top.map((s) => {
-          const level = levelFor(s.points, data.settings.levels);
-          return [
-            s.rank,
-            s.name,
-            [s.gradeName, s.className].filter(Boolean).join(" / "),
-            s.achieved,
-            s.points,
-            `${level.name}`,
-          ];
-        })}
-      />
+      <StudentLeaderboard data={data} computed={computed} />
       <section>
         <h3 className="mb-3 flex items-center gap-2 font-bold">
           <BookOpen className="size-5 text-primary" /> أبطال المواد
@@ -1522,35 +1749,7 @@ function HeroesTab({ data, computed }: { data: TanafasData; computed: TanafasCom
 function ClassesTab({ data, computed }: { data: TanafasData; computed: TanafasComputed }) {
   return (
     <div className="mt-4 space-y-5">
-      <Podium
-        rows={computed.classes.map((c) => ({
-          name: c.name,
-          note: `${c.members} طالب · إتقان ${formatPercent(c.masteryRate)}${c.isMasteredClass ? " · فصل متقن" : ""}`,
-          points: c.points,
-        }))}
-      />
-      <DataTable
-        headers={[
-          "المركز",
-          "الفصل",
-          "عدد الطلاب",
-          "إتقان النواتج",
-          "اكتمال القياس",
-          "يحتاجون دعمًا",
-          "متوسط النقاط",
-          "الشارة",
-        ]}
-        rows={computed.classes.map((c) => [
-          c.rank,
-          c.name,
-          c.members,
-          formatPercent(c.masteryRate),
-          formatPercent(c.coverageRate),
-          c.support,
-          c.average,
-          c.isMasteredClass ? "فصل متقن" : "—",
-        ])}
-      />
+      <ClassLeaderboard computed={computed} />
       <ClassBoard data={data} computed={computed} />
     </div>
   );
@@ -1664,7 +1863,7 @@ function ClassBoard({ data, computed }: { data: TanafasData; computed: TanafasCo
         />
         <Panel
           title="أعلى المؤشرات إنجازًا في الفصل"
-          headers={["المؤشر", "المادة", "منجزون", "النسبة"]}
+          headers={["المؤشر", "المادة", "طلاب متقنون", "إتقان الطلاب %"]}
           rows={topIndicators.map((i) => [i.title, i.subject, i.count, formatPercent(i.rate)])}
         />
       </div>
@@ -1792,7 +1991,8 @@ function StudentTab({ data, computed }: { data: TanafasData; computed: TanafasCo
               ["المؤشرات المتبقية", Math.max(stat.requiredIndicators - stat.achieved, 0)],
               ["اكتمال القياس", formatPercent(stat.completionRate)],
               ["نواتج أتقنها", stat.masteredOutcomes],
-              ["نواتج تحتاج دعمًا", stat.supportOutcomes],
+              ["نواتج تحتاج دعمًا (أقل من 3)", stat.supportOutcomes],
+              ["نواتج قريبة من الإتقان", stat.nearOutcomes],
               ["الترتيب في المدرسة", `${rank} من ${computed.students.length}`],
               [
                 "الترتيب في الصف",
@@ -1862,17 +2062,17 @@ function AnalysisTab({ computed }: { computed: TanafasComputed }) {
   );
   const best = byMastery.slice(0, 10);
   const weakest = byMastery.slice(-10).reverse();
-  const needSupport = computed.supportList.slice(0, 20);
+  const needSupport = computed.supportList;
   const advanced = computed.students.filter((s) => s.points > 0).slice(0, 10);
   const weakClasses = [...computed.classes].reverse().slice(0, 5);
   return (
     <div className="mt-4 space-y-5">
       <Stats
         items={[
-          ["نسبة إتقان النواتج", formatPercent(computed.totals.masteryRate)],
-          ["اكتمال القياس", formatPercent(computed.totals.completionRate)],
-          ["إجمالي المؤشرات", computed.totals.indicators],
-          ["طلاب يحتاجون دعمًا", computed.totals.supportStudents],
+          ["نسبة النواتج المتقنة", formatPercent(computed.totals.outcomeMasteryRate)],
+          ["اكتمال قياس النواتج", formatPercent(computed.totals.outcomeCoverageRate)],
+          ["إجمالي النواتج", computed.totals.totalOutcomes],
+          ["طلاب يحتاجون دعمًا (أقل من 3)", computed.totals.supportStudents],
         ]}
       />
       <Stats
@@ -1885,12 +2085,12 @@ function AnalysisTab({ computed }: { computed: TanafasComputed }) {
       <div className="grid gap-5 lg:grid-cols-2">
         <Panel
           title="المؤشرات الأعلى إتقانًا"
-          headers={["المؤشر", "المادة", "منجزون", "النسبة"]}
+          headers={["المؤشر", "المادة", "طلاب متقنون", "إتقان الطلاب %"]}
           rows={best.map((i) => [i.title, i.subject, i.mastered, formatPercent(i.masteryRate)])}
         />
         <Panel
           title="المؤشرات الأقل إتقانًا"
-          headers={["المؤشر", "المادة", "منجزون", "النسبة"]}
+          headers={["المؤشر", "المادة", "طلاب متقنون", "إتقان الطلاب %"]}
           rows={weakest.map((i) => [i.title, i.subject, i.mastered, formatPercent(i.masteryRate)])}
         />
         <Panel
@@ -1899,7 +2099,7 @@ function AnalysisTab({ computed }: { computed: TanafasComputed }) {
           rows={advanced.map((s) => [s.name, s.className, s.points])}
         />
         <Panel
-          title="طلاب يحتاجون دعمًا (دون حد الإتقان)"
+          title="طلاب يحتاجون دعمًا (تقييم أقل من 3) — جميعهم"
           headers={["الطالب", "الفصل", "الناتج", "أضعف تقييم"]}
           rows={needSupport.map((e) => [
             e.studentName,
@@ -1910,12 +2110,12 @@ function AnalysisTab({ computed }: { computed: TanafasComputed }) {
         />
         <Panel
           title="الفصول الأعلى أداءً"
-          headers={["الفصل", "إتقان النواتج", "المتوسط"]}
+          headers={["الفصل", "إتقان طلاب الفصل %", "المتوسط"]}
           rows={computed.classes.slice(0, 5).map((c) => [c.name, formatPercent(c.masteryRate), c.average])}
         />
         <Panel
           title="فصول تحتاج تدخلًا"
-          headers={["الفصل", "إتقان النواتج", "المتوسط"]}
+          headers={["الفصل", "إتقان طلاب الفصل %", "المتوسط"]}
           rows={weakClasses.map((c) => [c.name, formatPercent(c.masteryRate), c.average])}
         />
         <Panel
@@ -2001,7 +2201,7 @@ function ReportsTab({
       },
       classes: {
         title: "تقرير إتقان الفصول في تنافس",
-        headers: ["المركز", "الفصل", "الطلاب", "إتقان النواتج %", "اكتمال القياس %", "يحتاجون دعمًا", "المتوسط", "النقاط", "الشارة"],
+        headers: ["المركز", "الفصل", "الطلاب", "إتقان طلاب الفصل %", "اكتمال القياس %", "طلاب يحتاجون دعمًا (أقل من 3)", "المتوسط", "النقاط", "الشارة"],
         rows: computed.classes.map((c) => [
           c.rank, c.name, c.members, c.masteryRate ?? "—", c.coverageRate ?? "—",
           c.support, c.average, c.points, c.isMasteredClass ? "فصل متقن" : "—",
@@ -2060,7 +2260,7 @@ function ReportsTab({
         ]),
       },
       support: {
-        title: "تقرير الطلاب الذين يحتاجون دعمًا (دون حد الإتقان 4/5)",
+        title: "تقرير الطلاب الذين يحتاجون دعمًا (تقييم أقل من 3)",
         headers: ["الطالب", "الصف / الفصل", "المادة", "الناتج", "أضعف تقييم"],
         rows: computed.supportList.map((e) => [
           e.studentName,
@@ -2069,6 +2269,20 @@ function ReportsTab({
           e.outcomeTitle,
           e.weakestScore,
         ]),
+      },
+      pending: {
+        title: "تقرير النواتج التي لم يكتمل قياسها والطلاب المتبقين",
+        headers: ["الناتج", "المادة", "الصف", "الطالب", "الصف / الفصل", "مؤشرات مرصودة"],
+        rows: computed.pendingOutcomes.flatMap((o) =>
+          o.pendingStudents.map((s) => [
+            o.title,
+            o.subject,
+            o.grade,
+            s.studentName,
+            [s.gradeName, s.className].filter(Boolean).join(" / "),
+            `${s.recordedIndicators} من ${s.totalIndicators}`,
+          ]),
+        ),
       },
       log: {
         title: "سجل رصد تنافس",
@@ -2089,10 +2303,12 @@ function ReportsTab({
   const report = reports[kind];
   const summary = [
     `عدد الطلاب النشطين: ${computed.totals.students}`,
-    `إتقان النواتج: ${formatPercent(computed.totals.masteryRate)} (متقن ${computed.totals.mastered} · يحتاج دعمًا ${computed.totals.support} · لم يكتمل قياسه ${computed.totals.unmeasured})`,
-    `اكتمال القياس: ${formatPercent(computed.totals.completionRate)} (${computed.totals.achieved} من ${computed.totals.requiredPairs})`,
+    `النواتج: إجمالي ${computed.totals.totalOutcomes} ناتجًا · متقن ${computed.totals.masteredOutcomes} ناتجًا · مكتمل القياس ${computed.totals.completeOutcomes} ناتجًا · لم يكتمل قياسه ${computed.totals.incompleteOutcomes} ناتجًا`,
+    `نسبة النواتج المتقنة من مكتملة القياس: ${formatPercent(computed.totals.outcomeMasteryRate)} — اكتمال قياس النواتج: ${formatPercent(computed.totals.outcomeCoverageRate)}`,
+    `طلاب يحتاجون دعمًا (تقييم أقل من 3): ${computed.totals.supportStudents} طالبًا`,
+    `اكتمال رصد المؤشرات: ${formatPercent(computed.totals.completionRate)} (${computed.totals.achieved} من ${computed.totals.requiredPairs} زوج طالب×مؤشر)`,
     `إجمالي النقاط التحفيزية: ${computed.totals.points}`,
-    "حد الإتقان: تقييم المؤشر 4/5 فأعلى. الأرقام من مصدر حساب واحد للشاشة والطباعة والتصدير.",
+    "الناتج يُحسب واحدًا مهما كان عدد طلابه، والمتقن اكتمل قياسه وأتقنه 90% فأكثر من طلابه (تقييم المؤشر 4/5 فأعلى). الأرقام من مصدر حساب واحد للشاشة والطباعة والتصدير.",
   ];
 
   return (
