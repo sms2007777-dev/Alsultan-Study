@@ -116,7 +116,7 @@ export function TanafasAnalysisTab({ data }: { data: TanafasData }) {
         summary: [
           `صفوف هذا البيان بعد الفلاتر: ${rows.length} من طلاب النطاق ${scoped.length}`,
           `تم الرصد في النطاق: ${recorded} — لم يتم: ${scoped.length - recorded}`,
-          `اكتمال قياس المؤشر في النطاق: ${coverage ?? "—"}%`,
+          `اكتمال رصد المؤشر في النطاق: ${coverage ?? "—"}% (${recorded} من ${scoped.length} طالبًا)`,
         ],
       });
     } finally {
@@ -319,8 +319,8 @@ export function TanafasAnalysisTab({ data }: { data: TanafasData }) {
                   tone: "text-warning bg-warning/10",
                 },
                 {
-                  label: "نسبة الرصد",
-                  value: `${coverage}%`,
+                  label: "اكتمال الرصد (مرصود من النطاق)",
+                  value: `${coverage ?? "—"}% (${recorded} من ${scoped.length})`,
                   icon: ClipboardList,
                   tone: "text-info bg-info/10",
                 },
