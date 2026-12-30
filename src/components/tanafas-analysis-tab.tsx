@@ -75,7 +75,7 @@ export function TanafasAnalysisTab({ data }: { data: TanafasData }) {
     ).entries(),
   ];
   const recorded = scoped.filter((r) => r.recorded).length;
-  const coverage = scoped.length ? Math.round((recorded / scoped.length) * 100) : 0;
+  const coverage = scoped.length ? Math.round((recorded / scoped.length) * 1000) / 10 : null;
   const rows = scoped.filter(
     (r) =>
       (status === "all" || r.recorded === (status === "done")) &&
@@ -114,10 +114,9 @@ export function TanafasAnalysisTab({ data }: { data: TanafasData }) {
         rows: reportRows,
         orientation: "landscape",
         summary: [
-          `طلاب النطاق: ${scoped.length}`,
-          `تم الرصد: ${recorded}`,
-          `لم يتم الرصد: ${scoped.length - recorded}`,
-          `نسبة الرصد: ${coverage}%`,
+          `صفوف هذا البيان بعد الفلاتر: ${rows.length} من طلاب النطاق ${scoped.length}`,
+          `تم الرصد في النطاق: ${recorded} — لم يتم: ${scoped.length - recorded}`,
+          `اكتمال قياس المؤشر في النطاق: ${coverage ?? "—"}%`,
         ],
       });
     } finally {
@@ -337,7 +336,7 @@ export function TanafasAnalysisTab({ data }: { data: TanafasData }) {
                 </div>
               ))}
             </div>
-            <Progress value={coverage} aria-label="نسبة رصد المؤشر" className="h-2" />
+            <Progress value={coverage ?? 0} aria-label="نسبة رصد المؤشر" className="h-2" />
           </section>
           <section className="space-y-4 border-t pt-5">
             <div className="flex flex-wrap items-center justify-between gap-3">
@@ -363,7 +362,7 @@ export function TanafasAnalysisTab({ data }: { data: TanafasData }) {
                     exportSheet(
                       "بيان رصد تنافس.xlsx",
                       reportRows.map((r) =>
-                        Object.fromEntries(headers.map((h, idx) => [h, String(r[idx] ?? "")])),
+                        Object.fromEntries(headers.map((h, idx) => [h, (r[idx] ?? "") as string | number])),
                       ),
                       headers,
                     )

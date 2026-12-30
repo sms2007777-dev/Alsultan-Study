@@ -31,16 +31,23 @@ export type TrackingRow = {
   indicatorCount: number;
   recorded: number;
   required: number;
-  coverage: number;
+  /** اكتمال القياس % — null عند مقام صفر */
+  coverage: number | null;
   executed: boolean;
+  /** طلاب أتقنوا الناتج (كل مؤشراته ≥80%) / يحتاجون دعمًا / لم يكتمل قياسهم */
+  mastered: number;
+  support: number;
+  unmeasured: number;
+  masteryRate: number | null;
   suggestedNeeds: boolean;
   needs: boolean;
   needsIsManual: boolean;
   reinforcementDone: boolean;
 };
 
-/** نسبة النقاط التي يُقترح دونها التعزيز */
-export const REINFORCEMENT_POINTS_RATIO = 0.7;
+/** حد إتقان المؤشر: 80% من مقياسه (4/5 أو 8/10) — موحد مع computeTanafas */
+export const MASTERY_RATIO = 0.8;
+const ratioOf = (points: number) => (points > 5 ? points / 10 : points / 5);
 
 export function buildOutcomeTracking(input: TrackingInput): TrackingRow[] {
   const students = new Set(input.studentIds);
@@ -63,20 +70,25 @@ export function buildOutcomeTracking(input: TrackingInput): TrackingRow[] {
       const inds = input.indicators.filter((i) => i.outcome_id === o.id && i.is_active);
       const required = inds.length * students.size;
       let recorded = 0;
-      let earned = 0;
-      let possible = 0;
-      for (const ind of inds)
-        for (const s of students) {
+      let mastered = 0;
+      let support = 0;
+      for (const s of students) {
+        let below = false;
+        let done = 0;
+        for (const ind of inds) {
           const p = best.get(`${s}|${ind.id}`);
-          possible += ind.points || 0;
-          if (p !== undefined) {
-            recorded++;
-            earned += p;
-          }
+          if (p === undefined) continue;
+          recorded++;
+          done++;
+          if (ratioOf(p) < MASTERY_RATIO) below = true;
         }
+        if (below) support++;
+        else if (inds.length > 0 && done === inds.length) mastered++;
+      }
+      const unmeasured = students.size - mastered - support;
       const executed = required > 0 && recorded === required;
-      const ratio = possible > 0 ? earned / possible : 0;
-      const suggestedNeeds = required > 0 && (!executed || ratio < REINFORCEMENT_POINTS_RATIO);
+      // التعزيز يُقترح لوجود طلاب دون حد الإتقان، لا لمجرد نقص القياس
+      const suggestedNeeds = support > 0;
       const ov = overrideMap.get(o.id);
       const manual = ov?.needs_reinforcement ?? null;
       return {
@@ -85,8 +97,15 @@ export function buildOutcomeTracking(input: TrackingInput): TrackingRow[] {
         indicatorCount: inds.length,
         recorded,
         required,
-        coverage: required ? Math.round((recorded / required) * 100) : 0,
+        coverage: required ? Math.round((recorded / required) * 1000) / 10 : null,
         executed,
+        mastered,
+        support,
+        unmeasured,
+        masteryRate:
+          mastered + support
+            ? Math.round((mastered / (mastered + support)) * 1000) / 10
+            : null,
         suggestedNeeds,
         needs: manual ?? suggestedNeeds,
         needsIsManual: manual !== null,

@@ -223,7 +223,7 @@ export async function downloadTemplate(
 /** يصدّر بيانات إلى ملف Excel مع إمكانية إضافة ورقة تعليمات */
 export async function exportSheet(
   fileName: string,
-  rows: Record<string, string>[],
+  rows: Record<string, string | number>[],
   headers?: string[],
   notes?: string[],
   officialTitle?: string,

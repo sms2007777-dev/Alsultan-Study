@@ -87,8 +87,8 @@ export function TeacherNafesReportTab({
       "لم ينفذ: لم يتم رصد نقاط للمؤشر.",
     ].join("\n"),
     headers: ["الفصل", "ناتج التعلم", "المؤشر", "الحالة", "المرصود", "المتبقي", "النقاط"],
-    rows: report.rows.map((r, i) => {
-      const previous = report.rows[i - 1];
+    rows: visible.map((r, i) => {
+      const previous = visible[i - 1];
       const newOutcome = previous?.outcomeId !== r.outcomeId || previous?.classId !== r.classId;
       return [
         newOutcome ? r.className : "",
@@ -104,7 +104,7 @@ export function TeacherNafesReportTab({
     columnWidths: [22, 54, 58, 18, 14, 11, 11],
     summary: [
       `المؤشرات: ${report.rows.length} — مكتمل: ${report.complete} — ناقص: ${report.partial} — لم ينفذ: ${report.unrecorded}`,
-      `رصد الطلاب × المؤشرات: ${report.recorded} من ${report.required} — المتبقي: ${report.remaining} — نسبة الإنجاز: ${report.coverage}٪`,
+      `رصد الطلاب × المؤشرات: ${report.recorded} من ${report.required} — المتبقي: ${report.remaining} — اكتمال القياس: ${report.coverage ?? "—"}٪`,
       ...(notes.trim() ? [`ملاحظات المتابعة: ${notes.trim()}`] : []),
       "وعليه، نأمل العمل على استكمال المؤشرات الناقصة، ومعالجة المؤشرات التي لم تنفذ، وتحديث الرصد في المنصة بما يعكس التنفيذ الفعلي للمبادرة.",
       "ونؤكد أن الهدف من هذه المتابعة هو ضمان شمولية تنفيذ المبادرة لجميع الطلاب، وعدم اقتصار فرص التدريب والتنافس على فئة دون أخرى، بما يحقق الأثر التعليمي المستهدف ويسهم في تحسين نواتج التعلم والاستعداد لاختبارات نافس.",
@@ -189,7 +189,7 @@ export function TeacherNafesReportTab({
               ["مكتمل", report.complete],
               ["ناقص", report.partial],
               ["لم ينفذ", report.unrecorded],
-              ["نسبة الإنجاز", `${report.coverage}٪`],
+              ["اكتمال القياس", `${report.coverage ?? "—"}٪`],
             ].map(([label, count]) => (
               <div key={label}>
                 <p className="text-sm text-muted-foreground">{label}</p>
