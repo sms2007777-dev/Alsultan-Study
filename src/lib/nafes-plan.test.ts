@@ -8,7 +8,15 @@ import {
 } from "./nafes-plan";
 import type { TanafasData } from "./tanafas-data";
 
-const baseData: Pick<TanafasData, "students" | "outcomes" | "indicators" | "achievements"> = {
+const baseData: Pick<
+  TanafasData,
+  "students" | "outcomes" | "indicators" | "achievements" | "grades"
+> = {
+  // تنافس محصور في الصفين الثالث والسادس، فتمثل بيانات الاختبار هذين الصفين.
+  grades: [
+    { id: "g1", stage_id: "st", name: "الثالث", order_index: 3, is_active: true },
+    { id: "g2", stage_id: "st", name: "السادس", order_index: 6, is_active: true },
+  ],
   students: [
     {
       id: "s1",
@@ -17,7 +25,7 @@ const baseData: Pick<TanafasData, "students" | "outcomes" | "indicators" | "achi
       class_id: "c1",
       grade_id: "g1",
       class_name: "أ",
-      grade_name: "الأول",
+      grade_name: "الثالث",
     },
     {
       id: "s2",
@@ -26,7 +34,7 @@ const baseData: Pick<TanafasData, "students" | "outcomes" | "indicators" | "achi
       class_id: "c1",
       grade_id: "g1",
       class_name: "أ",
-      grade_name: "الأول",
+      grade_name: "الثالث",
     },
     {
       id: "s3",
@@ -35,7 +43,7 @@ const baseData: Pick<TanafasData, "students" | "outcomes" | "indicators" | "achi
       class_id: "c2",
       grade_id: "g2",
       class_name: "أ",
-      grade_name: "الثاني",
+      grade_name: "السادس",
     },
   ],
   outcomes: [
@@ -165,7 +173,7 @@ describe("performanceLevel", () => {
 describe("outcomePerformance", () => {
   it("يحسب التغطية من طلاب صف الناتج فقط", () => {
     const perf = outcomePerformance(baseData, "o1");
-    // طالبان في الصف الأول × مؤشران = 4 مطلوب، 3 مرصودة
+    // طالبان في صف الناتج × مؤشران = 4 مطلوب، 3 مرصودة
     expect(perf.required).toBe(4);
     expect(perf.recorded).toBe(3);
     expect(perf.coverage).toBeCloseTo(0.75);

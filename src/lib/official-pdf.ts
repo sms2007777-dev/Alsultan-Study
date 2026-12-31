@@ -226,11 +226,13 @@ export async function buildOfficialReport(options: OfficialReportOptions) {
       const drawRow = (cells: string[], y: number, head: boolean) => {
         cells.forEach((cell, i) => {
           const x = right - (i + 1) * colW;
-          doc.setFillColor(...(head ? ([30, 64, 124] as const) : ([244, 247, 252] as const)));
+          if (head) doc.setFillColor(30, 64, 124);
+          else doc.setFillColor(244, 247, 252);
           doc.rect(x, y, colW, 7, "F");
           doc.setDrawColor(210, 218, 228);
           doc.rect(x, y, colW, 7, "S");
-          doc.setTextColor(...(head ? ([255, 255, 255] as const) : ([28, 36, 48] as const)));
+          if (head) doc.setTextColor(255, 255, 255);
+          else doc.setTextColor(28, 36, 48);
           doc.setFont("Tajawal", head ? "bold" : "normal");
           doc.setFontSize(9.5);
           doc.text(cell, x + colW / 2, y + 4.8, { align: "center" });

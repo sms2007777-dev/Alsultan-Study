@@ -4,7 +4,7 @@ import {
   type ArchivePayload,
   type ArchiveRow,
 } from "@/lib/school-archive";
-import { logicalFullDayAbsences } from "@/lib/attendance-analytics";
+import { logicalFullDayAbsences, type AttendanceAnalyticsRow } from "@/lib/attendance-analytics";
 import {
   dailyStudentRate,
   positiveActivitySummary,
@@ -51,7 +51,9 @@ export function archivedPeriod(
     inScope = (r: ArchiveRow, col: string) =>
       ids.has(r.student_id) && daySet.has(archiveDate(String(r[col] ?? "")));
   const absence = logicalFullDayAbsences(
-    (t["attendance"] ?? []).filter((r) => inScope(r, "attendance_date")),
+    (t["attendance"] ?? []).filter((r) =>
+      inScope(r, "attendance_date"),
+    ) as AttendanceAnalyticsRow[],
   );
   const absenceDays = new Set(absence.map((r) => r.attendance_date));
   const days = domain === "teacher_impact" ? allDays : allDays.filter((d) => absenceDays.has(d)),

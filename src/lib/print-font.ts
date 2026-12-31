@@ -9,8 +9,9 @@ import almaraiBold from "@/assets/fonts/Almarai-Bold.ttf.asset.json";
 import kufiRegular from "@/assets/fonts/Noto-Kufi-Arabic-Regular.ttf.asset.json";
 import kufiBold from "@/assets/fonts/Noto-Kufi-Arabic-Bold.ttf.asset.json";
 
+const thmanyahSource = { regular: thmanyahRegular.url, bold: thmanyahBold.url };
 export const printFontSources: Record<string, { regular: string; bold: string }> = {
-  "Thmanyah Sans": { regular: thmanyahRegular.url, bold: thmanyahBold.url },
+  "Thmanyah Sans": thmanyahSource,
   Tajawal: { regular: tajawalRegular.url, bold: tajawalBold.url },
   Cairo: { regular: cairoRegular.url, bold: cairoBold.url },
   Almarai: { regular: almaraiRegular.url, bold: almaraiBold.url },
@@ -30,7 +31,7 @@ const absolute = (url: string) =>
 /** Print documents carry their own fixed Thmanyah declarations rather than inheriting from the app window. */
 export function printFontHead(_ignoredFamily?: string) {
   const family = "Thmanyah Sans";
-  const source = printFontSources[family];
+  const source = thmanyahSource;
   const declarations = [400, 700]
     .map(
       (weight) =>
@@ -52,5 +53,5 @@ export async function waitForPrintFonts(doc: Document) {
 
 export async function getPdfPrintFontSources(_ignoredFamily?: string) {
   // مثبّت على ثمانية؛ ملفاته مضمّنة في المنصة فلا حاجة لبديل خارجي.
-  return printFontSources["Thmanyah Sans"];
+  return thmanyahSource;
 }

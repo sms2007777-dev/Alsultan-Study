@@ -41,7 +41,7 @@ import {
 } from "@/lib/initiative-report";
 import { Module, UnitHub } from "@/components/shared-ui";
 import { fetchAllRows } from "@/lib/fetch-all";
-import { logicalFullDayAbsences } from "@/lib/attendance-analytics";
+import { logicalFullDayAbsences, type AttendanceAnalyticsRow } from "@/lib/attendance-analytics";
 import {
   loadImpactEvents,
   summarizeImpact,
@@ -273,11 +273,11 @@ async function periodData(
     ),
   ]);
   const inScope = (r: InitiativeMetricRecord, col: keyof InitiativeMetricRecord) =>
-    ids.has(r.student_id) && daySet.has(localDay(r[col]));
+    ids.has(r.student_id) && daySet.has(localDay(r[col] ?? ""));
   const absences = logicalFullDayAbsences(
     ((att.data ?? []) as unknown as InitiativeMetricRecord[]).filter((r) =>
       inScope(r, "attendance_date"),
-    ),
+    ) as unknown as AttendanceAnalyticsRow[],
   );
   // تُحتسب فقط الأيام التي سُجل فيها غياب فعلي (تُستبعد أيام الغياب الصفري وأيام عدم الرصد)
   const absenceDays = new Set(absences.map((r) => r.attendance_date));
@@ -293,7 +293,7 @@ async function periodData(
     return {
       count: f.length,
       rate: dailyStudentRate(
-        f.map((r) => ({ student_id: r.student_id, date: localDay(r[col]) })),
+        f.map((r) => ({ student_id: r.student_id, date: localDay(r[col] ?? "") })),
         N,
         days.length,
       ),
@@ -302,7 +302,7 @@ async function periodData(
   const v = violationSummary(
     ((vio.data ?? []) as unknown as InitiativeMetricRecord[])
       .filter((r) => ids.has(r.student_id))
-      .map((r) => ({ student_id: r.student_id, date: localDay(r.occurred_at) })),
+      .map((r) => ({ student_id: r.student_id, date: localDay(r.occurred_at ?? "") })),
     days,
     N,
     violationExcluded,
@@ -310,12 +310,12 @@ async function periodData(
   const p = positiveActivitySummary(
     ((pos.data ?? []) as unknown as InitiativeMetricRecord[]).map((r) => ({
       student_id: r.student_id,
-      date: r.occurred_on,
+      date: r.occurred_on ?? "",
     })),
     ((bad.data ?? []) as unknown as InitiativeMetricRecord[]).map((r) => ({
       student_id: r.student_id,
-      date: localDay(r.awarded_at),
-      status: r.status,
+      date: localDay(r.awarded_at ?? ""),
+      status: r.status ?? "",
     })),
     ids,
     days,
@@ -332,7 +332,7 @@ async function periodData(
     rows: InitiativeMetricRecord[],
     col: keyof InitiativeMetricRecord,
     date: string,
-  ) => rows.filter((r) => inScope(r, col) && localDay(r[col]) === date).length;
+  ) => rows.filter((r) => inScope(r, col) && localDay(r[col] ?? "") === date).length;
   return {
     schoolDays: days.length,
     violations: v,
@@ -404,7 +404,7 @@ async function computeResults(ini: Initiative) {
           ...new Set<string>(
             ((st.data ?? []) as unknown as InitiativeStudent[])
               .map((s) => s.class_id)
-              .filter(Boolean),
+              .filter((id): id is string => Boolean(id)),
           ),
         ],
       ),

@@ -423,7 +423,13 @@ function RecordExam({
                   : "—",
               ],
             ].map(([label, value]) => (
-              <StatCard key={label} label={label} value={value} icon={ClipboardCheck} tone="sapphire" />
+              <StatCard
+                key={String(label)}
+                label={String(label)}
+                value={value}
+                icon={ClipboardCheck}
+                tone="sapphire"
+              />
             ))}
           </div>
           <div className="space-y-2">

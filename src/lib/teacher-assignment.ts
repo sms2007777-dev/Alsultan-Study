@@ -171,7 +171,7 @@ export function assertRecordingAllowed(input: {
   scope: TeacherScope | null;
   tanafasSubjectId: string;
   classIds: (string | null)[];
-  subjectName?: string;
+  subjectName?: string | undefined;
 }) {
   if (input.isAdmin) return;
   if (!input.scope || !input.scope.groups.length)

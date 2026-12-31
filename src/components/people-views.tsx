@@ -2248,10 +2248,8 @@ function PasswordDialog({
       try {
         response = await apply({ data: payload });
       } catch (first: unknown) {
-        if (
-          (!first) instanceof Error ? first.message : String(first ?? "").includes("Unauthorized")
-        )
-          throw first;
+        const firstMessage = first instanceof Error ? first.message : String(first ?? "");
+        if (!firstMessage.includes("Unauthorized")) throw first;
         const { data, error } = await supabase.auth.refreshSession();
         if (error || !data.session)
           throw new Error("انتهت صلاحية الجلسة، يرجى تسجيل الخروج ثم الدخول مرة أخرى");

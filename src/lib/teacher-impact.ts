@@ -47,7 +47,12 @@ export const impactCategories = {
   actions: "متابعة الحالات",
   followUps: "سجلات المتابعة",
 };
-export type ImpactEvent = { teacher: string; date: string; kind: string; student?: string };
+export type ImpactEvent = {
+  teacher: string;
+  date: string;
+  kind: string;
+  student?: string | null | undefined;
+};
 export function summarizeImpact(
   events: ImpactEvent[],
   dates: string[],
@@ -80,6 +85,8 @@ export function summarizeImpact(
   };
 }
 export type ImpactSummary = ReturnType<typeof summarizeImpact>;
+const field = (row: ImpactSourceRow, column: string) =>
+  String((row as unknown as Record<string, string | null | undefined>)[column] ?? "");
 export async function loadImpactEvents(
   from: string,
   to: string,
@@ -128,21 +135,21 @@ export async function loadImpactEvents(
       return (result.data as unknown as ImpactSourceRow[])
         .filter((r) =>
           kind === "actions"
-            ? students.has(r.cases?.student_id)
+            ? students.has(r.cases?.student_id ?? "")
             : ["observations", "followUps"].includes(kind)
-              ? classIds.includes(r.class_id)
-              : students.has(r.student_id),
+              ? classIds.includes(r.class_id ?? "")
+              : students.has(r.student_id ?? ""),
         )
-        .map((r) => ({
-          teacher: r[actor],
+        .map((r): ImpactEvent => ({
+          teacher: field(r, actor),
           date: timestamp
             ? new Intl.DateTimeFormat("en-CA", {
                 timeZone: "Asia/Riyadh",
                 year: "numeric",
                 month: "2-digit",
                 day: "2-digit",
-              }).format(new Date(r[date]))
-            : r[date],
+              }).format(new Date(field(r, date)))
+            : field(r, date),
           kind,
           student: r.student_id ?? r.cases?.student_id,
         }));

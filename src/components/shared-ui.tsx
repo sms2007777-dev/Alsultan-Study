@@ -270,7 +270,7 @@ export async function readSheet(file: File) {
 export type UnitItem = {
   value: string;
   label: string;
-  icon?: React.ComponentType<{ className?: string }>;
+  icon?: React.ComponentType<{ className?: string }> | undefined;
   count?: React.ReactNode;
 };
 
